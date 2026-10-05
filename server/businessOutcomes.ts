@@ -6,6 +6,8 @@ import type {
 import type { Project } from "../shared/schema";
 import { getFinancialOutcomeCards } from "./businessOutcomeFinance";
 import { getGoalEvidenceCard, getCustomerDriverCard } from "./businessOutcomeEvidence";
+import { allianzFinancialCards } from "./allianzFinancialOutcomes";
+import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
 
 type MetricRecord = {
   id: string;
@@ -76,6 +78,7 @@ export interface BusinessOutcomeInputs {
   okrs: OkrRecord[];
   kpis: KpiRecord[];
   projects?: Pick<Project, "id" | "name" | "configId" | "budgetTotal">[];
+  financialScenarios?: AllianzFinancialScenario[];
   asOf?: string;
 }
 
@@ -382,7 +385,7 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
 }
 
 export function aggregateBusinessOutcomes(input: BusinessOutcomeInputs): BusinessOutcomesResponse {
-  const financialCards = getFinancialOutcomeCards(input.projects ?? [], input.configId);
+  const financialCards = allianzFinancialCards(input.financialScenarios ?? []) ?? getFinancialOutcomeCards(input.projects ?? [], input.configId);
   return {
     configId: input.configId,
     cards: [

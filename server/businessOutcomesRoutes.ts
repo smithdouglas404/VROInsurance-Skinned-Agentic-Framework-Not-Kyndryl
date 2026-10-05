@@ -6,6 +6,8 @@ import { applyRecordedOutcomeEvidence } from "@shared/businessOutcomeRecordedEvi
 import type { OutcomePeriod, OutcomeRecord } from "@shared/businessOutcomeRecords";
 import type { Division, DivisionOkr } from "@shared/schema";
 import { z } from "zod";
+import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
+import type { Project } from "../shared/schema";
 
 interface BusinessOutcomesRouteDependencies {
   storage: Pick<
@@ -14,6 +16,7 @@ interface BusinessOutcomesRouteDependencies {
   >;
   getExplicitRequestConfigId(req: TenantRequestLike): Promise<string>;
   listOutcomeRecords?(configId: string): Promise<OutcomeRecord[]>;
+  loadFinancialScenarios?(configId: string, projects: Project[]): Promise<AllianzFinancialScenario[]>;
 }
 
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -113,6 +116,7 @@ export function registerBusinessOutcomesRoutes(
         okrs: [...okrs, ...divisionOkrs],
         kpis,
         projects,
+        financialScenarios: await dependencies.loadFinancialScenarios?.(configId, projects),
       });
       if (!dependencies.listOutcomeRecords || req.query?.recorded === "false") {
         res.json(base);

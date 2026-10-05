@@ -151,8 +151,8 @@ test("value-stream default is unchanged; summary/driver reorder and hide retain 
   assert.ok(driversOnly.includes("Existing stream"));
   assert.ok(driversOnly.includes('aria-expanded="false"'));
   const theme = renderCard(["stream-summary"], "theme");
-  assert.match(theme, /data-testid="vs-project-count-stream-a">0<\/p>/);
-  assert.match(theme, /1 linked project row has no source evidence for this value-stream association/);
+  assert.match(theme, /data-testid="vs-project-count-stream-a">1<\/p>/);
+  assert.match(theme, /1 stored project assignment; source verification is not established/);
   const verified = { ...stream, projects: { ...stream.projects, division: [
     { id: "project-a", name: "Project A", status: "active", streamAssociationEvidence: "verified" as const },
   ] } };
@@ -163,12 +163,20 @@ test("value-stream default is unchanged; summary/driver reorder and hide retain 
   client.clear();
 });
 
-test("unsupported value-stream associations stay visible without inflating verified-link counts", () => {
+test("value-stream project counts show stored records, not an unsupported verification metric", () => {
   const client = cache();
   const html = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
-  assert.match(html, /Verified links/);
-  assert.match(html, /data-testid="vs-project-count-stream-a">0<\/p>/);
-  assert.match(html, /1 linked project row has no source evidence for this value-stream association/);
+  assert.doesNotMatch(html, /Verified links/);
+  assert.match(html, /data-testid="vs-project-count-stream-a">1<\/p>/);
+  assert.match(html, /1 stored project assignment; source verification is not established/);
+  const three = { ...stream, projects: { ...stream.projects, division: [
+    { id: "modeled-a", name: "Model A", status: "planning", evidenceStatus: "modeled" as const },
+    { id: "modeled-b", name: "Model B", status: "planning", evidenceStatus: "modeled" as const },
+    { id: "modeled-c", name: "Model C", status: "planning", evidenceStatus: "modeled" as const },
+  ] } };
+  const modeledHtml = render(client, React.createElement(StreamCard, { vs: three, grouping: "division" }));
+  assert.match(modeledHtml, /data-testid="vs-project-count-stream-a">3<\/p>/);
+  assert.match(modeledHtml, /3 of 3 projects are modeled planning examples/);
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
   const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));
   assert.match(endpoint, /streamAssociationEvidence,\s*\/\/ Kept for existing clients/);

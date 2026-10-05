@@ -3,8 +3,8 @@
 // Verifies that:
 //   1. The simulator is deterministic per (configId) — running it twice for
 //      the same tenant returns byte-identical JSON.
-//   2. Two tenants with identical service+incident inputs still get DIFFERENT
-//      outputs (the seed is keyed off configId, never global state).
+//   2. Identical operational inputs use identical assumptions; record IDs and
+//      source links stay isolated to each tenant, without artificial RNG variation.
 //   3. Each section of the payload validates against its Zod schema.
 
 import { test, before, after, mock } from 'node:test';
@@ -151,7 +151,9 @@ test('aiopsSimulator: stubbed inputs remain deterministic and tenant-scoped', as
     const repeat = await aiopsSimulator.getResourceAllocation('stub-tenant-a');
     const otherTenant = await aiopsSimulator.getResourceAllocation('stub-tenant-b');
     assert.deepEqual(first, repeat);
-    assert.notDeepEqual(first.utilization, otherTenant.utilization);
+    // Foreign ownership is rejected, not made to look different with a tenant RNG.
+    assert.deepEqual(first.utilization, []);
+    assert.deepEqual(otherTenant.utilization, []);
   } finally {
     getServices.mock.restore();
     getIncidents.mock.restore();
@@ -213,14 +215,16 @@ test('aiopsSimulator: cross-page summary validates and contains shared payload',
   assert.deepEqual(summary.infrastructureOptimization.callouts, ra.callouts);
 });
 
-test('aiopsSimulator: two tenants with identical input data get DIFFERENT outputs', async (t) => {
+test('aiopsSimulator: identical inputs use the same assumptions but isolated record IDs', async (t) => {
   if (!dbAvailable) { t.skip('no DATABASE_URL'); return; }
   const a = await aiopsSimulator.getResourceAllocation(cfgIdA);
   const b = await aiopsSimulator.getResourceAllocation(cfgIdB);
-  // The PRNG seed is keyed off configId, so the heatmap cells must diverge.
+  // A tenant ID must not arbitrarily alter a utilization assumption.
   const cellsA = a.utilization.map(c => `${c.environment}:${c.cpuPct}/${c.memoryPct}`).join(',');
   const cellsB = b.utilization.map(c => `${c.environment}:${c.cpuPct}/${c.memoryPct}`).join(',');
-  assert.notEqual(cellsA, cellsB, 'tenants A and B must see different per-tenant heatmaps');
+  assert.equal(cellsA, cellsB);
+  assert.ok(a.utilization.every(c => c.serviceId === serviceAId));
+  assert.ok(b.utilization.every(c => c.serviceId === serviceBId));
 });
 
 test('aiopsSimulator: empty tenant returns empty:true and a non-throwing payload', async (t) => {

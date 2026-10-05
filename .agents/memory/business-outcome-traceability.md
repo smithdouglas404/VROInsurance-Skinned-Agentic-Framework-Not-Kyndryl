@@ -1,4 +1,18 @@
 ---
+Apply realism and traceability to every tenant dataset, including AIOps—not only
+financial summary cards. Missing execution, savings, utilization, workforce and
+culture evidence must not be replaced with synthetic actuals or histories.
+Independent review scenarios may use explicit assumptions, but never derive
+benefits backwards from a desired ROI or vary numbers solely to look realistic.
+
+**Why:** the user rejected identical copied ROI estimates and repeatedly required
+every data element, explicitly including AIOps, to be realistic and traceable.
+
+**How to apply:** preserve original records; disclose field-level source records,
+formulas, assumptions and unavailable measurements. Audit relationship and
+provenance gaps without claiming that stored values or source labels establish
+independent factual verification.
+
 name: Business outcome traceability
 description: Why executive outcomes must reconcile to operating inputs rather than repeated seeded percentages.
 ---

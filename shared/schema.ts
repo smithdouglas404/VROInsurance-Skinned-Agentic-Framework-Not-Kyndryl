@@ -2654,8 +2654,8 @@ export const aiopsScalingCalloutSchema = z.object({
 export type AiopsScalingCallout = z.infer<typeof aiopsScalingCalloutSchema>;
 
 export const aiopsTeamEfficiencySchema = z.object({
-  toilPct: z.number().min(0).max(100),
-  projectWorkPct: z.number().min(0).max(100),
+  toilPct: z.number().min(0).max(100).nullable(),
+  projectWorkPct: z.number().min(0).max(100).nullable(),
   trend: z.array(z.object({
     week: z.string(),    // ISO week label (e.g. 'W-11')
     toilPct: z.number().min(0).max(100),
@@ -2673,7 +2673,17 @@ export const aiopsResourceAllocationProvenanceSchema = z.object({
 });
 export type AiopsResourceAllocationProvenance = z.infer<typeof aiopsResourceAllocationProvenanceSchema>;
 
+const aiopsLineageSchema = z.object({
+  scope: z.string(), description: z.string(),
+  fields: z.array(z.object({
+    path: z.string(), value: z.string(), kind: z.enum(["recorded", "modeled", "derived", "unavailable"]),
+    basis: z.string(), formula: z.string().optional(),
+    records: z.array(z.object({ table: z.string(), id: z.string(), href: z.string().optional() })),
+  })),
+});
+
 export const aiopsResourceAllocationSchema = z.object({
+  lineage: aiopsLineageSchema.optional(),
   provenance: aiopsResourceAllocationProvenanceSchema,
   utilization: z.array(aiopsUtilizationCellSchema),
   callouts: z.array(aiopsScalingCalloutSchema),
@@ -2695,10 +2705,10 @@ export const aiopsAutomatedTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
   category: z.enum(['status-update', 'progress-sync', 'data-entry', 'incident-routing', 'gate-eval']),
-  status: z.enum(['running', 'paused', 'failed']),
-  runsThisMonth: z.number(),
-  hoursSavedThisMonth: z.number(),
-  lastRunAt: z.string(),     // ISO timestamp
+  status: z.enum(['running', 'paused', 'failed', 'not-connected']),
+  runsThisMonth: z.number().nullable(),
+  hoursSavedThisMonth: z.number().nullable(),
+  lastRunAt: z.string().nullable(),     // ISO timestamp, only for an evidenced run
   agentSource: z.string(),   // observability | finops | governance | …
   href: z.string(),          // deep-link to the surface that OWNS this automation
   triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
@@ -2710,22 +2720,23 @@ export const aiopsServiceHealthRowSchema = z.object({
   serviceName: z.string(),
   tier: z.string(),
   status: z.enum(['healthy', 'degraded', 'down']),
-  latencyMs: z.number(),
-  latencyTargetMs: z.number(),
-  errorRate: z.number(),
-  errorRateTarget: z.number(),
-  availability: z.number(),
-  availabilityTarget: z.number(),
+  latencyMs: z.number().nullable(),
+  latencyTargetMs: z.number().nullable(),
+  errorRate: z.number().nullable(),
+  errorRateTarget: z.number().nullable(),
+  availability: z.number().nullable(),
+  availabilityTarget: z.number().nullable(),
   anomaly: z.boolean(),
   href: z.string(),
 });
 export type AiopsServiceHealthRow = z.infer<typeof aiopsServiceHealthRowSchema>;
 
 export const aiopsAutomationSchema = z.object({
+  lineage: aiopsLineageSchema.optional(),
   tasks: z.array(aiopsAutomatedTaskSchema),
   totals: z.object({
-    runsThisMonth: z.number(),
-    hoursSavedThisMonth: z.number(),
+    runsThisMonth: z.number().nullable(),
+    hoursSavedThisMonth: z.number().nullable(),
     runningCount: z.number(),
     failedCount: z.number(),
   }),
@@ -2740,10 +2751,10 @@ export const aiopsEfficiencyCardSchema = z.object({
     day: z.string(),       // ISO date 'YYYY-MM-DD'
     mttrMinutes: z.number(),
   })),
-  currentMttrMinutes: z.number(),
-  mttrDeltaPct: z.number(),                 // negative = improving
-  operationalOverheadSavedUsd: z.number(),
-  optimizedUtilizationSavedUsd: z.number(),
+  currentMttrMinutes: z.number().nullable(),
+  mttrDeltaPct: z.number().nullable(),                 // negative = improving
+  operationalOverheadSavedUsd: z.number().nullable(),
+  optimizedUtilizationSavedUsd: z.number().nullable(),
 });
 export type AiopsEfficiencyCard = z.infer<typeof aiopsEfficiencyCardSchema>;
 
@@ -2761,9 +2772,9 @@ export const aiopsAdjustmentSchema = z.object({
 export type AiopsAdjustment = z.infer<typeof aiopsAdjustmentSchema>;
 
 export const aiopsIncidentResolutionCardSchema = z.object({
-  proactiveCount: z.number(),
+  proactiveCount: z.number().nullable(),
   reactiveCount: z.number(),
-  downtimeMinutesAvoided: z.number(),
+  downtimeMinutesAvoided: z.number().nullable(),
   topRiskServices: z.array(z.object({
     serviceId: z.string(),
     serviceName: z.string(),
@@ -2778,9 +2789,9 @@ export type AiopsIncidentResolutionCard = z.infer<typeof aiopsIncidentResolution
 export const aiopsValueStreamFlowSchema = z.object({
   valueStreamId: z.string(),
   name: z.string(),
-  leadTimeDays: z.number(),
-  throughputPerWeek: z.number(),
-  measurableBusinessValueUsd: z.number(),
+  leadTimeDays: z.number().nullable(),
+  throughputPerWeek: z.number().nullable(),
+  measurableBusinessValueUsd: z.number().nullable(),
   health: z.enum(['green', 'amber', 'red']),
   href: z.string(),
   triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
@@ -2788,6 +2799,7 @@ export const aiopsValueStreamFlowSchema = z.object({
 export type AiopsValueStreamFlow = z.infer<typeof aiopsValueStreamFlowSchema>;
 
 export const aiopsValueManagementSchema = z.object({
+  lineage: aiopsLineageSchema.optional(),
   efficiency: aiopsEfficiencyCardSchema,
   decisions: z.object({
     adjustments: z.array(aiopsAdjustmentSchema),
@@ -2805,7 +2817,7 @@ export const aiopsGovernanceTileSchema = z.object({
   key: z.enum(['data-quality', 'skill-gap', 'cultural-shift', 'tool-sprawl']),
   label: z.string(),
   status: z.enum(['green', 'amber', 'red']),
-  score: z.number().min(0).max(100),
+  score: z.number().min(0).max(100).nullable(),
   summary: z.string(),
   evidence: z.array(z.string()),
   triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
@@ -2813,6 +2825,7 @@ export const aiopsGovernanceTileSchema = z.object({
 export type AiopsGovernanceTile = z.infer<typeof aiopsGovernanceTileSchema>;
 
 export const aiopsGovernanceSchema = z.object({
+  lineage: aiopsLineageSchema.optional(),
   tiles: z.array(aiopsGovernanceTileSchema),
 });
 export type AiopsGovernance = z.infer<typeof aiopsGovernanceSchema>;

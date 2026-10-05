@@ -15,6 +15,11 @@ The intended behavior is written down; do not reinvent it from assumptions (the 
 When document grounding yields nothing, fall back to web research (Perplexity for sourced context) → model knowledge (Anthropic), in that order — but **never fabricate** (prompts must permit empty arrays, and the source must be labelled). This is what the strategy-fact fallback does for policies/capabilities/challenges.
 **Why:** the user's explicit rule — empty tables read as "broken", but invented facts are worse.
 
+## Modeled portfolio realism is meaningful scope, not a verification counter or a quota
+Value-stream project counts include stored planning projects. Disclose project and assignment provenance separately; do not replace the project count with a source-verification count. Improve thin portfolios with distinct, strategy-informed work packages and capability-based assignments, not identical division templates or randomly varied metrics.
+**Why:** the user rejected zero “verified links” as a substitute for project counts and uniform three-project stream populations compared with richer reference tenants. Modeled work is intentionally part of this product, but models must not be presented as announced initiatives or measured actuals.
+**How to apply:** preserve existing project identities and business content when repairing modeled assignments. Give new proposals meaningful delivery scope and tenant-local hierarchy, retain the strategic rationale, and leave unestablished actuals, funding and approved targets unset. Count planning records in portfolio breadth but exclude them from operational delivery scoring.
+
 ## Principle: an attempted-but-empty research result must be CACHED
 Any fallback that spends API credits must persist a marker (e.g. `strategyResearchedAt`) even when it returns nothing, so a re-apply doesn't re-spend. A later document upload that rebuilds the facts blob naturally clears the marker (intentional retry). A pure predicate decides "research or not" so it can be unit-tested without network/DB.
 **Why:** the first version re-queried Perplexity/Anthropic on every re-apply because only non-empty results were saved.

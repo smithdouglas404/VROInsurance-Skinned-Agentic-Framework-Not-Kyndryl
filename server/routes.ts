@@ -346,6 +346,10 @@ export async function registerRoutes(
   registerBusinessOutcomesRoutes(app, {
     storage,
     getExplicitRequestConfigId,
+    loadFinancialScenarios: async (configId, projects) => {
+      const { loadAllianzScenarios } = await import("./allianzFinancialModels");
+      return loadAllianzScenarios(configId, projects);
+    },
     listOutcomeRecords: (configId) =>
       listOutcomeRecordsForOverlay(databaseBusinessOutcomeRecordRepository, configId),
   });
@@ -2197,8 +2201,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         dependencyScope: classifyDependencyTarget(dependency.targetProjectId, projectIds),
         targetProjectName: dependency.targetProjectId ? projectNames.get(dependency.targetProjectId) : undefined,
       }));
+      const { loadAllianzScenarios } = await import("./allianzFinancialModels");
+      const [financialScenario] = await loadAllianzScenarios(cfgId, [fullProject.project]);
       res.json({
         ...fullProject,
+        financialScenario: financialScenario ?? null,
         ...summarizeProjectDependencies(fullProject.dependencies, projectIds),
         dependencies,
       });
@@ -7022,10 +7029,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           ? Math.round(flowVals.reduce((a, b) => a + b, 0) / flowVals.length)
           : null;
 
-        const atRiskCount = streamProjects.filter(p => p.status === 'at-risk' || p.status === 'critical').length;
-        const onTrackCount = streamProjects.filter(p => p.status === 'active' || p.status === 'on-track').length;
+        // Proposed work is part of the portfolio, not failed delivery. Exclude
+        // neutral lifecycle statuses from the operational health denominator.
+        const deliveryStatuses = summarizeProjectStatuses(streamProjects);
+        const atRiskCount = deliveryStatuses.amber + deliveryStatuses.red;
+        const onTrackCount = deliveryStatuses.green;
         const evidenceStatuses = new Set(streamProjects.map(project => classifyProjectEvidence(project)));
-        const signalEvidenceStatus = projectCount === 0
+        const signalEvidenceStatus = deliveryStatuses.assessed === 0
           ? "not_assessed"
           : evidenceStatuses.size > 1
             ? "mixed"
@@ -7036,8 +7046,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         // <60% is unreliable. Prior bands (green needed ≥85%, red below 75%) forced every
         // stream red because real predictability sits in the 60–80% range.
         let health: 'green' | 'amber' | 'red';
-        const onTrackRatio = projectCount > 0 ? onTrackCount / projectCount : 1;
-        if (projectCount === 0) {
+        const onTrackRatio = deliveryStatuses.assessed > 0 ? onTrackCount / deliveryStatuses.assessed : 1;
+        if (deliveryStatuses.assessed === 0) {
           health = 'amber';
         } else if ((avgPredictability !== null && avgPredictability < 60) || onTrackRatio < 0.5 || atRiskCount >= 4) {
           health = 'red';
@@ -7099,7 +7109,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({
         valueStreams: sortedAll,
         timestamp: new Date().toISOString(),
-        source: 'Linked project rows remain available for modeled delivery analysis. Source-verified value-stream associations are counted separately; direct links without relationship evidence are unverified, and thematic grouping is modeled.',
+        source: 'Project counts reflect stored tenant-local assignments, not source verification. Project and assignment provenance are disclosed separately; thematic grouping uses the stored modeled mapping.',
       });
     } catch (error: any) {
       console.error("Get value-streams dashboard error:", error);
@@ -9139,7 +9149,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     citations: string[];
     error?: string;
     mode?: "live" | "saved-research" | "unavailable";
-    liveStatus?: "ready" | "not-configured" | "temporarily-unavailable" | "quota-exhausted";
+    liveStatus?: "ready" | "not-configured" | "authentication-failed" | "temporarily-unavailable" | "quota-exhausted";
     notice?: string;
     stale?: boolean;
   };
@@ -9300,7 +9310,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
        }
       if (!refresh && cached && Date.now() - cached.ts < ttl) {
          const ready = Boolean(process.env.PERPLEXITY_API_KEY) && Date.now() >= externalForcesAuthFailureUntil;
-         return res.json({ ...cached.data, cached: true, liveStatus: ready ? "ready" : "not-configured",
+          return res.json({ ...cached.data, cached: true, liveStatus: ready ? "ready" : Date.now() < externalForcesAuthFailureUntil ? "authentication-failed" : "not-configured",
            ...(!ready ? { notice: "Showing the last successful scan. The live research connection needs attention." } : {}) });
       }
 
@@ -9317,17 +9327,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
        const baseFallback = (msg: string, liveStatus: ExternalForcesPayload["liveStatus"] = "temporarily-unavailable"): ExternalForcesPayload => {
          const prior = cached?.data ?? (saved ? { ...saved, industry, technology, region } : null);
          return prior ? {
-           ...prior, cached: true, liveStatus, stale: Boolean(cached), notice: msg,
+            ...prior, cached: true, liveStatus, stale: Boolean(cached), notice: `${msg} Saved source context is still available below.`,
          } : {
            projectId, generatedAt: "", cached: false, industry, technology, region,
-           mode: "unavailable", liveStatus, summary: msg, forces: [], citations: [], error: msg, notice: msg,
+            mode: "unavailable", liveStatus, summary: msg, forces: [], citations: [], error: msg, notice: `${msg} No saved context or completed scan is available for this project.`,
          };
        };
        if (!process.env.PERPLEXITY_API_KEY) {
          return res.json(baseFallback("Live research is not configured. A research provider connection is required; retrying will not enable it.", "not-configured"));
        }
        if (Date.now() < externalForcesAuthFailureUntil) {
-         return res.json(baseFallback("The live provider rejected its credential. The research connection must be updated; refreshing will not fix authentication. Saved source context is still available.", "not-configured"));
+          return res.json(baseFallback("Perplexity rejected authentication. The research connection must be repaired; refreshing will not fix authentication.", "authentication-failed"));
        }
        // Opening a project must not block on paid live research when reviewed
        // context or the last scan is already available. Refresh is explicit.
@@ -9389,7 +9399,7 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
        const { askPerplexityDirect, isQuotaExhausted, QuotaExhaustedError, PerplexityAuthenticationError } = await import("./perplexityClient");
 
       if (isQuotaExhausted()) {
-         return res.json(baseFallback("The live research provider has exhausted its quota. Saved context remains available.", "quota-exhausted"));
+          return res.json(baseFallback("The live research provider has exhausted its quota.", "quota-exhausted"));
       }
 
        const scan = (async (): Promise<ExternalForcesPayload> => {
@@ -9406,13 +9416,13 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
          if (e instanceof PerplexityAuthenticationError) {
            externalForcesAuthFailureUntil = Date.now() + 10 * 60_000;
            console.error(`[ExternalForces] Provider authentication rejected: HTTP ${e.statusCode}`);
-           return unavailable("The live provider rejected its credential. The research connection must be updated; refreshing will not fix authentication. Saved source context is still available.", "not-configured");
+            return unavailable("Perplexity rejected authentication. The research connection must be repaired; refreshing will not fix authentication.", "authentication-failed");
          }
         if (e instanceof QuotaExhaustedError) {
-           return unavailable("The live research provider has exhausted its quota. Saved context remains available.", "quota-exhausted");
+            return unavailable("The live research provider has exhausted its quota.", "quota-exhausted");
         }
         console.error("[ExternalForces] Perplexity call failed", e?.message);
-         return unavailable("The live research provider could not complete the scan. Saved context remains available; please try again later.");
+          return unavailable("The live research provider could not complete the scan. Please try again later.");
       }
 
       if (!result?.content) {
@@ -10058,6 +10068,17 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
     } catch (e: any) {
       console.error("AIOps resource-allocation error:", e);
       res.status(500).json({ error: e?.message || "Failed to compute resource allocation" });
+    }
+  });
+
+  app.get("/api/data-lineage/audit", async (req, res) => {
+    try {
+      const configId = await getRequestConfigId(req);
+      const { auditTenantData } = await import("./tenantDataAudit");
+      res.json(await auditTenantData(configId));
+    } catch (error) {
+      console.error("Tenant data-lineage audit failed:", error);
+      res.status(500).json({ error: "Could not complete the scoped data-lineage audit" });
     }
   });
 

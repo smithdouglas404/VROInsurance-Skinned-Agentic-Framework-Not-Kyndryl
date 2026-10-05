@@ -3,6 +3,7 @@ import type { EnrichedProject } from "@/lib/projects";
 import { parseBudgetNumber } from "@shared/projectBudget";
 import { getProjectStatus } from "@shared/projectStatus";
 import { parseRoiPercent } from "@shared/projectRoi";
+import type { AllianzFinancialScenario } from "@shared/allianzFinancialScenario";
 
 const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.4375;
 
@@ -395,6 +396,7 @@ export interface FullProject {
   dependencyRecordCount?: number;
   risks: any[];
   financials: any;
+  financialScenario?: AllianzFinancialScenario;
 }
 
 export function useFullProject(projectId: string) {

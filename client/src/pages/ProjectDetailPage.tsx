@@ -8,6 +8,7 @@ import { formatProjectPi, parsePlannedPis } from "@shared/projectPi";
 import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { ProjectReturnScenarios } from "@/components/ProjectReturnScenarios";
+import { ProjectFinancialScenario } from "@/components/ProjectFinancialScenario";
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -105,6 +106,7 @@ export default function ProjectDetailPage() {
   
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
+  const financialScenario = fullProject?.financialScenario;
   const { data: divisionData } = useDivision(fullProject?.project?.divisionId || '');
   const returnModel = useMemo(
     () => fullProject?.project ? getPacificLifeReturnModel(fullProject.project) : null,
@@ -239,12 +241,14 @@ export default function ProjectDetailPage() {
       unresolvedDependencyCount: fullProject.unresolvedDependencyCount ?? 0,
       riskFlags: (fullProject.risks || []).map((r: any) => r.description || r.name),
       aiRecommendations: [
-        `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
+        financialScenario
+          ? `Modeled 5-year ROI: ${formatRoiPercent(financialScenario.roiPercent)} (EUR planning scenario)`
+          : `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
       ],
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
       pmoDataFeeds: [`Budget utilization: ${normalizedBudget.utilizationPct == null ? 'Not recorded' : `${Math.round(normalizedBudget.utilizationPct)}%`}`]
     };
-  }, [fullProject, divisionData, returnModel]);
+  }, [fullProject, divisionData, returnModel, financialScenario]);
 
   // Rich AI insights derived from the actual project data
   const aiInsights = useMemo(() => {
@@ -267,7 +271,7 @@ export default function ProjectDetailPage() {
         predictability: parseInt(p.predictability) || undefined,
         flowEfficiency: parseInt(p.flowEfficiency) || undefined,
         epicProgress: parseInt(p.epicProgress) || undefined,
-        expectedROI: returnModel ? `${returnModel.roiPercent}%` : p.expectedRoi,
+        expectedROI: financialScenario ? `${financialScenario.roiPercent}% modeled 5-year EUR scenario` : returnModel ? `${returnModel.roiPercent}%` : p.expectedRoi,
         portfolioTheme: p.portfolioTheme,
         budgetSpent,
         budgetTotal,
@@ -287,7 +291,7 @@ export default function ProjectDetailPage() {
         features: (fullProject.features || []).map((f: any) => ({ status: f.status })),
       }
     );
-  }, [fullProject, returnModel]);
+  }, [fullProject, returnModel, financialScenario]);
   
   // Update page context for Ask PM chat
   const projectName = project?.name;
@@ -427,7 +431,7 @@ export default function ProjectDetailPage() {
             budget: formatRecordedBudget(project.financials.budget, project.financials.unit),
             budgetUnit: project.financials.unit || null,
             budgetUtilization,
-            expectedRoi: returnModel?.roiPercent ?? project.financials.roi.expectedPercent,
+            expectedRoi: financialScenario?.roiPercent ?? returnModel?.roiPercent ?? project.financials.roi.expectedPercent,
             returnModel: returnModel ? {
               horizonYears: returnModel.horizonYears,
               initialInvestmentMillions: returnModel.initialInvestmentMillions,
@@ -543,12 +547,16 @@ export default function ProjectDetailPage() {
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
-              <p className="text-2xl font-bold text-purple-600">
-                {formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}
-              </p>
-              <p className="text-xs text-gray-500">
-                {returnModel ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning` : "Expected ROI · planning estimate"}
-              </p>
+              {financialScenario ? <>
+                <p className={`text-2xl font-bold ${financialScenario.roiPercent < 0 ? "text-red-700" : "text-[var(--color-brand-primary)]"}`}>
+                  {formatRoiPercent(financialScenario.roiPercent)}
+                </p>
+                <p className="text-xs text-gray-500">Modeled 5-year EUR scenario ROI</p>
+                {fullProject?.project?.expectedRoi && <p className="text-[10px] text-gray-500">Saved ROI reference: {fullProject.project.expectedRoi}</p>}
+              </> : <>
+                <p className="text-2xl font-bold text-purple-600">{formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}</p>
+                <p className="text-xs text-gray-500">{returnModel ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning` : "Expected ROI · planning estimate"}</p>
+              </>}
             </div>
             <Button 
               onClick={generateExecutiveSummary}
@@ -688,6 +696,7 @@ export default function ProjectDetailPage() {
             <DoraTelemetryStrip projectId={project.id} />
             <PreDeployGateCard projectId={project.id} projectName={project.name} />
             <OperationalHealthCard projectId={project.id} />
+            {financialScenario && <ProjectFinancialScenario scenario={financialScenario} savedReference={fullProject?.project?.expectedRoi} />}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
                 <CardHeader>
@@ -1240,6 +1249,7 @@ export default function ProjectDetailPage() {
           </TabsContent>
 
           <TabsContent value="financials" className="space-y-6">
+            {financialScenario && <ProjectFinancialScenario scenario={financialScenario} savedReference={fullProject?.project?.expectedRoi} />}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
@@ -1297,7 +1307,12 @@ export default function ProjectDetailPage() {
                 </CardContent>
               </Card>
 
-              <ProjectRoiAnalysis roi={project.financials.roi} model={returnModel} />
+              {financialScenario ? (
+                <details className="rounded-lg border bg-white p-4 text-sm">
+                  <summary className="cursor-pointer font-semibold text-slate-700">Saved ROI reference details · not the current modeled expectation</summary>
+                  <div className="mt-3"><ProjectRoiAnalysis roi={project.financials.roi} model={null} /></div>
+                </details>
+              ) : <ProjectRoiAnalysis roi={project.financials.roi} model={returnModel} />}
             </div>
             {companySlug === "pacific-life" && returnModel && fullProject?.project && (
               <ProjectReturnScenarios key={`${companySlug}-${project.id}`} project={fullProject.project} baselineModel={returnModel} />

@@ -13,6 +13,8 @@
  * dashboard endpoint and the white-label enrichment rollup.
  */
 
+import { getProjectStatus } from "../shared/projectStatus";
+
 /** Minimal project shape this module needs (subset of the projects row). */
 export interface DriverProject {
   status?: string | null;
@@ -87,6 +89,12 @@ export function computeStreamDrivers(
   type: string | null | undefined,
   projects: DriverProject[],
 ): StreamDriverResult {
+  // A proposed scope and future schedule are not observed delivery or cycle time.
+  projects = projects.filter(p => getProjectStatus(p.status).key !== "planning");
+  if (!projects.length) return {
+    vro: [], pmo: [],
+    rollup: { leadTimeDays: null, throughputPerPI: null, flowEfficiency: null },
+  };
   const t = (type || "operational").toLowerCase();
 
   // ---- Real per-stream aggregates -----------------------------------------

@@ -14,7 +14,7 @@
 // `getRequestConfigId`). Charts use Recharts; brand colors come from CSS
 // custom properties on `:root` in `client/src/index.css`.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -35,12 +35,15 @@ import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { cn } from "@/lib/utils";
 import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
+import type { DataLineage, TenantDataAudit } from "@shared/dataLineage";
 import type {
   AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
   AiopsUtilizationCell, AiopsGovernanceTile,
 } from "@shared/schema";
 import { HandoffBadges } from "@/components/aiops/HandoffBadges";
 import { ResourceAllocationSummary, formatAllocationUsd } from "@/components/aiops/ResourceAllocationSummary";
+import { DataLineagePanel } from "@/components/aiops/DataLineagePanel";
 
 function fmtUsd(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
@@ -52,10 +55,13 @@ function fmtPct(n: number, digits = 0): string {
 }
 
 function useAiops<T>(path: string, key: string) {
+  const config = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
   return useQuery<T>({
-    queryKey: ["aiops", key],
+    queryKey: ["aiops", config.id, key],
+    enabled: resolved,
     queryFn: async () => {
-      const r = await tenantFetch(`/api/aiops/${path}`);
+      const r = await tenantFetch(`/api/aiops/${path}`, { headers: { "x-config-id": config.id } });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
@@ -195,6 +201,7 @@ function ResourceAllocationSection() {
         <AgentBadges agentIds={['finops', 'pmo', 'planning']} />
       </CardHeader>
       <CardContent className="space-y-6">
+        <DataLineagePanel lineage={data?.lineage as DataLineage | undefined} />
         {isLoading && <Skeleton className="h-48 w-full" />}
         {isError && (
           <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
@@ -295,11 +302,11 @@ function ResourceAllocationSection() {
                 </h3>
                 <div className="text-xs space-y-2" data-testid="panel-team-efficiency">
                   <div className="grid grid-cols-2 gap-2">
-                    <StatTile label="Toil" value={fmtPct(data.teamEfficiency.toilPct)} tone={data.teamEfficiency.toilPct > 50 ? "amber" : "green"} />
-                    <StatTile label="Project work" value={fmtPct(data.teamEfficiency.projectWorkPct)} tone="green" />
+                    <StatTile label="Toil" value={data.teamEfficiency.toilPct == null ? "Not measured" : fmtPct(data.teamEfficiency.toilPct)} tone={data.teamEfficiency.toilPct != null && data.teamEfficiency.toilPct > 50 ? "amber" : "neutral"} />
+                    <StatTile label="Project work" value={data.teamEfficiency.projectWorkPct == null ? "Not measured" : fmtPct(data.teamEfficiency.projectWorkPct)} tone="neutral" />
                   </div>
                   <p className="text-[11px] text-muted-foreground">Synthetic weekly profile—not tracked team hours or measured history.</p>
-                  <div className="h-32" aria-label="Simulated toil percentage profile, not measured history">
+                  {data.teamEfficiency.trend.length > 0 ? <div className="h-32" aria-label="Simulated toil percentage profile, not measured history">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={data.teamEfficiency.trend}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -309,7 +316,7 @@ function ResourceAllocationSection() {
                         <Area type="monotone" dataKey="toilPct" stroke="var(--color-brand-accent)" fill="var(--color-brand-accent)" fillOpacity={0.18} />
                       </AreaChart>
                     </ResponsiveContainer>
-                  </div>
+                  </div> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No recorded trend</p>}
                   <p className="text-[11px] text-muted-foreground italic">{data.teamEfficiency.summary}</p>
                 </div>
               </div>
@@ -340,15 +347,16 @@ function AutomationSection() {
         <AgentBadges agentIds={['pmo', 'tmo', 'gov', 'risk']} />
       </CardHeader>
       <CardContent className="space-y-5">
+        <DataLineagePanel lineage={data?.lineage as DataLineage | undefined} />
         {isLoading && <Skeleton className="h-48 w-full" />}
         {data?.empty && <EmptyState message="No services to monitor — seed observability to enable real-time insights." />}
         {data && !data.empty && (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <StatTile label="Tasks running" value={`${data.totals.runningCount}`} tone="green" />
+              <StatTile label="Tasks running" value={`${data.totals.runningCount}`} tone={data.totals.runningCount > 0 ? "green" : "neutral"} />
               <StatTile label="Failed" value={`${data.totals.failedCount}`} tone={data.totals.failedCount > 0 ? "red" : "green"} />
-              <StatTile label="Runs this month" value={`${data.totals.runsThisMonth}`} tone="neutral" />
-              <StatTile label="Hours saved" value={`${data.totals.hoursSavedThisMonth}h`} tone="green" />
+              <StatTile label="Runs this month" value={data.totals.runsThisMonth == null ? "No run evidence" : `${data.totals.runsThisMonth}`} tone="neutral" />
+              <StatTile label="Hours saved" value={data.totals.hoursSavedThisMonth == null ? "No run evidence" : `${data.totals.hoursSavedThisMonth}h`} tone="neutral" />
             </div>
 
             <div className="grid lg:grid-cols-2 gap-4">
@@ -367,14 +375,15 @@ function AutomationSection() {
                         <Badge variant="outline" className={cn(
                           "text-[9px] capitalize",
                           t.status === "running" && "bg-emerald-50 text-emerald-700 border-emerald-200",
-                          t.status === "paused" && "bg-slate-100 text-slate-600 border-slate-200",
+                          (t.status === "paused" || t.status === "not-connected") && "bg-slate-100 text-slate-600 border-slate-200",
                           t.status === "failed" && "bg-red-50 text-red-700 border-red-200",
                         )}>
                           {t.status}
                         </Badge>
                       </div>
                       <div className="text-muted-foreground mt-0.5 flex items-center gap-2">
-                        <span>{t.runsThisMonth} runs · {t.hoursSavedThisMonth}h saved</span>
+                          <span>{t.runsThisMonth == null ? "No run evidence" : `${t.runsThisMonth} runs`} · {t.hoursSavedThisMonth == null ? "No run evidence" : `${t.hoursSavedThisMonth}h saved`}</span>
+                          <span>· Last run {t.lastRunAt ? new Date(t.lastRunAt).toLocaleDateString() : "No run evidence"}</span>
                         <span className="text-[9px] uppercase tracking-wide">· {t.agentSource}</span>
                       </div>
                       </Link>
@@ -396,17 +405,21 @@ function AutomationSection() {
                     >
                       <div className="min-w-0">
                         <div className="font-medium truncate flex items-center gap-1.5">
-                          <span className={cn(
+                          {h.latencyMs != null && <span className={cn(
                             "h-1.5 w-1.5 rounded-full shrink-0",
                             h.status === "healthy" ? "bg-emerald-500" : h.status === "degraded" ? "bg-amber-500" : "bg-red-500",
-                          )} />
+                          )} />}
                           {h.serviceName}
                         </div>
                         <div className="text-muted-foreground text-[10px]">
-                          {h.tier} · {h.latencyMs}ms vs {h.latencyTargetMs}ms target
+                          {h.tier} · Latency {h.latencyMs == null ? "Not measured" : `${h.latencyMs}ms`}
+                          · Target {h.latencyTargetMs == null ? "Not measured" : `${h.latencyTargetMs}ms`}
+                          · Errors {h.errorRate == null ? "Not measured" : `${h.errorRate}%`}
+                          · Target {h.errorRateTarget == null ? "Not measured" : `${h.errorRateTarget}%`}
+                          · Availability target {h.availabilityTarget == null ? "Not measured" : `${(h.availabilityTarget * 100).toFixed(2)}%`}
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500">{(h.availability * 100).toFixed(2)}%</span>
+                      <span className="font-mono text-[10px] text-slate-500">{h.availability == null ? "Not measured" : `${(h.availability * 100).toFixed(2)}%`}</span>
                       {h.anomaly && (
                         <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">
                           anomaly
@@ -443,6 +456,7 @@ function ValueManagementSection() {
         <AgentBadges agentIds={['vro', 'okr', 'planning', 'pmo']} />
       </CardHeader>
       <CardContent>
+        <DataLineagePanel lineage={data?.lineage as DataLineage | undefined} />
         {isLoading && <Skeleton className="h-48 w-full" />}
         {data?.empty && <EmptyState message="No portfolio or telemetry data to roll up yet." />}
         {data && !data.empty && (
@@ -459,9 +473,9 @@ function ValueManagementSection() {
                 <div className="flex items-center gap-3">
                   <div>
                     <div className="text-[10px] uppercase text-muted-foreground">MTTR</div>
-                    <div className="font-mono font-semibold text-base">{data.efficiency.currentMttrMinutes}m</div>
+                    <div className="font-mono font-semibold text-base">{data.efficiency.currentMttrMinutes == null ? "Not measured" : `${data.efficiency.currentMttrMinutes}m`}</div>
                   </div>
-                  <div className={cn(
+                  {data.efficiency.mttrDeltaPct != null && <div className={cn(
                     "flex items-center gap-1 text-xs font-semibold",
                     data.efficiency.mttrDeltaPct < 0 ? "text-emerald-700" : "text-red-700"
                   )} data-testid="text-mttr-delta">
@@ -469,9 +483,9 @@ function ValueManagementSection() {
                       ? <TrendingDown className="h-3 w-3" />
                       : <TrendingUp className="h-3 w-3" />}
                     {data.efficiency.mttrDeltaPct >= 0 ? "+" : ""}{data.efficiency.mttrDeltaPct}% vs 90d ago
-                  </div>
+                  </div>}
                 </div>
-                <div className="h-24" aria-label="Mean time to restore trend, last 90 days">
+                {data.efficiency.mttrTrend.length > 0 ? <div className="h-24" aria-label="Recorded incident durations trend (possibly modeled fixtures), not measured historical efficiency savings">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.efficiency.mttrTrend}>
                       <Line type="monotone" dataKey="mttrMinutes" stroke="var(--color-brand-primary)" strokeWidth={1.5} dot={false} />
@@ -480,10 +494,11 @@ function ValueManagementSection() {
                       <YAxis hide />
                     </LineChart>
                   </ResponsiveContainer>
-                </div>
+                </div> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No recorded trend</p>}
+                <p className="text-[10px] text-muted-foreground">Recorded incident durations (possibly modeled fixtures); not measured historical efficiency savings.</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <StatTile label="Overhead saved" value={fmtUsd(data.efficiency.operationalOverheadSavedUsd)} tone="green" />
-                  <StatTile label="Utilization saved" value={fmtUsd(data.efficiency.optimizedUtilizationSavedUsd)} tone="green" />
+                  <StatTile label="Overhead saved" value={data.efficiency.operationalOverheadSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.operationalOverheadSavedUsd)} tone="neutral" />
+                  <StatTile label="Utilization saved" value={data.efficiency.optimizedUtilizationSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.optimizedUtilizationSavedUsd)} tone="neutral" />
                 </div>
               </CardContent>
             </Card>
@@ -532,11 +547,11 @@ function ValueManagementSection() {
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="grid grid-cols-3 gap-2">
-                  <StatTile label="Proactive" value={`${data.incidentResolution.proactiveCount}`} tone="green" />
-                  <StatTile label="Reactive" value={`${data.incidentResolution.reactiveCount}`} tone={data.incidentResolution.reactiveCount > data.incidentResolution.proactiveCount ? "amber" : "neutral"} />
-                  <StatTile label="Min avoided" value={`${data.incidentResolution.downtimeMinutesAvoided}`} tone="green" />
+                    <StatTile label="Proactive" value={data.incidentResolution.proactiveCount == null ? "Not measured" : `${data.incidentResolution.proactiveCount}`} tone="neutral" />
+                    <StatTile label="Reactive" value={`${data.incidentResolution.reactiveCount}`} tone={data.incidentResolution.proactiveCount != null && data.incidentResolution.reactiveCount > data.incidentResolution.proactiveCount ? "amber" : "neutral"} />
+                    <StatTile label="Min avoided" value={data.incidentResolution.downtimeMinutesAvoided == null ? "Not measured" : `${data.incidentResolution.downtimeMinutesAvoided}`} tone="neutral" />
                 </div>
-                <div className="h-24" aria-label="Top 5 services by predicted incident risk">
+                {data.incidentResolution.topRiskServices.length > 0 ? <div className="h-24" aria-label="Top 5 services by predicted incident risk">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.incidentResolution.topRiskServices} layout="vertical">
                       <XAxis type="number" hide domain={[0, 100]} />
@@ -545,7 +560,7 @@ function ValueManagementSection() {
                       <Bar dataKey="riskScore" fill="var(--color-brand-accent)" radius={[0, 3, 3, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
-                </div>
+                </div> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No risk evidence recorded.</p>}
                 <p className="text-[10px] text-muted-foreground">Top 5 services by predicted-incident risk</p>
                 <div className="space-y-1.5 mt-1">
                   {data.incidentResolution.topRiskServices.slice(0, 3).map(rs => (
@@ -592,9 +607,9 @@ function ValueManagementSection() {
                       </Badge>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-[10px] text-muted-foreground mt-1">
-                      <span>Lead {vs.leadTimeDays}d</span>
-                      <span>Tput {vs.throughputPerWeek}/wk</span>
-                      <span className="font-mono text-emerald-700">MBV {fmtUsd(vs.measurableBusinessValueUsd)}</span>
+                  <span>Lead {vs.leadTimeDays == null ? "Not measured" : `${vs.leadTimeDays}d`}</span>
+                      <span>Tput {vs.throughputPerWeek == null ? "Not measured" : `${vs.throughputPerWeek}/wk`}</span>
+                      <span className="font-mono text-slate-600">MBV {vs.measurableBusinessValueUsd == null ? "Not measured" : fmtUsd(vs.measurableBusinessValueUsd)}</span>
                     </div>
                     </Link>
                     <HandoffBadges actions={vs.triggeredAgentActions} />
@@ -634,6 +649,7 @@ function GovernanceSection() {
         <AgentBadges agentIds={['gov', 'ocm', 'tmo']} />
       </CardHeader>
       <CardContent>
+        <DataLineagePanel lineage={data?.lineage as DataLineage | undefined} />
         {isLoading && <Skeleton className="h-32 w-full" />}
         {data && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -642,9 +658,10 @@ function GovernanceSection() {
                 key={tile.key}
                 className={cn(
                   "p-3 rounded-lg border-2",
-                  tile.status === "green" && "border-emerald-200 bg-emerald-50/40",
-                  tile.status === "amber" && "border-amber-200 bg-amber-50/40",
-                  tile.status === "red" && "border-red-200 bg-red-50/40",
+                  tile.score == null && "border-slate-200 bg-slate-50/50",
+                  tile.score != null && tile.status === "green" && "border-emerald-200 bg-emerald-50/40",
+                  tile.score != null && tile.status === "amber" && "border-amber-200 bg-amber-50/40",
+                  tile.score != null && tile.status === "red" && "border-red-200 bg-red-50/40",
                 )}
                 data-testid={`tile-governance-${tile.key}`}
               >
@@ -653,16 +670,16 @@ function GovernanceSection() {
                     {TILE_ICON[tile.key]}
                     {tile.label}
                   </div>
-                  <Badge variant="outline" className={cn(
+                  {tile.score != null && <Badge variant="outline" className={cn(
                     "text-[9px] capitalize",
                     tile.status === "green" && "bg-emerald-100 text-emerald-700 border-emerald-200",
                     tile.status === "amber" && "bg-amber-100 text-amber-700 border-amber-200",
                     tile.status === "red" && "bg-red-100 text-red-700 border-red-200",
                   )}>
                     {tile.status}
-                  </Badge>
+                  </Badge>}
                 </div>
-                <div className="font-mono text-2xl font-semibold text-slate-800">{tile.score}</div>
+                <div className="font-mono text-2xl font-semibold text-slate-800">{tile.score == null ? "Unassessed" : tile.score}</div>
                 <p className="text-[11px] text-muted-foreground mt-1">{tile.summary}</p>
                 {tile.evidence.length > 0 && (
                   <ul className="text-[10px] text-slate-500 mt-2 space-y-0.5 list-disc list-inside">
@@ -677,6 +694,81 @@ function GovernanceSection() {
       </CardContent>
     </Card>
   );
+}
+
+function TenantDataAuditPanel() {
+  const config = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
+  const [filter, setFilter] = useState("");
+  const [severity, setSeverity] = useState("all");
+  const audit = useQuery<TenantDataAudit>({
+    queryKey: ["tenant-data-audit", config.id],
+    enabled: resolved,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/data-lineage/audit", { headers: { "x-config-id": config.id } });
+      if (!response.ok) throw new Error(`Audit unavailable (HTTP ${response.status})`);
+      return response.json();
+    },
+    staleTime: 30_000,
+  });
+  const findings = (audit.data?.findings ?? []).filter((item) =>
+    (severity === "all" || item.severity === severity) &&
+    `${item.table} ${item.id ?? ""} ${item.field} ${item.issue}`.toLowerCase().includes(filter.toLowerCase())
+  );
+  return <Card data-testid="tenant-data-audit">
+    <CardHeader className="pb-3">
+      <CardTitle className="flex items-center gap-2 text-base"><Database className="h-4 w-4 text-[var(--color-brand-primary)]" />Whole-tenant data audit</CardTitle>
+      <p className="text-xs text-muted-foreground">Read-only evidence and data-quality review · {audit.data ? `assessed ${new Date(audit.data.assessedAt).toLocaleString()}` : "tenant scope"}</p>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      {audit.isLoading && <Skeleton className="h-16 w-full" />}
+      {audit.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        Tenant audit could not be loaded. <Button size="sm" variant="outline" onClick={() => audit.refetch()}>Retry</Button>
+      </div>}
+      {audit.data && <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ["Rows checked", audit.data.rowsChecked], ["Fields checked", audit.data.fieldsChecked],
+            ["Numeric fields", audit.data.numericFieldsChecked], ["Findings", audit.data.findings.length],
+          ].map(([label, value]) => <div key={label} className="rounded border bg-slate-50 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div><div className="font-mono text-sm font-semibold">{value}</div>
+          </div>)}
+        </div>
+        <div className="overflow-x-auto rounded border">
+          <table className="w-full min-w-[620px] text-left text-xs">
+            <caption className="px-3 py-2 text-left font-semibold text-slate-700">Every checked table and evidence coverage</caption>
+            <thead className="bg-slate-50 text-[10px] uppercase text-slate-500"><tr>{["Table", "Rows", "Fields", "Numeric", "Unavailable", "Provenance"].map((label) => <th key={label} className="px-3 py-2 font-medium">{label}</th>)}</tr></thead>
+            <tbody>{audit.data.tables.map((table) => <tr key={table.name} className="border-t">
+              <th scope="row" className="px-3 py-2 font-medium">{table.name}</th><td className="px-3 py-2 tabular-nums">{table.rows}</td>
+              <td className="px-3 py-2 tabular-nums">{table.fields}</td><td className="px-3 py-2 tabular-nums">{table.numericFields}</td>
+              <td className="px-3 py-2 tabular-nums">{table.unavailableFields}</td><td className="px-3 py-2 text-slate-600">{table.provenance}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex-1 text-[11px] font-medium text-slate-600">Search findings
+            <input value={filter} onChange={(event) => setFilter(event.target.value)} className="mt-1 h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]" placeholder="Table, field, record or issue" />
+          </label>
+          <label className="text-[11px] font-medium text-slate-600">Severity
+            <select value={severity} onChange={(event) => setSeverity(event.target.value)} className="mt-1 block h-8 rounded border border-slate-300 bg-white px-2 text-xs">
+              <option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="info">Info</option>
+            </select>
+          </label>
+        </div>
+        <div className="max-h-72 space-y-1 overflow-y-auto" aria-live="polite">
+          {findings.length ? findings.map((item, index) => <article key={`${item.table}-${item.id}-${item.field}-${index}`} className="flex flex-wrap items-start gap-2 rounded border border-slate-200 p-2 text-xs">
+            <Badge variant="outline" className={cn("shrink-0 capitalize", item.severity === "high" && "border-red-200 bg-red-50 text-red-700", item.severity === "medium" && "border-amber-200 bg-amber-50 text-amber-700")}>{item.severity}</Badge>
+            <p className="min-w-0 flex-1 text-slate-700"><span className="font-semibold">{item.table}{item.id ? ` · ${item.id}` : ""} · {item.field}:</span> {item.issue}</p>
+            {item.href && <Link href={item.href} className="shrink-0 text-[var(--color-brand-primary)] underline">Open record</Link>}
+          </article>) : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">{audit.data.findings.length ? "No findings match these filters." : "No findings returned for this audit."}</p>}
+        </div>
+        {audit.data.limitations.length > 0 && <div className="rounded border border-amber-200 bg-amber-50/60 p-3 text-xs">
+          <h3 className="font-semibold text-amber-900">Audit limitations</h3><ul className="mt-1 list-disc space-y-1 pl-4 text-amber-900/80">{audit.data.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}</ul>
+        </div>}
+      </>}
+      <p className="text-[10px] text-slate-500">Read-only audit. Counts and findings describe the checked tenant data; they are not a completeness certification.</p>
+    </CardContent>
+  </Card>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -784,6 +876,7 @@ export default function AiopsObservabilityPage() {
             </CardContent>
           </Card>
 
+          <TenantDataAuditPanel />
           <ResourceAllocationSection />
           <AutomationSection />
           <ValueManagementSection />

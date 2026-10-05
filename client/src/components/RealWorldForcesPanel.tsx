@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { tenantFetch } from "@/lib/queryClient";
+import { formatExternalForcesUpdate } from "@shared/externalForcesPresentation";
 import {
   Globe2,
   Loader2,
@@ -44,7 +45,7 @@ interface ExternalForcesPayload {
   forces: ExternalForce[];
   citations: string[];
   mode: "live" | "saved-research" | "unavailable";
-  liveStatus: "ready" | "not-configured" | "temporarily-unavailable" | "quota-exhausted";
+  liveStatus: "ready" | "not-configured" | "authentication-failed" | "temporarily-unavailable" | "quota-exhausted";
   notice?: string;
   stale?: boolean;
   error?: string;
@@ -105,16 +106,6 @@ function isSafeUrl(u: string): boolean {
     const parsed = new URL(u);
     return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch { return false; }
-}
-
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
 }
 
 export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
@@ -196,8 +187,11 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
   const isSavedResearch = mode === "saved-research";
   const isUnavailable = mode === "unavailable";
   const liveNotConfigured = data?.liveStatus === "not-configured";
+  const liveAuthenticationFailed = data?.liveStatus === "authentication-failed";
   const statusWarning = error || data?.notice || (
-    data?.liveStatus === "not-configured"
+    liveAuthenticationFailed
+      ? "The live research provider rejected authentication. Repair the research connection before requesting another scan."
+      : data?.liveStatus === "not-configured"
       ? "A live news provider has not been configured. Saved source context may still be available."
       : data?.liveStatus === "quota-exhausted"
       ? "Live news scanning is unavailable because the provider quota is exhausted."
@@ -247,16 +241,16 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
               variant="outline"
               size="sm"
               onClick={() => load(true)}
-              disabled={loading || liveNotConfigured}
+              disabled={loading || liveNotConfigured || liveAuthenticationFailed}
               data-testid="button-refresh-forces"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-              {liveNotConfigured ? "Live scan not configured" : "Refresh live scan"}
+              {liveAuthenticationFailed ? "Research authentication failed" : liveNotConfigured ? "Live scan not configured" : "Refresh live scan"}
             </Button>
             {data && (
               <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" />
-                Updated {timeAgo(data.generatedAt)}{data.cached ? " (cached)" : ""}
+                {formatExternalForcesUpdate(data.generatedAt, data.mode, data.cached)}
               </p>
             )}
           </div>
@@ -286,7 +280,7 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="text-sm font-medium text-amber-900">
-                  {liveNotConfigured ? "Live scan not configured" : "Live external-forces coverage notice"}
+                  {liveAuthenticationFailed ? "Research authentication failed" : liveNotConfigured ? "Live scan not configured" : "Live external-forces coverage notice"}
                 </p>
                 <p className="text-xs text-amber-800 mt-1">{statusWarning}</p>
               </div>

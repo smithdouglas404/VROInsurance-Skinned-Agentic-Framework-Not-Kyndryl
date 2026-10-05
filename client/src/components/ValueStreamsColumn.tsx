@@ -219,8 +219,6 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
     project.evidenceStatus === "modeled" || project.isModeledPlanningExample).length;
   const unverifiedProjectCount = groupedProjects.filter(project =>
     project.evidenceStatus !== "modeled" && !project.isModeledPlanningExample).length;
-  const verifiedAssociationCount = groupedProjects.filter(project =>
-    project.streamAssociationEvidence === "verified").length;
   const modeledAssociationCount = groupedProjects.filter(project =>
     project.streamAssociationEvidence === "modeled").length;
   const unverifiedAssociationCount = groupedProjects.filter(project =>
@@ -232,9 +230,9 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
             <FolderKanban className="h-2.5 w-2.5" />
-            Verified links
+            Projects
           </div>
-          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{verifiedAssociationCount}</p>
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{groupedProjects.length}</p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
@@ -297,7 +295,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           )}
           {modeledProjectCount > 0 && (
             <p className="text-[10px] text-amber-800" data-testid={`vs-modeled-projects-${vs.id}`}>
-              {modeledProjectCount} of {groupedProjects.length} linked projects are modeled planning examples, not reported actuals.
+              {modeledProjectCount} of {groupedProjects.length} projects are modeled planning examples, not reported actuals.
             </p>
           )}
           {unverifiedProjectCount > 0 && (
@@ -312,7 +310,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           )}
           {unverifiedAssociationCount > 0 && (
             <p className="text-[10px] text-slate-700" data-testid={`vs-unverified-associations-${vs.id}`}>
-              {unverifiedAssociationCount} linked project {unverifiedAssociationCount === 1 ? "row has" : "rows have"} no source evidence for this value-stream association.
+              {unverifiedAssociationCount} stored project {unverifiedAssociationCount === 1 ? "assignment" : "assignments"}; source verification is not established.
             </p>
           )}
           {vs.owner && (
@@ -378,7 +376,7 @@ export function ValueStreamsColumn() {
         <Layers className="h-4 w-4 text-emerald-600" />
         <h3 className="text-sm font-semibold text-emerald-800">Value Streams</h3>
         <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700 border-slate-300">
-          Stored project links
+           Stored project assignments
         </Badge>
         <div className="ml-auto flex items-center rounded-md border border-emerald-200 overflow-hidden">
           {(["division", "theme"] as Grouping[]).map(g => (
@@ -393,15 +391,15 @@ export function ValueStreamsColumn() {
               )}
               data-testid={`button-vs-grouping-${g}`}
             >
-              {g === "division" ? "By division" : "By theme"}
+               {g === "division" ? "By assignment" : "By theme"}
             </button>
           ))}
         </div>
         <SectionLayoutControls section="value-streams" />
       </div>
       <p className="text-[10px] leading-snug text-slate-600" data-testid="value-stream-evidence-note">
-        Verified links count only source-supported project-to-stream associations. Modeled and unverified rows remain visible with separate project and association labels.
-        {grouping === "theme" && " Theme grouping is a modeled keyword match."}
+        Project counts reflect stored assignments, not source verification. Modeled planning projects are labeled separately.
+        {grouping === "theme" && " Theme grouping uses the stored modeled mapping."}
       </p>
 
       {isLoading && (
