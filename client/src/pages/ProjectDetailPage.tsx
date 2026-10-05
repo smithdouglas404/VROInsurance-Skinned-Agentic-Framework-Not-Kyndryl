@@ -64,7 +64,6 @@ import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { generateProjectInsights, SEVERITY_STYLES, type AIInsightItem, type PredictiveIndicator } from "@/lib/projectAIInsights";
-import { parseResourceAllocation, summarizeResourceAllocations } from "@shared/projectResourceAllocation";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -72,12 +71,8 @@ interface Feature { id: string; name: string; description?: string; status?: str
 interface Story { id: string; name: string; description?: string; status?: string; storyPoints?: number; tasks?: Task[]; [key: string]: any; }
 interface Task { id: string; name: string; description?: string; status?: string; assignee?: string; [key: string]: any; }
 interface Milestone { id: string; name: string; targetDate?: string; status?: string; [key: string]: any; }
-interface Resource { id: string; name: string; role?: string; allocation: number | null; [key: string]: any; }
+interface Resource { id: string; name: string; role?: string; allocation?: number; [key: string]: any; }
 interface Dependency { id: string; name?: string; type?: string; status?: string; targetProjectName?: string; [key: string]: any; }
-
-function formatFte(value: number): string {
-  return Number(value.toFixed(2)).toString();
-}
 
 const priorityColors: Record<string, string> = {
   critical: 'bg-red-600 text-white',
@@ -164,15 +159,6 @@ export default function ProjectDetailPage() {
     const budgetSpent = parseBudgetNumber(p.budgetSpent);
     const budgetTotal = parseBudgetNumber(p.budgetTotal);
     const normalizedBudget = normalizeProjectBudget(p);
-    const mappedResources: Resource[] = (fullProject.resources || []).map((r: any) => ({
-      id: r.id,
-      name: r.name,
-      role: r.role,
-      allocation: parseResourceAllocation(r.allocation),
-      team: r.team || 'Unassigned',
-      costRate: parseInt(r.costRate) || 0
-    }));
-    const resourceAllocationSummary = summarizeResourceAllocations(mappedResources);
     
     return {
       id: p.id,
@@ -190,8 +176,7 @@ export default function ProjectDetailPage() {
       totalPIs: parsePlannedPis(p.totalPis),
       portfolioTheme: p.portfolioTheme || '',
       velocity: parseInt(p.velocity) || 0,
-      totalFTE: resourceAllocationSummary.assignedFte,
-      unspecifiedResourceAllocations: resourceAllocationSummary.unspecifiedCount,
+      totalFTE: (fullProject.resources || []).length,
       qualityScore: (() => {
         const n = parseInt((p.predictability ?? '').toString().replace(/[^\d.]/g, ''), 10);
         return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 80;
@@ -229,7 +214,14 @@ export default function ProjectDetailPage() {
         deliverables: m.deliverables ? (() => { try { const parsed = JSON.parse(m.deliverables); return Array.isArray(parsed) ? parsed : [m.deliverables]; } catch { return [m.deliverables]; } })() : [],
         piNumber: parseFloat((m.piNumber || '25.1').replace(/[^\d.]/g, '') || '1')
       })),
-      resources: mappedResources,
+      resources: (fullProject.resources || []).map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        role: r.role,
+        allocation: parseInt(r.allocation) || 100,
+        team: r.team || 'Unassigned',
+        costRate: parseInt(r.costRate) || 0
+      })),
       dependencies: (fullProject.dependencies || []).map((d: any) => ({
         id: d.id,
         sourceProjectId: d.sourceProjectId || d.projectId,
@@ -664,13 +656,8 @@ export default function ProjectDetailPage() {
                 </div>
                 
               </div>
-              <p className="text-2xl font-bold">{formatFte(project.totalFTE)}</p>
-              <p className="text-xs text-gray-500 mt-1">Recorded FTE assigned</p>
-              {project.unspecifiedResourceAllocations > 0 && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {project.unspecifiedResourceAllocations} allocation{project.unspecifiedResourceAllocations === 1 ? '' : 's'} unspecified
-                </p>
-              )}
+              <p className="text-2xl font-bold">{project.totalFTE}</p>
+              <p className="text-xs text-gray-500 mt-1">FTE allocated</p>
             </CardContent>
           </Card>
 
@@ -1078,10 +1065,7 @@ export default function ProjectDetailPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Users className="h-5 w-5 text-purple-600" />
-                  Team Resources ({project.resources.length} members, {formatFte(project.totalFTE)} FTE assigned
-                  {project.unspecifiedResourceAllocations > 0 && (
-                    <>, {project.unspecifiedResourceAllocations} allocation{project.unspecifiedResourceAllocations === 1 ? '' : 's'} unspecified</>
-                  )})
+                  Team Resources ({project.resources.length} members, {project.totalFTE} FTE)
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -1105,14 +1089,10 @@ export default function ProjectDetailPage() {
                           </td>
                           <td className="p-3 text-gray-600">{resource.team}</td>
                           <td className="p-3 text-center">
-                            {resource.allocation === null ? (
-                              <span className="text-xs text-gray-500">Unspecified</span>
-                            ) : (
-                              <div className="flex items-center gap-2 justify-center">
-                                <Progress value={resource.allocation} className="w-16 h-2" />
-                                <span className="text-xs">{resource.allocation}%</span>
-                              </div>
-                            )}
+                            <div className="flex items-center gap-2 justify-center">
+                              <Progress value={resource.allocation} className="w-16 h-2" />
+                              <span className="text-xs">{resource.allocation}%</span>
+                            </div>
                           </td>
                           <td className="p-3 text-right">{cSym}{resource.costRate}</td>
                         </tr>

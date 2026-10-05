@@ -5,11 +5,6 @@ description: "Active tenant" = most-recently-applied config, not an explicit fla
 
 # Active tenant is "most-recently-applied", and that timestamp is mutable
 
-## Owner-required active company
-Allianz is the owner's expected active company in both development and production. Do not switch another company active as a side effect of an audit, test, or enrichment operation.
-**Why:** The owner explicitly stated that the active tenant should be Allianz in development and production.
-**How to apply:** Check both environments independently. Do not assume publishing copies tenant records; if Allianz is missing in production, explain the transfer and overwrite implications before changing production data.
-
 `getActiveConfigId()` (server/storage.ts) does **not** read an `is_active`/`active`
 flag — there is none. It returns the config with the newest `applied_at`
 (`ORDER BY applied_at DESC`, excluding `wl-int-%` test tenants), cached 5s.
