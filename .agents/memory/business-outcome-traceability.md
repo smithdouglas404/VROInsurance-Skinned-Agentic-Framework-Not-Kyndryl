@@ -1,4 +1,8 @@
 ---
+name: Business outcome traceability
+description: Why executive outcomes must reconcile to operating inputs rather than repeated seeded percentages.
+---
+
 Apply realism and traceability to every tenant dataset, including AIOps—not only
 financial summary cards. Missing execution, savings, utilization, workforce and
 culture evidence must not be replaced with synthetic actuals or histories.
@@ -12,10 +16,6 @@ every data element, explicitly including AIOps, to be realistic and traceable.
 formulas, assumptions and unavailable measurements. Audit relationship and
 provenance gaps without claiming that stored values or source labels establish
 independent factual verification.
-
-name: Business outcome traceability
-description: Why executive outcomes must reconcile to operating inputs rather than repeated seeded percentages.
----
 
 Use the existing project return assumptions as the common basis for modeled
 financial and customer outcomes. Show each contribution and the arithmetic that
