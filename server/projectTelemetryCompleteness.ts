@@ -1,4 +1,4 @@
-import { and, eq, like, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import { whiteLabelConfigs, projects, projectMetrics, kpis, milestones } from "@shared/schema";
 import { buildProjectTelemetry, modeledCompletionValues } from "./projectTelemetryModel";
@@ -26,26 +26,8 @@ export async function ensureProjectTelemetryCompleteness(configId: string) {
     let projectTelemetryInserted = 0;
     let modeledProjectKpisUpdated = 0;
     let modeledProjectKpisInserted = 0;
-    let proposedProjectTelemetryRemoved = 0;
-
-    if (isAllianzDemo) {
-      for (const project of projectRows.filter((row) => row.id.includes("-modeled-work-"))) {
-        const removed = await tx
-          .delete(projectMetrics)
-          .where(and(
-            eq(projectMetrics.configId, configId),
-            eq(projectMetrics.projectId, project.id),
-            like(projectMetrics.id, `${project.id}-modeled-telemetry-%`),
-          ))
-          .returning({ id: projectMetrics.id });
-        proposedProjectTelemetryRemoved += removed.length;
-      }
-    }
 
     for (const project of projectRows) {
-      // Proposed Allianz work packages have no delivery telemetry yet. Keep
-      // their 0-of-3 planning state rather than generating current readings.
-      if (isAllianzDemo && project.id.includes("-modeled-work-")) continue;
       for (const metric of buildProjectTelemetry(configId, project.id, project.name)) {
         const key = `${project.id}:${metric.metricKey}`;
         if (existingKeys.has(key)) continue;
@@ -53,6 +35,9 @@ export async function ensureProjectTelemetryCompleteness(configId: string) {
         if (inserted.length) projectTelemetryInserted++;
         existingKeys.add(key);
       }
+      // Synthetic telemetry illustrates the proposed operating scenario. It is
+      // not delivery progress: leave proposal KPIs and their 0-of-3 state alone.
+      if (isAllianzDemo && project.id.includes("-modeled-work-")) continue;
       const projectKpis = kpiRows.filter(row => row.projectId === project.id);
       const scaffoldRows = projectKpis.filter(row =>
         /planning scaffold only/i.test(row.dataSource ?? "") &&
@@ -105,7 +90,6 @@ export async function ensureProjectTelemetryCompleteness(configId: string) {
     return {
       projectsAudited: projectRows.length,
       projectTelemetryInserted,
-      proposedProjectTelemetryRemoved,
       modeledProjectKpisUpdated,
       modeledProjectKpisInserted,
     };

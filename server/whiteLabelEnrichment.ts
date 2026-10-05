@@ -1123,7 +1123,11 @@ export async function enrichWhiteLabelData(
   let allianzDemoCompletion: Record<string, number> = {};
   if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
     const { reconcileAllianzDemoData } = await import("./allianzDemoReconciliation");
-    allianzDemoCompletion = await reconcileAllianzDemoData(configId);
+    const { reconcileAllianzAiopsCoverage } = await import("./allianzAiopsCoverage");
+    allianzDemoCompletion = {
+      ...await reconcileAllianzDemoData(configId),
+      ...await reconcileAllianzAiopsCoverage(configId),
+    };
   }
   return {
     inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion, ...allianzDemoCompletion },

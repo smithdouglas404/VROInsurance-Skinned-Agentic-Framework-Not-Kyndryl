@@ -45,6 +45,7 @@ export interface TelemetryPoint {
 export interface TelemetrySeries {
   serviceId: string;
   serviceName: string;
+  source?: "simulated";
   baseline: { latencyMs: number; errorRate: number; rps: number };
   points: TelemetryPoint[];
 }
@@ -72,7 +73,11 @@ export function generateTelemetry(svc: Service, hours: number = 6): TelemetrySer
       rps: Math.max(0, Math.round(baseRps * mul.r * wobble)),
     });
   }
-  return { serviceId: svc.id, serviceName: svc.name, baseline: { latencyMs: baseLatency, errorRate: baseError, rps: baseRps }, points };
+  return {
+    serviceId: svc.id, serviceName: svc.name,
+    ...((svc.slo as { source?: string } | null)?.source === "simulated" ? { source: "simulated" as const } : {}),
+    baseline: { latencyMs: baseLatency, errorRate: baseError, rps: baseRps }, points,
+  };
 }
 
 // ── Blast radius ───────────────────────────────────────────────────────────

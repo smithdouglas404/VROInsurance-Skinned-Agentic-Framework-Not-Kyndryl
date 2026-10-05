@@ -87,6 +87,15 @@ const fixture = () => ({
   ],
 });
 
+test("synthetic telemetry provenance is visible without relabeling other tenant records", () => {
+  const data = fixture();
+  const existing = buildOperationalSnapshot(data);
+  assert.match(existing.sourceNotice, /recorded operational state/);
+  data.services[0].slo = { source: "simulated", observed: false };
+  assert.match(buildOperationalSnapshot(data).sourceNotice, /Synthetic demo/);
+  assert.match(buildOperationalSnapshot(data).sourceNotice, /not observed production data/);
+});
+
 test("active incidents consistently exclude resolved status and resolvedAt", () => {
   assert.equal(isActiveIncident(incident("open", "a")), true);
   assert.equal(isActiveIncident(incident("status", "a", "sev1", "ReSoLvEd")), false);

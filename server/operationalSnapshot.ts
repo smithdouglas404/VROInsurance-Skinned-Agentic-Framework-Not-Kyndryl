@@ -340,6 +340,9 @@ export function buildOperationalSnapshot(input: OperationalSnapshotInput): Opera
     },
     mappingIssues,
     topologyWarnings,
-    sourceNotice: "Service health, incidents, and deploy gates are recorded operational state. Telemetry and dependency priorities are modeled. Affected users and revenue impact are not measured by the blast-radius calculation.",
+    sourceNotice: input.services.some(service => service.configId === input.configId &&
+      (service.slo as { source?: string } | null)?.source === "simulated")
+      ? "Synthetic demo: service associations, health, telemetry, incidents, resolution history, deploy gates and dependencies are modeled operating scenarios, not observed production data. These signals do not represent project delivery progress or measured customer/revenue impact."
+      : "Service health, incidents, and deploy gates are recorded operational state. Telemetry and dependency priorities are modeled. Affected users and revenue impact are not measured by the blast-radius calculation.",
   };
 }
