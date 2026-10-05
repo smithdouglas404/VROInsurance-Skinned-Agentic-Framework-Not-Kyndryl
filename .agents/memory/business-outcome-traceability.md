@@ -114,3 +114,19 @@ evidence after restart.
 **How to apply:** extend the canonical key-result type and round-trip tests for
 every metadata field the dashboard needs, then reapply an idempotent migration
 and verify it survives an application restart.
+
+Project health and completion also require project-specific evidence. Do not
+present ID-seeded progress, a generated completed-feature count, or a lifecycle
+status heuristic as reported delivery. A plausible or repeatable value remains
+modeled; leave the project unassessed unless a source supports its status,
+baseline, and dated forecast. Apply evidence requirements appropriate to the
+project type rather than one generic status rule.
+
+**Why:** The owner found that generated feature scaffolds made many unrelated
+projects appear exactly one-quarter complete and that seeded progress produced
+too many on-track labels, including for planning work.
+
+**How to apply:** Audit both stored project fields and the child records chosen
+by dashboard fallbacks. Keep explicit proposals and scenario estimates separate
+from actual delivery and portfolio-health counts. Do not rebalance statuses to
+make a chart look varied; preserve records until the owner approves changes.
