@@ -137,11 +137,13 @@ export function completeProjectMetrics(
 ): CompleteProjectMetricsResult {
   const seed = project.id;
   const status = (project.status || "active").toLowerCase().trim();
+  const isCompleted = status === "completed";
+  const isPlanning = status === "planning";
   const baseProgress =
-    status === "completed"
-      ? numFrom(`${seed}:progress`, 94, 100)
-      : status === "planning"
-        ? numFrom(`${seed}:progress`, 8, 24)
+    isCompleted
+      ? 100
+      : isPlanning
+        ? 0
         : status === "at-risk" || status === "delayed" || status === "critical"
           ? numFrom(`${seed}:progress`, 28, 52)
           : numFrom(`${seed}:progress`, 42, 76);
@@ -149,37 +151,49 @@ export function completeProjectMetrics(
 
   const budgetTotal = plausibleNumber(project.budgetTotal, 0.5, 500) ?? decimalFrom(`${seed}:budget`, 65, 1450);
   const currentSpent = plausibleNumber(project.budgetSpent, 0.1, budgetTotal);
-  const budgetSpent = Math.min(
-    budgetTotal,
-    currentSpent ?? Math.max(0.1, budgetTotal * progress * decimalFrom(`${seed}:burn`, 88, 106) / 10),
-  );
+  const budgetSpent = isPlanning
+    ? 0
+    : Math.min(
+        budgetTotal,
+        currentSpent ?? Math.max(0.1, budgetTotal * progress * decimalFrom(`${seed}:burn`, 88, 106) / 10),
+      );
   const expectedRoi = plausibleNumber(project.expectedRoi, 3, 80) ?? decimalFrom(`${seed}:expected-roi`, 115, 385);
   const currentRealizedRoi = plausibleNumber(
     project.roiValue,
     0.1,
     expectedRoi * (status === "completed" ? 1.2 : 1),
   );
-  const realizedRoi = Math.min(
-    expectedRoi * (status === "completed" ? 1.08 : 0.92),
-    currentRealizedRoi ?? Math.max(0.1, expectedRoi * progress * decimalFrom(`${seed}:roi-progress`, 62, 88) / 10),
-  );
+  const realizedRoi = isPlanning
+    ? 0
+    : Math.min(
+        expectedRoi * (isCompleted ? 1.08 : 0.92),
+        currentRealizedRoi ?? Math.max(0.1, expectedRoi * progress * decimalFrom(`${seed}:roi-progress`, 62, 88) / 10),
+      );
 
   const scopeTotal = Math.round(
     plausibleNumber(project.scopeTotal, 5, 5000) ?? numFrom(`${seed}:scope`, 72, 420),
   );
   const currentScopeDelivered = plausibleNumber(project.scopeDelivered, 1, scopeTotal);
-  const scopeDelivered = Math.min(
-    scopeTotal,
-    Math.max(1, Math.round(currentScopeDelivered ?? scopeTotal * progress)),
-  );
+  const scopeDelivered = isPlanning
+    ? 0
+    : isCompleted
+      ? scopeTotal
+      : Math.min(
+          scopeTotal,
+          Math.max(1, Math.round(currentScopeDelivered ?? scopeTotal * progress)),
+        );
   const deliverablesTotal = Math.round(
     plausibleNumber(project.deliverablesTotal, 2, 200) ?? numFrom(`${seed}:deliverables`, 8, 24),
   );
   const currentDeliverablesDone = plausibleNumber(project.deliverablesDone, 1, deliverablesTotal);
-  const deliverablesDone = Math.min(
-    deliverablesTotal,
-    Math.max(1, Math.round(currentDeliverablesDone ?? deliverablesTotal * progress)),
-  );
+  const deliverablesDone = isPlanning
+    ? 0
+    : isCompleted
+      ? deliverablesTotal
+      : Math.min(
+          deliverablesTotal,
+          Math.max(1, Math.round(currentDeliverablesDone ?? deliverablesTotal * progress)),
+        );
 
   const capitalex = budgetTotal * numFrom(`${seed}:capex-share`, 48, 62) / 100;
   const contingency = budgetTotal * numFrom(`${seed}:contingency-share`, 7, 12) / 100;

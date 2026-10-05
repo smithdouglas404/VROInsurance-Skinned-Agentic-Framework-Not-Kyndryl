@@ -84,6 +84,18 @@ test("completeProjectMetrics is stable but varied across project rows", () => {
   assert.notDeepEqual(first, second);
 });
 
+test("completeProjectMetrics respects planning and completed lifecycle stages", () => {
+  const planning = completeProjectMetrics({ id: "planning-demo-project", status: "planning" });
+  assert.equal(planning.budgetSpent, 0);
+  assert.equal(planning.realizedRoi, 0);
+  assert.equal(planning.scopeDelivered, 0);
+  assert.equal(planning.deliverablesDone, 0);
+
+  const completed = completeProjectMetrics({ id: "completed-demo-project", status: "completed" });
+  assert.equal(completed.scopeDelivered, completed.scopeTotal);
+  assert.equal(completed.deliverablesDone, completed.deliverablesTotal);
+});
+
 test("completeProjectMetrics repairs positive but implausible values", () => {
   const result = completeProjectMetrics({
     id: "tenant-project-extreme",

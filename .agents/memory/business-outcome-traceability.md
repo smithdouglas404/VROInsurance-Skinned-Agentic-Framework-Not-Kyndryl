@@ -115,32 +115,20 @@ evidence after restart.
 every metadata field the dashboard needs, then reapply an idempotent migration
 and verify it survives an application restart.
 
-Project health and completion also require project-specific evidence. Do not
-present ID-seeded progress, a generated completed-feature count, or a lifecycle
-status heuristic as reported delivery. A plausible or repeatable value remains
-modeled; leave the project unassessed unless a source supports its status,
-baseline, and dated forecast. Apply evidence requirements appropriate to the
-project type rather than one generic status rule.
+Separate modeled demo portfolios from reported-performance data. For an
+explicitly synthetic demo, use coherent project-type and lifecycle assumptions
+with a varied status mix; source verification is not a prerequisite. Keep the
+values identifiable as modeled scenarios, not realized company results. For
+reported tenant data, retain project-specific evidence requirements for health,
+completion, baselines, and dated forecasts.
 
-**Why:** The owner found that generated feature scaffolds made many unrelated
-projects appear exactly one-quarter complete and that seeded progress produced
-too many on-track labels, including for planning work.
+**Why:** The owner clarified that Allianz is synthetic demo data and asked for
+useful portfolio improvements without treating missing source verification as
+a reason to leave the demo unchanged.
 
-**How to apply:** Audit both stored project fields and the child records chosen
-by dashboard fallbacks. Keep explicit proposals and scenario estimates separate
-from actual delivery and portfolio-health counts. Do not rebalance statuses to
-make a chart look varied; preserve records until the owner approves changes.
-
-Before generating or reviewing a tenant portfolio, compare it with already
-reviewed, analogous workspaces in the same project. Use comparisons to catch
-repeated templates and poor status balance, not to copy another tenant's
-unverified numbers or treat a varied distribution as proof of realism.
-
-**Why:** The owner expects prior workspace examples to inform synthetic-data
-quality checks. Allianz was handled in isolation even though relevant
-Prudential guidance and sibling-portfolio patterns were available.
-
-**How to apply:** Compare project types, status mix, completion scaffolds, and
-source quality before filling data; then check the generated portfolio and its
-dashboard mappings. State which workspaces were compared and what their data
-can and cannot validate.
+**How to apply:** Align budgets, expected returns, progress, dates, milestones,
+features, and stories with project type and lifecycle. Compare sibling
+workspaces to spot repetitive scaffolding and calibrate variety, but do not copy
+their values. Preserve explicitly proposed work packages and keep data edits
+within the requested tenant. Ensure dashboards prefer project-level deliverable
+totals when child rows are only generic scaffolding.

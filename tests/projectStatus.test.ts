@@ -29,6 +29,7 @@ test("planning, completed and paused projects retain their actual lifecycle stat
 
 test("delayed and blocked projects are explicit, not silently on track", () => {
   assert.deepEqual(getProjectStatus("delayed"), { key: "delayed", label: "Delayed", tone: "amber" });
+  assert.deepEqual(getProjectStatus("behind"), getProjectStatus("delayed"));
   assert.deepEqual(getProjectStatus("blocked"), { key: "blocked", label: "Blocked", tone: "red" });
 });
 

@@ -21,7 +21,7 @@ const statuses: Record<string, ProjectStatusPresentation> = {
 const aliases: Record<string, string> = {
   active: "on-track", green: "on-track", "in-progress": "on-track",
   amber: "at-risk", yellow: "at-risk", red: "critical", done: "completed", complete: "completed",
-  planned: "planning", "not-started": "planning", pending: "planning",
+  planned: "planning", "not-started": "planning", pending: "planning", behind: "delayed",
   paused: "on-hold", canceled: "cancelled",
 };
 
@@ -30,6 +30,24 @@ export function getProjectStatus(status: unknown): ProjectStatusPresentation {
   const normalized = typeof status === "string" ? status.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
   return statuses[aliases[normalized] ?? normalized]
     ?? { key: "unknown", label: "Not Assessed", tone: "neutral" };
+}
+
+/** Keep demo value-health labels aligned with lifecycle stage and modeled progress. */
+export function modeledValueStatus(
+  lifecycleStatus: unknown,
+  progress: number,
+): "on-track" | "accelerating" | "at-risk" | "behind" | null {
+  const normalized = typeof lifecycleStatus === "string"
+    ? lifecycleStatus.trim().toLowerCase().replace(/[\s_]+/g, "-")
+    : "";
+  if (/^(plan|planning|funnel|backlog|not-started)/.test(normalized)) return null;
+  if (/^(complete|completed|done|cancelled|canceled)/.test(normalized)) return null;
+  if (/^(delay|delayed|behind)/.test(normalized)) return "behind";
+  if (/risk|block|critical/.test(normalized)) return "at-risk";
+  if (!Number.isFinite(progress)) return null;
+  if (progress >= 0.72) return "accelerating";
+  if (progress >= 0.5) return "on-track";
+  return "behind";
 }
 
 /** Health is green / assessed (green + amber + red), not a delivery forecast. */

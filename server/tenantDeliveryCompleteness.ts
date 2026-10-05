@@ -33,6 +33,7 @@ import {
   labelInterventionScopeGap,
   scopedDivisionDeliveryIds,
 } from "./deliverySafetyModels";
+import { modeledValueStatus } from "@shared/projectStatus";
 import { buildModeledDivisionPlanningOkr, formatKeyResult, parseKeyResults, serializeKeyResults } from "./keyResults";
 import { findProjectEpicNameUpdates } from "./projectEpicIdentity";
 
@@ -60,9 +61,9 @@ const modeledDescription = (subject: string, outcome: string): string =>
 
 const progressFor = (status: string | null | undefined, seed: string): number => {
   const normalized = (status ?? "active").toLowerCase();
-  if (/complete|done/.test(normalized)) return numberFor(`${seed}:progress`, 92, 100);
+  if (/complete|done/.test(normalized)) return 100;
+  if (/plan|funnel|backlog/.test(normalized)) return 0;
   if (/risk|delay|block/.test(normalized)) return numberFor(`${seed}:progress`, 35, 58);
-  if (/plan|funnel|backlog/.test(normalized)) return numberFor(`${seed}:progress`, 12, 30);
   return numberFor(`${seed}:progress`, 48, 78);
 };
 
@@ -484,7 +485,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       put("trendData", project.trendData, JSON.stringify([0, 1, 2, 3, 4].map((index) => ({ period: `P${index + 1}`, value: Math.max(5, progress - (4 - index) * numberFor(`${project.id}:trend`, 5, 9)) }))));
       put("piTrend", project.piTrend, JSON.stringify([1, 2, 3].map((index) => ({ pi: `PI ${index}`, velocity: numberFor(`${project.id}:velocity:${index}`, 30, 55), predictability: numberFor(`${project.id}:predict:${index}`, 70, 92) }))));
       put("nextMilestone", project.nextMilestone, progress >= 92 ? "Benefits validation and closeout" : "Increment review and acceptance");
-      put("valueStatus", project.valueStatus, /risk|delay|block/i.test(project.status ?? "") ? "at-risk" : progress >= 65 ? "accelerating" : "on-track");
+      put("valueStatus", project.valueStatus, modeledValueStatus(project.status, progress / 100));
       put("aiInsight", project.aiInsight, `Modeled delivery insight: ${project.name} is ${progress}% through its planned scope; validate the next increment against acceptance and outcome telemetry.`);
       put("prediction", project.prediction, progress >= 65 ? "Current flow indicates the next accepted increment is achievable within the planned cadence." : "Delivery remains achievable if dependencies and acceptance decisions are resolved within the current increment.");
       put("collaborators", project.collaborators, JSON.stringify(["Product Owner", "Release Train Engineer", "Delivery Team"]));
