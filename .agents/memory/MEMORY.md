@@ -35,4 +35,4 @@
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
 - [Regional financial scope](regional-financial-scope.md) — show country-level figures only as labeled subsets; never substitute them for regional totals or change the metric basis.
-- [Modeled planning progress](modeled-planning-progress.md) — proposed targets need explicit provenance; unmeasured progress must not render as an actual zero.
+- [Modeled planning progress](modeled-planning-progress.md) — proposed targets need explicit provenance; Allianz proposals stay at 0/3 without current telemetry.

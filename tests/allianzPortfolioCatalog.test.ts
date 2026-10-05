@@ -65,12 +65,24 @@ test("development enrichment rejects production before opening a transaction", a
   }
 });
 
+test("modeled lead-time input is the median per-scope cycle time, not full project duration", () => {
+  const project = {
+    status: "active",
+    startDate: "2026-10-01",
+    endDate: "2026-10-21",
+    scopeTotal: 5,
+  };
+  const { rollup } = computeStreamDrivers("operational", [project]);
+  assert.equal(rollup.leadTimeDays, 20);
+  assert.equal(rollup.cycleTimeDays, 4);
+});
+
 test("new planning scope cannot manufacture zero delivery results or dilute operational health", () => {
   const assessed = { status: "active", predictability: "78%", deliverablesDone: 8, deliverablesTotal: 10 };
   const proposal = { status: "planning", scopeTotal: 9, deliverablesTotal: 3,
     startDate: "2026-10-20", endDate: "2027-05-20" };
   assert.deepEqual(computeStreamDrivers("operational", [proposal]), {
-    vro: [], pmo: [], rollup: { leadTimeDays: null, throughputPerPI: null, flowEfficiency: null },
+    vro: [], pmo: [], rollup: { leadTimeDays: null, cycleTimeDays: null, throughputPerPI: null, flowEfficiency: null },
   });
   assert.deepEqual(computeStreamDrivers("operational", [assessed, proposal]),
     computeStreamDrivers("operational", [assessed]));

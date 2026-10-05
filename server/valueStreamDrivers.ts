@@ -48,6 +48,7 @@ export interface StreamDriverResult {
   /** Rolled-up stream-level values for persistence on the value_streams row. */
   rollup: {
     leadTimeDays: number | null;
+    cycleTimeDays: number | null;
     throughputPerPI: number | null;
     flowEfficiency: number | null;
   };
@@ -93,7 +94,7 @@ export function computeStreamDrivers(
   projects = projects.filter(p => getProjectStatus(p.status).key !== "planning");
   if (!projects.length) return {
     vro: [], pmo: [],
-    rollup: { leadTimeDays: null, throughputPerPI: null, flowEfficiency: null },
+    rollup: { leadTimeDays: null, cycleTimeDays: null, throughputPerPI: null, flowEfficiency: null },
   };
   const t = (type || "operational").toLowerCase();
 
@@ -233,6 +234,7 @@ export function computeStreamDrivers(
     pmo,
     rollup: {
       leadTimeDays: avgDuration != null ? round(avgDuration) : null,
+      cycleTimeDays: cycleTimeDays != null ? round(cycleTimeDays) : null,
       throughputPerPI: totalVelocity != null ? round(totalVelocity) : null,
       flowEfficiency: avgFlow != null ? round(avgFlow) : null,
     },

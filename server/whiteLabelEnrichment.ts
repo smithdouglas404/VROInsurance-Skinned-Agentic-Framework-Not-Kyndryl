@@ -723,7 +723,7 @@ export async function ensureProjectRealism(configId: string): Promise<{ enriched
 }
 
 // ---------------------------------------------------------------------------
-// 5) Value-stream rollups — persist real per-stream lead time / throughput
+// 5) Value-stream rollups — persist project-derived lead time / throughput
 // ---------------------------------------------------------------------------
 //
 // The Value Streams panel derives its Key Drivers live from each stream's own
@@ -734,18 +734,32 @@ export async function ensureProjectRealism(configId: string): Promise<{ enriched
 // fully populated. value_streams is purged on re-apply, so we recompute each time.
 export async function ensureValueStreamMetrics(configId: string): Promise<{ updated: number }> {
   const { computeStreamDrivers } = await import("./valueStreamDrivers");
-  const [streams, rows] = await Promise.all([
+  const [streams, rows, tenant] = await Promise.all([
     db.select().from(valueStreams).where(eq(valueStreams.configId, configId)),
     db.select().from(projectsTable).where(eq(projectsTable.configId, configId)),
+    db.select({ companyName: whiteLabelConfigs.companyName }).from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.id, configId)).then((records) => records[0] ?? null),
   ]);
+  const useModeledCycleTime =
+    configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" &&
+    tenant?.companyName?.trim().toLowerCase() === "allianz";
   let updated = 0;
   for (const vs of streams) {
     const sp = rows.filter((p) => p.valueStreamId === vs.id);
-    if (sp.length === 0) continue; // no signal → never fabricate a stream metric
+    if (sp.length === 0 && !useModeledCycleTime) continue; // no signal → never fabricate a stream metric
     const { rollup } = computeStreamDrivers(vs.type, sp);
     const set: Record<string, unknown> = {};
-    if (rollup.leadTimeDays != null) set.leadTime = String(rollup.leadTimeDays);
-    if (rollup.throughputPerPI != null) set.throughput = String(rollup.throughputPerPI);
+    const leadTimeDays = useModeledCycleTime ? rollup.cycleTimeDays : rollup.leadTimeDays;
+    if (leadTimeDays != null && vs.leadTime !== String(leadTimeDays)) set.leadTime = String(leadTimeDays);
+    else if (useModeledCycleTime && leadTimeDays == null && Number.parseFloat(vs.leadTime ?? "") > 365) {
+      // Previous Allianz rollups stored whole project schedule durations as
+      // operational lead time. Clear only those extreme generated values when
+      // no non-proposed project scope supports a cycle-time calculation.
+      set.leadTime = null;
+    }
+    if (rollup.throughputPerPI != null && vs.throughput !== String(rollup.throughputPerPI)) {
+      set.throughput = String(rollup.throughputPerPI);
+    }
     if (Object.keys(set).length === 0) continue;
     set.updatedAt = new Date();
     await db.update(valueStreams).set(set).where(eq(valueStreams.id, vs.id));
@@ -1106,7 +1120,12 @@ export async function enrichWhiteLabelData(
   // These share the wizard's telemetry contract.
   const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
   const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId);
+  let allianzDemoCompletion: Record<string, number> = {};
+  if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
+    const { reconcileAllianzDemoData } = await import("./allianzDemoReconciliation");
+    allianzDemoCompletion = await reconcileAllianzDemoData(configId);
+  }
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion },
+    inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion, ...allianzDemoCompletion },
   };
 }
