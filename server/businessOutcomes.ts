@@ -34,6 +34,11 @@ type KeyResultRecord = {
   targetValue?: string | null;
   baselineValue?: string | null;
   unit?: string | null;
+  improvementDirection?: "higher" | "lower" | null;
+  progressBasis?: "target-attainment" | "progress-scale" | null;
+  dataSource?: string | null;
+  dataSourceUrl?: string | null;
+  reportingPeriod?: string | null;
 };
 
 type OkrRecord = {
@@ -42,6 +47,10 @@ type OkrRecord = {
   objective?: string | null;
   overallProgress?: string | null;
   status?: string | null;
+  dataSource?: string | null;
+  dataSourceUrl?: string | null;
+  reportingPeriod?: string | null;
+  href?: string | null;
   keyResults?: KeyResultRecord[];
 };
 
@@ -57,6 +66,7 @@ type KpiRecord = {
   reportingPeriod?: string | null;
   dataSourceDate?: string | null;
   dataSource?: string | null;
+  dataSourceUrl?: string | null;
 };
 
 export interface BusinessOutcomeInputs {
@@ -235,6 +245,7 @@ type CustomerResult = {
   explicitMonetaryScale: boolean;
   priority: number;
   period?: string;
+  source?: { label: string; href?: string };
 };
 
 const customerPriority = (context: string): number => {
@@ -283,6 +294,9 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
       explicitMonetaryScale: hasExplicitMonetaryScale(kpi.currentValue || "", kpi.unit),
       priority: customerPriority(context.toLowerCase()),
       period: kpi.reportingPeriod || kpi.dataSourceDate || undefined,
+      source: kpi.dataSource
+        ? { label: kpi.dataSource, ...(kpi.dataSourceUrl ? { href: kpi.dataSourceUrl } : {}) }
+        : undefined,
     }];
   });
 
@@ -304,6 +318,7 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
       monetary: isMonetary(metric.value || "", metric.unit),
       explicitMonetaryScale: hasExplicitMonetaryScale(metric.value || "", metric.unit),
       priority: customerPriority(context.toLowerCase()),
+      source: metric.source ? { label: metric.source } : undefined,
     }];
   });
 
@@ -323,6 +338,7 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
     ...(item.target !== null ? {
       target: recordedValueWithUnit(item.recordedTarget || String(item.target), item.target, item.unit),
     } : {}),
+    ...(item.source ? { source: item.source } : {}),
   }));
   const primary = relevant.find((item) => !item.monetary);
   const scaledMonetary = relevant.find((item) => item.explicitMonetaryScale);

@@ -122,6 +122,112 @@ test("customer result is direction-aware and never averages unlike units", () =>
   assert.equal(card.rows.some((row) => row.id === "financial"), false);
 });
 
+test("report-backed customer loyalty KPIs show distinct actuals, targets, periods, and sources", () => {
+  const card = aggregateBusinessOutcomes({
+    configId: "allianz",
+    metrics: [],
+    businessCases: [],
+    okrs: [],
+    kpis: [
+      {
+        id: "dnps-loyalty-leader",
+        name: "Digital Net Promoter Score — Loyalty Leader share",
+        description: "Share of business segments classified as Loyalty Leaders on dNPS.",
+        category: "Customer Loyalty",
+        currentValue: "70",
+        targetValue: "50",
+        unit: "%",
+        improvementDirection: "higher",
+        reportingPeriod: "FY2025",
+        dataSource: "Allianz Group Annual Report 2025, Board of Management target table.",
+        dataSourceUrl: "https://www.allianz.com/annual-report-2025.pdf",
+      },
+      {
+        id: "nps-market-outperformance",
+        name: "Business segments outperforming local markets on NPS",
+        category: "Customer Loyalty",
+        currentValue: "79",
+        unit: "%",
+        reportingPeriod: "FY2025",
+        dataSource: "Allianz Group Annual Report 2025, Executive Summary.",
+        dataSourceUrl: "https://www.allianz.com/annual-report-2025.pdf",
+      },
+    ],
+  }).cards[3];
+
+  assert.equal(card.value, "1/1");
+  assert.equal(card.valueLabel, "customer KPIs at target");
+  assert.equal(card.breakdown.find((item) => item.label === "Measured customer KPIs")?.value, "2");
+  assert.deepEqual(card.rows.map((row) => row.id), ["dnps-loyalty-leader", "nps-market-outperformance"]);
+  assert.equal(card.rows[0].value, "70%");
+  assert.equal(card.rows[0].target, "50%");
+  assert.equal(card.rows[0].status, "on-track");
+  assert.equal(card.rows[0].source?.href, "https://www.allianz.com/annual-report-2025.pdf");
+  assert.equal(card.rows[1].value, "79%");
+  assert.equal(card.rows[1].target, undefined);
+  assert.equal(card.rows[1].status, "not-set");
+  assert.equal(card.rows[1].source?.href, "https://www.allianz.com/annual-report-2025.pdf");
+  assert.match(card.detail, /FY2025/);
+});
+
+test("source-backed division goals score target attainment and retain actuals with no disclosed target", () => {
+  const source = "Allianz Group Annual Report 2025";
+  const url = "https://www.allianz.com/annual-report-2025.pdf";
+  const card = aggregateBusinessOutcomes({
+    configId: "allianz",
+    metrics: [],
+    businessCases: [],
+    kpis: [],
+    okrs: [{
+      id: "division-okr-am",
+      configId: "allianz",
+      objective: "Asset Management — operating profit and net inflows",
+      href: "/division/asset-management",
+      reportingPeriod: "FY2025",
+      dataSource: source,
+      dataSourceUrl: url,
+      keyResults: [
+        {
+          id: "am-profit",
+          metricName: "Operating profit",
+          currentValue: "3345",
+          targetValue: "3300",
+          unit: "EUR mn",
+          improvementDirection: "higher",
+          progressBasis: "target-attainment",
+          reportingPeriod: "FY2025",
+          dataSource: source,
+          dataSourceUrl: url,
+        },
+        {
+          id: "am-inflows",
+          metricName: "Third-party net inflows",
+          currentValue: "139.3",
+          targetValue: null,
+          unit: "EUR bn",
+          reportingPeriod: "FY2025",
+          dataSource: source,
+          dataSourceUrl: url,
+        },
+      ],
+    }],
+  }).cards[2];
+
+  assert.equal(card.value, "101.4%");
+  assert.equal(card.valueLabel, "average report-backed target attainment");
+  assert.equal(card.comparison?.period, "FY2025");
+  assert.equal(card.comparison?.baseline, "Not reported (not used for target attainment)");
+  assert.equal(card.comparison?.current, "101.4% target attainment");
+  assert.match(card.comparison?.note || "", /does not imply baseline-to-target progress/);
+  assert.equal(card.rows[0].href, "/division/asset-management");
+  assert.equal(card.rows[0].source?.href, url);
+  assert.equal(card.rows[0].children?.[0].value, "101.4%");
+  assert.equal(card.rows[0].children?.[1].value, "139.3 EUR bn");
+  assert.equal(card.rows[0].children?.[1].target, undefined);
+  assert.equal(card.rows[0].children?.[1].comparison?.target, "Not recorded");
+  assert.match(card.rows[0].children?.[1].comparison?.variance || "", /source does not state a target/);
+});
+
 test("modeled milestone completion is excluded from customer impact, without hiding real customer KPIs", () => {
   const modeled = {
     id: "modeled-milestone",
@@ -249,6 +355,26 @@ test("business outcomes request resolves and passes one tenant scope to every re
     async getOkrsWithKeyResults(...args: unknown[]) { calls.push(["okrs", ...args]); return []; },
     async getKpis(...args: unknown[]) { calls.push(["kpis", ...args]); return []; },
     async getProjects(...args: unknown[]) { calls.push(["projects", ...args]); return []; },
+    async getDivisions(...args: unknown[]) { calls.push(["divisions", ...args]); return [{ id: "division-b", name: "Asset Management" }]; },
+    async getDivisionOkrs(...args: unknown[]) {
+      calls.push(["division-okrs", ...args]);
+      return [{
+        id: "division-okr-b",
+        divisionId: "division-b",
+        configId: "tenant-b",
+        objective: "Report-backed goal",
+        keyResults: JSON.stringify([{
+          result: "Reported actual",
+          progress: 3,
+          target: 2,
+          unit: "score",
+          progressReported: true,
+          period: "FY2025",
+          source: "Annual report",
+          sourceUrl: "https://example.com/report.pdf",
+        }]),
+      }];
+    },
   };
   registerBusinessOutcomesRoutes(app as any, {
     storage: storage as any,
@@ -270,7 +396,10 @@ test("business outcomes request resolves and passes one tenant scope to every re
     ["okrs", "tenant-b"],
     ["kpis", undefined, undefined, "tenant-b"],
     ["projects", "tenant-b"],
+    ["divisions", "tenant-b"],
+    ["division-okrs", "division-b"],
   ]);
+  assert.equal(body.cards[2].value, "150%");
 });
 
 test("business outcomes rejects missing or invalid tenant scope before all data reads", async () => {
@@ -283,6 +412,8 @@ test("business outcomes rejects missing or invalid tenant scope before all data 
     async getOkrsWithKeyResults() { reads++; return []; },
     async getKpis() { reads++; return []; },
     async getProjects() { reads++; return []; },
+    async getDivisions() { reads++; return []; },
+    async getDivisionOkrs() { reads++; return []; },
   };
   registerBusinessOutcomesRoutes(app as any, {
     storage: storage as any,

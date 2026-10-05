@@ -253,12 +253,16 @@ test('toCanonicalKeyResults: stringified JSON object array round-trips losslessl
 
 test('toCanonicalKeyResults: preserves source and explicit unreported-progress metadata', () => {
   const source = 'Prudential Strategy Update, August 2026, slide 11';
+  const sourceUrl = 'https://www.example.com/strategy-update.pdf';
   const out = toCanonicalKeyResults([{
     result: 'Expand private-market channels',
     progress: 0,
     target: '',
     unit: '',
     source,
+    sourceUrl,
+    period: 'FY2026',
+    kpiId: 'private-market-channels',
     progressReported: false,
   }]);
 
@@ -268,6 +272,9 @@ test('toCanonicalKeyResults: preserves source and explicit unreported-progress m
     target: '',
     unit: '',
     source,
+    sourceUrl,
+    period: 'FY2026',
+    kpiId: 'private-market-channels',
     progressReported: false,
   }]);
 });

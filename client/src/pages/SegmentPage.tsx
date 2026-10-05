@@ -263,6 +263,9 @@ export default function SegmentPage() {
   const divisionKpis = fullDivisionData?.kpis || [];
   const hasExplicitProfitGap = divisionKpis.some(hasExplicitUndisclosedOperatingProfitDisclosure);
   const divisionOkrs = fullDivisionData?.okrs || [];
+  const hasExplicitOkrKpiLinks = divisionOkrs.some(okr =>
+    parseKeyResults(okr.keyResults).some(kr => Boolean(kr.kpiId)),
+  );
   const divisionRisks = fullDivisionData?.risks || [];
   const divisionRiskAssessmentGaps = divisionRisks.filter((risk: any) =>
     String(risk.level ?? "").toLowerCase() === "not-assessed"
@@ -893,6 +896,9 @@ export default function SegmentPage() {
                   const measuredKeyResults = keyResults.filter(
                     (kr) => kr.progress !== null && kr.target !== null && kr.target > 0,
                   );
+                  const reportedActualOnlyCount = keyResults.filter(
+                    (kr) => kr.progress !== null && (kr.target === null || kr.target <= 0),
+                  ).length;
                   const overallProgress = measuredKeyResults.length > 0
                     ? Math.round(
                       measuredKeyResults.reduce((sum: number, kr: ParsedKeyResult) => {
@@ -910,13 +916,16 @@ export default function SegmentPage() {
                         const targetReduction = baseline - kr.target!;
                         progress = Math.min(100, (reduction / targetReduction) * 100);
                       } else {
-                        progress = Math.min(100, (kr.progress! / kr.target!) * 100);
+                          progress = (kr.progress! / kr.target!) * 100;
                       }
                       return sum + progress;
                       }, 0) / measuredKeyResults.length,
                     )
                     : null;
-                  const linkedKpiCount = divisionKpis.filter((_, ki) => ki % divisionOkrs.length === i).length;
+                  const linkedKpiIds = new Set(keyResults.flatMap(kr => kr.kpiId ? [kr.kpiId] : []));
+                  const linkedKpiCount = hasExplicitOkrKpiLinks
+                    ? divisionKpis.filter(kpi => linkedKpiIds.has(kpi.id)).length
+                    : divisionKpis.filter((_, ki) => divisionOkrs.length > 0 && ki % divisionOkrs.length === i).length;
                   
                   return (
                     <Card 
@@ -956,7 +965,9 @@ export default function SegmentPage() {
                               {overallProgress === null ? '—' : `${overallProgress}%`}
                             </div>
                             <span className="text-xs text-gray-500">
-                              {overallProgress === null ? 'progress not reported' : 'overall'}
+                              {overallProgress === null
+                                ? reportedActualOnlyCount > 0 ? 'reported actuals; target not disclosed' : 'progress not reported'
+                                : `${measuredKeyResults.length} target-backed key result${measuredKeyResults.length === 1 ? '' : 's'}`}
                             </span>
                           </div>
                         </div>
@@ -978,8 +989,10 @@ export default function SegmentPage() {
                               const targetReduction = baseline - kr.target!;
                               krProgress = Math.round(Math.min(100, (reduction / targetReduction) * 100));
                             } else if (hasProgress) {
-                              krProgress = Math.round(Math.min(100, (kr.progress! / kr.target!) * 100));
+                              krProgress = Math.round((kr.progress! / kr.target!) * 100);
                             }
+                            const actualLabel = kr.progress === null ? null : formatKpiValue(kr.progress, kr.unit);
+                            const targetLabel = kr.target === null ? null : formatKpiValue(kr.target, kr.unit);
                             
                             return (
                               <div key={j} className="p-3 bg-gray-50 rounded-lg">
@@ -989,13 +1002,37 @@ export default function SegmentPage() {
                                     variant={krProgress === null ? "outline" : krProgress >= 80 ? "default" : krProgress >= 50 ? "secondary" : "destructive"}
                                     className="text-xs"
                                   >
-                                    {krProgress === null ? 'Progress not reported' : `${kr.progress}/${kr.target} ${kr.unit}`}
+                                    {krProgress === null
+                                      ? kr.progress !== null ? 'Reported actual' : 'Progress not reported'
+                                      : `${krProgress}% of target`}
                                   </Badge>
                                 </div>
                                 {krProgress === null
-                                  ? <p className="text-xs text-slate-500">No measured progress is available in the cited source.</p>
-                                  : <Progress value={krProgress} className="h-2" />}
-                                {kr.source && <p className="text-[10px] text-slate-500 mt-2">{kr.source}</p>}
+                                  ? kr.progress !== null
+                                    ? <p className="text-xs text-slate-600">
+                                        Reported {kr.period ? `${kr.period} ` : ''}actual: <span className="font-medium">{actualLabel}</span>.{" "}
+                                        {kr.target === null ? "No target is stated in the cited source." : `Target: ${targetLabel}.`}
+                                      </p>
+                                    : <p className="text-xs text-slate-500">No measured progress or actual value is available in the cited source.</p>
+                                  : <>
+                                      <Progress value={Math.max(0, Math.min(100, krProgress))} className="h-2" />
+                                      <p className="mt-1 text-xs text-slate-600">
+                                        {kr.period ? `${kr.period} ` : ''}actual: <span className="font-medium">{actualLabel}</span>
+                                        {targetLabel ? ` · target: ${targetLabel}` : ""}
+                                      </p>
+                                    </>}
+                                {kr.source && (
+                                  kr.sourceUrl
+                                    ? <a
+                                        href={kr.sourceUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="mt-2 inline-flex text-[10px] text-slate-500 underline underline-offset-2 hover:text-blue-700"
+                                      >
+                                        {kr.source}
+                                      </a>
+                                    : <p className="mt-2 text-[10px] text-slate-500">{kr.source}</p>
+                                )}
                               </div>
                             );
                           })}
@@ -1038,9 +1075,13 @@ export default function SegmentPage() {
                 <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                   {divisionKpis.map((kpi, i) => {
                     const okrColors = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981'];
-                    const linkedOkrIndex = i % divisionOkrs.length;
-                    const linkedOkr = divisionOkrs[linkedOkrIndex];
-                    const okrColor = okrColors[linkedOkrIndex % okrColors.length];
+                    const linkedOkrIndex = hasExplicitOkrKpiLinks
+                      ? divisionOkrs.findIndex(okr =>
+                          parseKeyResults(okr.keyResults).some(kr => kr.kpiId === kpi.id),
+                        )
+                      : divisionOkrs.length ? i % divisionOkrs.length : -1;
+                    const linkedOkr = linkedOkrIndex >= 0 ? divisionOkrs[linkedOkrIndex] : undefined;
+                    const okrColor = linkedOkrIndex >= 0 ? okrColors[linkedOkrIndex % okrColors.length] : '#94a3b8';
                     
                     const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
                       && division.profit2025 != null

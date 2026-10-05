@@ -2,11 +2,12 @@
 //
 // CANONICAL STORAGE SHAPE (as of task #46):
 //   JSON-stringified array of objects:
-//     [{ result, progress, target, unit }, ...]
+//     [{ result, progress, target, unit, ...optional evidence metadata }, ...]
 //
 //   - `result` is the human-readable KR text (string)
 //   - `progress` is a number (defaults to 0)
 //   - `target` and `unit` are strings (default to "")
+//   - source, sourceUrl, period, kpiId, and progressReported survive normalization
 //   - `id` is NOT stored; downstream readers derive it from `<okrId>-kr-<idx>`
 //     so it stays stable across server restarts without a write-time id.
 //
@@ -71,8 +72,12 @@ export interface CanonicalKeyResult {
   // others store text targets like "Q4 2027". Defaults to '' when missing.
   target: number | string;
   unit: string;
-  // Source and disclosure metadata must survive startup/seed normalization.
+  // Source, reporting period, explicit KPI link, and disclosure metadata must
+  // survive startup/seed normalization.
   source?: string;
+  sourceUrl?: string;
+  period?: string;
+  kpiId?: string;
   progressReported?: boolean;
 }
 
@@ -138,6 +143,15 @@ export function toCanonicalKeyResults(input: unknown): CanonicalKeyResult[] {
     }
     if (typeof (kr as any).source === 'string') {
       out.source = (kr as any).source;
+    }
+    if (typeof (kr as any).sourceUrl === 'string') {
+      out.sourceUrl = (kr as any).sourceUrl;
+    }
+    if (typeof (kr as any).period === 'string') {
+      out.period = (kr as any).period;
+    }
+    if (typeof (kr as any).kpiId === 'string') {
+      out.kpiId = (kr as any).kpiId;
     }
     if (typeof (kr as any).progressReported === 'boolean') {
       out.progressReported = (kr as any).progressReported;

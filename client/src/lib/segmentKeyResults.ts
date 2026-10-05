@@ -4,6 +4,9 @@ export interface ParsedKeyResult {
   target: number | null;
   unit: string;
   source: string | null;
+  sourceUrl?: string | null;
+  kpiId?: string | null;
+  period?: string | null;
 }
 
 export function parseSegmentKeyResults(keyResults: string | null): ParsedKeyResult[] {
@@ -48,6 +51,9 @@ export function parseSegmentKeyResults(keyResults: string | null): ParsedKeyResu
         target,
         unit,
         source: typeof value.source === 'string' ? value.source : null,
+        sourceUrl: typeof value.sourceUrl === 'string' ? value.sourceUrl : null,
+        kpiId: typeof value.kpiId === 'string' ? value.kpiId : null,
+        period: typeof value.period === 'string' ? value.period : null,
       };
     });
   } catch {

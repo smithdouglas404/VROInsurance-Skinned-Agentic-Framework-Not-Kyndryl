@@ -73,3 +73,30 @@ comparable headlines that describe different periods.
 **How to apply:** preserve original assumptions as a separate reference view.
 Aggregate only matched actual/target pairs in compatible units and disclose
 coverage; never average project ROI percentages to manufacture portfolio ROI.
+
+Before calling an OKR or outcome "not reported," check semantically related,
+tenant-scoped KPI and annual-report evidence elsewhere in the system. Keep
+reported actuals without a stated target visible but out of target-based scoring.
+When a cited target exists but no baseline does, label actual ÷ target as target
+attainment, not baseline-normalized progress; never average it with a different
+progress scale.
+
+**Why:** the user rejected "not reported anywhere" when relevant Annual Report
+evidence already existed elsewhere and asked for visible, source-backed OKR
+progress instead of unlabeled synthetic values.
+
+**How to apply:** search by measure, scope, and reporting period; attach the
+matching source and period; use synthetic planning only with visible provenance;
+and score only against a target stated by the source.
+
+Report-backed key-result metadata must be declared in the canonical serializer,
+not only added to a stored JSON object; startup normalization can rewrite legacy
+rows and discard fields the canonical shape does not preserve.
+
+**Why:** startup normalization removed the report period and source link from a
+newly enriched objective while retaining its numeric value, leaving incomplete
+evidence after restart.
+
+**How to apply:** extend the canonical key-result type and round-trip tests for
+every metadata field the dashboard needs, then reapply an idempotent migration
+and verify it survives an application restart.
