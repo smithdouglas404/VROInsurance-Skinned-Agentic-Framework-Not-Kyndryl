@@ -24,8 +24,17 @@ const DEFAULT_LOGO_SVG = (
   </svg>
 );
 
+export function getBundledCompanyLogoUrl(companyName: string): string | undefined {
+  return companyName.trim().toLowerCase() === "allianz"
+    ? "/logos/allianz-logo.svg"
+    : undefined;
+}
+
 export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
   const { companyName, logoUrl, isDefault, primaryColor } = useCompanyConfig();
+  const bundledLogoUrl = getBundledCompanyLogoUrl(companyName);
+  const resolvedLogoUrl = logoUrl || bundledLogoUrl;
+  const isBundledLogo = !logoUrl && Boolean(bundledLogoUrl);
 
   const heights = {
     sm: "h-6",
@@ -48,14 +57,14 @@ export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
     lg: "text-xl",
   };
 
-  if (logoUrl) {
+  if (resolvedLogoUrl) {
     return (
       <div className={`inline-flex items-center ${className}`}>
         <img
-          src={logoUrl}
+          src={resolvedLogoUrl}
           alt={`${companyName} logo`}
-          style={{ height: imgHeights[size] * (companyName.trim().toLowerCase() === "pacific life" ? 0.75 : 1) }}
-          className="w-auto object-contain"
+          style={isBundledLogo ? undefined : { height: imgHeights[size] * (companyName.trim().toLowerCase() === "pacific life" ? 0.75 : 1) }}
+          className={`w-auto object-contain ${isBundledLogo ? heights[size] : ""}`}
           data-testid="img-corporate-logo"
         />
       </div>
