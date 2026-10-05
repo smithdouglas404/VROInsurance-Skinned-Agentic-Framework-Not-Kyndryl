@@ -36,3 +36,4 @@
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
 - [Regional financial scope](regional-financial-scope.md) — show country-level figures only as labeled subsets; never substitute them for regional totals or change the metric basis.
 - [Modeled planning progress](modeled-planning-progress.md) — Allianz needs varied synthetic delivery states and complete AIOps coverage; do not freeze all 22 packages at Planning, 0/3.
+- [Owner-directed data changes](owner-directed-data-changes.md) — audits may identify issues, but do not infer business data corrections or alter tenant data without the owner's direction.
