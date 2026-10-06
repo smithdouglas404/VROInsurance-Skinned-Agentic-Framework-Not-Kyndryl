@@ -2,6 +2,7 @@ import { tenantFetch } from "@/lib/queryClient";
 import { documentAnalysisOptions } from "@/lib/documentAnalysisPolling";
 import { isDocumentAnalysisAccessError } from "@/lib/documentUpload";
 import { DocumentAnalysisRecovery } from "@/components/DocumentAnalysisRecovery";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -144,7 +145,8 @@ const DOCUMENT_CONFIG_STORAGE_KEY = "white-label-wizard-document-config-id";
 const DOCUMENT_COMPLETION_STORAGE_PREFIX = "white-label-document-analysis-completed:";
 
 export default function WhiteLabelWizardPage() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const isCompanySwitcher = location === "/white-label/switch";
   const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [companyName, setCompanyName] = useState("");
@@ -154,6 +156,7 @@ export default function WhiteLabelWizardPage() {
   const [hasSavedDocuments, setHasSavedDocuments] = useState(false);
   const [research, setResearch] = useState<ResearchResult | null>(null);
   const [configId, setConfigId] = useState<string | null>(() => {
+    if (window.location.pathname === "/white-label/switch") return null;
     try { return window.localStorage.getItem(DOCUMENT_CONFIG_STORAGE_KEY); } catch { return null; }
   });
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
@@ -163,13 +166,18 @@ export default function WhiteLabelWizardPage() {
   const handledDocumentJobRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (isCompanySwitcher) {
+      setConfigId(null);
+      setStep(0);
+      return;
+    }
     if (!configId) return;
     handledDocumentJobRef.current = null;
     try { window.localStorage.setItem(DOCUMENT_CONFIG_STORAGE_KEY, configId); } catch {}
-  }, [configId]);
+  }, [configId, isCompanySwitcher]);
 
   useEffect(() => {
-    if (!configId) return;
+    if (!configId || isCompanySwitcher) return;
     let cancelled = false;
     tenantFetch(`/api/white-label/config/${configId}`).then(async res => {
       if (!res.ok || cancelled) return;
@@ -182,7 +190,7 @@ export default function WhiteLabelWizardPage() {
       setStep(current => current === 0 ? 2 : current);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [configId]);
+  }, [configId, isCompanySwitcher]);
 
   const { data: existingConfigs = [], isLoading: loadingConfigs } = useQuery<WhiteLabelConfig[]>({
     queryKey: ["/api/white-label/configs"],
@@ -205,11 +213,17 @@ export default function WhiteLabelWizardPage() {
   });
 
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [switchTarget, setSwitchTarget] = useState<{ id: string; name: string } | null>(null);
+  const [switchPassword, setSwitchPassword] = useState("");
 
   const switchMutation = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, password }: { id: string; password: string }) => {
       setSwitchError(null);
-      const res = await tenantFetch(`/api/white-label/switch/${id}`, { method: "POST" });
+      const res = await tenantFetch(`/api/white-label/switch/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: "Failed to activate this dashboard" }));
         throw new Error(err.error || "Failed to activate this dashboard");
@@ -217,14 +231,24 @@ export default function WhiteLabelWizardPage() {
       return res.json();
     },
     onSuccess: () => {
+      setSwitchPassword("");
+      setSwitchTarget(null);
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
       setLocation("/home");
     },
     onError: (err: Error) => {
+      setSwitchPassword("");
       setSwitchError(err.message);
     },
+    onSettled: (): void => { switchMutation.reset(); },
   });
+
+  const requestCompanySwitch = (id: string, name: string) => {
+    setSwitchPassword("");
+    setSwitchError(null);
+    setSwitchTarget({ id, name });
+  };
 
   const [researchJobId, setResearchJobId] = useState<string | null>(null);
   const [researchProgress, setResearchProgress] = useState<string | null>("Queued...");
@@ -611,7 +635,7 @@ export default function WhiteLabelWizardPage() {
     } else if (config.id === activeConfigId) {
       setLocation("/home");
     } else {
-      switchMutation.mutate(config.id);
+      requestCompanySwitch(config.id, config.companyName);
     }
   };
 
@@ -629,6 +653,58 @@ export default function WhiteLabelWizardPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900">
+      <Dialog open={!!switchTarget} onOpenChange={(open) => {
+        if (!open && !switchMutation.isPending) {
+          setSwitchTarget(null);
+          setSwitchPassword("");
+          setSwitchError(null);
+        }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Switch company</DialogTitle>
+            <DialogDescription>
+              Enter the company-switch password to activate {switchTarget?.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!switchTarget || !switchPassword || switchMutation.isPending) return;
+            const password = switchPassword;
+            setSwitchPassword("");
+            switchMutation.mutate({ id: switchTarget.id, password });
+          }} className="space-y-4">
+            <label htmlFor="company-switch-password" className="block text-sm font-medium">Password</label>
+            <input
+              id="company-switch-password"
+              type="password"
+              autoComplete="off"
+              autoFocus
+              required
+              maxLength={512}
+              value={switchPassword}
+              onChange={(event) => setSwitchPassword(event.target.value)}
+              disabled={switchMutation.isPending}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              aria-describedby={switchError ? "company-switch-error" : undefined}
+              data-testid="input-company-switch-password"
+            />
+            {switchError && <p id="company-switch-error" role="alert" className="text-sm text-red-600">{switchError}</p>}
+            <div className="flex justify-end gap-3">
+              <button type="button" disabled={switchMutation.isPending} onClick={() => {
+                setSwitchTarget(null);
+                setSwitchPassword("");
+                setSwitchError(null);
+              }} className="rounded-md border px-4 py-2 text-sm">Cancel</button>
+              <button type="submit" disabled={!switchPassword || switchMutation.isPending}
+                className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+                data-testid="button-confirm-company-switch">
+                {switchMutation.isPending ? "Switching…" : "Switch company"}
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <RouteBreadcrumb />
       <header className="border-b border-slate-200 bg-white px-6 py-4 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -687,13 +763,13 @@ export default function WhiteLabelWizardPage() {
               configs={existingConfigs}
               isLoading={loadingConfigs}
               isSwitching={switchMutation.isPending}
-              switchingId={switchMutation.variables as string | undefined}
+              switchingId={switchMutation.variables?.id}
               switchError={switchError}
               onSelect={handleSelectExisting}
               onCreateNew={handleCreateNew}
               onDelete={handleDeleteConfig}
               isDeletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : undefined}
-              onResetToDefault={() => switchMutation.mutate("default")}
+              onResetToDefault={() => activeConfigId ? requestCompanySwitch("default", "the reference demo") : setLocation("/home")}
               isDefaultActive={!activeConfigId}
               onReresearch={handleReresearch}
               reresearchingId={reresearchingId}
@@ -722,7 +798,7 @@ export default function WhiteLabelWizardPage() {
                 if (configId === activeConfigId) {
                   setLocation("/home");
                 } else {
-                  switchMutation.mutate(configId);
+                  requestCompanySwitch(configId, existingConfigs.find(c => c.id === configId)?.companyName || "this company");
                 }
               }}
             />

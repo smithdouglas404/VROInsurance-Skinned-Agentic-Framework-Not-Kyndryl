@@ -3,6 +3,18 @@ name: Public demo with authenticated editing
 description: Preserve public demo exploration without silently granting tenant or platform authority.
 ---
 
+Company switching requires the owner's shared switch password, including a
+return to the reference demo. Viewing the currently active company remains public.
+Keep the password only in Replit Secrets; never copy its value into project
+files, browser bundles, logs, or memory.
+
+**Why:** The owner explicitly requested password protection for changing companies,
+without asking to remove public dashboard browsing.
+
+**How to apply:** Enforce verification on the server before company-switch writes.
+Keep this separate from account sign-in and tenant authorization; a shared
+switch password does not grant broader editing or administration rights.
+
 Keep public demo behavior separate from identity-bound persistence and privileged
 authority. Restore legacy routes that were public before auth when explicitly
 requested, without treating the synthetic demo role as a real identity.

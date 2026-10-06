@@ -11,6 +11,7 @@ import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } 
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
 import { promoteAllianzTenantSnapshot } from "./allianzTenantTransfer";
+import { companySwitchPasswordGuard } from "./companySwitchPassword";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
@@ -9101,7 +9102,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), async (req, res) => {
+  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), companySwitchPasswordGuard, async (req, res) => {
     try {
       const { id } = req.params;
       if (id === "default") {
