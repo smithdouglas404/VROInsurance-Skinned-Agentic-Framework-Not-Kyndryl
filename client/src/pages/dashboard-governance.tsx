@@ -544,9 +544,9 @@ export default function GovernanceDashboard() {
             sidecar={<GovernanceInterventionStream onNavigate={(id) => navigate(projectDetailPath(id))} />}
             testId="dashboard-governance"
           >
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="governance-provenance">
+            {configId !== "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="governance-provenance">
               Recorded register entries are not independently verified exposures. Governance examples, emerging risks and climate categories are modeled review topics with unknown probability and impact. Radar values are an illustrative weighted index, not a measured risk score.
-            </p>
+            </p>}
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="Governance" />
 

@@ -83,6 +83,18 @@ app.use((req, res, next) => {
     log(`Data seeding skipped: ${e.message}`);
   }
 
+  // Apply the owner-authorized Allianz demo result retrofit once.
+  try {
+    const { reconcileAllianzDemoResults } = await import("./allianzDemoResults");
+    const results = await reconcileAllianzDemoResults();
+    if (!results.skipped) log(`Allianz operating results applied: ${JSON.stringify(results)}`);
+    const { reconcileAllianzBusinessCases } = await import("./allianzBusinessCaseCompletion");
+    const cases = await reconcileAllianzBusinessCases();
+    if (cases.businessCasesCompleted) log(`Allianz business cases completed: ${cases.businessCasesCompleted}`);
+  } catch (e: any) {
+    log(`Allianz operating results could not be applied: ${e.message}`);
+  }
+
   // Backfill orphan strategic themes with portfolio linkage
   try {
     const backfillCount = await storage.backfillStrategicThemesPortfolioId();

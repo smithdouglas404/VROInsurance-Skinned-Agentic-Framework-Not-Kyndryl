@@ -8483,7 +8483,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { configId } = req.body;
       if (!configId) return res.status(400).json({ error: "configId required" });
       try {
-        const result = await applyWhiteLabel(configId);
+        const result = await applyWhiteLabel(configId, { mode: "overlay", skipAi: true });
         res.json(result);
       } catch (err: any) {
         console.error("[Internal] Reapply failed:", err.message);
@@ -8917,14 +8917,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       applyingConfigs.add(configId);
       try {
-        const result = await applyWhiteLabel(configId);
+        const result = await applyWhiteLabel(configId, {
+          mode: req.body?.mode,
+          confirmReset: req.body?.confirmReset === true,
+          skipAi: req.body?.mode === "overlay",
+        });
         res.json(result);
       } finally {
         applyingConfigs.delete(configId);
       }
     } catch (error: any) {
       console.error("White-label apply error:", error);
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || 500).json({ error: error.message });
     }
   });
 
@@ -9129,7 +9133,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.json({ success: true, message: `Switched to ${config.companyName} (instant — data already exists)` });
       }
 
-      const result = await applyWhiteLabel(id);
+      const result = await applyWhiteLabel(id, { mode: "overlay", skipAi: true });
       res.json({ success: true, message: result.summary });
     } catch (error: any) {
       console.error("White-label switch error:", error);

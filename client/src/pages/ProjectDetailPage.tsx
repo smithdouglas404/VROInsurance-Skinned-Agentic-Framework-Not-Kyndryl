@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { tenantFetch } from '@/lib/queryClient';
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { getProjectSourceLabel, isOnboardingSimulation } from '@shared/dataProvenance';
@@ -102,6 +103,7 @@ export default function ProjectDetailPage() {
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const { currencySymbol: cSym, isDefault, companySlug } = useCompanyConfig();
+  const allianzDemo = useAllianzDemo();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
@@ -271,7 +273,7 @@ export default function ProjectDetailPage() {
         predictability: parseInt(p.predictability) || undefined,
         flowEfficiency: parseInt(p.flowEfficiency) || undefined,
         epicProgress: parseInt(p.epicProgress) || undefined,
-        expectedROI: financialScenario ? `${financialScenario.roiPercent}% modeled 5-year EUR scenario` : returnModel ? `${returnModel.roiPercent}%` : p.expectedRoi,
+        expectedROI: financialScenario ? `${financialScenario.roiPercent}% 5-year EUR outlook` : returnModel ? `${returnModel.roiPercent}%` : p.expectedRoi,
         portfolioTheme: p.portfolioTheme,
         budgetSpent,
         budgetTotal,
@@ -492,12 +494,12 @@ export default function ProjectDetailPage() {
     />
     <div className="min-h-screen bg-gray-50">
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
-      <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
+      {!allianzDemo && <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
         {isOnboardingSimulation({ aiInsight: fullProject?.project?.aiInsight })
           ? `Onboarding simulation: delivery, schedule, budget spent, progress and ROI were modeled, not reported actuals. ${projectSourceLabel && projectSourceLabel !== "not provided" ? `Project source label: ${projectSourceLabel} (not independently verified during import).` : "No project source label was captured; treat the project origin as unverified."} Validate against source records before decisions.`
           : "Delivery, schedule and ROI may include onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
         {" "}Scenario returns are not realized returns.
-      </p>
+      </p>}
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
@@ -544,6 +546,17 @@ export default function ProjectDetailPage() {
                 </Badge>
               </div>
               <p className="text-gray-600 mt-1">{project.bu} | {project.artName}</p>
+              {fullProject?.project?.healthTrace?.reasons?.length ? (
+                <div className="mt-2 text-sm space-y-1" data-testid="project-health-evidence">
+                  <div className="text-gray-600">Delivery: <ProjectStatusBadge status={fullProject.project.healthTrace.deliveryStatus ?? "unknown"} />. Overall health includes linked AIOps evidence:</div>
+                  {fullProject.project.healthTrace.reasons.map(reason => (
+                    <a key={`${reason.type}-${reason.id}`} className="block text-[var(--color-brand-primary)] underline"
+                      href={`/operational-health?${reason.type}=${encodeURIComponent(reason.id)}`}>
+                      {reason.detail}
+                    </a>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
@@ -551,7 +564,7 @@ export default function ProjectDetailPage() {
                 <p className={`text-2xl font-bold ${financialScenario.roiPercent < 0 ? "text-red-700" : "text-[var(--color-brand-primary)]"}`}>
                   {formatRoiPercent(financialScenario.roiPercent)}
                 </p>
-                <p className="text-xs text-gray-500">Modeled 5-year EUR scenario ROI</p>
+                <p className="text-xs text-gray-500">{allianzDemo ? "5-year ROI · EUR" : "Modeled 5-year EUR scenario ROI"}</p>
                 {fullProject?.project?.expectedRoi && <p className="text-[10px] text-gray-500">Saved ROI reference: {fullProject.project.expectedRoi}</p>}
               </> : <>
                 <p className="text-2xl font-bold text-purple-600">{formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}</p>

@@ -15,6 +15,16 @@ without asking to remove public dashboard browsing.
 Keep this separate from account sign-in and tenant authorization; a shared
 switch password does not grant broader editing or administration rights.
 
+Opening Switch Company must show the company selector, never automatically
+resume a saved document-upload/setup draft. Ready companies should open their
+existing dashboards, not repeat onboarding.
+
+**Why:** The owner reported that completed onboarding was being reopened at
+Upload Documents when they only wanted to switch companies.
+
+**How to apply:** Treat switching and resuming setup as separate entry intents.
+Preserve draft recovery only when setup is explicitly opened.
+
 Keep public demo behavior separate from identity-bound persistence and privileged
 authority. Restore legacy routes that were public before auth when explicitly
 requested, without treating the synthetic demo role as a real identity.

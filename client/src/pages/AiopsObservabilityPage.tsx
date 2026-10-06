@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 // Task #27 — AIOps & Observability hub.
 //
 // Four sections mapped 1:1 to the briefing:
@@ -186,6 +187,7 @@ function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
 }
 
 function ResourceAllocationSection() {
+  const allianzDemo = useAllianzDemo();
   const { data, isLoading, isError, refetch } = useAiops<AiopsResourceAllocation>("resource-allocation", "resource-allocation");
 
   return (
@@ -196,7 +198,7 @@ function ResourceAllocationSection() {
           Optimized Resource Allocation
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Explore modeled capacity trade-offs for this company’s service catalog.
+          {allianzDemo ? "Explore capacity trade-offs for this company’s service catalog." : "Explore modeled capacity trade-offs for this company’s service catalog."}
         </p>
         <AgentBadges agentIds={['finops', 'pmo', 'planning']} />
       </CardHeader>
@@ -288,7 +290,7 @@ function ResourceAllocationSection() {
                         c.estimatedMonthlySavingsUsd >= 0 ? "text-emerald-700" : "text-amber-700"
                       )}>
                         {formatAllocationUsd(Math.abs(c.estimatedMonthlySavingsUsd))}/mo USD
-                        {' '}{c.estimatedMonthlySavingsUsd < 0 ? 'additional cost' : 'potential savings'} · modeled
+                        {' '}{c.estimatedMonthlySavingsUsd < 0 ? 'additional cost' : 'potential savings'}{!allianzDemo && " · modeled"}
                       </div>
                       <HandoffBadges actions={c.triggeredAgentActions} />
                     </div>
@@ -441,6 +443,7 @@ function AutomationSection() {
 // Section 3 — Value Management
 // ──────────────────────────────────────────────────────────────────────────
 function ValueManagementSection() {
+  const allianzDemo = useAllianzDemo();
   const { data, isLoading } = useAiops<AiopsValueManagement>("value-management", "value-management");
 
   return (
@@ -495,7 +498,7 @@ function ValueManagementSection() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No recorded trend</p>}
-                <p className="text-[10px] text-muted-foreground">Recorded incident durations (possibly modeled fixtures); not measured historical efficiency savings.</p>
+                <p className="text-[10px] text-muted-foreground">{allianzDemo ? "Incident resolution time trend." : "Recorded incident durations (possibly modeled fixtures); not measured historical efficiency savings."}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <StatTile label="Overhead saved" value={data.efficiency.operationalOverheadSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.operationalOverheadSavedUsd)} tone="neutral" />
                   <StatTile label="Utilization saved" value={data.efficiency.optimizedUtilizationSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.optimizedUtilizationSavedUsd)} tone="neutral" />
@@ -810,6 +813,7 @@ function NavBar() {
 }
 
 export default function AiopsObservabilityPage() {
+  const allianzDemo = useAllianzDemo();
   const loadingSections = useIsFetching({ queryKey: ["aiops"] });
   useEffect(() => {
     if (loadingSections) return;
@@ -850,7 +854,7 @@ export default function AiopsObservabilityPage() {
                 </h1>
                 <p className="text-sm text-muted-foreground mt-0.5 max-w-2xl">
                   Resource allocation, automation, value management, and governance using the service catalog,
-                  recorded events, and modeled scenarios.
+                  recorded events, and {allianzDemo ? "operating scenarios." : "modeled scenarios."}
                 </p>
               </div>
             </div>

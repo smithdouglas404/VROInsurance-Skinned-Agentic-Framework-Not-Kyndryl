@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { type JSX, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -138,6 +139,7 @@ function MetricChip({ m }: { m: ImpactedMetric }) {
 }
 
 function StreamProjectList({ streamId, projects }: { streamId: string; projects: StreamProject[] }) {
+  const allianzDemo = useAllianzDemo();
   if (projects.length === 0) {
     return (
       <p className="text-[11px] text-muted-foreground italic px-1 py-1.5" data-testid={`vs-projects-empty-${streamId}`}>
@@ -157,7 +159,7 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
-            <span
+            {!allianzDemo && <span
               className={cn(
                 "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
                 (p.evidenceStatus === "modeled" || p.isModeledPlanningExample)
@@ -169,8 +171,8 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
                 : "No reviewed source evidence is attached to this project record."}
             >
               {p.evidenceLabel ?? ((p.evidenceStatus === "modeled" || p.isModeledPlanningExample) ? "Modeled" : "Unverified")}
-            </span>
-            <span
+            </span>}
+            {!allianzDemo && <span
               className={cn(
                 "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
                 p.streamAssociationEvidence === "verified"
@@ -190,7 +192,7 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
                 : p.streamAssociationEvidence === "modeled"
                   ? "Modeled match"
                   : "Link unverified"}
-            </span>
+            </span>}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge

@@ -893,8 +893,12 @@ export async function ensureBusinessCaseRisk(
  */
 export async function enrichWhiteLabelData(
   configId: string,
-  opts?: { skipAi?: boolean },
+  opts?: { skipAi?: boolean; mode?: "overlay" },
 ): Promise<{ inserted: Record<string, number> }> {
+  if (opts?.mode === "overlay") {
+    const { reconcileTenantOverlay } = await import("./tenantOverlay");
+    return reconcileTenantOverlay(configId);
+  }
   // skipAi: credit-free apply path (e.g. the no-AI import endpoint where Claude
   // Code already produced the data). Skips every paid AI pass — strategy facts,
   // realism, observability generation, value-stream naming, and the density
@@ -1128,11 +1132,17 @@ export async function enrichWhiteLabelData(
   let allianzDemoCompletion: Record<string, number> = {};
   if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
     const { reconcileAllianzDemoData } = await import("./allianzDemoReconciliation");
+    const { reconcileAllianzDemoResults } = await import("./allianzDemoResults");
+    const { reconcileAllianzBusinessCases } = await import("./allianzBusinessCaseCompletion");
     const { reconcileAllianzAiopsCoverage } = await import("./allianzAiopsCoverage");
+    const { fillAllianzMissingOperatingData } = await import("./allianzMissingOperatingData");
     allianzDemoCompletion = {
       ...workPackageVariation,
       ...await reconcileAllianzDemoData(configId),
+      ...await reconcileAllianzDemoResults(configId),
       ...await reconcileAllianzAiopsCoverage(configId),
+      ...await reconcileAllianzBusinessCases(configId),
+      ...await fillAllianzMissingOperatingData(configId),
     };
   }
   return {

@@ -98,3 +98,17 @@ mtime_ms = 1791170869446
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/d7a0dab2-08b0-468e-86b0-170be212aa01/9014f18f-58c7-49fe-8c0d-a5e9e10eb3d1"
 storage_version_token = "1791171370096867"
 content_type = "text/csv"
+
+[[outputs]]
+id = "3iBbfvEft02v94w8If6mN"
+uri = "file://reports/tenant-overlay-audit.json"
+type = "unspecified"
+title = "Allianz tenant integrity audit"
+description = "Onboarding audit with zero findings, retained-record counts, and checks that existing saved financial values and business cases were preserved."
+logical_id = "eafe1914-a8c0-4b5c-bbc5-e597cddfcc4a"
+content_hash = "sha256:baaf1175fb6b84adfb42d41032c8d744e5c3c0d009c37d410850d70dd1a24d04"
+size = 5367
+mtime_ms = 1791285940864
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/eafe1914-a8c0-4b5c-bbc5-e597cddfcc4a/272d0586-dc90-46f0-bc44-ae599aec74a7"
+storage_version_token = "1791286781860776"
+content_type = "application/octet-stream"

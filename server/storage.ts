@@ -863,7 +863,9 @@ export class DatabaseStorage implements IStorage {
 
   async getProjects(configId?: string): Promise<Project[]> {
     const cfgId = configId ?? await getActiveConfigId();
-    return await db.select().from(projects).where(eq(projects.configId, cfgId));
+    const rows = await db.select().from(projects).where(eq(projects.configId, cfgId));
+    const { withProjectHealth } = await import("./projectHealth");
+    return withProjectHealth(rows, cfgId);
   }
 
   async getProject(id: string, configId?: string): Promise<Project | undefined> {
@@ -875,10 +877,13 @@ export class DatabaseStorage implements IStorage {
       const result = await db.select().from(projects)
         .where(and(eq(projects.id, id), eq(projects.configId, configId)))
         .limit(1);
-      return result[0];
+      const { withProjectHealth } = await import("./projectHealth");
+      return (await withProjectHealth(result, configId))[0];
     }
     const result = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
-    return result[0];
+    if (!result[0]) return undefined;
+    const { withProjectHealth } = await import("./projectHealth");
+    return (await withProjectHealth(result, result[0].configId))[0];
   }
 
   async createProject(proj: InsertProject, configId?: string): Promise<Project> {
@@ -914,7 +919,9 @@ export class DatabaseStorage implements IStorage {
 
   async getProjectsByBusinessUnit(businessUnitId: string, configId?: string): Promise<Project[]> {
     const cfgId = configId ?? await getActiveConfigId();
-    return await db.select().from(projects).where(and(eq(projects.businessUnitId, businessUnitId), eq(projects.configId, cfgId)));
+    const rows = await db.select().from(projects).where(and(eq(projects.businessUnitId, businessUnitId), eq(projects.configId, cfgId)));
+    const { withProjectHealth } = await import("./projectHealth");
+    return withProjectHealth(rows, cfgId);
   }
 
   async linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink> {

@@ -1,4 +1,6 @@
 import { getActiveCurrencySymbol, cn } from '../lib/utils';
+import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCase";
+import { tenantFetch } from "@/lib/queryClient";
 import { useState } from 'react';
 import { useCompanyConfig } from '../lib/company-config-context';
 import { useQuery } from '@tanstack/react-query';
@@ -471,19 +473,6 @@ function formatCurrency(value: number): string {
   return `${sym} ${value}`;
 }
 
-function parseMoney(s: any): number {
-  if (typeof s === 'number') return s;
-  if (s == null) return 0;
-  const m = String(s).match(/([\d.,]+)\s*([MKBmkb])?/);
-  if (!m) return 0;
-  let n = parseFloat(m[1].replace(/,/g, ''));
-  const u = (m[2] || '').toLowerCase();
-  if (u === 'b') n *= 1_000_000_000;
-  else if (u === 'm') n *= 1_000_000;
-  else if (u === 'k') n *= 1_000;
-  return Math.round(n);
-}
-
 function normalizeDbBusinessCase(row: any): any {
   return {
     id: row.id,
@@ -563,10 +552,10 @@ export function BusinessCaseAssessment() {
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
-  const { data: tenantBcData, isLoading: isLoadingBc } = useQuery<{ businessCases: any[] }>({
-    queryKey: ['/api/business-cases', { tenant: 'white-label' }],
+  const { data: tenantBcData, isLoading: isLoadingBc, isError: businessCasesFailed, refetch: retryBusinessCases } = useQuery<{ businessCases: any[] }>({
+    queryKey: ['/api/business-cases', { configId: companyConfig.id }],
     queryFn: async () => {
-      const r = await fetch('/api/business-cases');
+      const r = await tenantFetch('/api/business-cases');
       if (!r.ok) throw new Error('Failed to load business cases');
       return r.json();
     },
@@ -578,9 +567,9 @@ export function BusinessCaseAssessment() {
   // IMPORTANT: This hook must be declared BEFORE any early `return` below so
   // the hook count is stable across renders (Rules of Hooks).
   const { data: aiopsSummaryData, isError: aiopsHasError } = useQuery<{ summary: BusinessCaseAiops[] }>({
-    queryKey: ['/api/business-cases/aiops/summary', { tenant: 'white-label' }],
+    queryKey: ['/api/business-cases/aiops/summary', { configId: companyConfig.id }],
     queryFn: async () => {
-      const r = await fetch('/api/business-cases/aiops/summary');
+      const r = await tenantFetch('/api/business-cases/aiops/summary');
       if (!r.ok) throw new Error('Failed to load AIOps summary');
       return r.json();
     },
@@ -599,6 +588,15 @@ export function BusinessCaseAssessment() {
         </CardContent>
       </Card>
     );
+  }
+
+  if (!isDefault && businessCasesFailed) {
+    return <Card className="border-destructive/40">
+      <CardContent className="p-8 text-center text-sm" data-testid="business-cases-error">
+        <p>Business cases could not be loaded. Your data has not been deleted.</p>
+        <Button className="mt-3" variant="outline" onClick={() => retryBusinessCases()}>Try again</Button>
+      </CardContent>
+    </Card>;
   }
 
   if (!isDefault && (tenantBcData?.businessCases || []).length === 0) {
@@ -808,7 +806,7 @@ export function BusinessCaseAssessment() {
                                     <p className="text-xs font-semibold mb-1">Operational risk score: {a.selection.operationalRiskScore}/100</p>
                                     <p className="text-[11px] text-muted-foreground">
                                       {a.source === 'telemetry' ? 'From live AIOps telemetry' :
-                                       a.source === 'portfolio-modeled' ? 'Modeled from linked-project status' :
+                                       a.source === 'portfolio-modeled' ? companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? 'Linked-project delivery status' : 'Modeled from linked-project status' :
                                        'No linked services or projects'}
                                     </p>
                                   </TooltipContent>
@@ -1315,7 +1313,7 @@ export function BusinessCaseAssessment() {
                             : 'bg-green-50 border-green-200 text-green-800';
                           const sourceLabel = a.source === 'telemetry'
                             ? 'Source: live AIOps telemetry (incidents, deploy gates, SLO state, last 90 days)'
-                            : 'Source: modeled from linked-project portfolio status (no service-level telemetry available for this tenant yet)';
+                            : companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? 'Source: linked-project portfolio status' : 'Source: modeled from linked-project portfolio status (no service-level telemetry available for this tenant yet)';
                           return (
                             <div className="space-y-4">
                               <div className="text-[11px] text-muted-foreground italic" data-testid="aiops-source">{sourceLabel}</div>
@@ -1327,7 +1325,7 @@ export function BusinessCaseAssessment() {
                                     <div className="flex-1 min-w-0">
                                       <p className="text-xs font-semibold text-amber-900">No linked services — assign services to enable telemetry-grounded AIOps</p>
                                       <p className="text-[11px] text-amber-800 mt-0.5">
-                                        The diagnostics below are modeled from linked-project portfolio status. Assign services in Observability for live signals.
+                                        {companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? "Assign services in Observability to connect operational signals." : "The diagnostics below are modeled from linked-project portfolio status. Assign services in Observability for live signals."}
                                       </p>
                                       <div className="flex items-center gap-2 mt-2">
                                         <a

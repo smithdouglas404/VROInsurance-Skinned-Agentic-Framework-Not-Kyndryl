@@ -130,7 +130,10 @@ try {
   );
   const summary = metrics.summary;
   assert.equal(summary.totalProjects, projects.length);
-  assert.equal(summary.projectsByStatus.green, projects.filter(p => ["green", "active", "on-track", "in-progress"].includes(p.status)).length);
+  // Green is a health band, not just an active lifecycle: completed projects
+  // also count as green under the canonical project-status presentation.
+  assert.equal(summary.projectsByStatus.green, projects.filter(p => ["green", "active", "on-track", "in-progress", "completed", "complete", "done"].includes(p.status)).length);
+  assert.equal(summary.projectsByStatus.red, projects.filter(p => ["red", "critical", "blocked"].includes(p.status)).length);
   checks.push("Live portfolio status totals agree with recorded projects.");
   // A reviewed Re brief proves this tenant has deterministic source cards.
   // Its executive GET is evidence-only/cached and never refreshes a provider.

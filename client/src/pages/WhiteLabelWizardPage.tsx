@@ -3,6 +3,7 @@ import { documentAnalysisOptions } from "@/lib/documentAnalysisPolling";
 import { isDocumentAnalysisAccessError } from "@/lib/documentUpload";
 import { DocumentAnalysisRecovery } from "@/components/DocumentAnalysisRecovery";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -156,28 +157,25 @@ export default function WhiteLabelWizardPage() {
   const [hasSavedDocuments, setHasSavedDocuments] = useState(false);
   const [research, setResearch] = useState<ResearchResult | null>(null);
   const [configId, setConfigId] = useState<string | null>(() => {
-    if (window.location.pathname === "/white-label/switch") return null;
+    if (isCompanySwitcher) return null;
     try { return window.localStorage.getItem(DOCUMENT_CONFIG_STORAGE_KEY); } catch { return null; }
   });
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
   const [applyProgress, setApplyProgress] = useState(0);
   const [applyStatus, setApplyStatus] = useState("");
+  const [applyChoiceOpen, setApplyChoiceOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const uploadSubmissionRef = useRef(false);
   const handledDocumentJobRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (isCompanySwitcher) {
-      setConfigId(null);
-      setStep(0);
-      return;
-    }
     if (!configId) return;
     handledDocumentJobRef.current = null;
     try { window.localStorage.setItem(DOCUMENT_CONFIG_STORAGE_KEY, configId); } catch {}
-  }, [configId, isCompanySwitcher]);
+  }, [configId]);
 
   useEffect(() => {
-    if (!configId || isCompanySwitcher) return;
+    if (!configId) return;
     let cancelled = false;
     tenantFetch(`/api/white-label/config/${configId}`).then(async res => {
       if (!res.ok || cancelled) return;
@@ -190,7 +188,7 @@ export default function WhiteLabelWizardPage() {
       setStep(current => current === 0 ? 2 : current);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [configId, isCompanySwitcher]);
+  }, [configId]);
 
   const { data: existingConfigs = [], isLoading: loadingConfigs } = useQuery<WhiteLabelConfig[]>({
     queryKey: ["/api/white-label/configs"],
@@ -462,7 +460,7 @@ export default function WhiteLabelWizardPage() {
   });
 
   const applyMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (choice: { mode: "overlay" | "replace"; confirmReset: boolean }) => {
       setApplyProgress(10);
       setApplyStatus("Saving configuration...");
 
@@ -488,7 +486,7 @@ export default function WhiteLabelWizardPage() {
       }
 
       setApplyProgress(30);
-      setApplyStatus("Clearing existing data...");
+      setApplyStatus(choice.mode === "overlay" ? "Preserving existing data..." : "Rebuilding company data...");
       await new Promise(r => setTimeout(r, 500));
 
       setApplyProgress(50);
@@ -498,7 +496,9 @@ export default function WhiteLabelWizardPage() {
       setApplyProgress(70);
       setApplyStatus("Generating projects with dependencies...");
 
-      const res = await tenantFetch(`/api/white-label/apply/${configId}`, { method: "POST" });
+      const res = await tenantFetch(`/api/white-label/apply/${configId}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(choice),
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || err.message || "Dashboard build failed — the configuration may be incomplete. Go back and verify the company details, then try again.");
@@ -653,6 +653,33 @@ export default function WhiteLabelWizardPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900">
+      <Dialog open={applyChoiceOpen} onOpenChange={setApplyChoiceOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>How should company data be applied?</DialogTitle>
+            <DialogDescription>
+              Overlay keeps existing records and financial values, fills missing delivery data, and repairs tenant relationships.
+              Starting from zero removes the existing dashboard records and rebuilds them from the saved company configuration.
+              Uploaded documents are retained.
+            </DialogDescription>
+          </DialogHeader>
+          <Button data-testid="apply-overlay" onClick={() => {
+            setApplyChoiceOpen(false); setStep(5);
+            applyMutation.mutate({ mode: "overlay", confirmReset: false });
+          }}>Overlay existing data</Button>
+          <div className="rounded-md border border-red-200 p-4 space-y-3">
+            <label className="flex gap-2 items-start text-sm">
+              <input type="checkbox" checked={confirmReset} onChange={event => setConfirmReset(event.target.checked)} data-testid="confirm-tenant-reset" />
+              I understand that starting from zero deletes existing dashboard data and edits for this company.
+            </label>
+            <Button variant="destructive" disabled={!confirmReset} data-testid="apply-replace" onClick={() => {
+              setApplyChoiceOpen(false); setStep(5);
+              applyMutation.mutate({ mode: "replace", confirmReset: true });
+            }}>Remove data and start from zero</Button>
+          </div>
+          <Button variant="outline" onClick={() => setApplyChoiceOpen(false)}>Cancel</Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!switchTarget} onOpenChange={(open) => {
         if (!open && !switchMutation.isPending) {
           setSwitchTarget(null);
@@ -713,8 +740,8 @@ export default function WhiteLabelWizardPage() {
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900" data-testid="text-wizard-title">White-Label Setup Wizard</h1>
-              <p className="text-sm text-slate-500">Configure your enterprise dashboard for a new client</p>
+              <h1 className="text-xl font-bold text-slate-900" data-testid="text-wizard-title">{isCompanySwitcher && step === 0 ? "Switch Company" : "White-Label Setup Wizard"}</h1>
+              <p className="text-sm text-slate-500">{isCompanySwitcher && step === 0 ? "Choose an existing company dashboard" : "Configure your enterprise dashboard for a new client"}</p>
             </div>
           </div>
           <button
@@ -728,7 +755,7 @@ export default function WhiteLabelWizardPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-center mb-12">
+        {!(isCompanySwitcher && step === 0) && <div className="flex items-center justify-center mb-12">
           {STEPS.map((s, i, arr) => (
             <div key={s.id} className="flex items-center">
               <div className="flex flex-col items-center">
@@ -755,7 +782,7 @@ export default function WhiteLabelWizardPage() {
               )}
             </div>
           ))}
-        </div>
+        </div>}
 
         <AnimatePresence mode="wait">
           {step === 0 && (
@@ -847,7 +874,7 @@ export default function WhiteLabelWizardPage() {
               research={research}
               logoPreview={logoPreview}
               userAnswers={userAnswers}
-              onApprove={() => { setStep(5); applyMutation.mutate(); }}
+              onApprove={() => { setConfirmReset(false); setApplyChoiceOpen(true); }}
               onBack={() => setStep(3)}
             />
           )}

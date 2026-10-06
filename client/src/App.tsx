@@ -97,7 +97,7 @@ function Router() {
       <Route path="/admin/ai-cost-settings" component={AdminAICostSettingsPage} />
       <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
       <Route path="/white-label" component={WhiteLabelWizardPage} />
-      <Route path="/white-label/switch" component={WhiteLabelWizardPage} />
+      <Route key="company-switcher" path="/white-label/switch" component={WhiteLabelWizardPage} />
       <Route path="/select" component={WhiteLabelWizardPage} />
       <Route component={NotFound} />
     </Switch>

@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import type { AiopsResourceAllocation } from '@shared/schema';
 
 export function formatAllocationUsd(value: number): string {
@@ -22,12 +23,13 @@ function SummaryMetric({ label, value, detail, tone = 'neutral' }: {
 }
 
 export function ResourceAllocationSummary({ data }: { data: AiopsResourceAllocation }) {
+  const allianzDemo = useAllianzDemo();
   const { totals } = data;
   const net = totals.netMonthlySavingsUsd;
   const count = totals.optimal + totals.underProvisioned + totals.overProvisioned;
   return (
     <div className="space-y-4" data-testid="resource-allocation-summary">
-      <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 text-xs text-slate-700" role="note">
+      {!allianzDemo && <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 text-xs text-slate-700" role="note">
         <p className="font-semibold text-blue-900">Simulated capacity scenario — not live telemetry</p>
         <p className="mt-1 leading-relaxed">
           Service names come from this company’s catalog. Utilization, environment profiles, costs and team trends
@@ -42,11 +44,11 @@ export function ResourceAllocationSummary({ data }: { data: AiopsResourceAllocat
             These thresholds are scenario assumptions, not verified sizing recommendations.
           </p>
         </details>
-      </div>
+      </div>}
       {!data.empty && <>
         <p className="text-xs font-medium text-slate-600">{count} services · production scenario only</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <SummaryMetric label="Within modeled thresholds" value={String(totals.optimal)} />
+          <SummaryMetric label={allianzDemo ? "Within thresholds" : "Within modeled thresholds"} value={String(totals.optimal)} />
           <SummaryMetric label="Scale-up candidates" value={String(totals.underProvisioned)} tone={totals.underProvisioned > 0 ? 'amber' : 'neutral'} />
           <SummaryMetric label="Scale-down candidates" value={String(totals.overProvisioned)} />
         </div>

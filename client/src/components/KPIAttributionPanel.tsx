@@ -1,3 +1,4 @@
+import { ALLIANZ_DEMO_ID } from "@shared/allianzDemoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -469,7 +470,7 @@ export function KPIAttributionPanel() {
         ["On Track", summary.onTrack, "border-l-emerald-500"],
         ["At Risk", summary.atRisk, "border-l-amber-500"],
         ["Off Track", summary.offTrack, "border-l-rose-500"],
-        ["Not Measured", summary.notMeasured, "border-l-slate-400"],
+        [config.id === ALLIANZ_DEMO_ID ? "Pending Update" : "Not Measured", summary.notMeasured, "border-l-slate-400"],
       ]
     : [
         ["Reported / business metrics", summary.totalMetrics, "border-l-blue-500"],
@@ -615,7 +616,10 @@ export function KPIAttributionPanel() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredKpis.map((kpi) => {
                 const annotation = metricCoverage.get(kpi.id)!;
-                const presentation = statusPresentation[annotation.status];
+                const basePresentation = statusPresentation[annotation.status];
+                const presentation = config.id === ALLIANZ_DEMO_ID && annotation.status === "not-measured"
+                  ? { ...basePresentation, label: "Pending Update" }
+                  : basePresentation;
                 const expanded = expandedKpi === kpi.id;
                 return (
                   <motion.div key={kpi.id} layout>

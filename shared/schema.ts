@@ -314,7 +314,10 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
 });
 
 export type InsertProject = z.infer<typeof insertProjectSchema>;
-export type Project = typeof projects.$inferSelect;
+export type Project = typeof projects.$inferSelect & {
+  recordedDeliveryStatus?: string | null;
+  healthTrace?: import("./projectHealth").ProjectHealthTrace;
+};
 
 // Immutable, tenant-scoped snapshots of reviewer-created Pacific Life ROI
 // scenarios. Both inputs and calculated outputs are captured so historical

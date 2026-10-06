@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -92,6 +93,7 @@ function invalidateOperationalQueries(queryClient: ReturnType<typeof useQueryCli
 }
 
 export default function OperationalHealthPage() {
+  const allianzDemo = useAllianzDemo();
   const qc = useQueryClient();
   const config = useCompanyConfig();
   const configResolved = useCompanyConfigResolved();
@@ -1119,6 +1121,7 @@ interface IncidentEvidence {
 }
 
 function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: Incident; blast: BlastRadius | null; evidence?: IncidentEvidence; onBridgeStarted?: () => void }) {
+  const allianzDemo = useAllianzDemo();
   const [bridgeOpen, setBridgeOpen] = useState(false);
   const queryClient = useQueryClient();
   const startBridge = useMutation({
@@ -1171,10 +1174,10 @@ function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: 
             )}
           </div>
           <div data-testid="evidence-affected">
-            <div className="font-semibold text-slate-700">Potential downstream services · modeled</div>
+            <div className="font-semibold text-slate-700">{allianzDemo ? "Downstream services" : "Potential downstream services · modeled"}</div>
             {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
             {top3.map(a => (
-              <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — {blastPriority(a.impactScore)} modeled priority; user and revenue impact not measured.</div>
+              <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — {blastPriority(a.impactScore)} {allianzDemo ? "priority" : "modeled priority; user and revenue impact not measured."}</div>
             ))}
           </div>
           <div data-testid="evidence-deploys">

@@ -219,7 +219,6 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
     for (const divisionId of projectDivisionIds) {
       const ids = scopedDivisionDeliveryIds(configId, divisionId);
       const existingStream = valueStreamById.get(ids.valueStreamId);
-      if (existingStream?.portfolioId && portfolioIds.has(existingStream.portfolioId)) continue;
       if (existingStream?.portfolioId && !portfolioIds.has(existingStream.portfolioId)) {
         throw new Error(`Foreign-tenant portfolio reference blocked: value_streams.portfolio_id on ${existingStream.id}`);
       }
@@ -227,6 +226,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       const division = divisionRows.find((row) => row.id === divisionId);
       const project = projectRows.find((row) => row.divisionId === divisionId);
       const portfolioId = [
+        existingStream?.portfolioId,
         project?.portfolioId,
         division?.portfolioId,
         portfolioRows[0]?.id,
@@ -244,7 +244,9 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         type: "operational",
         owner: "Owner to confirm",
       };
-      const [stream] = existingStream
+      const [stream] = existingStream?.portfolioId && portfolioIds.has(existingStream.portfolioId)
+        ? [existingStream]
+        : existingStream
         ? await tx.update(valueStreams).set({ portfolioId, description: streamValues.description })
             .where(and(eq(valueStreams.id, ids.valueStreamId), eq(valueStreams.configId, configId))).returning()
         : await tx.insert(valueStreams).values(streamValues).onConflictDoNothing().returning();
@@ -256,6 +258,10 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       valueStreamIds.add(stream.id);
 
       let art = artById.get(ids.artId);
+      if (art && art.configId === configId && (art.valueStreamId !== stream.id || art.portfolioId !== portfolioId)) {
+        [art] = await tx.update(arts).set({ valueStreamId: stream.id, portfolioId })
+          .where(and(eq(arts.id, art.id), eq(arts.configId, configId))).returning();
+      }
       if (!art) {
         const [inserted] = await tx.insert(arts).values({
           id: ids.artId,
@@ -276,6 +282,10 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       artIds.add(art.id);
 
       let team = teamById.get(ids.teamId);
+      if (team && team.configId === configId && team.artId !== art.id) {
+        [team] = await tx.update(teams).set({ artId: art.id })
+          .where(and(eq(teams.id, team.id), eq(teams.configId, configId))).returning();
+      }
       if (!team) {
         const [inserted] = await tx.insert(teams).values({
           id: ids.teamId,
@@ -343,7 +353,10 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       // be written back as a reported project-to-stream association.
       const divisionStream = valueStreamRows.find(row =>
         row.id === `${configId}-vs-${scopedDivisionKey}` && Boolean(row.portfolioId));
-      const projectStream = valueStreamById.get(project.valueStreamId ?? "");
+      // Allianz is an owner-authorized synthetic tenant: missing/mismatched
+      // division links must be repaired, not left blank under source-report rules.
+      const demoDivisionStream = configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? divisionStream : undefined;
+      const projectStream = demoDivisionStream ?? valueStreamById.get(project.valueStreamId ?? "");
       const portfolioId =
         projectStream?.portfolioId ??
         divisionStream?.portfolioId ??
@@ -351,8 +364,8 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         division?.portfolioId ??
         portfolioRows[0]?.id ??
         null;
-      const projectValueStreamId =
-        projectStream?.portfolioId === portfolioId ? project.valueStreamId : null;
+      const projectValueStreamId = demoDivisionStream?.id ??
+        (projectStream?.portfolioId === portfolioId ? project.valueStreamId : null);
       const valueStreamId =
         projectValueStreamId ??
         (valueStreamById.get(sibling?.valueStreamId ?? "")?.portfolioId === portfolioId ? sibling?.valueStreamId : null) ??
@@ -457,6 +470,13 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (project.portfolioId !== hierarchy.portfolioId) projectSet.portfolioId = hierarchy.portfolioId;
       if (project.artId !== hierarchy.artId) projectSet.artId = hierarchy.artId;
       if (project.teamId !== hierarchy.teamId) projectSet.teamId = hierarchy.teamId;
+      if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && project.valueStreamId !== hierarchy.projectValueStreamId) {
+        projectSet.valueStreamId = hierarchy.projectValueStreamId;
+      }
+      if (project.artId !== hierarchy.artId) {
+        projectSet.artName = artById.get(hierarchy.artId)?.name;
+        projectSet.currentPi = pi?.name;
+      }
       const put = <K extends keyof typeof projectSet>(key: K, current: unknown, value: (typeof projectSet)[K]) => {
         if (blank(current)) projectSet[key] = value;
       };

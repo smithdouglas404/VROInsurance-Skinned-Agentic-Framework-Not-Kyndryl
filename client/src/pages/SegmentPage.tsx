@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { ALLIANZ_DEMO_ID, ALLIANZ_RESULT_SOURCE } from "@shared/allianzDemoResults";
 import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -208,7 +209,8 @@ export default function SegmentPage() {
   })();
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const { buPortfolios } = useBUPortfolios();
-  const { companyName, strategicPlanPeriod, currencySymbol, fiscalYear } = useCompanyConfig();
+  const { id: activeCompanyId, companyName, strategicPlanPeriod, currencySymbol, fiscalYear } = useCompanyConfig();
+  const isAllianzDemo = activeCompanyId === ALLIANZ_DEMO_ID;
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
   const configuredFiscalYears = (fiscalYear || '').match(/\b(?:19|20)\d{2}\b/g) || [];
   const currentFiscalYear = configuredFiscalYears.length
@@ -434,10 +436,17 @@ export default function SegmentPage() {
     healthScore: healthScore
   } : undefined;
   
-  const kpiChartData = divisionKpis.slice(0, 4).map(kpi => ({
+  // The operating series share one percentage scale. Do not mix them with
+  // source-backed financial amounts, which remain visible in the KPI cards.
+  const operatingChartKpis = isAllianzDemo
+    ? divisionKpis.filter(kpi => kpi.source === ALLIANZ_RESULT_SOURCE)
+    : [];
+  const chartPriorPeriodLabel = operatingChartKpis.length ? "FY2025" : kpiPriorPeriodLabel;
+  const chartCurrentPeriodLabel = operatingChartKpis.length ? "FY2026" : kpiCurrentPeriodLabel;
+  const kpiChartData = (operatingChartKpis.length ? operatingChartKpis : divisionKpis).slice(0, 4).map(kpi => ({
     name: kpi.name.length > 15 ? kpi.name.slice(0, 15) + "..." : kpi.name,
-    [kpiPriorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
-    [kpiCurrentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
+    [chartPriorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
+    [chartCurrentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
     "Target": reportedMetricNumericValue(kpi.target2025, kpi.unit)
   }));
 
@@ -1017,11 +1026,11 @@ export default function SegmentPage() {
                                   : <>
                                       <Progress value={Math.max(0, Math.min(100, krProgress))} className="h-2" />
                                       <p className="mt-1 text-xs text-slate-600">
-                                        {kr.period ? `${kr.period} ` : ''}actual: <span className="font-medium">{actualLabel}</span>
+                                        {kr.period ? `${kr.period} ` : ''}{isAllianzDemo && kr.source === ALLIANZ_RESULT_SOURCE ? "current" : "actual"}: <span className="font-medium">{actualLabel}</span>
                                         {targetLabel ? ` · target: ${targetLabel}` : ""}
                                       </p>
                                     </>}
-                                {kr.source && (
+                                {kr.source && !(isAllianzDemo && kr.source === ALLIANZ_RESULT_SOURCE) && (
                                   kr.sourceUrl
                                     ? <a
                                         href={kr.sourceUrl}
@@ -1063,8 +1072,8 @@ export default function SegmentPage() {
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Bar dataKey={kpiPriorPeriodLabel} fill="var(--color-neutral-grey500)" name={kpiPriorPeriodLabel} />
-                        <Bar dataKey={kpiCurrentPeriodLabel} fill="#059669" name={kpiCurrentPeriodLabel} />
+                        <Bar dataKey={chartPriorPeriodLabel} fill="var(--color-neutral-grey500)" name={chartPriorPeriodLabel} />
+                        <Bar dataKey={chartCurrentPeriodLabel} fill="#059669" name={chartCurrentPeriodLabel} />
                         <Bar dataKey="Target" fill="#10b981" name="Target" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -1086,8 +1095,9 @@ export default function SegmentPage() {
                     const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
                       && division.profit2025 != null
                       && kpi.name.toLowerCase().includes("adjusted operating income before income taxes");
-                    const displayedCurrentPeriodLabel = isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiCurrentPeriodLabel;
-                    const displayedPriorPeriodLabel = isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPriorPeriodLabel;
+                    const isOperatingKpi = isAllianzDemo && kpi.source === ALLIANZ_RESULT_SOURCE;
+                    const displayedCurrentPeriodLabel = isOperatingKpi ? "FY2026" : isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiCurrentPeriodLabel;
+                    const displayedPriorPeriodLabel = isOperatingKpi ? "FY2025" : isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPriorPeriodLabel;
                     const disclosed = isVerifiedFY2025Profit || hasKpiValue(kpi.value2024);
                     const priorReportedValue = reportedMetricNumericValue(kpi.value2024, kpi.unit);
                     const value2024 = isVerifiedFY2025Profit
@@ -1122,7 +1132,7 @@ export default function SegmentPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-medium text-sm">{kpi.name}</span>
                                 <Badge 
-                                  variant={!disclosed || !hasTarget ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
+                                  variant={!disclosed || !hasTarget || kpi.status === "reported" ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
                                   className="text-[10px]"
                                 >
                                   {!disclosed ? 'Not disclosed' : !hasTarget ? 'Reported' : (kpi.status || 'Status unavailable')}
@@ -1180,7 +1190,7 @@ export default function SegmentPage() {
                               <span>Target: {hasTarget ? formatKpiValue(kpi.target2025, kpi.unit) : 'No target'}</span>
                             </div>
                           </div>
-                          {kpi.source && (
+                          {kpi.source && !isOperatingKpi && (
                             <div className="flex items-center gap-1 mt-2 pt-2 border-t border-gray-100">
                               <FileText className="h-3 w-3 text-gray-300 flex-shrink-0" />
                               <span className="text-[9px] text-gray-400 italic truncate" data-testid={`kpi-source-${i}`}>

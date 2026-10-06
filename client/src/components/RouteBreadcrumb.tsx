@@ -43,6 +43,7 @@ const intermediateRoutes: Record<string, string> = {
 };
 
 const routeParents: Record<string, ParentRoute[]> = {
+  '/white-label/switch': [],
   '/white-label': [
     { label: 'Settings', href: '/settings' },
   ],
@@ -67,7 +68,7 @@ export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbPr
   if (parentOverride) {
     parentOverride.forEach(p => crumbs.push(p));
     const lastSeg = segments[segments.length - 1];
-    const label = routeLabels[lastSeg] || lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1).replace(/-/g, ' ');
+    const label = location === '/white-label/switch' ? 'Switch Company' : routeLabels[lastSeg] || lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1).replace(/-/g, ' ');
     crumbs.push({ label, href: location });
   } else {
     let currentPath = '';

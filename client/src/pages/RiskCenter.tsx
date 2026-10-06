@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useSearch } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -32,6 +33,7 @@ interface RiskCenterProps {
 }
 
 export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
+  const allianzDemo = useAllianzDemo();
   const [currentPath, navigate] = useLocation();
   const isGovernanceRoute = currentPath.startsWith('/dashboard/governance');
   const searchString = useSearch();
@@ -183,9 +185,9 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
 
   const tabsSection = (
     <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'emerging'} className="space-y-6">
-          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="risk-provenance">
+          {!allianzDemo && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="risk-provenance">
             {riskData.provenance?.disclosure || "Recorded risk register; modeled review topics are not reported company exposures."}
-          </p>
+          </p>}
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>
             <TabsTrigger value="climate" data-testid="tab-climate-risk">Climate Risk</TabsTrigger>
@@ -197,7 +199,7 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('emerging-risk', 'radar-analysis')} data-testid="card-emerging-risk-radar">
                 <CardHeader>
-                  <CardTitle>Modeled Review Topics</CardTitle>
+                  <CardTitle>{allianzDemo ? "Risk Review" : "Modeled Review Topics"}</CardTitle>
                   <CardDescription>No quantified probability or impact assessment is available.</CardDescription>
                 </CardHeader>
                 <CardContent>

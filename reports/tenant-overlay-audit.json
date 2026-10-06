@@ -1,0 +1,270 @@
+{
+  "configId": "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de",
+  "result": {
+    "success": true,
+    "fullOnboardingComplete": true,
+    "fullOnboardingFindings": [],
+    "summary": "Existing tenant data preserved. Delivery and telemetry reconciliation: {\"resources\":0,\"milestones\":0,\"dependencies\":0,\"features\":0,\"stories\":0,\"interventions\":0,\"insightsTriggered\":false,\"projectsUpdated\":43,\"projectEpicNamesReconciled\":0,\"epicsInserted\":0,\"epicsUpdated\":0,\"capabilitiesUpdated\":0,\"featuresUpdated\":0,\"storiesUpdated\":0,\"sprintsInserted\":0,\"sprintsUpdated\":0,\"tasksInserted\":0,\"tasksUpdated\":0,\"dependenciesRepaired\":0,\"divisionOkrsNormalized\":0,\"budgetsFilled\":22,\"financialFieldsFilled\":132,\"resourcesCompleted\":132,\"milestonesCompleted\":88,\"projectsAudited\":56,\"projectTelemetryInserted\":0,\"modeledProjectKpisUpdated\":0,\"modeledProjectKpisInserted\":0}. Onboarding checks passed."
+  },
+  "recordsRetained": true,
+  "financialsPreserved": true,
+  "businessCasesPreserved": true,
+  "counts": {
+    "business_units": {
+      "before": 0,
+      "after": 0
+    },
+    "policies": {
+      "before": 120,
+      "after": 120
+    },
+    "projects": {
+      "before": 56,
+      "after": 56
+    },
+    "agent_memory": {
+      "before": 282,
+      "after": 282
+    },
+    "agent_patterns": {
+      "before": 14,
+      "after": 14
+    },
+    "agent_task_queue": {
+      "before": 10,
+      "after": 10
+    },
+    "agent_discussions": {
+      "before": 42,
+      "after": 42
+    },
+    "interventions": {
+      "before": 1108,
+      "after": 1108
+    },
+    "project_metrics": {
+      "before": 254,
+      "after": 254
+    },
+    "agent_activity_log": {
+      "before": 1433,
+      "after": 1433
+    },
+    "dependencies": {
+      "before": 297,
+      "after": 297
+    },
+    "features": {
+      "before": 202,
+      "after": 202
+    },
+    "milestones": {
+      "before": 224,
+      "after": 224
+    },
+    "project_financials": {
+      "before": 56,
+      "after": 56
+    },
+    "resources": {
+      "before": 370,
+      "after": 370
+    },
+    "risks": {
+      "before": 75,
+      "after": 75
+    },
+    "stories": {
+      "before": 606,
+      "after": 606
+    },
+    "tasks": {
+      "before": 1220,
+      "after": 1220
+    },
+    "key_results": {
+      "before": 15,
+      "after": 15
+    },
+    "kpis": {
+      "before": 80,
+      "after": 80
+    },
+    "okrs": {
+      "before": 5,
+      "after": 5
+    },
+    "arts": {
+      "before": 34,
+      "after": 34
+    },
+    "capabilities": {
+      "before": 125,
+      "after": 125
+    },
+    "epics": {
+      "before": 60,
+      "after": 60
+    },
+    "portfolios": {
+      "before": 4,
+      "after": 4
+    },
+    "program_increments": {
+      "before": 37,
+      "after": 37
+    },
+    "sprints": {
+      "before": 24,
+      "after": 24
+    },
+    "teams": {
+      "before": 46,
+      "after": 46
+    },
+    "value_streams": {
+      "before": 12,
+      "after": 12
+    },
+    "alerts": {
+      "before": 3,
+      "after": 3
+    },
+    "division_kpis": {
+      "before": 98,
+      "after": 98
+    },
+    "division_okrs": {
+      "before": 16,
+      "after": 16
+    },
+    "division_risks": {
+      "before": 13,
+      "after": 13
+    },
+    "divisions": {
+      "before": 13,
+      "after": 13
+    },
+    "climate_metrics": {
+      "before": 355,
+      "after": 355
+    },
+    "company_overview": {
+      "before": 1,
+      "after": 1
+    },
+    "enterprise_risk_categories": {
+      "before": 36,
+      "after": 36
+    },
+    "enterprise_risks": {
+      "before": 102,
+      "after": 102
+    },
+    "strategic_themes": {
+      "before": 88,
+      "after": 88
+    },
+    "benchmarks": {
+      "before": 8,
+      "after": 8
+    },
+    "vro_metrics": {
+      "before": 12,
+      "after": 12
+    },
+    "dashboard_widgets": {
+      "before": 0,
+      "after": 0
+    },
+    "notifications": {
+      "before": 9,
+      "after": 9
+    },
+    "audit_trail": {
+      "before": 0,
+      "after": 0
+    },
+    "challenges": {
+      "before": 93,
+      "after": 93
+    },
+    "chat_messages": {
+      "before": 0,
+      "after": 0
+    },
+    "executive_insights": {
+      "before": 1,
+      "after": 1
+    },
+    "podcasts": {
+      "before": 1,
+      "after": 1
+    },
+    "research_jobs": {
+      "before": 0,
+      "after": 0
+    },
+    "uploaded_document_files": {
+      "before": 2,
+      "after": 2
+    },
+    "business_cases": {
+      "before": 26,
+      "after": 26
+    },
+    "conversations": {
+      "before": 0,
+      "after": 0
+    },
+    "dashboard_layouts": {
+      "before": 0,
+      "after": 0
+    },
+    "agent_messages": {
+      "before": 0,
+      "after": 0
+    },
+    "deploy_gates": {
+      "before": 13,
+      "after": 13
+    },
+    "incidents": {
+      "before": 15,
+      "after": 15
+    },
+    "service_dependencies": {
+      "before": 133,
+      "after": 133
+    },
+    "services": {
+      "before": 58,
+      "after": 58
+    },
+    "sops": {
+      "before": 3,
+      "after": 3
+    },
+    "document_analysis_jobs": {
+      "before": 2,
+      "after": 2
+    },
+    "project_return_scenarios": {
+      "before": 0,
+      "after": 0
+    },
+    "tenant_user_roles": {
+      "before": 0,
+      "after": 0
+    },
+    "business_outcome_records": {
+      "before": 0,
+      "after": 0
+    },
+    "kpi_change_history": {
+      "before": 0,
+      "after": 0
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { aggregateProjectBudgets, parseBudgetNumber } from "@shared/projectBudge
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
 import { getActiveConfigId, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
+import { storage } from "./storage";
 
 // Tenant scoping (Task #121 + portfolio leak fix): when called from a request
 // handler, callers MUST pass the request-scoped configId resolved via
@@ -90,7 +91,7 @@ export async function getPortfolioData(configId?: string) {
   const currencySymbol = await resolveCurrencySymbolFor(cfgId);
   const cfgWhere = (table: any) => eq(table.configId, cfgId);
   const [allProjects, allDivisions, allRisks, allMilestones, allStrategicThemes, allValueStreams, allEpics, allFeatures, allStories, allTasks, allArts, allTeams, allEnterpriseRisks, allEnterpriseRiskCategories] = await Promise.all([
-    db.select().from(projectsTable).where(cfgWhere(projectsTable)),
+    storage.getProjects(cfgId),
     db.select().from(divisionsTable).where(cfgWhere(divisionsTable)),
     db.select().from(risksTable).where(cfgWhere(risksTable)),
     db.select().from(milestonesTable).where(cfgWhere(milestonesTable)),

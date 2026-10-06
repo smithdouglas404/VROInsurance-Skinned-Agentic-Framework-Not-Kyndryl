@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrendingUp, TrendingDown, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
@@ -58,6 +59,7 @@ function MetricCard({
   domain: 'VRO' | 'PMO';
   onClick?: () => void;
 }) {
+  const allianzDemo = useAllianzDemo();
   const progress = metric.currentValue !== null && metric.targetValue !== null && metric.targetValue > 0
     ? Math.min(100, (metric.currentValue / metric.targetValue) * 100)
     : null;
@@ -181,7 +183,7 @@ function MetricCard({
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-gray-700 truncate pr-2">{metric.name}</span>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Badge
+          {!allianzDemo && <Badge
             variant="outline"
             className={cn(
               "text-[9px] px-1.5 py-0",
@@ -192,7 +194,7 @@ function MetricCard({
             title={`${metric.evidenceNote} ${metric.scopeLabel}.`}
           >
             {metric.evidenceLabel}
-          </Badge>
+          </Badge>}
           <motion.div
             animate={isPulsing ? { rotate: [0, 15, -15, 0] } : {}}
             transition={{ duration: 0.5 }}

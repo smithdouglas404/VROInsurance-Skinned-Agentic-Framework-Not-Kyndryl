@@ -1,4 +1,5 @@
 import type { BlastRadius } from "../../../server/observabilityAgent";
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 
 export function blastPriority(score: number): string {
   if (!Number.isFinite(score) || score < 0 || score > 1) return "Unavailable";
@@ -7,6 +8,7 @@ export function blastPriority(score: number): string {
 
 /** Never surface legacy synthetic user/revenue estimates, including saved incidents. */
 export function BlastRadiusSummary({ blast, showAffected = true }: { blast: BlastRadius; showAffected?: boolean }) {
+  const allianzDemo = useAllianzDemo();
   const affected = Array.from(new Map(
     blast.affected.filter(node => node.id !== blast.rootServiceId).map(node => [node.id, node]),
   ).values());
@@ -18,7 +20,7 @@ export function BlastRadiusSummary({ blast, showAffected = true }: { blast: Blas
   return (
     <div className="space-y-3" data-testid="blast-radius-summary">
       <div className="rounded-md border border-blue-200 bg-blue-50/60 p-3 text-xs text-slate-700" role="note">
-        <p className="font-semibold text-blue-900">Modeled dependency exposure</p>
+        <p className="font-semibold text-blue-900">{allianzDemo ? "Dependency exposure" : "Modeled dependency exposure"}</p>
         <p className="mt-1 leading-relaxed">Counts come from the recorded service topology—not confirmed outages or affected customer counts.</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
@@ -34,7 +36,7 @@ export function BlastRadiusSummary({ blast, showAffected = true }: { blast: Blas
         <div className="flex justify-between gap-3"><dt>Revenue at risk / hour</dt><dd className="font-medium">Not measured</dd></div>
       </dl>
       {showAffected && <>
-        <h3 className="pt-1 text-xs font-medium uppercase tracking-wide text-slate-500">Highest modeled priority</h3>
+        <h3 className="pt-1 text-xs font-medium uppercase tracking-wide text-slate-500">{allianzDemo ? "Highest priority" : "Highest modeled priority"}</h3>
         <ul className="space-y-2" data-testid="blast-affected-list">
           {affected.slice(0, 6).map(node => (
             <li key={node.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-sm">
@@ -51,7 +53,7 @@ export function BlastRadiusSummary({ blast, showAffected = true }: { blast: Blas
         <div className="mt-2 space-y-2 leading-relaxed">
           <p>Counts exclude the selected service. Direct dependencies and tier-0/tier-1 services are subsets of the downstream total, not additional services.</p>
           <p>Priority ranks use service tier, dependency criticality and distance along the first discovered path. They are not outage probabilities or percentages of customers affected. Similar inputs produce the same rank.</p>
-          <p>High priority: score ≥0.6; moderate: 0.3–&lt;0.6; low: &lt;0.3. These are illustrative model bands, not measured severity.</p>
+          <p>High priority: score ≥0.6; moderate: 0.3–&lt;0.6; low: &lt;0.3.{!allianzDemo && " These are illustrative model bands, not measured severity."}</p>
           <p>No verified user or revenue data is connected to this calculation. Summing assumed values for services could count the same customers or revenue repeatedly, so no financial or user total is shown.</p>
         </div>
       </details>

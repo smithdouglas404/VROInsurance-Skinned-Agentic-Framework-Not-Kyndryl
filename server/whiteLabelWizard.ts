@@ -21,6 +21,7 @@ import { generateObject, streamObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
 import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
+import { checkTenantApplyMode, type TenantApplyOptions } from "@shared/tenantApplyPolicy";
 import { buildProjectTelemetry } from "./projectTelemetryModel";
 import { mapTenantProjectDependency } from "./tenantProjectReferences";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
@@ -3771,7 +3772,7 @@ export function validateImportPayload(
   return { ok: true, companyName };
 }
 
-export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolean }): Promise<{
+export async function applyWhiteLabel(configId: string, opts?: TenantApplyOptions): Promise<{
   success: boolean;
   summary: string;
   fullOnboardingComplete: boolean;
@@ -3781,6 +3782,15 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
   if (configs.length === 0) throw new Error("Config not found");
 
   const config = configs[0];
+  const existing = await db.select({ id: projectsTable.id }).from(projectsTable).where(eq(projectsTable.configId, configId)).limit(1);
+  const existingDivisions = await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.configId, configId)).limit(1);
+  const mode = checkTenantApplyMode(Boolean(config.appliedAt || existing.length || existingDivisions.length), opts);
+  if (mode === "overlay") {
+    const { overlayTenantData } = await import("./tenantOverlay");
+    const result = await overlayTenantData(configId);
+    invalidateConfigCache();
+    return result;
+  }
   const research: ResearchResult = JSON.parse(config.aiResearchData || "{}");
 
   // AUTO-GROUNDING: if research extracted authoritative facts from the SEC filing
@@ -3847,8 +3857,12 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
     // Similar names do not establish shared ownership. Only rebuild the
     // explicitly selected config; other customers must never be deleted here.
     console.log(`[ApplyWhiteLabel] Purging ALL config-scoped data for "${research.companyName}" (${configId})...`);
-    await purgeConfigData(tx, configId);
-    console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);
+    if (opts?.mode === "replace" && opts.confirmReset === true) {
+      await purgeConfigData(tx, configId);
+      console.log(`[ApplyWhiteLabel] Explicitly confirmed reset. Inserting fresh data for "${research.companyName}"...`);
+    } else {
+      console.log(`[ApplyWhiteLabel] Creating "${research.companyName}" without a tenant purge.`);
+    }
 
     await tx.insert(companyOverview).values({
       configId,

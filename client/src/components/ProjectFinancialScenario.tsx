@@ -13,15 +13,14 @@ export function ProjectFinancialScenario({ scenario, savedReference }: { scenari
   return <section className="rounded-lg border border-blue-200 bg-blue-50/35 p-4" data-testid="project-financial-scenario">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-blue-800">Modeled planning scenario · EUR</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-blue-800">Financial outlook · EUR</p>
         <h3 className="mt-1 flex items-center gap-2 text-base font-semibold text-slate-900"><TrendingUp className="h-4 w-4 text-blue-700" />{scenario.title} · 5-year baseline</h3>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">{scenario.basis} {scenario.sourceRationale}</p>
       </div>
-      {savedReference && <p className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600">Saved ROI reference: <strong>{savedReference}</strong> · retained source value, not current modeled expectation</p>}
+      {savedReference && <p className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600">Saved ROI reference: <strong>{savedReference}</strong></p>}
     </div>
     <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
       {[
-        ["5-year modeled ROI", percent(scenario.roiPercent), scenario.roiPercent < 0 ? "text-red-700" : "text-blue-900"],
+        ["5-year ROI", percent(scenario.roiPercent), scenario.roiPercent < 0 ? "text-red-700" : "text-blue-900"],
         ["NPV", scenarioMoney(scenario.npvEuros), scenario.npvEuros < 0 ? "text-red-700" : "text-blue-900"],
         ["Investment", scenarioMoney(scenario.investmentEuros), "text-slate-800"],
         ["Operating cost", `${scenarioMoney(scenario.annualOperatingEuros)} / year`, "text-slate-800"],
@@ -33,7 +32,7 @@ export function ProjectFinancialScenario({ scenario, savedReference }: { scenari
     </dl>
     <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[560px] text-left text-xs">
-        <caption className="mb-2 text-left text-xs font-semibold text-slate-700">Annual modeled cashflows · EUR</caption>
+        <caption className="mb-2 text-left text-xs font-semibold text-slate-700">Annual cashflows · EUR</caption>
         <thead><tr className="border-b border-blue-200 text-[10px] uppercase text-slate-500">{["Year", "Ramp", "Benefits", "Operating", "Net cashflow", "Cumulative"].map((label) => <th key={label} className="px-2 py-1.5 font-medium">{label}</th>)}</tr></thead>
         <tbody>{scenario.years.map((year) => <tr key={year.year} className="border-b border-blue-100 last:border-0">
           <th scope="row" className="px-2 py-1.5 font-medium">Year {year.year}</th><td className="px-2 py-1.5">{(year.ramp * 100).toFixed(0)}%</td>

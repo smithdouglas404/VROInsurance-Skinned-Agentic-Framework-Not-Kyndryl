@@ -79,6 +79,7 @@ export interface CanonicalKeyResult {
   period?: string;
   kpiId?: string;
   progressReported?: boolean;
+  measurementBasis?: "synthetic" | "reported";
 }
 
 export function buildModeledDivisionPlanningOkr(divisionName: string) {
@@ -155,6 +156,9 @@ export function toCanonicalKeyResults(input: unknown): CanonicalKeyResult[] {
     }
     if (typeof (kr as any).progressReported === 'boolean') {
       out.progressReported = (kr as any).progressReported;
+    }
+    if ((kr as any).measurementBasis === "synthetic" || (kr as any).measurementBasis === "reported") {
+      out.measurementBasis = (kr as any).measurementBasis;
     }
     return out;
   });

@@ -63,6 +63,8 @@ export interface APIProject {
   name: string;
   description: string;
   status: string;
+  recordedDeliveryStatus?: string | null;
+  healthTrace?: import("@shared/projectHealth").ProjectHealthTrace;
   businessUnitId: string;
   startDate: string;
   endDate: string;

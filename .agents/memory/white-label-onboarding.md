@@ -27,10 +27,10 @@ Any fallback that spends API credits must persist a marker (e.g. `strategyResear
 ## Trap: automated tests run the FULL apply for synthetic tenants
 Integration tests that call `applyWhiteLabel` will trigger any live-API fallback for junk company names (30s+ timeouts, real credit spend, flakiness). Gate such fallbacks behind an env off-switch (`SKIP_STRATEGY_RESEARCH=1`) set on the Replit `test` workflow and in `.github/workflows/test.yml`; keep deterministic unit tests for the decision logic.
 
-## Trap: re-apply rebuilds from the stored research blob
-`applyWhiteLabel` purges ~30 tables then re-seeds from the frozen research blob. Consequences:
-- Values baked at research time (e.g. project dates) are NOT refreshed by a generation-time-only fix — recompute them at APPLY time from status, anchored to `new Date()` (build at local noon so ISO date stays on the intended day).
-- Runtime-grown rows (interventions, agent activity) reset to the apply baseline and then regrow. Warn the user before re-applying.
+## Rule: re-apply is not permission to erase a tenant
+Offer overlay or an explicitly confirmed remove/start-from-zero choice. Automatic repair, document updates and background resume must never silently purge an existing tenant or replay financial assumptions over owner edits.
+**Why:** the owner rejected destructive reapplication and required linked, consistent tenant data instead of isolated screen patches.
+**How to apply:** use the current company-onboarding pipeline in preservation mode for repairs. Rebuild from stored research only after a confirmed reset. Verify the whole tenant graph, financial-value retention and record retention, not only the edited screen.
 
 ## Trap: SEC EDGAR full-text search matches the WRONG filer
 Full-text search returns any filing that *mentions* the name. Resolve the registrant by CIK via the ticker registry, then pull its own 10-K/20-F; accept only an exact core-name match or a single fuzzy hit, else return null and fall back. Wrong-filer resolution silently fabricates another company's financials.
@@ -43,12 +43,12 @@ Requesting the full grounding schema in a single structured call reliably fails 
 - Data often lives elsewhere than the obvious table: leadership insights → `alerts` (not `executive_insights`); epics/PIs are "backfilled from projects"; `agent_memory` keys configId inside `metadata` JSON; division KPIs/risks live in `division_*` + `enterprise_risks`, while formal project KPIs live in flat `kpis`; `project_metrics` is not a substitute.
 
 ## Convention: one enrichment service is the apply entry point
-Apply-time enrichment (date-currency helpers + strategy-fact fallback + grounded-facts application + project realism) is consolidated in `server/whiteLabelEnrichment.ts`, exposing `enrichWhiteLabelData(configId)`. Both `applyWhiteLabel` Phase Final and the reapply endpoint call it. `applyGroundedFactsToDashboard` (in `documentGrounding.ts`) is now a PURE consumer of grounded_facts.
+Company creation and overlay repairs must use the common enrichment entry point; overlay runs only preservation-safe reconciliation, while an explicitly confirmed rebuild may apply cached source and research outputs.
 **Why:** the user asked for "one clearly-named service" and the fallback + credit-marker semantics must live in exactly one place.
 **How to apply:** never call `applyGroundedFactsToDashboard` directly and never re-add research into it — route new grounded-apply paths through `enrichWhiteLabelData`.
 
 ## Pattern: any per-tenant live-AI enrichment must be "run once, then replay" via grounded_facts
-Re-apply PURGES and reseeds projects, so AI work written straight to project rows is wiped and would re-spend credits every apply. The credit-safe pattern (used by the project-realism pass): cache the AI OUTPUT in the `grounded_facts` JSON blob (which survives purge) keyed by a STABLE key (project NAME, not id — ids are regenerated), plus an attempt marker (`projectsEnrichedAt`). On re-apply, if the marker is set, REPLAY the cached overlay onto the freshly seeded rows with no AI call. A document upload rebuilds grounded_facts and naturally clears the marker (intentional retry). Same shape as the strategy-fact `strategyResearchedAt` guard.
+An explicitly confirmed rebuild can remove generated project rows. Cache paid AI outputs under stable semantic keys so rebuilding can reuse them without another paid scan. Preservation-mode overlays must not replay cached financial or realism assumptions over current owner edits. Changing the document snapshot can intentionally invalidate its prior analysis.
 **Why:** the user's explicit constraint — "we should not try to rerun every time"; numbers must look real but credits must not be re-spent on every re-apply.
 **How to apply:** gate the live pass behind its own env off-switch (`SKIP_PROJECT_REALISM=1`, also honoring `SKIP_STRATEGY_RESEARCH=1`) so integration tests that run a full applyWhiteLabel for synthetic tenants don't fire live calls; keep the merge/clamp logic pure + unit-tested (`reconcileProjectMetrics`) so realism stays non-destructive (keep good values, clamp spent≤total etc.).
 

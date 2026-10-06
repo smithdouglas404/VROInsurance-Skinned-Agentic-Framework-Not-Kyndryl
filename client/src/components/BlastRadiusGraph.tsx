@@ -1,3 +1,4 @@
+import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { useMemo } from "react";
 import type { Service, ServiceDependency } from "@shared/schema";
 import type { BlastRadius } from "../../../server/observabilityAgent";
@@ -32,6 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
 export function BlastRadiusGraph({
   services, dependencies, rootServiceId, blast, onSelectService, height = 480,
 }: Props) {
+  const allianzDemo = useAllianzDemo();
   const layout = useMemo(() => {
     const width = 880;
     const margin = { top: 36, right: 24, bottom: 24, left: 24 };
@@ -147,7 +149,7 @@ export function BlastRadiusGraph({
         <Legend color={STATUS_COLOR.degraded} label="Degraded" />
         <Legend color={STATUS_COLOR.down} label="Down" />
         <Legend color="#2563eb" label="Selected / potential impact" />
-        <span className="ml-2 italic">Status fill shows recorded health; blue outlines show modeled propagation.</span>
+        <span className="ml-2 italic">{allianzDemo ? "Status fill shows health; blue outlines show downstream propagation." : "Status fill shows recorded health; blue outlines show modeled propagation."}</span>
       </div>
     </div>
   );

@@ -230,9 +230,10 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
           CASE WHEN NOT EXISTS (SELECT 1 FROM project_financials pf WHERE pf.config_id=${configId} AND pf.project_id=p.id
             AND CASE WHEN btrim(coalesce(pf.capitalex,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.capitalex::numeric ELSE 0 END > 0
             AND CASE WHEN btrim(coalesce(pf.opex,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.opex::numeric ELSE 0 END > 0
-            AND CASE WHEN btrim(coalesce(pf.npv,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.npv::numeric ELSE 0 END > 0
-            AND CASE WHEN btrim(coalesce(pf.irr,'')) ~ '^[0-9]+([.][0-9]+)?%?$' THEN replace(pf.irr, '%', '')::numeric ELSE 0 END > 0
-            AND CASE WHEN btrim(coalesce(pf.payback_months,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.payback_months::numeric ELSE 0 END > 0) THEN 'financial fields missing/non-positive' END,
+            AND btrim(coalesce(pf.npv,'')) ~ '^-?[0-9]+([.][0-9]+)?$'
+            AND (btrim(coalesce(pf.irr,'')) ~ '^-?[0-9]+([.][0-9]+)?%?$' OR pf.irr='No cashflow return')
+            AND (CASE WHEN btrim(coalesce(pf.payback_months,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.payback_months::numeric ELSE 0 END > 0
+              OR pf.payback_months='Beyond 60 months')) THEN 'financial fields missing/invalid' END,
           CASE WHEN NOT EXISTS (SELECT 1 FROM project_metrics pm WHERE pm.config_id=${configId} AND pm.project_id=p.id) THEN 'project metrics missing' END,
           CASE WHEN EXISTS (SELECT 1 FROM project_metrics pm WHERE pm.config_id=${configId} AND pm.project_id=p.id AND (
             btrim(pm.current_value) !~ '^-?[0-9]+([.][0-9]+)?$'

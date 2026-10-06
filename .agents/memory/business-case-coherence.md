@@ -29,3 +29,19 @@ fixing the array is what changes the display. The generator
 newly-generated and repaired rows can't diverge (e.g. both must give approved
 all-approve votes). White-label tenants load BCs from the DB; the default config
 uses hardcoded sample cases.
+
+## Allianz demo detail consistency
+
+For Allianz's synthetic business-case details, use the same cashflow assumptions
+as the linked project's financial outlook. Do not invent a second ROI/NPV or
+derive benefits backwards from a desired return. Preserve existing authored
+cases while filling missing sections, and leave newly added stakeholder reviews
+pending rather than inventing approvals or named historical reviewers.
+
+**Why:** The owner expects populated demo business-case insights, not just
+readiness stubs. The project and business case must describe the same investment,
+and synthetic detail does not provide independent approval evidence.
+
+**How to apply:** Fill the full financial, evaluation, schedule and recommendation
+sections together; retain synthetic provenance internally without repeated
+Allianz UI caveats, and do not reset owner edits on replay.

@@ -158,7 +158,7 @@ async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: s
         const validation = validateResearchDataPreApply(savedResearch);
         if (validation.canApply) {
           await updateJobProgress(dbJobId, `Resuming apply for "${existingConfig.companyName}"...`, 92);
-          const result = await applyWhiteLabel(existingConfig.id);
+          const result = await applyWhiteLabel(existingConfig.id, { mode: "overlay", skipAi: true });
           resultSummary = result.summary;
           progressMessage = result.fullOnboardingComplete
             ? "Complete — full-onboarding checks passed."
