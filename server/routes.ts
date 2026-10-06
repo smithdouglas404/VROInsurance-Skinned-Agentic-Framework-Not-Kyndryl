@@ -10,6 +10,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
+import { promoteAllianzTenantSnapshot } from "./allianzTenantTransfer";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
@@ -8820,6 +8821,28 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // runs the full deterministic persist + density fill but skips every paid AI
   // pass (strategy research, realism, observability generation, value-stream
   // naming, executive insight). Zero Anthropic/Perplexity calls.
+  // ALLIANZ SNAPSHOT PROMOTION — one-time exact Development row transfer.
+  // The server pins both the source config ID and snapshot digest; this does
+  // not rebuild from research and refuses to overwrite an existing Allianz.
+  app.post("/api/white-label/promote-allianz-snapshot", requireRole('admin', 'editor'), async (req, res) => {
+    if (process.env.NODE_ENV !== "production") {
+      return res.status(404).json({ error: "Not available in this environment." });
+    }
+    try {
+      const { snapshot, digest } = req.body ?? {};
+      if (!snapshot || typeof snapshot !== "object" || typeof digest !== "string") {
+        return res.status(400).json({ error: "Expected the pinned Allianz snapshot and its digest." });
+      }
+      const result = await promoteAllianzTenantSnapshot(snapshot, digest);
+      return res.json(result);
+    } catch (error: any) {
+      const message = error instanceof Error ? error.message : "Snapshot transfer failed.";
+      console.error("[Allianz snapshot promotion]", message);
+      const status = /already exists|schema differs|digest|snapshot|tenant table|tenant ID|cross-tenant/i.test(message) ? 409 : 500;
+      return res.status(status).json({ error: message });
+    }
+  });
+
   app.post("/api/white-label/import", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const validation = validateImportPayload(req.body);
