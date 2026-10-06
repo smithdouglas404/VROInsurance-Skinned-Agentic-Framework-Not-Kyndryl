@@ -6,6 +6,7 @@
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db";
+import { selectStablePrimaryTeam } from "@shared/tenantRepairPolicy";
 import {
   whiteLabelConfigs,
   divisions,
@@ -348,15 +349,12 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         .sort((a, b) => a.id.localeCompare(b.id))[0];
       const division = divisionRows.find((row) => row.id === project.divisionId);
       const scopedDivisionKey = project.divisionId?.replace(`${configId}-`, "");
-      // The canonical division stream is a fallback for internal SAFe delivery
-      // structure only. It must not replace a project's direct stream link or
-      // be written back as a reported project-to-stream association.
+      // Preserve a valid tenant-owned direct stream. Otherwise reconcile the
+      // modeled delivery hierarchy for any tenant, without changing attribution.
       const divisionStream = valueStreamRows.find(row =>
         row.id === `${configId}-vs-${scopedDivisionKey}` && Boolean(row.portfolioId));
-      // Allianz is an owner-authorized synthetic tenant: missing/mismatched
-      // division links must be repaired, not left blank under source-report rules.
-      const demoDivisionStream = configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? divisionStream : undefined;
-      const projectStream = demoDivisionStream ?? valueStreamById.get(project.valueStreamId ?? "");
+      const directStream = valueStreamById.get(project.valueStreamId ?? "");
+      const projectStream = directStream?.portfolioId ? directStream : divisionStream;
       const portfolioId =
         projectStream?.portfolioId ??
         divisionStream?.portfolioId ??
@@ -364,8 +362,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         division?.portfolioId ??
         portfolioRows[0]?.id ??
         null;
-      const projectValueStreamId = demoDivisionStream?.id ??
-        (projectStream?.portfolioId === portfolioId ? project.valueStreamId : null);
+      const projectValueStreamId = projectStream?.portfolioId === portfolioId ? projectStream.id : null;
       const valueStreamId =
         projectValueStreamId ??
         (valueStreamById.get(sibling?.valueStreamId ?? "")?.portfolioId === portfolioId ? sibling?.valueStreamId : null) ??
@@ -380,7 +377,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       const teamId =
         (teamById.get(project.teamId ?? "")?.artId === artId ? project.teamId : null) ??
         (teamById.get(sibling?.teamId ?? "")?.artId === artId ? sibling?.teamId : null) ??
-        teamRows.find((row) => row.artId === artId)?.id ??
+        (artId ? selectStablePrimaryTeam(artId, teamRows, project.teamId)?.id : null) ??
         null;
       if (!portfolioId || !valueStreamId || !artId || !teamId) {
         throw new Error(`No exact same-division SAFe hierarchy mapping for project ${project.id}`);
@@ -470,8 +467,8 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (project.portfolioId !== hierarchy.portfolioId) projectSet.portfolioId = hierarchy.portfolioId;
       if (project.artId !== hierarchy.artId) projectSet.artId = hierarchy.artId;
       if (project.teamId !== hierarchy.teamId) projectSet.teamId = hierarchy.teamId;
-      if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && project.valueStreamId !== hierarchy.projectValueStreamId) {
-        projectSet.valueStreamId = hierarchy.projectValueStreamId;
+      if (project.valueStreamId !== hierarchy.valueStreamId) {
+        projectSet.valueStreamId = hierarchy.valueStreamId;
       }
       if (project.artId !== hierarchy.artId) {
         projectSet.artName = artById.get(hierarchy.artId)?.name;

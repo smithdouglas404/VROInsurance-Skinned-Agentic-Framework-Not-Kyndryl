@@ -22,7 +22,7 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import { db } from "./db";
 import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams, milestones, businessCases } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   anthropic,
   GroupStrategySchema,
@@ -131,7 +131,8 @@ export async function ensureProjectDateCurrency(
     let newEnd: Date;
     if (reanchor) {
       ({ startDate: newStart, endDate: newEnd } = projectDatesForStatus(status));
-      await db.update(projectsTable).set({ startDate: newStart, endDate: newEnd }).where(eq(projectsTable.id, p.id));
+      await db.update(projectsTable).set({ startDate: newStart, endDate: newEnd })
+        .where(and(eq(projectsTable.id, p.id), eq(projectsTable.configId, configId)));
       projectsReanchored++;
     } else {
       // Window is already current — only milestones may be stale.
@@ -140,7 +141,8 @@ export async function ensureProjectDateCurrency(
       newEnd = prevEnd;
     }
 
-    const ms = await db.select().from(milestones).where(eq(milestones.projectId, p.id));
+    const ms = await db.select().from(milestones)
+      .where(and(eq(milestones.projectId, p.id), eq(milestones.configId, configId)));
     if (!ms.length) continue;
 
     // When the project window changed, re-project from the OLD window. When it
@@ -162,7 +164,8 @@ export async function ensureProjectDateCurrency(
     for (let i = 0; i < ms.length; i++) {
       const fallbackFrac = ms.length > 1 ? (i + 1) / (ms.length + 1) : 0.5;
       const remapped = remapDateToWindow(ms[i].targetDate, oldStart, oldEnd, newStart, newEnd, fallbackFrac);
-      await db.update(milestones).set({ targetDate: remapped }).where(eq(milestones.id, ms[i].id));
+      await db.update(milestones).set({ targetDate: remapped })
+        .where(and(eq(milestones.id, ms[i].id), eq(milestones.configId, configId)));
       milestonesReanchored++;
     }
   }
@@ -734,25 +737,20 @@ export async function ensureProjectRealism(configId: string): Promise<{ enriched
 // fully populated. value_streams is purged on re-apply, so we recompute each time.
 export async function ensureValueStreamMetrics(configId: string): Promise<{ updated: number }> {
   const { computeStreamDrivers } = await import("./valueStreamDrivers");
-  const [streams, rows, tenant] = await Promise.all([
+  const [streams, rows] = await Promise.all([
     db.select().from(valueStreams).where(eq(valueStreams.configId, configId)),
     db.select().from(projectsTable).where(eq(projectsTable.configId, configId)),
-    db.select({ companyName: whiteLabelConfigs.companyName }).from(whiteLabelConfigs)
-      .where(eq(whiteLabelConfigs.id, configId)).then((records) => records[0] ?? null),
   ]);
-  const useModeledCycleTime =
-    configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" &&
-    tenant?.companyName?.trim().toLowerCase() === "allianz";
   let updated = 0;
   for (const vs of streams) {
     const sp = rows.filter((p) => p.valueStreamId === vs.id);
-    if (sp.length === 0 && !useModeledCycleTime) continue; // no signal → never fabricate a stream metric
+    if (sp.length === 0) continue; // no signal → never fabricate a stream metric
     const { rollup } = computeStreamDrivers(vs.type, sp);
     const set: Record<string, unknown> = {};
-    const leadTimeDays = useModeledCycleTime ? rollup.cycleTimeDays : rollup.leadTimeDays;
+    const leadTimeDays = rollup.cycleTimeDays;
     if (leadTimeDays != null && vs.leadTime !== String(leadTimeDays)) set.leadTime = String(leadTimeDays);
-    else if (useModeledCycleTime && leadTimeDays == null && Number.parseFloat(vs.leadTime ?? "") > 365) {
-      // Previous Allianz rollups stored whole project schedule durations as
+    else if (leadTimeDays == null && Number.parseFloat(vs.leadTime ?? "") > 365) {
+      // Previous rollups stored whole project schedule durations as
       // operational lead time. Clear only those extreme generated values when
       // no non-proposed project scope supports a cycle-time calculation.
       set.leadTime = null;
@@ -762,7 +760,7 @@ export async function ensureValueStreamMetrics(configId: string): Promise<{ upda
     }
     if (Object.keys(set).length === 0) continue;
     set.updatedAt = new Date();
-    await db.update(valueStreams).set(set).where(eq(valueStreams.id, vs.id));
+    await db.update(valueStreams).set(set).where(and(eq(valueStreams.id, vs.id), eq(valueStreams.configId, configId)));
     updated++;
   }
   return { updated };
@@ -848,12 +846,18 @@ export async function ensureBusinessCaseRisk(
     db.select().from(projectsTable).where(eq(projectsTable.configId, configId)),
   ]);
   if (!cases.length) return { updated: 0 };
-  const byName = new Map(projRows.map((p) => [normalizeName(p.name), p]));
+  const { withProjectHealth } = await import("./projectHealth");
+  const assessed = await withProjectHealth(projRows, configId);
+  const byName = new Map<string, (typeof assessed)[number] | undefined>();
+  for (const project of assessed) {
+    const name = normalizeName(project.name);
+    byName.set(name, byName.has(name) ? undefined : project);
+  }
 
   let updated = 0;
   for (const bc of cases) {
     const anchorName = (bc.linkedProjects ?? [])[0];
-    const anchor = anchorName ? byName.get(normalizeName(anchorName)) : undefined;
+    const anchor = anchorName ? assessed.find(p => p.id === anchorName) ?? byName.get(normalizeName(anchorName)) : undefined;
     if (!anchor) continue; // unknown anchor → never fabricate a risk band
     const next =
       (bc.status ?? "").trim().toLowerCase() === "rejected"
@@ -871,7 +875,7 @@ export async function ensureBusinessCaseRisk(
     await db
       .update(businessCases)
       .set({ riskLevel: next })
-      .where(eq(businessCases.id, bc.id));
+      .where(and(eq(businessCases.id, bc.id), eq(businessCases.configId, configId)));
     updated++;
   }
   return { updated };
@@ -893,11 +897,26 @@ export async function ensureBusinessCaseRisk(
  */
 export async function enrichWhiteLabelData(
   configId: string,
-  opts?: { skipAi?: boolean; mode?: "overlay" },
+  opts?: { skipAi?: boolean; mode?: "overlay"; initialSeed?: boolean },
 ): Promise<{ inserted: Record<string, number> }> {
   if (opts?.mode === "overlay") {
     const { reconcileTenantOverlay } = await import("./tenantOverlay");
     return reconcileTenantOverlay(configId);
+  }
+  if (!opts?.initialSeed) {
+    const [config] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+    if (!config) throw new Error("Unknown tenant configuration.");
+    const existing = await db.select({ id: projectsTable.id }).from(projectsTable)
+      .where(eq(projectsTable.configId, configId)).limit(1);
+    if (config.appliedAt || existing.length) {
+      // Document refresh applies this tenant's evidence, not cached synthetic
+      // financial/realism assumptions. Then use the same preservation repairs.
+      const { applyGroundedFactsToDashboard } = await import("./documentGrounding");
+      const grounded = await applyGroundedFactsToDashboard(configId);
+      const { reconcileTenantOverlay } = await import("./tenantOverlay");
+      const repaired = await reconcileTenantOverlay(configId);
+      return { inserted: { ...grounded.inserted, ...repaired.inserted } };
+    }
   }
   // skipAi: credit-free apply path (e.g. the no-AI import endpoint where Claude
   // Code already produced the data). Skips every paid AI pass — strategy facts,
@@ -1073,7 +1092,7 @@ export async function enrichWhiteLabelData(
   let projectFinancialsCompleted = 0;
   let generatedProjectsRenamed = 0;
   const { ensureProjectDataCompleteness } = await import("./whiteLabelDensity");
-  const completed = await ensureProjectDataCompleteness(configId);
+  const completed = await ensureProjectDataCompleteness(configId, { preserveExisting: opts?.initialSeed !== true });
   projectMetricsCompleted = completed.projectsUpdated;
   projectFinancialsCompleted = completed.financialsUpserted;
   generatedProjectsRenamed = completed.generatedProjectsRenamed;
@@ -1145,7 +1164,11 @@ export async function enrichWhiteLabelData(
       ...await fillAllianzMissingOperatingData(configId),
     };
   }
+  // Final shared rules also run after late source-specific additions. A company
+  // adapter must never exempt its rows from the tenant-wide integrity contract.
+  const { ensureTenantMaintenance } = await import("./tenantMaintenance");
+  const maintenance = await ensureTenantMaintenance(configId);
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion, ...allianzDemoCompletion },
+    inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion, ...allianzDemoCompletion, ...maintenance },
   };
 }

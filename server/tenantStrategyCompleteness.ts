@@ -1,5 +1,7 @@
 /**
- * Credit-free strategic/operations completeness pass.
+ * Pacific Life source adapter (legacy filename retained for compatibility).
+ * This is reviewed company evidence, NOT a tenant-wide policy. Reusable
+ * integrity rules belong in tenantMaintenance and tenantDeliveryCompleteness.
  *
  * This module deliberately does not create projects or change project delivery
  * fields.  It turns already-stored source facts and project signals into the

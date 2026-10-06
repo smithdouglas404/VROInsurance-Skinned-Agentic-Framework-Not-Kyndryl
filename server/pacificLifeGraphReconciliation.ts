@@ -12,6 +12,8 @@ import {
   whiteLabelConfigs,
 } from "@shared/schema";
 import { db } from "./db";
+import { selectStablePrimaryTeam } from "@shared/tenantRepairPolicy";
+export { selectStablePrimaryTeam } from "@shared/tenantRepairPolicy";
 
 export const PACIFIC_LIFE_GRAPH_CONFIG_ID = "915234c6-c6d5-475c-99b1-59d117a28e42";
 export const PACIFIC_LIFE_GRAPH_COMPANY = "Pacific Life";
@@ -36,19 +38,6 @@ const normalizedSlug = (value: string) => value
 const COMPANY_SCOPE = "[scope:company]";
 const PORTFOLIO_SCOPE = "[scope:portfolio]";
 const UNASSIGNED_SCOPE = "[scope:unassigned; reason:insufficient-context]";
-
-export function selectStablePrimaryTeam<T extends { id: string; artId: string | null }>(
-  artId: string,
-  candidates: readonly T[],
-  currentTeamId?: string | null,
-): T | undefined {
-  const onArt = candidates.filter((team) => team.artId === artId);
-  const current = onArt.find((team) => team.id === currentTeamId);
-  if (current) return current;
-  const canonicalId = `${artId.replace("-art-", "-team-")}-0-1`;
-  return onArt.find((team) => team.id === canonicalId) ??
-    [...onArt].sort((a, b) => a.id.localeCompare(b.id))[0];
-}
 
 export function explicitInterventionScope(
   row: { title: string; description: string; projectName?: string | null },

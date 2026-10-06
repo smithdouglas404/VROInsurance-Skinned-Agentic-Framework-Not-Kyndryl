@@ -32,7 +32,7 @@ uses hardcoded sample cases.
 
 ## Allianz demo detail consistency
 
-For Allianz's synthetic business-case details, use the same cashflow assumptions
+For any tenant's synthetic business-case details, use the same cashflow assumptions
 as the linked project's financial outlook. Do not invent a second ROI/NPV or
 derive benefits backwards from a desired return. Preserve existing authored
 cases while filling missing sections, and leave newly added stakeholder reviews

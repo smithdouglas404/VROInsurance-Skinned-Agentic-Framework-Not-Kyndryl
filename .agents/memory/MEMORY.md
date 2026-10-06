@@ -1,4 +1,5 @@
 - [White-label onboarding](white-label-onboarding.md) — grounded fallback, apply-time reconciliation, document-first traps, subsidiary execs, uploaded-doc retention, and long-running operations.
+- [Tenant-neutral onboarding](tenant-neutral-onboarding.md) — every reusable company finding belongs in shared tenant rules; source facts stay scoped, repairs preserve owner values and active selection.
 - [Merge marker validation](merge-marker-validation.md) — decorative equals-sign comments can falsely block merge continuation; replace those separators with dashes.
 - [Credit-safe AI enrichment](white-label-onboarding.md) — "run once then replay": cache AI output in grounded_facts (survives purge), mark + replay on re-apply, leave unmarked on failure to retry.
 - [Tenant completeness bar](white-label-onboarding.md) — full density remains a completion target; activation only blocks missing core identity or cross-tenant links.

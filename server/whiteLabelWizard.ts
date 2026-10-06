@@ -5496,7 +5496,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
   // skips. Single entry point so the apply and re-apply paths behave identically.
   let groundingInserted: Record<string, number> = {};
   try {
-    const result = await enrichWhiteLabelData(configId, { skipAi: opts?.skipAi === true });
+    const result = await enrichWhiteLabelData(configId, { skipAi: opts?.skipAi === true, initialSeed: true });
     groundingInserted = result.inserted;
     const totalGrounded = Object.values(groundingInserted).reduce((a, b) => a + b, 0);
     if (totalGrounded > 0) {

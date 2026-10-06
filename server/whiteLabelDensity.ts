@@ -157,18 +157,16 @@ export function completeProjectMetrics(
         budgetTotal,
         currentSpent ?? Math.max(0.1, budgetTotal * progress * decimalFrom(`${seed}:burn`, 88, 106) / 10),
       );
-  const expectedRoi = plausibleNumber(project.expectedRoi, 3, 80) ?? decimalFrom(`${seed}:expected-roi`, 115, 385);
-  const currentRealizedRoi = plausibleNumber(
-    project.roiValue,
-    0.1,
-    expectedRoi * (status === "completed" ? 1.2 : 1),
-  );
-  const realizedRoi = isPlanning
-    ? 0
-    : Math.min(
-        expectedRoi * (isCompleted ? 1.08 : 0.92),
-        currentRealizedRoi ?? Math.max(0.1, expectedRoi * progress * decimalFrom(`${seed}:roi-progress`, 62, 88) / 10),
-      );
+  const signedPercent = (value: unknown) => {
+    const text = String(value ?? "").trim();
+    if (!/^-?\d+(\.\d+)?%?$/.test(text)) return null;
+    const parsed = Number.parseFloat(text);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const expectedRoi = signedPercent(project.expectedRoi) ?? decimalFrom(`${seed}:expected-roi`, 115, 385);
+  // Completion is not independent proof of realized money. Preserve a stored
+  // measurement, including zero/losses; otherwise leave realization at zero.
+  const realizedRoi = signedPercent(project.roiValue) ?? 0;
 
   const scopeTotal = Math.round(
     plausibleNumber(project.scopeTotal, 5, 5000) ?? numFrom(`${seed}:scope`, 72, 420),
@@ -970,12 +968,17 @@ export async function ensureTenantDensity(
  */
 export async function ensureProjectDataCompleteness(
   configId: string,
+  opts?: { preserveExisting?: boolean },
 ): Promise<{ projectsUpdated: number; financialsUpserted: number; generatedProjectsRenamed: number }> {
+  const preserveExisting = opts?.preserveExisting !== false;
   if (process.env.SKIP_DENSITY_FILL === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
     return { projectsUpdated: 0, financialsUpserted: 0, generatedProjectsRenamed: 0 };
   }
 
   return db.transaction(async (tx) => {
+    const { fillMissingFields } = await import("@shared/tenantRepairPolicy");
+    await tx.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.id, configId)).for("update");
     const rows = await tx.select().from(projectsTable).where(eq(projectsTable.configId, configId));
     const existingFinancials = await tx
       .select()
@@ -1002,7 +1005,7 @@ export async function ensureProjectDataCompleteness(
     for (const project of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
       const generatedMatch = project.id.match(/-segproj-(\d+)$/);
       let generatedProjectCopy: { name: string; description: string } | undefined;
-      if (generatedMatch && project.divisionId) {
+      if (!preserveExisting && generatedMatch && project.divisionId) {
         const divisionName = divisionNames.get(project.divisionId) ?? "Enterprise";
         const namePrefix = themeOf(divisionName);
         const offset = hashStr(`${project.id}:initiative-offset`) % initiativePool.length;
@@ -1037,16 +1040,14 @@ export async function ensureProjectDataCompleteness(
       // Rebuild from stable project ids so repeated seed values do not survive
       // remediation. Curated/researched projects preserve good values.
       const modeled = completeProjectMetrics(
-        generatedMatch
+        generatedMatch && !preserveExisting
           ? {
               id: project.id,
               status: project.status,
             }
           : project,
       );
-      await tx
-        .update(projectsTable)
-        .set({
+      const proposedProject = {
           ...generatedProjectCopy,
           budgetTotal: String(modeled.budgetTotal),
           budgetSpent: String(modeled.budgetSpent),
@@ -1059,11 +1060,19 @@ export async function ensureProjectDataCompleteness(
           velocity: String(modeled.velocity),
           predictability: `${modeled.predictability}%`,
           flowEfficiency: `${modeled.flowEfficiency}%`,
-        })
-        .where(and(eq(projectsTable.id, project.id), eq(projectsTable.configId, configId)));
-      projectsUpdated++;
+        };
+      const preserveRow = preserveExisting || !generatedMatch;
+      const projectPatch = preserveRow ? fillMissingFields(project, proposedProject) : proposedProject;
+      // Missing realized money is not evidence of realization. Never manufacture
+      // a realized-return field while repairing an existing tenant.
+      if (preserveRow) delete projectPatch.roiValue;
+      if (Object.keys(projectPatch).length) {
+        await tx.update(projectsTable).set(projectPatch)
+          .where(and(eq(projectsTable.id, project.id), eq(projectsTable.configId, configId)));
+        projectsUpdated++;
+      }
 
-      const existingFinancial = generatedMatch ? undefined : financialByProject.get(project.id);
+      const existingFinancial = generatedMatch && !preserveExisting ? undefined : financialByProject.get(project.id);
       const existingCapex = positiveNumber(existingFinancial?.capitalex);
       const existingOpex = positiveNumber(existingFinancial?.opex);
       const existingContingency = positiveNumber(existingFinancial?.contingency);
@@ -1091,6 +1100,15 @@ export async function ensureProjectDataCompleteness(
         irr: `${existingIrr != null && existingIrr >= 5 && existingIrr <= 60 ? existingIrr : modeled.irr}%`,
         paybackMonths: String(existingPayback != null && existingPayback >= 6 && existingPayback <= 84 ? existingPayback : modeled.paybackMonths),
       };
+      if (existingFinancial) {
+        const financialPatch = fillMissingFields(existingFinancial, financialValues);
+        if (Object.keys(financialPatch).length) {
+          await tx.update(projectFinancialsTable).set(financialPatch)
+            .where(and(eq(projectFinancialsTable.id, existingFinancial.id), eq(projectFinancialsTable.configId, configId)));
+          financialsUpserted++;
+        }
+        continue;
+      }
       await tx
         .insert(projectFinancialsTable)
         .values(financialValues)

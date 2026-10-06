@@ -49,7 +49,7 @@ test("story floor: existing features below storiesPerFeature are topped up, thos
   assert.equal(densityTopUp(sf + 2, sf, sf), 0);
 });
 
-test("completeProjectMetrics fills every zero/missing financial and delivery value", () => {
+test("completeProjectMetrics completes planning metrics without inventing realized returns", () => {
   const result = completeProjectMetrics({
     id: "tenant-project-a",
     status: "active",
@@ -67,8 +67,11 @@ test("completeProjectMetrics fills every zero/missing financial and delivery val
   });
 
   for (const [key, value] of Object.entries(result)) {
+    if (key === "expectedRoi" || key === "realizedRoi" || key === "npv") continue;
     assert.ok(value > 0, `${key} must be positive`);
   }
+  assert.equal(result.expectedRoi, 0);
+  assert.equal(result.realizedRoi, 0);
   assert.ok(result.budgetSpent <= result.budgetTotal);
   assert.ok(result.scopeDelivered <= result.scopeTotal);
   assert.ok(result.deliverablesDone <= result.deliverablesTotal);
@@ -115,8 +118,8 @@ test("completeProjectMetrics repairs positive but implausible values", () => {
 
   assert.ok(result.budgetTotal <= 500);
   assert.ok(result.budgetSpent <= result.budgetTotal);
-  assert.ok(result.expectedRoi <= 80);
-  assert.ok(result.realizedRoi <= result.expectedRoi);
+  assert.equal(result.expectedRoi, 999);
+  assert.equal(result.realizedRoi, 500);
   assert.ok(result.scopeTotal <= 5000);
   assert.ok(result.scopeDelivered <= result.scopeTotal);
   assert.ok(result.deliverablesTotal <= 200);

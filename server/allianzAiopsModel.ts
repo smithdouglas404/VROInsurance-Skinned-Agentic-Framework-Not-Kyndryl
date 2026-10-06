@@ -1,7 +1,8 @@
 import type { Incident, Project } from "@shared/schema";
 
-export const ALLIANZ_AIOPS_NOTICE =
-  "Synthetic Allianz demo AIOps data — service associations, SLO targets and telemetry are modeled, not observed production monitoring.";
+export const PLANNING_AIOPS_NOTICE =
+  "Synthetic planning AIOps data — service associations, SLO targets and telemetry are modeled, not observed production monitoring.";
+export const ALLIANZ_AIOPS_NOTICE = PLANNING_AIOPS_NOTICE;
 
 export function aiopsHash(value: string): number {
   let hash = 2166136261;
@@ -57,7 +58,8 @@ function domainFor(name: string): { domain: string; label: string } {
   return match ? { domain: match[1], label: match[2] } : { domain: "workflow", label: "Delivery Workflow Service" };
 }
 
-export function buildAllianzProjectService(
+/** Shared planning-service construction; the legacy export below is an alias. */
+export function buildPlanningProjectService(
   configId: string,
   project: Pick<Project, "id" | "name"> & Partial<Pick<Project, "status">>,
 ) {
@@ -66,9 +68,10 @@ export function buildAllianzProjectService(
   const domain = domainFor(project.name);
   const health = aiopsHash(`${project.id}:health`) % 100;
   const syntheticPackage = project.id.includes("-modeled-work-");
-  const status = proposed ? "healthy" : syntheticPackage && project.status != null
+  const status = proposed ? "healthy" : project.status === "critical" || project.status === "blocked"
+    ? "down" : syntheticPackage && project.status != null
     ? project.status === "at-risk" || project.status === "delayed"
-      ? project.id.endsWith("-catastrophe-claims-routing") ? "down" : "degraded"
+      ? "degraded"
       : "healthy"
     : health < 82 ? "healthy" : health < 99 ? "degraded" : "down";
   const region = /asia pacific/i.test(project.name) ? "asia-pacific"
@@ -79,7 +82,7 @@ export function buildAllianzProjectService(
     configId,
     projectId: project.id,
     name: `${domain.label} — ${project.name}`,
-    slug: `allianz-${domain.domain}-${suffix}`,
+    slug: `project-${domain.domain}-${suffix}`,
     tier: /customer|policy|claim|underwrit|adviser|servicing|distribution/i.test(project.name) ? "tier-1" : "tier-2",
     domain: domain.domain,
     owner: "Modeled project service owner",
@@ -94,6 +97,8 @@ export function buildAllianzProjectService(
     },
     description: `${proposed
       ? "Modeled target service for a proposed work package; this does not indicate deployment or delivery completion."
-      : `Illustrative operating service for ${project.name}.`} ${ALLIANZ_AIOPS_NOTICE}`,
+      : `Illustrative operating service for ${project.name}.`} ${PLANNING_AIOPS_NOTICE}`,
   };
 }
+
+export const buildAllianzProjectService = buildPlanningProjectService;

@@ -13,11 +13,15 @@ export async function reconcileTenantOverlay(configId: string) {
   const { ensureTenantDensity } = await import("./whiteLabelDensity");
   const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
   const { fillAllianzMissingOperatingData } = await import("./allianzMissingOperatingData");
+  const { ensureProjectDataCompleteness } = await import("./whiteLabelDensity");
+  const { ensureTenantMaintenance } = await import("./tenantMaintenance");
   const inserted = {
     ...await ensureTenantDensity(configId, { skipAi: true }),
     ...await ensureTenantDeliveryCompleteness(configId),
     ...await fillAllianzMissingOperatingData(configId),
+    ...await ensureProjectDataCompleteness(configId, { preserveExisting: true }),
     ...await ensureProjectTelemetryCompleteness(configId),
+    ...await ensureTenantMaintenance(configId),
   };
   const counts: Record<string, number> = {};
   for (const [key, value] of Object.entries(inserted)) {
@@ -31,7 +35,7 @@ export async function overlayTenantData(configId: string) {
   const { assertTenantOnboardingComplete } = await import("./onboardingCompleteness");
   const { inserted } = await enrichWhiteLabelData(configId, { mode: "overlay", skipAi: true });
   const quality = await assertTenantOnboardingComplete(configId);
-  await db.update(whiteLabelConfigs).set({ status: "applied", appliedAt: new Date(), updatedAt: new Date() })
+  await db.update(whiteLabelConfigs).set({ status: "applied", updatedAt: new Date() })
     .where(eq(whiteLabelConfigs.id, configId));
   return { success: true, ...quality,
     summary: `Existing tenant data preserved. Delivery and telemetry reconciliation: ${JSON.stringify(inserted)}.${quality.fullOnboardingComplete ? " Onboarding checks passed." : ` ${quality.fullOnboardingFindings.length} remaining completeness findings.`}` };
