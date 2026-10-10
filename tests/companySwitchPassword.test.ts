@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { companySwitchPasswordMatches, createCompanySwitchPasswordGuard } from "../server/companySwitchPassword";
+import {
+  companySwitchPasswordMatches,
+  companySwitchSessionGuard,
+  createCompanySwitchPasswordGuard,
+  grantCompanySwitchSessionAccess,
+  hasCompanySwitchSessionAccess,
+} from "../server/companySwitchPassword";
 import type { Request, Response } from "express";
 
 test("company switch password comparison matches the configured value", () => {
@@ -55,4 +61,35 @@ test("successful switch clears earlier failures", () => {
   assert.equal(attempt(guard, "test-only-passphrase").continued, true);
   for (let i = 0; i < 4; i++) assert.equal(attempt(guard, "wrong").status, 401);
   assert.equal(attempt(guard, "test-only-passphrase").continued, true);
+});
+
+test("manager access is saved in the browser session and expires", async () => {
+  let saved = false;
+  const req = {
+    session: {
+      save(callback: (error?: Error | null) => void) {
+        saved = true;
+        callback(null);
+      },
+    },
+  } as unknown as Request;
+
+  await grantCompanySwitchSessionAccess(req);
+  assert.equal(saved, true);
+  assert.equal(hasCompanySwitchSessionAccess(req), true);
+
+  const expired = {
+    session: { companySwitchAuthorizedUntil: Date.now() - 1 },
+  } as unknown as Request;
+  assert.equal(hasCompanySwitchSessionAccess(expired), false);
+
+  let status = 200;
+  let continued = false;
+  const res = {
+    status(code: number) { status = code; return this; },
+    json() { return this; },
+  } as unknown as Response;
+  companySwitchSessionGuard(expired, res, () => { continued = true; });
+  assert.equal(status, 401);
+  assert.equal(continued, false);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-test("company selector ignores a saved setup draft and opens the password prompt for a ready company", async () => {
+test("switch route validates password before loading the manager or selected company", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
     url: "http://localhost/white-label/switch?target=ready-company",
     pretendToBeVisual: true,
@@ -26,12 +26,24 @@ test("company selector ignores a saved setup draft and opens the password prompt
   globals.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.localStorage.setItem("white-label-wizard-document-config-id", "old-draft");
-  const requests: string[] = [];
+  const requests: Array<{ path: string; method: string }> = [];
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
+  const previousSetInterval = globalThis.setInterval;
+  globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+    const timer = previousSetInterval(...args);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    return timer;
+  }) as typeof setInterval;
+  globalThis.fetch = async (url, init) => {
     const path = String(url);
-    requests.push(path);
-    return new Response(JSON.stringify(path === "/api/white-label/configs" ? [
+    const method = init?.method ?? "GET";
+    requests.push({ path, method });
+    if (path === "/api/white-label/switch/access") {
+      return new Response(JSON.stringify({ authorized: true }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify(path === "/api/white-label/switch/configs" ? [
       { id: "ready-company", companyName: "Ready Company", status: "applied", appliedAt: null },
       { id: "current-company", companyName: "Current Company", status: "applied", appliedAt: "2026-10-01T00:00:00Z" },
     ] : []), { headers: { "Content-Type": "application/json" } });
@@ -51,17 +63,45 @@ test("company selector ignores a saved setup draft and opens the password prompt
       await new Promise(resolve => setTimeout(resolve, 30));
     });
     await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+    assert.match(dom.window.document.body.textContent!, /Verify company-switch access/);
+    assert.equal(dom.window.document.querySelector('[data-testid="text-step0-title"]'), null);
+    assert.ok(dom.window.document.querySelector('[data-testid="input-company-switch-access-password"]'));
+    assert.equal(requests.some(request => request.path.includes("/config/old-draft")), false);
+    assert.equal(dom.window.document.querySelector('[data-testid="input-document-upload"]'), null);
+    assert.equal(requests.some(request => request.path === "/api/white-label/switch/configs"), false);
+    assert.equal(requests.some(request => request.path === "/api/white-label/switch/research-queue"), false);
+
+    const passwordInput = dom.window.document.querySelector(
+      '[data-testid="input-company-switch-access-password"]',
+    ) as HTMLInputElement;
+    const valueSetter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")?.set;
+    assert.ok(valueSetter);
+    await React.act(async () => {
+      valueSetter.call(passwordInput, "test-only-passphrase");
+      passwordInput.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+    await React.act(async () => {
+      (dom.window.document.querySelector(
+        '[data-testid="button-authorize-company-switch"]',
+      ) as HTMLButtonElement).click();
+      await new Promise(resolve => setTimeout(resolve, 100));
+    });
+
     assert.match(dom.window.document.body.textContent!, /Client Dashboard Manager/);
     assert.equal(dom.window.document.querySelector('[data-testid="text-wizard-title"]')?.textContent, "Switch Company");
-    assert.equal(dom.window.document.querySelector('[data-testid="step-indicator-2"]'), null);
-    assert.equal(requests.some(path => path.includes("/config/old-draft")), false);
+    assert.equal(requests.filter(request => request.path === "/api/white-label/switch/access").length, 1);
+    assert.equal(requests.find(request => request.path === "/api/white-label/switch/access")?.method, "POST");
+    assert.equal(requests.some(request => request.path === "/api/white-label/switch/configs"), true);
+    assert.equal(requests.some(request => request.path === "/api/white-label/switch/research-queue"), true);
+    assert.equal(dom.window.document.querySelector('[data-testid="input-company-switch-access-password"]'), null);
     assert.equal(dom.window.document.querySelector('[data-testid="input-document-upload"]'), null);
-    assert.ok(dom.window.document.querySelector('[data-testid="input-company-switch-password"]'));
     assert.match(dom.window.document.querySelector('[role="dialog"]')?.textContent || "", /Ready Company/);
+    assert.ok(dom.window.document.querySelector('[data-testid="button-confirm-company-switch"]'));
   } finally {
     await React.act(async () => root.unmount());
     client.clear();
     globalThis.fetch = previousFetch;
+    globalThis.setInterval = previousSetInterval;
     dom.window.close();
   }
 });

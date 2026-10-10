@@ -11,7 +11,12 @@ import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } 
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
 import { promoteAllianzTenantSnapshot } from "./allianzTenantTransfer";
-import { companySwitchPasswordGuard } from "./companySwitchPassword";
+import {
+  companySwitchPasswordGuard,
+  companySwitchSessionGuard,
+  companySwitchSessionOrPasswordGuard,
+  grantCompanySwitchSessionAccess,
+} from "./companySwitchPassword";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
@@ -8530,6 +8535,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get("/api/white-label/switch/research-queue", companySwitchSessionGuard, async (_req, res) => {
+    try {
+      const { getAllJobs } = await import("./researchJobProcessor");
+      res.json(await getAllJobs());
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to get job queue" });
+    }
+  });
+
   // Lightweight quota status for the global "research auto-paused" banner.
   app.get("/api/research/quota-status", publicClientManagementRateLimit, async (_req, res) => {
     try {
@@ -9123,7 +9137,27 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), companySwitchPasswordGuard, async (req, res) => {
+  app.post("/api/white-label/switch/access", companySwitchPasswordGuard, async (req, res) => {
+    try {
+      await grantCompanySwitchSessionAccess(req);
+      res.json({ authorized: true });
+    } catch (error) {
+      console.error("Company switch access could not be saved:", error);
+      res.status(503).json({ error: "Unable to authorize company management right now." });
+    }
+  });
+
+  app.get("/api/white-label/switch/configs", companySwitchSessionGuard, async (_req, res) => {
+    try {
+      const configs = await db.select().from(whiteLabelConfigs).where(excludeTestTenants);
+      res.json(configs);
+    } catch (error: any) {
+      console.error("Failed to fetch switch configs:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), companySwitchSessionOrPasswordGuard, async (req, res) => {
     try {
       const { id } = req.params;
       if (id === "default") {

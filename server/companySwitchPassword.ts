@@ -1,11 +1,16 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 
 const MAX_PASSWORD_LENGTH = 512;
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const SWITCH_ACCESS_TTL_MS = 15 * 60 * 1000;
 
 type FailureBucket = { count: number; resetAt: number };
+type CompanySwitchSession = {
+  companySwitchAuthorizedUntil?: unknown;
+  save?: (callback: (error?: Error | null) => void) => void;
+};
 
 export function companySwitchPasswordMatches(candidate: unknown, expected: string | undefined): boolean {
   if (typeof candidate !== "string" || !expected || candidate.length > MAX_PASSWORD_LENGTH) return false;
@@ -61,4 +66,37 @@ export function createCompanySwitchPasswordGuard(
   };
 }
 
+function getSwitchSession(req: Request): CompanySwitchSession | undefined {
+  return (req as Request & { session?: CompanySwitchSession }).session;
+}
+
+export function hasCompanySwitchSessionAccess(req: Request, now = Date.now()): boolean {
+  const expiresAt = getSwitchSession(req)?.companySwitchAuthorizedUntil;
+  return typeof expiresAt === "number" && expiresAt > now;
+}
+
+export async function grantCompanySwitchSessionAccess(req: Request): Promise<void> {
+  const session = getSwitchSession(req);
+  if (!session?.save) throw new Error("A browser session is required to open the company manager.");
+  session.companySwitchAuthorizedUntil = Date.now() + SWITCH_ACCESS_TTL_MS;
+  await new Promise<void>((resolve, reject) => {
+    session.save!(error => error ? reject(error) : resolve());
+  });
+}
+
 export const companySwitchPasswordGuard = createCompanySwitchPasswordGuard();
+export const companySwitchSessionGuard: RequestHandler = (req, res, next) => {
+  if (hasCompanySwitchSessionAccess(req)) {
+    next();
+    return;
+  }
+  res.status(401).json({ error: "Enter the company-switch password to continue." });
+};
+
+export const companySwitchSessionOrPasswordGuard: RequestHandler = (req, res, next) => {
+  if (hasCompanySwitchSessionAccess(req)) {
+    next();
+    return;
+  }
+  companySwitchPasswordGuard(req, res, next);
+};

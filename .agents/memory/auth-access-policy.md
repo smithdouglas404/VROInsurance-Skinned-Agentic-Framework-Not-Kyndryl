@@ -15,6 +15,17 @@ without asking to remove public dashboard browsing.
 Keep this separate from account sign-in and tenant authorization; a shared
 switch password does not grant broader editing or administration rights.
 
+The Switch Company entry route must verify the shared password before showing
+the Client Dashboard Manager or its company list. Keep this gate specific to the
+switch route; do not unintentionally gate public dashboard browsing or onboarding.
+
+**Why:** The owner explicitly said users must not reach the client manager through
+Switch Company without password validation.
+
+**How to apply:** Validate access on the server, keep manager-list requests behind
+a short-lived server-session grant, and show the password prompt before rendering
+manager content. Keep company-switch writes protected as well.
+
 Opening Switch Company must show the company selector, never automatically
 resume a saved document-upload/setup draft. Ready companies should open their
 existing dashboards, not repeat onboarding.
