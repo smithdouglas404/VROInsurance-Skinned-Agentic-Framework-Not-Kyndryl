@@ -46,6 +46,9 @@ export async function getUserRole(userId: string): Promise<{ role: Role | null; 
 }
 
 function setAnonymousAdmin(req: Request) {
+  // Legacy public-demo routes use a synthetic role, but must not replace a
+  // verified account identity needed by tenant checks and audit attribution.
+  if (authenticatedUserId(req)) return;
   (req as Request & { user?: { id: string; role: Role; permissions: string[] } }).user = {
     id: "anonymous",
     role: "admin",

@@ -81,40 +81,45 @@ test("intervention UI scopes editor approve/dismiss requests and hides viewer ac
       client.setQueryData(["/api/auth/capabilities", "tenant-a"], capability(role));
       client.setQueryData(["pending-interventions", "tenant-a", "FinOps"], [intervention]);
       const root = createRoot(document.getElementById("root")!);
-      await React.act(async () => {
-        root.render(
-          React.createElement(QueryClientProvider, { client },
-            React.createElement(CompanyConfigProvider, null,
-              React.createElement(PendingInterventionsSidecar, { agent: "FinOps" }))),
-        );
-        await new Promise((resolve) => setTimeout(resolve, 30));
-      });
+      try {
+        await React.act(async () => {
+          root.render(
+            React.createElement(QueryClientProvider, { client },
+              React.createElement(CompanyConfigProvider, null,
+                React.createElement(PendingInterventionsSidecar, { agent: "FinOps" }))),
+          );
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        });
 
-      const approve = document.querySelector("[data-testid='tool-intervention-iv-1-approve']") as HTMLButtonElement | null;
-      const dismiss = document.querySelector("[data-testid='tool-intervention-iv-1-dismiss']") as HTMLButtonElement | null;
-      if (role === "viewer") {
-        assert.equal(approve, null);
-        assert.equal(dismiss, null);
-        assert.equal(posts.length, 2, "viewer rendered no shared mutation requests");
-      } else {
-        assert.ok(approve);
-        assert.ok(dismiss);
-        await React.act(async () => {
-          approve.click();
-          await new Promise((resolve) => setTimeout(resolve, 30));
-        });
-        await React.act(async () => {
-          (document.querySelector("[data-testid='tool-intervention-iv-1-dismiss']") as HTMLButtonElement).click();
-          await new Promise((resolve) => setTimeout(resolve, 30));
-        });
-        assert.deepEqual(posts, [
-          { url: "/api/interventions/approve", tenant: "tenant-a" },
-          { url: "/api/interventions/dismiss", tenant: "tenant-a" },
-        ]);
+        const approve = document.querySelector("[data-testid='tool-intervention-iv-1-approve']") as HTMLButtonElement | null;
+        const dismiss = document.querySelector("[data-testid='tool-intervention-iv-1-dismiss']") as HTMLButtonElement | null;
+        if (role === "viewer") {
+          assert.equal(approve, null);
+          assert.equal(dismiss, null);
+          assert.equal(posts.length, 2, "viewer rendered no shared mutation requests");
+        } else {
+          assert.ok(approve);
+          assert.ok(dismiss);
+          await React.act(async () => {
+            approve.click();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          });
+          await React.act(async () => {
+            (document.querySelector("[data-testid='tool-intervention-iv-1-dismiss']") as HTMLButtonElement).click();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          });
+          assert.deepEqual(posts, [
+            { url: "/api/interventions/approve", tenant: "tenant-a" },
+            { url: "/api/interventions/dismiss", tenant: "tenant-a" },
+          ]);
+        }
+      } finally {
+        try {
+          await React.act(async () => root.unmount());
+        } finally {
+          client.clear();
+        }
       }
-
-      await React.act(async () => root.unmount());
-      client.clear();
     }
   } finally {
     globalThis.fetch = originalFetch;

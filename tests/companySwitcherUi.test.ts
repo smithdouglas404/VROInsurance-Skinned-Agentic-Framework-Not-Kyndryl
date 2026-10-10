@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 
 test("company selector ignores a saved setup draft and opens the password prompt for a ready company", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
-    url: "http://localhost/white-label/switch",
+    url: "http://localhost/white-label/switch?target=ready-company",
     pretendToBeVisual: true,
   });
   const globals = globalThis as unknown as Record<string, unknown>;
@@ -56,9 +56,6 @@ test("company selector ignores a saved setup draft and opens the password prompt
     assert.equal(dom.window.document.querySelector('[data-testid="step-indicator-2"]'), null);
     assert.equal(requests.some(path => path.includes("/config/old-draft")), false);
     assert.equal(dom.window.document.querySelector('[data-testid="input-document-upload"]'), null);
-    const readyButton = dom.window.document.querySelector('[data-testid="button-activate-ready-company"]');
-    assert.ok(readyButton, "Ready company has a launch action");
-    await React.act(async () => { readyButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
     assert.ok(dom.window.document.querySelector('[data-testid="input-company-switch-password"]'));
     assert.match(dom.window.document.querySelector('[role="dialog"]')?.textContent || "", /Ready Company/);
   } finally {

@@ -18,6 +18,7 @@ scripts/data-imports
 
 # Local artifacts never needed in production
 screenshots
+dist
 *.log
 
 # Large source documents uploaded once and parsed into the DB.

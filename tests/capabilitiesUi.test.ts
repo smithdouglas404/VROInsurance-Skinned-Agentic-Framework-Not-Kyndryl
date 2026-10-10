@@ -206,7 +206,7 @@ test("legacy gate wrapper does not add a global login barrier", async () => {
   }
 });
 
-test("capabilities stay permissive through fetch errors and tenant changes", async () => {
+test("capabilities fail closed through fetch errors and tenant changes", async () => {
   document.body.innerHTML = "<div id='root'></div>";
   const React = await import("react");
   globals.React = React;
@@ -258,7 +258,7 @@ test("capabilities stay permissive through fetch errors and tenant changes", asy
 
     failA = true;
     await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities", "tenant-a"] }); });
-    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "failed refetch closed public edit access");
+    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "false", "failed refetch retained public edit access");
 
     failA = false;
     await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities", "tenant-a"] }); });
@@ -267,9 +267,9 @@ test("capabilities stay permissive through fetch errors and tenant changes", asy
     tenant = "tenant-b";
     await React.act(async () => { await client.invalidateQueries({ queryKey: ["/api/white-label/active"] }); });
     await waitFor(React, () => !!resolveTenantB, "new tenant capability request did not start");
-    assert.equal(document.querySelector("[data-testid='can-edit']")?.textContent, "true", "public edit access closed during tenant switch");
+    assert.equal(document.querySelector("[data-testid='can-edit']")?.textContent, "false", "edit access stayed open during tenant switch");
     await React.act(async () => resolveTenantB!(Response.json(capability("tenant-b", "viewer"))));
-    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "public capability did not settle");
+    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "false", "viewer capability did not settle securely");
     assert.equal(document.querySelector("[data-testid='auth-access-notice']"), null);
   } finally {
     await React.act(async () => root.unmount());

@@ -49,6 +49,8 @@ async function fixture(t: TestContext) {
     app.post(path, policy.requireTenantContext, (_req, res) =>
       res.json({ configId: res.locals.composeConfigId }));
   }
+  app.post("/api/interventions/approve", policy.requireRoles("admin", "editor"), (_req, res) =>
+    res.json({ ok: true }));
   app.get("/api/admin/legacy-role-guard", policy.requireRoles("admin"), (_req, res) => {
     res.status(200).json({ ok: true });
   });
@@ -115,6 +117,15 @@ test("tenant writes reject absent, malformed, mismatched and inappropriate tenan
   assert.equal((await request("POST", "/api/unguarded", {
     identity: "editor-a", tenant: "a", body: { configId: "b" },
   })).status, 403);
+});
+
+test("intervention approval requires an editor role in the selected tenant", async t => {
+  const { request } = await fixture(t);
+  assert.equal((await request("POST", "/api/interventions/approve", { identity: "anonymous" })).status, 401);
+  assert.equal((await request("POST", "/api/interventions/approve", { identity: "viewer-a" })).status, 403);
+  assert.equal((await request("POST", "/api/interventions/approve", { identity: "editor-b", tenant: "a" })).status, 403);
+  assert.equal((await request("POST", "/api/interventions/approve", { identity: "editor-a" })).status, 200);
+  assert.equal((await request("POST", "/api/interventions/approve", { identity: "admin-a" })).status, 200);
 });
 
 test("Passport authentication, claims subject and numeric unexpired expiry are all required", async t => {

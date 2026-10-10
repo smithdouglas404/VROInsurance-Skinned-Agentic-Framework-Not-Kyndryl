@@ -148,6 +148,9 @@ const DOCUMENT_COMPLETION_STORAGE_PREFIX = "white-label-document-analysis-comple
 export default function WhiteLabelWizardPage() {
   const [location, setLocation] = useLocation();
   const isCompanySwitcher = location === "/white-label/switch";
+  const requestedSwitchId = isCompanySwitcher
+    ? new URLSearchParams(window.location.search).get("target")
+    : null;
   const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [companyName, setCompanyName] = useState("");
@@ -213,6 +216,7 @@ export default function WhiteLabelWizardPage() {
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [switchTarget, setSwitchTarget] = useState<{ id: string; name: string } | null>(null);
   const [switchPassword, setSwitchPassword] = useState("");
+  const handledSwitchTargetRef = useRef<string | null>(null);
 
   const switchMutation = useMutation({
     mutationFn: async ({ id, password }: { id: string; password: string }) => {
@@ -247,6 +251,15 @@ export default function WhiteLabelWizardPage() {
     setSwitchError(null);
     setSwitchTarget({ id, name });
   };
+
+  useEffect(() => {
+    if (!requestedSwitchId || !isCompanySwitcher || loadingConfigs ||
+        handledSwitchTargetRef.current === requestedSwitchId) return;
+    handledSwitchTargetRef.current = requestedSwitchId;
+    const target = existingConfigs.find(config => config.id === requestedSwitchId);
+    if (target) requestCompanySwitch(target.id, target.companyName);
+    else setSwitchError("That company is no longer available. Choose a company to switch.");
+  }, [existingConfigs, isCompanySwitcher, loadingConfigs, requestedSwitchId]);
 
   const [researchJobId, setResearchJobId] = useState<string | null>(null);
   const [researchProgress, setResearchProgress] = useState<string | null>("Queued...");

@@ -1,4 +1,3 @@
-import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { type JSX, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -31,10 +30,6 @@ interface StreamProject {
   status: string;
   divisionId?: string | null;
   divisionName?: string | null;
-  evidenceStatus?: "modeled" | "unverified";
-  evidenceLabel?: string;
-  isModeledPlanningExample?: boolean;
-  streamAssociationEvidence?: "verified" | "modeled" | "unverified";
 }
 
 type Grouping = "division" | "theme";
@@ -47,7 +42,6 @@ interface ValueStreamCard {
   description: string | null;
   valueProposition: string | null;
   health: "green" | "amber" | "red";
-  signalEvidenceStatus?: "modeled" | "unverified" | "mixed" | "not_assessed";
   stats: {
     projectCount: number;
     budgetSummary?: ReturnType<typeof aggregateProjectBudgets>;
@@ -139,7 +133,6 @@ function MetricChip({ m }: { m: ImpactedMetric }) {
 }
 
 function StreamProjectList({ streamId, projects }: { streamId: string; projects: StreamProject[] }) {
-  const allianzDemo = useAllianzDemo();
   if (projects.length === 0) {
     return (
       <p className="text-[11px] text-muted-foreground italic px-1 py-1.5" data-testid={`vs-projects-empty-${streamId}`}>
@@ -159,40 +152,6 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
-            {!allianzDemo && <span
-              className={cn(
-                "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
-                (p.evidenceStatus === "modeled" || p.isModeledPlanningExample)
-                  ? "text-amber-800 bg-amber-50 border-amber-200"
-                  : "text-slate-700 bg-slate-50 border-slate-300",
-              )}
-              title={(p.evidenceStatus === "modeled" || p.isModeledPlanningExample)
-                ? "Explicitly marked as a modeled planning example; not a company-reported project."
-                : "No reviewed source evidence is attached to this project record."}
-            >
-              {p.evidenceLabel ?? ((p.evidenceStatus === "modeled" || p.isModeledPlanningExample) ? "Modeled" : "Unverified")}
-            </span>}
-            {!allianzDemo && <span
-              className={cn(
-                "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
-                p.streamAssociationEvidence === "verified"
-                  ? "text-emerald-800 bg-emerald-50 border-emerald-200"
-                  : p.streamAssociationEvidence === "modeled"
-                    ? "text-indigo-800 bg-indigo-50 border-indigo-200"
-                    : "text-slate-700 bg-slate-50 border-slate-300",
-              )}
-              title={p.streamAssociationEvidence === "verified"
-                ? "A source-backed project-to-value-stream association is recorded."
-                : p.streamAssociationEvidence === "modeled"
-                  ? "This project appears through a modeled thematic match, not a reported value-stream association."
-                  : "No source evidence confirms this project-to-value-stream association."}
-            >
-              {p.streamAssociationEvidence === "verified"
-                ? "Link verified"
-                : p.streamAssociationEvidence === "modeled"
-                  ? "Modeled match"
-                  : "Link unverified"}
-            </span>}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge

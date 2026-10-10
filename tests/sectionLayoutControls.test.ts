@@ -300,7 +300,8 @@ test("admin company policy disables unauthorized editing and surfaces save failu
       await pause();
     });
     await act(async () => { await pause(); });
-    assert.match(dom.window.document.querySelector("[role=alert]")?.textContent ?? "", /Sign in as an admin/);
+    assert.match(dom.window.document.querySelector("[role=alert]")?.textContent ?? "",
+      /Company policy management is unavailable in this public demo/);
     assert.equal(save().disabled, true);
 
     mode = "save-error";

@@ -697,7 +697,12 @@ export const interventions = pgTable("interventions", {
   dismissedAt: timestamp("dismissed_at"),
   configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  configCreatedAtIdx: index("interventions_config_created_idx")
+    .on(table.configId, table.createdAt),
+  configStatusCreatedAtIdx: index("interventions_config_status_created_idx")
+    .on(table.configId, table.status, table.createdAt),
+}));
 
 export const insertInterventionSchema = createInsertSchema(interventions).omit({
   id: true,

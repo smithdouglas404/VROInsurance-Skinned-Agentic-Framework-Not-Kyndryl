@@ -24,6 +24,7 @@ import {
   aiopsGovernanceSchema,
   aiopsCrossPageSummarySchema,
   type Service,
+  type Project,
 } from '../shared/schema.ts';
 import { invalidateConfigCache, storage } from '../server/storage.ts';
 import { aiopsSimulator } from '../server/aiopsSimulator.ts';
@@ -100,6 +101,12 @@ test('aiopsSimulator: production callouts fully reconcile gross savings, added c
     projectId: `project-${index}`,
     slo: {},
   })) as Service[];
+  const projectRows = services.map((service, index) => ({
+    id: service.projectId!,
+    configId: 'cost-only-tenant',
+    name: `Cost-only project ${index}`,
+  }) as unknown as Project);
+  const getProjects = mock.method(storage, 'getProjects', async () => projectRows);
   const getServices = mock.method(storage, 'getServices', async () => services);
   const getIncidents = mock.method(storage, 'getIncidents', async () => []);
   try {
@@ -128,6 +135,7 @@ test('aiopsSimulator: production callouts fully reconcile gross savings, added c
     assert.match(result.provenance.description, /tier-0 \$4,200/i);
     assert.match(result.provenance.description, /not real billing rates/i);
   } finally {
+    getProjects.mock.restore();
     getServices.mock.restore();
     getIncidents.mock.restore();
   }

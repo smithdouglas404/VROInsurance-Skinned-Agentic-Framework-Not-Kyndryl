@@ -19,6 +19,12 @@ export function kpiChangeKind(before: Kpi, after: Kpi): string {
   return "details_update";
 }
 
+function assertChangeReason(actor: KpiChangeActor): void {
+  if (typeof actor.changeReason !== "string" || !actor.changeReason.trim()) {
+    throw new Error("KPI change reason is required");
+  }
+}
+
 export async function getKpiHistory(configId: string, kpiId: string) {
   return db.select().from(kpiChangeHistory)
     .where(and(eq(kpiChangeHistory.configId, configId), eq(kpiChangeHistory.kpiId, kpiId)))
@@ -28,6 +34,7 @@ export async function getKpiHistory(configId: string, kpiId: string) {
 export async function createKpiWithHistory(configId: string, input: InsertKpi, actor: KpiChangeActor) {
   return db.transaction(async tx => {
     const [after] = await tx.insert(kpis).values({ ...input, configId }).returning();
+    assertChangeReason(actor);
     await tx.insert(kpiChangeHistory).values({
       id: randomUUID(), configId, kpiId: after.id, before: null, after,
       changeKind: "created", ...actor,
@@ -59,6 +66,7 @@ export async function updateKpiWithHistory(
     const [after] = await tx.update(kpis).set({
       ...updates, id: before.id, configId, projectId: before.projectId, updatedAt: new Date(),
     }).where(where).returning();
+    assertChangeReason(actor);
     await tx.insert(kpiChangeHistory).values({
       id: randomUUID(), configId, kpiId: id, before, after,
       changeKind: kpiChangeKind(before, after), ...actor,

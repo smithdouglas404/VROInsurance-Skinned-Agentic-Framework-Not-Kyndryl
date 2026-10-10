@@ -99,7 +99,7 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ne, desc, and, or, inArray, gte, isNotNull, isNull, sql, notLike } from "drizzle-orm";
+import { eq, ne, desc, and, or, inArray, gte, isNotNull, isNull, sql, notLike, ilike } from "drizzle-orm";
 import pkg from "pg";
 import { createHash } from "crypto";
 import {
@@ -1129,16 +1129,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(agentTaskQueue.id, taskId));
   }
 
-  async getInterventions(status?: string, configId?: string): Promise<Intervention[]> {
+  async getInterventions(status?: string, configId?: string, agent?: string): Promise<Intervention[]> {
     const cfgId = configId ?? await getActiveConfigId();
-    const cfgFilter = eq(interventions.configId, cfgId);
-    if (status) {
-      return await db.select().from(interventions)
-        .where(and(eq(interventions.status, status), cfgFilter))
-        .orderBy(desc(interventions.createdAt));
+    const conditions = [eq(interventions.configId, cfgId)];
+    if (status) conditions.push(eq(interventions.status, status));
+    if (agent?.trim()) {
+      const escapedAgent = agent.trim().replace(/[\\%_]/g, "\\$&");
+      conditions.push(ilike(interventions.agentSource, `%${escapedAgent}%`));
     }
     return await db.select().from(interventions)
-      .where(cfgFilter)
+      .where(and(...conditions))
       .orderBy(desc(interventions.createdAt));
   }
 

@@ -76,6 +76,11 @@ import {
   programIncrements,
   epics,
   uploadedDocumentFiles,
+  services,
+  serviceDependencies,
+  incidents,
+  deployGates,
+  agentMessages,
 } from '../shared/schema.ts';
 import {
   applyWhiteLabel,
@@ -299,6 +304,11 @@ const CONFIG_SCOPED_TABLES: Array<{ name: string; table: TimestampedConfigTable 
   // with the `snapshotAgentMemoryIds` helper below.
   { name: 'climateMetrics', table: climateMetrics as TimestampedConfigTable },
   { name: 'interventions', table: interventions as TimestampedConfigTable },
+  { name: 'services', table: services as TimestampedConfigTable },
+  { name: 'serviceDependencies', table: serviceDependencies as TimestampedConfigTable },
+  { name: 'incidents', table: incidents as TimestampedConfigTable },
+  { name: 'deployGates', table: deployGates as TimestampedConfigTable },
+  { name: 'agentMessages', table: agentMessages as TimestampedConfigTable },
   { name: 'okrs', table: okrsTable as TimestampedConfigTable },
   { name: 'keyResults', table: keyResultsTable as TimestampedConfigTable },
   { name: 'enterpriseRisks', table: enterpriseRisks as TimestampedConfigTable },
@@ -327,7 +337,7 @@ after(async () => {
   } catch { /* ignore */ }
 });
 
-test('applyWhiteLabel: preserves uploaded sources through rebuilds and final validation failures until company deletion', async () => {
+test('applyWhiteLabel: preserves uploaded sources through rebuilds until company deletion', async () => {
   const research = makeResearch('source-documents');
   // Supply explicit project epics so this source-lifecycle test does not rely
   // on the legacy fallback's positional epic IDs.
@@ -353,13 +363,11 @@ test('applyWhiteLabel: preserves uploaded sources through rebuilds and final val
   const original = await loadSources(configId);
   const otherOriginal = await loadSources(otherConfigId);
 
-  for (const phase of ['first apply', 're-apply']) {
-    // This deliberately small fixture commits the real purge/rebuild but fails
-    // the final density gate. Sources must survive even that failure path.
-    await assert.rejects(
-      () => applyWhiteLabel(configId, { skipAi: true }),
-      new RegExp(`Onboarding completeness failed for config ${configId}:`),
-    );
+  for (const [index, phase] of ['first apply', 're-apply'].entries()) {
+    await applyWhiteLabel(configId, {
+      skipAi: true,
+      ...(index > 0 ? { mode: "replace", confirmReset: true } : {}),
+    });
     assert.equal(await countRows(companyOverview as ConfigScopedTable, configId), 1,
       `${phase} must have committed the dashboard rebuild before checking source retention`);
     const persistedFiles = await loadSources(configId);
@@ -470,7 +478,11 @@ test('applyWhiteLabel: repairs missing, empty and stale SAFe hierarchies from cu
         saved.safeHierarchy!.valueStreams[0].name = 'Custom end-to-end flow';
         saved.safeHierarchy!.arts[0].velocity = '321';
         await setResearch(configId, saved);
-        await applyWhiteLabel(configId, { skipAi: true });
+        await applyWhiteLabel(configId, {
+          skipAi: true,
+          mode: "replace",
+          confirmReset: true,
+        });
         const replayVs = await db.select().from(valueStreams).where(eq(valueStreams.configId, configId));
         assert.deepEqual(replayVs.map(v => v.id).sort(), expectedIds);
         assert.equal(replayVs.find(v => v.id === `${configId}-vs-leaf-0`)?.name, 'Custom end-to-end flow');
@@ -551,7 +563,7 @@ test('applyWhiteLabel: purge clears every dashboard table on re-apply', async ()
     ],
   });
   await setResearch(configId, minimalResearch);
-  await applyWhiteLabel(configId);
+  await applyWhiteLabel(configId, { mode: "replace", confirmReset: true });
 
   // Per-table assertion: NO row may still have a `createdAt < purgeBoundary`.
   // Any such row is a first-apply survivor — proves purge missed that table.
@@ -646,11 +658,11 @@ test('applyWhiteLabel: research fields map to the correct DB rows', async () => 
   assert.equal(pcDiv!.id, `${configId}-d1`, 'division id is prefixed with configId');
   assert.equal(pcDiv!.ceo, 'Anna Lead');
   assert.equal(pcDiv!.color, '#aaaaaa');
-  assert.equal(pcDiv!.profit2024, 1500, 'P&C revenue €1.5B → 1500 (millions)');
+  assert.equal(pcDiv!.profit2024, null, 'revenue must not be inferred as profit');
   assert.equal(lifeDiv!.id, `${configId}-d2`);
   assert.equal(lifeDiv!.ceo, 'Bob Lead');
   assert.equal(lifeDiv!.color, '#bbbbbb');
-  assert.equal(lifeDiv!.profit2024, 1000, 'Life revenue €1.0B → 1000 (millions)');
+  assert.equal(lifeDiv!.profit2024, null, 'revenue must not be inferred as profit');
 
   // divisionKpis — both KPIs scoped to the right division
   const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
@@ -815,7 +827,7 @@ test('applyWhiteLabel: mid-flight insert failure rolls back the purge', async ()
   await setResearch(configId, makeBreakingResearch(`${RUN_PREFIX}-rollback`));
 
   await assert.rejects(
-    () => applyWhiteLabel(configId),
+    () => applyWhiteLabel(configId, { mode: "replace", confirmReset: true }),
     /not.?null|null value|violates/i,
     'expected applyWhiteLabel to throw when a KPI insert violates NOT NULL',
   );

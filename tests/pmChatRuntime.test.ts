@@ -72,6 +72,7 @@ async function fixture(model: MockLanguageModelV3, overrides: Partial<PMChatDepe
     await runInNewContext(`(async () => { ${code} })()`, {
       app, injectedPMChatModule: { createPMChatHandler },
       isAuthenticated: (_req: unknown, res: express.Response) => { middlewareCalls++; res.status(401).end(); },
+      getTenantCapabilities: async () => ({ canEdit: false }),
       getExplicitRequestConfigId: deps.resolveTenant,
       getRealAuthenticatedUserId: deps.identifyUser,
       buildAIChatSystemPrompt: deps.buildPrompt,

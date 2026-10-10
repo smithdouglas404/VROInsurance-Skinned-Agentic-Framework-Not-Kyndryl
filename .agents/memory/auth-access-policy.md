@@ -39,6 +39,16 @@ for guests, but never infer real identity or membership from the legacy role.
 Protect identity-bound writes and privileged APIs; keep tenant editing and
 platform administration as separate grants, and public PM inquiries stateless.
 
+Legacy demo middleware must not replace an already authenticated user's identity
+with the synthetic demo identity.
+
+**Why:** Replacing the verified identity caused tenant checks and audit records
+to attribute an authenticated user's actions to the anonymous demo actor.
+
+**How to apply:** Assign the demo identity only when the request has no verified
+user; continue to use real tenant and platform policy checks for authenticated
+requests.
+
 Verify positive browser write paths against the registered server routes, not
 only denial cases or isolated permission helpers.
 

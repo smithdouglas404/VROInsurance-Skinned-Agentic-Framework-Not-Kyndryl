@@ -72,14 +72,13 @@ export function useCapabilities() {
   const capabilities: AuthCapabilities = isConfigResolved && !hasRequestError && hasCurrentTenantData
     ? query.data!
     : CLOSED_CAPABILITIES;
+  const isPublicDemoGuest = config.isDefault && !capabilities.isAuthenticated;
   return {
     // The pre-auth demo intentionally exposed editing controls to guests.
     // Keep the capability query available for newer callers, but do not let
     // its closed-by-default state turn the legacy public UI read-only.
     ...capabilities,
-    isAuthenticated: false,
-    role: null,
-    canEdit: true,
+    canEdit: isPublicDemoGuest || (capabilities.isAuthenticated && capabilities.canEdit),
     canAdmin: false,
     canManagePlatform: false,
     permissions: [],

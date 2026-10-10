@@ -524,7 +524,11 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   const { data: tenantInterventionsData, isLoading: isLoadingTenantRecs } = useQuery<{ interventions: any[] }>({
     queryKey: ['/api/interventions', { agent: effectiveAgent, tenant: 'white-label' }],
     queryFn: async () => {
-      const r = await tenantFetch('/api/interventions');
+      const params = new URLSearchParams({
+        status: 'pending',
+        agent: effectiveAgent,
+      });
+      const r = await tenantFetch(`/api/interventions?${params.toString()}`);
       if (!r.ok) throw new Error('Failed to load interventions');
       return r.json();
     },

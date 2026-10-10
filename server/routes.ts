@@ -72,6 +72,7 @@ import { registerWebhookRoutes } from "./webhookHandler";
 import { registerMCPServer } from "./mcpServer";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
+import { scheduledSyncJobError } from "./syncJobPolicy";
 import { z } from "zod";
 import multer from "multer";
 import { uploadCompanyDocuments } from "./documentUpload";
@@ -2943,14 +2944,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgId = await getRequestConfigId(req);
       const status = req.query.status as string | undefined;
       const agent = req.query.agent as string | undefined;
-      let interventions = await storage.getInterventions(status, cfgId);
-      
-      // Filter by agent if specified
-      if (agent) {
-        interventions = interventions.filter(i => 
-          i.agentSource?.toLowerCase().includes(agent.toLowerCase())
-        );
-      }
+      const interventions = await storage.getInterventions(status, cfgId, agent);
       
       res.json({ interventions });
     } catch (error: any) {
@@ -3003,7 +2997,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/interventions/approve", isAuthenticated, async (req, res) => {
+  app.post("/api/interventions/approve", isAuthenticated, accessPolicy.requireRoles("admin", "editor"), async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
       const { interventionId, userId } = req.body;
@@ -3023,7 +3017,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/interventions/dismiss", isAuthenticated, async (req, res) => {
+  app.post("/api/interventions/dismiss", isAuthenticated, accessPolicy.requireRoles("admin", "editor"), async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
       const { interventionId, userId } = req.body;
@@ -3789,7 +3783,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Await additive DDL before requests/seeds can select the new KPI fields.
   await ensureKpiEntrySchema();
   registerKpiRoutes(app, {
-    storage, getRequestConfigId, requireEditor: requireEditor(),
+    storage, getRequestConfigId, requireEditor: accessPolicy.requireRoles("admin", "editor"),
     requireHistoryReader: accessPolicy.requireRoles("admin", "editor", "viewer"),
   });
 
@@ -5968,6 +5962,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { insertSyncJobSchema } = await import("@shared/schema");
       const { reloadScheduledJobs } = await import("./syncScheduler");
       const parsed = insertSyncJobSchema.parse(req.body);
+      if (parsed.cronExpression?.trim()) {
+        const scheduleError = scheduledSyncJobError(parsed.syncType, parsed.mcpAdapterId);
+        if (scheduleError) {
+          return res.status(400).json({ error: scheduleError });
+        }
+      }
       const job = await storage.createSyncJob(parsed);
       
       // Reload scheduler to pick up new job
@@ -5983,7 +5983,24 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.patch("/api/mcp/sync-jobs/:id", isAuthenticated, async (req, res) => {
     try {
       const { reloadScheduledJobs } = await import("./syncScheduler");
-      const updated = await storage.updateSyncJob(req.params.id, req.body);
+      const existing = await storage.getSyncJob(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ error: "Sync job not found" });
+      }
+      const patch = req.body && typeof req.body === "object" ? req.body : {};
+      const nextCronExpression = Object.hasOwn(patch, "cronExpression")
+        ? patch.cronExpression
+        : existing.cronExpression;
+      if (typeof nextCronExpression === "string" && nextCronExpression.trim()) {
+        const scheduleError = scheduledSyncJobError(
+          patch.syncType ?? existing.syncType,
+          patch.mcpAdapterId ?? existing.mcpAdapterId,
+        );
+        if (scheduleError) {
+          return res.status(400).json({ error: scheduleError });
+        }
+      }
+      const updated = await storage.updateSyncJob(req.params.id, patch);
       if (!updated) {
         return res.status(404).json({ error: "Sync job not found" });
       }

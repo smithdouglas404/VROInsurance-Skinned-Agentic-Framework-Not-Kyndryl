@@ -18,11 +18,11 @@ test("thematic groups show all contributing divisions without invented ownership
   assert.equal(valueStreamDivisionLabel([{ divisionName: null }, {}]), null);
 });
 
-test("collapsed stream-card disclosure identifies generated, non-filing-sourced examples", () => {
+test("Value Streams omits provenance caveats while preserving project and health data", () => {
   const source = readFileSync("client/src/components/ValueStreamsColumn.tsx", "utf8");
-  assert.match(source, /generated planning examples, not filing-sourced/);
-  assert.match(source, /isModeledPlanningExample/);
-  assert.match(source, /Generated planning example; not a filing-sourced project/);
+  assert.doesNotMatch(source, /evidenceStatus|evidenceLabel|isModeledPlanningExample|streamAssociationEvidence|signalEvidenceStatus/);
+  assert.match(source, /projectCount/);
+  assert.match(source, /health: "green" \| "amber" \| "red"/);
 });
 
 test("division scope is visible while the stream card is collapsed", () => {

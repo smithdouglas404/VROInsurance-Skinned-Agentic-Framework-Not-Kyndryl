@@ -8,6 +8,7 @@ import { createSmartsheetClientFromAdapter } from "./smartsheetClient";
 import { createRallyClientFromAdapter } from "./rallyClient";
 import { createMondayClientFromAdapter } from "./mondayClient";
 import { createAsanaClientFromAdapter } from "./asanaClient";
+import { scheduledSyncJobError } from "./syncJobPolicy";
 
 interface ScheduledJob {
   jobId: string;
@@ -406,6 +407,20 @@ async function loadScheduledJobs(): Promise<void> {
 
     for (const job of enabledJobs) {
       if (job.cronExpression) {
+        const scheduleError = scheduledSyncJobError(job.syncType, job.mcpAdapterId);
+        if (scheduleError) {
+          console.warn(`[SyncScheduler] Disabling unsupported scheduled job "${job.name}": ${scheduleError}`);
+          try {
+            await storage.updateSyncJob(job.id, {
+              isEnabled: "false",
+              cronExpression: null,
+              nextRunAt: null,
+            });
+          } catch (error: any) {
+            console.error(`[SyncScheduler] Could not disable unsupported job "${job.name}":`, error?.message ?? error);
+          }
+          continue;
+        }
         const nextRun = getNextRunTime(job.cronExpression);
         scheduledJobs.set(job.id, {
           jobId: job.id,

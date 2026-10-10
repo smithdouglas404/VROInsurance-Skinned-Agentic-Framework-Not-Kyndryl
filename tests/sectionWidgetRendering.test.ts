@@ -258,7 +258,9 @@ test("customized stream keeps project drilldowns and updates links for the selec
     await React.act(async () => card.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.equal(card.getAttribute("aria-expanded"), "true");
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]')?.getAttribute("href"), "/project/project-a");
-    assert.match(container.textContent ?? "", /Link unverified/);
+    assert.doesNotMatch(container.textContent ?? "", /Link unverified/);
+    assert.match(container.textContent ?? "", /Project A/);
+    assert.match(container.textContent ?? "", /On Track/);
     await React.act(async () => root.render(show("theme")));
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-b"]')?.getAttribute("href"), "/project/project-b");
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]'), null);

@@ -9,6 +9,7 @@ import {
   portfolios, interventions, agentMemory,
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
   risks, capabilities, researchJobs, uploadedDocumentFiles, businessCases,
+  services, serviceDependencies, incidents, deployGates, agentMessages,
 } from "@shared/schema";
 import { hasExplicitUndisclosedOperatingProfitDisclosure } from "@shared/dataProvenance";
 import { eq, sql, like, and } from "drizzle-orm";
@@ -3391,6 +3392,15 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(agentMemory).where(
     sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + cid + '"%'}`
   );
+
+  // Operational telemetry is also derived tenant data. Clear dependent AIOps
+  // rows before rebuilding projects and service coverage, or old gate links can
+  // point at projects removed by the confirmed replacement.
+  await tx.delete(agentMessages).where(cfgFilter(agentMessages));
+  await tx.delete(deployGates).where(cfgFilter(deployGates));
+  await tx.delete(incidents).where(cfgFilter(incidents));
+  await tx.delete(serviceDependencies).where(cfgFilter(serviceDependencies));
+  await tx.delete(services).where(cfgFilter(services));
 
   await tx.delete(interventions).where(cfgFilter(interventions));
   await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));

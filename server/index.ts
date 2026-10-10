@@ -173,26 +173,6 @@ app.use((req, res, next) => {
         console.error("Failed to start research job processor:", err);
       });
 
-      // Boot-time WTW overnight auto-resume:
-      // If `.local/.wtw-overnight-flag` exists, auto-trigger the LLM seed and
-      // retrofit jobs. Both are idempotent (seed skips by projectExists,
-      // retrofit skips by hasDeps+hasRes+hasInt) so re-running on restart
-      // simply resumes where it left off.
-      import("fs").then(({ existsSync }) => {
-        if (!existsSync(".local/.wtw-overnight-flag")) return;
-        console.log("[wtw-overnight] flag present — auto-resuming seed + retrofit");
-        import("./wtwLlmSeeder").then(({ runWtwLlmSeed, getSeedJobState }) => {
-          if (getSeedJobState().status === 'running') return;
-          runWtwLlmSeed({ batchSize: 3 }).catch((e) => console.error("[wtw-overnight] seed error:", e?.message ?? e));
-        });
-        import("./wtwRetrofitRunner").then(({ runWtwRetrofit, getRetrofitJobState }) => {
-          if (getRetrofitJobState().status === 'running') return;
-          // Stagger retrofit by 30s so seed gets a head start (avoids API contention)
-          setTimeout(() => {
-            runWtwRetrofit({ batchSize: 3 }).catch((e) => console.error("[wtw-overnight] retrofit error:", e?.message ?? e));
-          }, 30_000);
-        });
-      });
     },
   );
 })();

@@ -9,7 +9,7 @@ import { db } from "../server/db";
 import { storage, getRequestConfigId, invalidateConfigCache } from "../server/storage";
 import { ensureKpiEntrySchema } from "../server/kpiEntrySchema";
 import { registerKpiRoutes } from "../server/kpiRoutes";
-import { enforceApiWriteAccess, requireEditor, requireRole } from "../server/roleMiddleware";
+import { accessPolicy } from "../server/roleMiddleware";
 import {
   whiteLabelConfigs, projects, divisions, divisionKpis, kpis, kpiChangeHistory, tenantUserRoles,
 } from "../shared/schema";
@@ -83,12 +83,12 @@ test("real KPI handlers persist scoped PostgreSQL edits and retain division cont
     }
     next();
   });
-  app.use("/api", enforceApiWriteAccess);
+  app.use("/api", accessPolicy.writeBoundary);
   registerKpiRoutes(app, {
     storage,
     getRequestConfigId,
-    requireEditor: requireEditor(),
-    requireHistoryReader: requireRole("admin", "editor", "viewer"),
+    requireEditor: accessPolicy.requireRoles("admin", "editor"),
+    requireHistoryReader: accessPolicy.requireRoles("admin", "editor", "viewer"),
   });
   const server = createServer(app);
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));

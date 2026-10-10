@@ -67,6 +67,15 @@ export const operatingAiopsSource: IAiopsSource = {
     const result = await evidenceAutomation(configId, services);
     result.tasks = projects.map((p): AiopsAutomatedTask => {
       const runs = Math.max(12, (p.deliverablesTotal ?? 3) * 4 + (p.scopeDelivered ?? 0) * 2);
+      const actionId = `${configId}:project-monitor:${p.id}`;
+      const actionLabel = "Review project delivery";
+      const actionParams = new URLSearchParams({
+        action: actionId,
+        from: actionLabel,
+        src: "automation",
+        signal: p.name,
+        tenant: configId,
+      });
       return {
         id: `${configId}:project-monitor:${p.id}`, projectId: p.id, projectName: p.name,
         title: `${p.name} — delivery and service monitoring`, category: "status-update",
@@ -74,9 +83,8 @@ export const operatingAiopsSource: IAiopsSource = {
         hoursSavedThisMonth: Math.round(runs * 8 / 60 * 10) / 10,
         lastRunAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
         agentSource: "pmo", href: href(p.id, configId), triggeredAgentActions: [{
-          agentId: "pmo", actionId: `${configId}:project-monitor:${p.id}`,
-          label: "Review project delivery",
-          href: `/dashboard/pmo?action=${encodeURIComponent(`${configId}:project-monitor:${p.id}`)}&src=automation&signal=${encodeURIComponent(p.name)}&tenant=${encodeURIComponent(configId)}`,
+          agentId: "pmo", actionId, label: actionLabel,
+          href: `/dashboard/pmo?${actionParams}`,
         }],
       };
     });

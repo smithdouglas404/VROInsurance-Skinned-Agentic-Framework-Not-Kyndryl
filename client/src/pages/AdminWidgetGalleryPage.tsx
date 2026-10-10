@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { tenantFetch } from '@/lib/queryClient';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Loader2, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -592,6 +592,7 @@ function GallerySectionGrid<T>({
 
 export default function AdminWidgetGalleryPage() {
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const [forceDark, setForceDark] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [accessChecked, setAccessChecked] = useState(false);
@@ -644,21 +645,6 @@ export default function AdminWidgetGalleryPage() {
     enabled: !!accessQuery.data?.allowed,
   });
 
-  const switchMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await tenantFetch(`/api/white-label/switch/${id}`, { method: 'POST' });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Failed to switch tenant' }));
-        throw new Error(err.error || 'Failed to switch tenant');
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/white-label/active'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/white-label/configs'] });
-    },
-  });
-
   const sortedConfigs = useMemo(() => {
     if (!configsQuery.data) return undefined;
     return [...configsQuery.data].sort((a, b) =>
@@ -706,8 +692,8 @@ export default function AdminWidgetGalleryPage() {
       <GalleryHeader
         configs={sortedConfigs}
         activeId={activeQuery.data?.id}
-        onSwitch={(id) => switchMutation.mutate(id)}
-        switching={switchMutation.isPending}
+        onSwitch={(id) => navigate(`/white-label/switch?target=${encodeURIComponent(id)}`)}
+        switching={false}
         canSwitchTenant={canManagePlatform}
         darkSurface={forceDark}
         onToggleDarkSurface={setForceDark}
