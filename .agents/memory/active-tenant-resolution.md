@@ -1,3 +1,10 @@
+## Browser tenant pinning
+
+A per-tab tenant override must scope the company provider and its query cache as well as API transport. Do not let a pinned project link load the globally active company configuration.
+
+**Why:** Transport supported tenant overrides while the company provider still read global active configuration; explicit headers derived from that provider then selected the wrong tenant despite a pinned URL.
+
+**How to apply:** Resolve a pinned configuration by its explicit ID through the read-only config endpoint, key the provider query by that override, and never implement a per-tab pin by changing global applied timestamps.
 ---
 name: Active tenant resolution is implicit and mutable
 description: "Active tenant" = most-recently-applied config, not an explicit flag; it gets mutated as a side effect, which causes per-tenant ops to hit the wrong company.

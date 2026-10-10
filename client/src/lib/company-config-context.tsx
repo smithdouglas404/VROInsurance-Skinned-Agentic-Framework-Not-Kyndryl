@@ -2,7 +2,7 @@ import { getActiveCurrencySymbol } from './utils';
 import { createContext, useContext, useEffect, useRef, ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
-import { setActiveConfigIdHeader } from "./queryClient";
+import { setActiveConfigIdHeader, readTenantOverride } from "./queryClient";
 import type { CeoPriority } from "./ceoPriorityLinks";
 
 export type { CeoPriority } from "./ceoPriorityLinks";
@@ -302,10 +302,13 @@ const CompanyConfigResolvedContext = createContext(false);
 
 export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const tenantOverride = readTenantOverride();
   const { data: activeConfig, isSuccess: isConfigResolved } = useQuery({
-    queryKey: ["/api/white-label/active"],
+    queryKey: tenantOverride ? ["/api/white-label/active", tenantOverride] : ["/api/white-label/active"],
     queryFn: async () => {
-      const res = await fetch("/api/white-label/active");
+      const res = await fetch(tenantOverride
+        ? `/api/white-label/config/${encodeURIComponent(tenantOverride)}`
+        : "/api/white-label/active");
       if (!res.ok) throw new Error("Failed to resolve active company configuration");
       return res.json();
     },

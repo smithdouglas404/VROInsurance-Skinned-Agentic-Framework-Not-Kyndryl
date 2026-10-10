@@ -25,7 +25,7 @@ export function setActiveConfigIdHeader(id: string | null): void {
   activeConfigId = id && id.length > 0 ? id : null;
 }
 
-function readTenantOverride(): string | null {
+export function readTenantOverride(): string | null {
   if (typeof window === "undefined") return null;
   try {
     const fromUrl = new URLSearchParams(window.location.search).get("tenant");

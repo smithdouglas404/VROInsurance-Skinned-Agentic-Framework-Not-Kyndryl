@@ -1,3 +1,10 @@
+## AIOps demo presentation and isolation
+
+The owner wants the normal project-linked operating experience used for Tokio Marine, not an evidence-audit replacement with all governance cards unassessed and no automation activity. Do not display the whole-tenant audit panel on AIOps & Observability.
+
+**Why:** The owner explicitly rejected that audit panel and the newly introduced unassessed/not-run presentation while preparing a Prudential demo.
+
+**How to apply:** Keep operating projections deterministic, scoped to the selected tenant's own projects/services, and read-only. Preserve projection provenance internally without presenting projected runs as stored execution history. Pin project links to their tenant. Do not copy Tokio Marine records or update Prudential's saved business data to reproduce the presentation.
 ---
 name: Observability health signals (blast radius / predictive risk)
 description: Why generated tenants showed all-green topology + zero predictive-risk, and the run-once-then-replay pattern that fixes it.

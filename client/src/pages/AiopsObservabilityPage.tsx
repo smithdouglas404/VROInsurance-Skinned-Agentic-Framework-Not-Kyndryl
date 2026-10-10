@@ -164,7 +164,7 @@ function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <Link
-            href={`/operational-health?service=${encodeURIComponent(cell.serviceId)}`}
+            href={cell.projectHref ?? `/operational-health?service=${encodeURIComponent(cell.serviceId)}`}
             aria-label={`${cell.serviceName}, ${cell.environment}: simulated CPU ${cell.cpuPct}%, memory ${cell.memoryPct}%, ${cell.status}`}
             className={cn(
               "flex h-7 items-center justify-center text-[11px] font-medium text-slate-950 rounded-sm border border-white/20 transition-transform hover:scale-110",
@@ -237,7 +237,7 @@ function ResourceAllocationSection() {
                   return (
                     <div key={sid} className="grid grid-cols-[minmax(90px,120px)_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] gap-2 items-center">
                       <Link
-                        href={`/operational-health?service=${encodeURIComponent(sid)}`}
+                        href={row[0]?.projectHref ?? `/operational-health?service=${encodeURIComponent(sid)}`}
                         className="text-[11px] text-slate-700 truncate hover:text-[var(--color-brand-primary)] hover:underline"
                         data-testid={`heatmap-label-${sid}`}
                       >
@@ -275,7 +275,7 @@ function ResourceAllocationSection() {
                       data-testid={`row-callout-${c.serviceId}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <Link href={`/operational-health?service=${encodeURIComponent(c.serviceId)}`} className="font-medium truncate hover:underline">
+                        <Link href={c.projectHref ?? `/operational-health?service=${encodeURIComponent(c.serviceId)}`} className="font-medium truncate hover:underline">
                           {c.serviceName}
                         </Link>
                         <Badge variant="outline" className={cn(
@@ -413,6 +413,7 @@ function AutomationSection() {
                           )} />}
                           {h.serviceName}
                         </div>
+                        {h.projectName && <div className="text-[10px] font-medium text-[var(--color-brand-primary)]">Project: {h.projectName}</div>}
                         <div className="text-muted-foreground text-[10px]">
                           {h.tier} · Latency {h.latencyMs == null ? "Not measured" : `${h.latencyMs}ms`}
                           · Target {h.latencyTargetMs == null ? "Not measured" : `${h.latencyTargetMs}ms`}
@@ -880,7 +881,6 @@ export default function AiopsObservabilityPage() {
             </CardContent>
           </Card>
 
-          <TenantDataAuditPanel />
           <ResourceAllocationSection />
           <AutomationSection />
           <ValueManagementSection />

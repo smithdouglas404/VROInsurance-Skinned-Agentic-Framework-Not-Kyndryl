@@ -2636,6 +2636,7 @@ export type AiopsTriggeredAgentAction = z.infer<typeof aiopsTriggeredAgentAction
 // ── Optimized Resource Allocation ───────────────────────────────────────────
 export const aiopsUtilizationCellSchema = z.object({
   serviceId: z.string(),
+  projectHref: z.string().optional(),
   serviceName: z.string(),
   tier: z.string(),
   environment: z.enum(['prod', 'staging', 'dev']),
@@ -2648,6 +2649,7 @@ export type AiopsUtilizationCell = z.infer<typeof aiopsUtilizationCellSchema>;
 
 export const aiopsScalingCalloutSchema = z.object({
   serviceId: z.string(),
+  projectHref: z.string().optional(),
   serviceName: z.string(),
   recommendation: z.enum(['scale-up', 'scale-down', 'hold']),
   rationale: z.string(),
@@ -2706,6 +2708,8 @@ export type AiopsResourceAllocation = z.infer<typeof aiopsResourceAllocationSche
 // ── Automated Task Management & Real-Time Insights ──────────────────────────
 export const aiopsAutomatedTaskSchema = z.object({
   id: z.string(),
+  projectId: z.string().optional(),
+  projectName: z.string().optional(),
   title: z.string(),
   category: z.enum(['status-update', 'progress-sync', 'data-entry', 'incident-routing', 'gate-eval']),
   status: z.enum(['running', 'paused', 'failed', 'not-connected']),
@@ -2720,6 +2724,8 @@ export type AiopsAutomatedTask = z.infer<typeof aiopsAutomatedTaskSchema>;
 
 export const aiopsServiceHealthRowSchema = z.object({
   serviceId: z.string(),
+  projectId: z.string().optional(),
+  projectName: z.string().optional(),
   serviceName: z.string(),
   tier: z.string(),
   status: z.enum(['healthy', 'degraded', 'down']),

@@ -33,8 +33,8 @@ export function capacityCells(services: Service[]): AiopsUtilizationCell[] {
     return { serviceId: service.id, serviceName: service.name, tier: service.tier, environment, cpuPct, memoryPct, networkPct, status };
   }));
 }
-export async function evidenceResourceAllocation(configId: string): Promise<AiopsResourceAllocation> {
-  const services = owned(await storage.getServices(configId), configId);
+export async function evidenceResourceAllocation(configId: string, serviceView?: Service[]): Promise<AiopsResourceAllocation> {
+  const services = owned(serviceView ?? await storage.getServices(configId), configId);
   const utilization = capacityCells(services);
   const production = utilization.filter(c => c.environment === "prod");
   const callouts = production.filter(c => c.status !== "optimal").map(c => {
@@ -72,8 +72,8 @@ export async function evidenceResourceAllocation(configId: string): Promise<Aiop
   result.lineage = buildAiopsLineage("resource-allocation", configId, result, { services });
   return result;
 }
-export async function evidenceAutomation(configId: string): Promise<AiopsAutomation> {
-  const services = owned(await storage.getServices(configId), configId);
+export async function evidenceAutomation(configId: string, serviceView?: Service[]): Promise<AiopsAutomation> {
+  const services = owned(serviceView ?? await storage.getServices(configId), configId);
   const health = services.map(service => {
     const slo = service.slo as Record<string, unknown> | null;
     const target = (key: string) => {
