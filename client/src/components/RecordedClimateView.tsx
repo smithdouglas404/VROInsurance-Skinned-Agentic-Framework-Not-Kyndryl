@@ -1,5 +1,5 @@
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const label = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
 const display = (value: unknown): string => value == null ? "Unreported" : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
@@ -25,6 +25,24 @@ export function RecordedClimateView({ data, companyName }: { data: any; companyN
           </CardContent>
         </Card>)}
       </div>
+      {Array.isArray(data.reviewedReportMetrics) && data.reviewedReportMetrics.length > 0 && <Card data-testid="card-reviewed-report-metrics">
+        <CardHeader>
+          <CardTitle>Reviewed FY2025 Bupa Group annual-report metrics</CardTitle>
+          <CardDescription>Source-matched disclosures. Reported scope and periods are retained; targets are not presented as achieved results.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-2">
+          {data.reviewedReportMetrics.map((metric: any) => <div key={metric.id} className="rounded border p-3 text-sm">
+            {metric.category && <p className="text-xs uppercase tracking-wide text-muted-foreground">{metric.category}</p>}
+            <h3 className="font-medium">{metric.name}</h3>
+            <p>Reported value: {display(metric.value)} {metric.value == null ? "" : metric.unit || ""}</p>
+            <p>Reported target: {display(metric.target)} {metric.target == null ? "" : metric.unit || ""}{metric.targetYear == null ? "" : ` by ${metric.targetYear}`}</p>
+            {metric.baseYear != null && <p>Baseline year: {metric.baseYear}</p>}
+            {metric.progress != null && <p>Recorded progress: {metric.progress}</p>}
+            {metric.description && <p className="mt-1 text-muted-foreground">{metric.description}</p>}
+            <p className="mt-2 text-xs text-muted-foreground">Source: {display(metric.source)}</p>
+          </div>)}
+        </CardContent>
+      </Card>}
       {Object.entries(data.detail || {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0).map(([section, rows]) => <Card key={section}>
         <CardHeader><CardTitle>{label(section)} — unverified recorded values</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2">{(rows as any[]).map((row, i) => <div key={i} className="rounded border p-3 text-sm">

@@ -728,9 +728,10 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/business-units", async (_req, res) => {
+  app.get("/api/business-units", async (req, res) => {
     try {
-      const divs = await storage.getDivisions();
+      const cfgId = await getRequestConfigId(req);
+      const divs = await storage.getDivisions(cfgId);
       const units = divs.map(d => ({
         id: d.id,
         name: d.name,
@@ -1715,7 +1716,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const allowed = new Set(["active", "at-risk", "delayed", "completed", "on-track"]);
       const [allProjects, allDivisions] = await Promise.all([
         storage.getProjects(cfgId),
-        storage.getDivisions(),
+        storage.getDivisions(cfgId),
       ]);
       const divisionById = new Map(allDivisions.map(d => [d.id, d.name]));
 
@@ -4823,9 +4824,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // SEGMENTS API - Full business segment data with KPIs, OKRs, risks (DB-backed)
   // ============================================================================
 
-  app.get("/api/segments", async (_req, res) => {
+  app.get("/api/segments", async (req, res) => {
     try {
-      const allDivisions = await storage.getDivisions();
+      const cfgId = await getRequestConfigId(req);
+      const allDivisions = await storage.getDivisions(cfgId);
       const segments = await Promise.all(
         allDivisions.map(async (div) => {
           const [kpis, okrs, risks] = await Promise.all([
@@ -4981,7 +4983,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           };
         });
 
-      const divisions = await storage.getDivisions();
+      const divisions = await storage.getDivisions(cfgId);
       const allProjects = await storage.getProjects(cfgId);
       const allKpis = await storage.getKpis(undefined, undefined, cfgId);
       const allOkrs = await storage.getOkrs();
@@ -5508,9 +5510,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // COMPANY OVERVIEW API - Enterprise Corporate Info (DB-backed)
   // ============================================================================
 
-  app.get("/api/company-overview", async (_req, res) => {
+  app.get("/api/company-overview", async (req, res) => {
     try {
-      const overview = await storage.getCompanyOverview();
+      const cfgId = await getRequestConfigId(req);
+      const overview = await storage.getCompanyOverview(cfgId);
       if (!overview) {
         return res.status(404).json({ error: "Company overview not found" });
       }
@@ -5664,6 +5667,23 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         if (report) return res.json(reportedClimateResponse(report));
       }
       const metrics = await storage.getClimateMetrics(undefined, cfgId);
+      const isReviewedBupaGroupReport = cfgId === "25ceec90-c1a0-49ad-9a7c-8e141695a0ac"
+        && companyName.trim().toLowerCase() === "bupa group";
+      const reviewedReportMetrics = isReviewedBupaGroupReport
+        ? metrics.map(metric => ({
+            id: metric.id,
+            category: metric.category,
+            name: metric.metricName,
+            value: metric.value,
+            unit: metric.unit,
+            target: metric.targetValue,
+            targetYear: metric.targetYear,
+            baseYear: metric.baseYear,
+            progress: metric.progress,
+            description: metric.description,
+            source: metric.source,
+          }))
+        : [];
       const employees = companyOverview?.employees ?? null;
       const currency = (companyOverview as any)?.currency || "USD";
       const currSym = cs();
@@ -5704,8 +5724,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         provenance: {
           kind: "recorded-metrics",
           status: "unverified",
-          disclosure: "Unverified recorded metrics only; missing disclosures are unreported, not zero. Historical estimates and curated values cannot be distinguished from these records. Source labels alone are not verified evidence; do not treat these values as reported actuals. No company targets or validation status are inferred.",
+          disclosure: isReviewedBupaGroupReport
+            ? "The reviewed FY2025 Bupa Group annual-report metrics below retain their recorded scope, period, targets and source. Other summary fields remain unverified; missing disclosures are unreported, not zero."
+            : "Unverified recorded metrics only; missing disclosures are unreported, not zero. Historical estimates and curated values cannot be distinguished from these records. Source labels alone are not verified evidence; do not treat these values as reported actuals. No company targets or validation status are inferred.",
         },
+        reviewedReportMetrics,
         currency,
         currencySymbol: currSym,
         headline: {
@@ -5799,9 +5822,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // DIVISIONS API - Enterprise Business Segments (DB-backed)
   // ============================================================================
   
-  app.get("/api/divisions", async (_req, res) => {
+  app.get("/api/divisions", async (req, res) => {
     try {
-      const allDivisions = await storage.getDivisions();
+      const cfgId = await getRequestConfigId(req);
+      const allDivisions = await storage.getDivisions(cfgId);
       res.json(allDivisions);
     } catch (error: any) {
       console.error("Get divisions error:", error);
@@ -5874,9 +5898,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // COMPANY OVERVIEW API - Enterprise Corporate Info (DB-backed)
   // ============================================================================
   
-  app.get("/api/company/overview", async (_req, res) => {
+  app.get("/api/company/overview", async (req, res) => {
     try {
-      const overview = await storage.getCompanyOverview();
+      const cfgId = await getRequestConfigId(req);
+      const overview = await storage.getCompanyOverview(cfgId);
       if (!overview) {
         return res.status(404).json({ error: "Company overview not found" });
       }
