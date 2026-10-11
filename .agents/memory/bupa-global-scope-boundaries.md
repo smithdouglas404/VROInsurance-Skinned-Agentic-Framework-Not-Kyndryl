@@ -13,6 +13,10 @@ description: Parent-company reporting scope and boundaries between Bupa Group, i
 
 **Rule:** Annual-report activities are not a Group project register. Do not invent Group projects, budgets, owners, delivery statuses, staffing, or realized returns. If standalone Bupa Global planning scenarios are reintroduced, label them as scenarios rather than approved or reported outcomes; leave ROI, NPV, IRR, and payback unvalued without evidence.
 
+**Rule:** The Bupa tenant exists for Bupa Group; its annual report is the source for company facts, not a replacement project plan. Preserve existing Bupa planning records during report extraction or restoration. Never run a destructive replace/apply to load report facts, and verify project counts before declaring a Bupa data repair complete.
+
 **Why:** The user explicitly corrected the tenant scope to Bupa Group. The report's market-unit table combines Bupa Global with India and the UK, while Other Businesses and an associate customer count are separate disclosures. Mixing those scopes would create false facts.
 
-**How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, and leave unsupported profile fields empty.
+**Why:** `applyWhiteLabel` has an explicitly confirmed replace path that deletes tenant-scoped projects and related planning records. Report facts must be restored without invoking that path.
+
+**How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, leave unsupported profile fields empty, and compare pre/post project counts for any Bupa data change.
