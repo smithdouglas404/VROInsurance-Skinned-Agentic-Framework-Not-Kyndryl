@@ -3,7 +3,13 @@ name: Bupa Global scope boundaries
 description: Source-scope and valuation rules for modeling Bupa Global without attributing Bupa Group or composite data.
 ---
 
-# Bupa Global evidence scope
+# Bupa Group and Global evidence scope
+
+**Rule:** Bupa Group is the target tenant for the Group annual report; Bupa Global is a subsidiary and must remain a separate tenant. If Bupa Group has no profile, create it separately rather than renaming or repurposing Bupa Global.
+
+**Why:** On 2026-10-11, the user clarified that Group report data belongs on Bupa Group and that earlier Global-targeted changes had to be rolled back.
+
+**How to apply:** Check tenant names before applying Bupa report data. Keep the report and its Group results on Bupa Group; preserve Bupa Global's own scope and data.
 
 **Rule:** Do not attribute Bupa Group or composite Bupa Global, India and UK revenue, employee counts, executives, operating profit, or climate values to standalone Bupa Global. Preserve raw extraction for audit, but show Group sustainability information only as clearly labeled Group context. Leave unsupported company-profile fields blank; do not display absence or source-review disclaimers unless the user asks for them.
 
