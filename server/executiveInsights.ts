@@ -12,6 +12,7 @@ import { aggregateAtRiskEpicBudgets, aggregateProjectBudgets, formatBudgetAggreg
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 import { discloseRecordedProfits, classifyProjectEvidence } from "@shared/dataProvenance";
 import { discloseTenantMetricEvidence } from "./metricEvidence";
+import { getGroundedFacts } from "./documentGrounding";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -300,7 +301,8 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
     divisions,
     projects,
     vroMetrics,
-    companyData
+    companyData,
+    reviewedGroundedFacts
   ] = await Promise.all([
     storage.getStrategicThemes(undefined, configId),
     storage.getValueStreams(undefined, configId),
@@ -309,7 +311,8 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
     storage.getDivisions(configId),
     storage.getProjects(configId),
     storage.getVroMetrics(undefined, configId),
-    storage.getCompanyOverview(configId)
+    storage.getCompanyOverview(configId),
+    getGroundedFacts(configId)
   ]);
 
   const divisionResults = await Promise.all(
@@ -349,6 +352,12 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
   const segmentBriefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
   const reBrief = buildReStrategyBrief(configId, companyName);
   const dataSource = companyData?.source || 'Latest Results';
+  const annualReportContext = companyName.trim().toLowerCase() === "bupa group"
+    ? (reviewedGroundedFacts as any)?.executiveReportContext
+    : null;
+  const annualReportEvidenceSection = typeof annualReportContext === "string" && annualReportContext.trim()
+    ? `\nREVIEWED BUPA GROUP FY2025 ANNUAL-REPORT EVIDENCE\nUse the quoted scope and period exactly. Do not transfer Group totals to a business unit, treat the Bupa Global/India/UK composite as standalone Bupa Global, add overlapping segment figures, or treat targets as achieved results. Reported risk ratings are not disclosed unless stated below.\n${annualReportContext.trim()}\n`
+    : "";
 
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
   const pmoOnly = vroMetrics.filter(m => m.category === 'dashboard-pmo');
@@ -378,6 +387,7 @@ GROUP FINANCIAL HIGHLIGHTS (stored database values; source, reporting period, an
 - Employees: ${companyData?.employees || 'N/A'}
 - CEO: ${companyData?.ceo || 'N/A'}
 - ESG Ratings: Sustainalytics ${companyData?.sustainalyticsRating || 'N/A'} (${companyData?.sustainalyticsPercentile || 'N/A'}th percentile) | MSCI ${companyData?.msciRating || 'N/A'}
+${annualReportEvidenceSection}
 
 PORTFOLIO OVERVIEW:
 - Recorded epic budgets: ${formatBudgetAggregate(epicBudget)} across ${epics.length} epics
