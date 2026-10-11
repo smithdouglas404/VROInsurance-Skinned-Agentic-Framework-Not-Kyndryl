@@ -48,12 +48,13 @@ interface RiskIntervention {
   description: string;
   projectId: string;
   projectName: string;
-  confidence: number;
+  confidence: number | null;
   suggestedAction: string;
   impact: string;
   timestamp: Date;
-  status: 'pending' | 'approved' | 'dismissed' | 'executing';
+  status: 'pending' | 'approved' | 'dismissed' | 'executing' | 'modeled';
   agentSource: string;
+  triggerSource?: string;
 }
 
 interface AgentMessage {
@@ -83,7 +84,11 @@ const AGENT_COLORS: Record<string, string> = {
 };
 
 function buildAgentDiscussion(interventions: RiskIntervention[]): AgentMessage[] {
-  const critical = interventions.filter(i => i.severity === 'critical' || i.severity === 'high').slice(0, 3);
+  const critical = interventions.filter(i =>
+    i.status !== 'modeled' &&
+    i.triggerSource !== 'modeled_planning' &&
+    (i.severity === 'critical' || i.severity === 'high')
+  ).slice(0, 3);
   if (critical.length === 0) return [];
 
   const focus = critical[0];
@@ -194,12 +199,15 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
           description: i.description,
           projectId: i.projectId || '',
           projectName: i.projectName || 'Unknown Project',
-          confidence: parseFloat(i.confidence) * 100 || 85,
+          confidence: i.status === 'modeled' || i.triggerSource === 'modeled_planning'
+            ? null
+            : parseFloat(i.confidence) * 100 || 85,
           suggestedAction: i.suggestedAction,
           impact: i.impact || 'Impact assessment pending',
           timestamp: new Date(i.createdAt),
-          status: i.status as 'pending' | 'approved' | 'dismissed' | 'executing',
-          agentSource: i.agentSource
+          status: i.status as 'pending' | 'approved' | 'dismissed' | 'executing' | 'modeled',
+          agentSource: i.agentSource,
+          triggerSource: i.triggerSource,
         }));
         
         setInterventions(mappedInterventions);
@@ -364,7 +372,9 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   
   // Sort: pending first, then by severity (critical > high > medium), then by timestamp
   const severityOrder = { critical: 0, high: 1, medium: 2 };
-  const statusOrder = { pending: 0, executing: 1, approved: 2, dismissed: 3 };
+  const statusOrder: Record<RiskIntervention['status'], number> = {
+    pending: 0, executing: 1, approved: 2, dismissed: 3, modeled: 4,
+  };
   
   const filteredInterventions = [...filteredByProject].sort((a, b) => {
     const statusDiff = statusOrder[a.status] - statusOrder[b.status];
@@ -374,7 +384,9 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
     return b.timestamp.getTime() - a.timestamp.getTime();
   });
 
-  const pendingInterventions = filteredInterventions.filter(i => i.status === 'pending');
+  const pendingInterventions = filteredInterventions.filter(i =>
+    i.status === 'pending' && i.triggerSource !== 'modeled_planning'
+  );
   const approvedCount = filteredInterventions.filter(i => i.status === 'approved').length;
   const dismissedCount = filteredInterventions.filter(i => i.status === 'dismissed').length;
 
@@ -533,19 +545,34 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                             data-testid={`intervention-card-${intervention.id}`}
                           >
                             <div className="flex items-start gap-3">
-                              <div className={`p-2 rounded-full ${getSeverityColor(intervention.severity)}`}>
+                              <div className={`p-2 rounded-full ${intervention.status === 'modeled' || intervention.triggerSource === 'modeled_planning'
+                                ? 'bg-slate-100 text-slate-700'
+                                : getSeverityColor(intervention.severity)}`}>
                                 {getTypeIcon(intervention.type)}
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 mb-1 flex-wrap">
                                   <h4 className="font-semibold text-gray-900 truncate" data-testid={`intervention-title-${intervention.id}`}>{intervention.title}</h4>
-                                  <Badge className={getSeverityColor(intervention.severity)} data-testid={`severity-${intervention.id}`}>{intervention.severity}</Badge>
+                                  <Badge
+                                    className={intervention.status === 'modeled' || intervention.triggerSource === 'modeled_planning'
+                                      ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                                      : getSeverityColor(intervention.severity)}
+                                    data-testid={`severity-${intervention.id}`}
+                                  >
+                                    {intervention.status === 'modeled' || intervention.triggerSource === 'modeled_planning'
+                                      ? `Modeled priority: ${intervention.severity}`
+                                      : intervention.severity}
+                                  </Badge>
                                   <Badge variant="outline" className={`text-xs ${
                                     intervention.status === 'approved' ? 'bg-green-100 text-green-800' :
                                     intervention.status === 'dismissed' ? 'bg-gray-100 text-gray-600' :
                                     intervention.status === 'executing' ? 'bg-blue-100 text-blue-800' :
+                                    intervention.status === 'modeled' || intervention.triggerSource === 'modeled_planning'
+                                      ? 'bg-slate-100 text-slate-700' :
                                     'bg-yellow-100 text-yellow-800'
-                                  }`}>{intervention.status}</Badge>
+                                  }`}>{intervention.status === 'modeled' || intervention.triggerSource === 'modeled_planning'
+                                    ? 'Modeled prompt'
+                                    : intervention.status}</Badge>
                                 </div>
                                 <p className="text-sm text-gray-600 line-clamp-2">{intervention.description}</p>
                                 <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
@@ -594,16 +621,19 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                       <div className="p-3 rounded-lg bg-gray-50 border">
                         <div className="text-xs text-gray-500 mb-1">Current Status</div>
                         <div className={`font-semibold capitalize ${
+                          selectedIntervention.status === 'modeled' || selectedIntervention.triggerSource === 'modeled_planning' ? 'text-slate-700' :
                           selectedIntervention.status === 'approved' ? 'text-green-600' :
                           selectedIntervention.status === 'dismissed' ? 'text-gray-600' :
                           selectedIntervention.status === 'executing' ? 'text-blue-600' :
                           'text-yellow-600'
                         }`}>
-                          {selectedIntervention.status === 'pending' && <Clock className="inline h-4 w-4 mr-1" />}
+                          {selectedIntervention.status === 'pending' && selectedIntervention.triggerSource !== 'modeled_planning' && <Clock className="inline h-4 w-4 mr-1" />}
                           {selectedIntervention.status === 'approved' && <CheckCircle2 className="inline h-4 w-4 mr-1" />}
                           {selectedIntervention.status === 'executing' && <Loader2 className="inline h-4 w-4 mr-1 animate-spin" />}
                           {selectedIntervention.status === 'dismissed' && <XCircle className="inline h-4 w-4 mr-1" />}
-                          {selectedIntervention.status}
+                          {selectedIntervention.status === 'modeled' || selectedIntervention.triggerSource === 'modeled_planning'
+                            ? 'Modeled prompt'
+                            : selectedIntervention.status}
                         </div>
                       </div>
 
@@ -618,7 +648,11 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                         <Bot className="h-4 w-4 text-purple-600" />
                         <span className="font-medium">{selectedIntervention.agentSource}</span>
                         <span className="text-gray-400">|</span>
-                        <span className="text-gray-600">{selectedIntervention.confidence}% confidence</span>
+                                  <span className="text-gray-600">
+                                    {selectedIntervention.confidence === null
+                                      ? 'Confidence not assessed'
+                                      : `${selectedIntervention.confidence}% confidence`}
+                                  </span>
                       </div>
 
                       {/* Project */}
@@ -632,11 +666,11 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                         </button>
                       </div>
 
-                      {/* AI Recommendation */}
+                      {/* Suggested action */}
                       <div className="p-3 bg-purple-50 rounded-lg border border-purple-200">
                         <div className="flex items-center gap-2 mb-2">
                           <Sparkles className="h-4 w-4 text-purple-600" />
-                          <span className="font-medium text-purple-800 text-sm">AI Recommendation</span>
+                          <span className="font-medium text-purple-800 text-sm">Suggested action</span>
                         </div>
                         <p className="text-sm text-purple-700">{selectedIntervention.suggestedAction}</p>
                         <div className="mt-2 pt-2 border-t border-purple-200">
@@ -646,7 +680,9 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                       </div>
 
                       {/* Actions */}
-                      {selectedIntervention.status === 'pending' && canEdit && (
+                      {selectedIntervention.status === 'pending' &&
+                        selectedIntervention.triggerSource !== 'modeled_planning' &&
+                        canEdit && (
                         <div className="flex gap-2 pt-2">
                           <Button
                             variant="outline"

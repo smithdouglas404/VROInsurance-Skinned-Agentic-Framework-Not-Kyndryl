@@ -36,6 +36,16 @@ Upload Documents when they only wanted to switch companies.
 **How to apply:** Treat switching and resuming setup as separate entry intents.
 Preserve draft recovery only when setup is explicitly opened.
 
+After the owner reaches the company selector and access is verified, selecting a
+company should switch immediately without a second confirmation dialog.
+
+**Why:** The owner said that access to the company sections should be enough to
+select and change companies; the extra confirmation added no useful protection.
+
+**How to apply:** Remove only the post-selection confirmation. Keep the existing
+server-side access verification and switch authorization, and switch only after
+the user explicitly selects a company.
+
 Keep public demo behavior separate from identity-bound persistence and privileged
 authority. Restore legacy routes that were public before auth when explicitly
 requested, without treating the synthetic demo role as a real identity.

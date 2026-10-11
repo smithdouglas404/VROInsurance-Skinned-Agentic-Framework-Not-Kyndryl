@@ -4,6 +4,8 @@ import {
   completeProjectMetrics,
   densityTopUp,
   DENSITY_TARGETS,
+  INTERVENTION_KINDS,
+  modeledDensityInterventionDecision,
 } from "../server/whiteLabelDensity";
 
 test("densityTopUp: returns 0 when already at or above the floor", () => {
@@ -36,6 +38,55 @@ test("densityTopUp: reaching the floor always lands at >= target rows", () => {
       assert.ok(total >= target, `have=${have} min=${min} target=${target} → total=${total}`);
     }
   }
+});
+
+test("modeled density prompts do not claim observed events or realized outcomes", () => {
+  const context = {
+    shortName: "Proposed — member support",
+    team: "Member Team",
+    feature: "claims status",
+    discipline: "data engineering",
+  };
+  for (const kind of INTERVENTION_KINDS) {
+    const prompt = kind.build(context);
+    assert.match(prompt.description, /Modeled planning prompt/i);
+    assert.match(prompt.description, /No .* asserted/i);
+    assert.match(prompt.impact, /Potential .* only/i);
+    assert.doesNotMatch(
+      `${prompt.title} ${prompt.description} ${prompt.action} ${prompt.impact}`,
+      /approved baseline|trending above|is amber|restores .* velocity/i,
+    );
+  }
+});
+
+test("density reconciliation clears only generated decisions and preserves later human decisions", () => {
+  const generatedStates = [
+    { status: "pending", isAutonomous: "false", selfApproved: "false" },
+    { status: "approved", approvedBy: "Portfolio Lead", approvedAt: new Date() },
+    { status: "dismissed", dismissedBy: "Portfolio Lead", dismissedAt: new Date() },
+    { status: "executing", isAutonomous: "false", selfApproved: "false" },
+  ];
+  for (const state of generatedStates) {
+    assert.equal(modeledDensityInterventionDecision(state)?.status, "modeled");
+  }
+  assert.equal(
+    modeledDensityInterventionDecision({ status: "approved", approvedBy: "user", approvedAt: new Date() }),
+    null,
+  );
+  assert.equal(
+    modeledDensityInterventionDecision({ status: "dismissed", dismissedBy: "editor", dismissedAt: new Date() }),
+    null,
+  );
+  assert.equal(
+    modeledDensityInterventionDecision({
+      status: "executing",
+      approvedBy: "user",
+      approvedAt: new Date(),
+      isAutonomous: "false",
+      selfApproved: "false",
+    }),
+    null,
+  );
 });
 
 test("story floor: existing features below storiesPerFeature are topped up, those at/above are left alone", () => {

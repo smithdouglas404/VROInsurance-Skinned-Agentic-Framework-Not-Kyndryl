@@ -658,7 +658,9 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       const progress = progressFor(capability.status, capability.id);
       const set: Partial<typeof capabilities.$inferInsert> = {};
       if (blank(capability.epicId)) set.epicId = linkedEpic.id;
-      if (blank(capability.valueStreamId)) set.valueStreamId = linkedEpic.valueStreamId;
+      if (blank(capability.valueStreamId) && linkedEpic.valueStreamId) {
+        set.valueStreamId = linkedEpic.valueStreamId;
+      }
       if (blank(capability.description)) set.description = modeledDescription(capability.name, "enable its linked epic outcome");
       if (blank(capability.owner)) set.owner = "Solution Product Management";
       if (blank(capability.storyPoints)) set.storyPoints = String(points);

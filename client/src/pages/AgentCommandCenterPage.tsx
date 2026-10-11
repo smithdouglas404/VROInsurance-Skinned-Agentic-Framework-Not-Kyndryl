@@ -62,17 +62,21 @@ interface RiskIntervention {
   description: string;
   projectId: string;
   projectName: string;
-  confidence: number;
+  confidence: number | null;
   suggestedAction: string;
   impact: string;
   timestamp: Date;
-  status: 'pending' | 'approved' | 'dismissed' | 'executing';
+  status: 'pending' | 'approved' | 'dismissed' | 'executing' | 'modeled';
   agentSource: string;
   isAutonomous: boolean;
   selfApproved: boolean;
-  triggerSource: 'metric_breach' | 'agent_detection' | 'agent_escalation' | 'manual';
+  triggerSource: 'metric_breach' | 'agent_detection' | 'agent_escalation' | 'manual' | 'modeled_planning';
   escalatedFromAgentId?: string;
   approvedBy?: string;
+}
+
+function isModeledPrompt(i: Pick<RiskIntervention, 'status' | 'triggerSource'>): boolean {
+  return i.status === 'modeled' || i.triggerSource === 'modeled_planning';
 }
 
 interface AgentMessage {
@@ -89,8 +93,8 @@ async function fetchInterventions(): Promise<RiskIntervention[]> {
   const data = await response.json();
   if (!data.interventions) return [];
   return data.interventions.map((i: any) => {
-    let confidence = 75;
-    if (i.confidence) {
+    let confidence: number | null = i.triggerSource === 'modeled_planning' ? null : 75;
+    if (confidence !== null && i.confidence) {
       const parsed = parseFloat(i.confidence);
       confidence = parsed <= 1 ? Math.round(parsed * 100) : parsed;
     }
@@ -259,7 +263,7 @@ function AutonomyRollupStrip({
   const autoApproved = last30.filter((i) => i.selfApproved).length;
   const humanApproved = last30.filter((i) => i.status === 'approved' && !i.selfApproved).length;
   const dismissed = last30.filter((i) => i.status === 'dismissed').length;
-  const pending = last30.filter((i) => i.status === 'pending').length;
+  const pending = last30.filter((i) => i.status === 'pending' && !isModeledPrompt(i)).length;
   const total = last30.length;
   const autoPct = total > 0 ? Math.round((autoApproved / total) * 100) : 0;
 
@@ -463,18 +467,19 @@ export default function AgentCommandCenterPage() {
     toast.info('Refreshing discussions...');
   };
 
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'dismissed'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'dismissed' | 'modeled'>('all');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'high' | 'medium'>('all');
   // Distinguishes "agent self-approved" from "human approved" inside the
   // status='approved' bucket. Driven by the rollup strip click-throughs.
   const [autonomyFilter, setAutonomyFilter] = useState<'all' | 'self-approved' | 'human-approved'>('all');
   
-  const pendingInterventions = interventions.filter(i => i.status === 'pending');
-  const approvedCount = interventions.filter(i => i.status === 'approved').length;
-  const criticalCount = interventions.filter(i => i.severity === 'critical').length;
-  const highCount = interventions.filter(i => i.severity === 'high').length;
-  const mediumCount = interventions.filter(i => i.severity === 'medium').length;
-  const lowCount = interventions.filter(i => i.severity === 'low').length;
+  const actionInterventions = interventions.filter(i => i.status !== 'modeled');
+  const pendingInterventions = actionInterventions.filter(i => i.status === 'pending' && !isModeledPrompt(i));
+  const approvedCount = actionInterventions.filter(i => i.status === 'approved').length;
+  const criticalCount = actionInterventions.filter(i => !isModeledPrompt(i) && i.severity === 'critical').length;
+  const highCount = actionInterventions.filter(i => !isModeledPrompt(i) && i.severity === 'high').length;
+  const mediumCount = actionInterventions.filter(i => !isModeledPrompt(i) && i.severity === 'medium').length;
+  const lowCount = actionInterventions.filter(i => !isModeledPrompt(i) && i.severity === 'low').length;
   
   const isSelfApproved = (i: any) =>
     i?.selfApproved === true || i?.selfApproved === 'true';
@@ -489,7 +494,7 @@ export default function AgentCommandCenterPage() {
       return true;
     })
     .sort((a, b) => {
-      const statusOrder: Record<string, number> = { pending: 0, executing: 1, approved: 2, dismissed: 3 };
+      const statusOrder: Record<string, number> = { pending: 0, executing: 1, approved: 2, dismissed: 3, modeled: 4 };
       const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
       const statusDiff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
       if (statusDiff !== 0) return statusDiff;
@@ -702,11 +707,11 @@ export default function AgentCommandCenterPage() {
           <TabsContent value="interventions">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-purple-600" />
-                  Autonomous Agent Actions
+                    Agent recommendations and decisions
                 </CardTitle>
-                <CardDescription>Agent-driven decisions, optimizations, communications, and proactive measures</CardDescription>
+                <CardDescription>Review observed interventions and clearly labeled modeled planning prompts.</CardDescription>
                 
                 {/* Quick Filter Buttons */}
                 <div className="flex flex-wrap gap-2 mt-4">
@@ -716,7 +721,7 @@ export default function AgentCommandCenterPage() {
                     onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
                     className={statusFilter === 'all' && autonomyFilter === 'all' ? 'bg-purple-600 hover:bg-purple-700' : ''}
                   >
-                    All Actions ({interventions.length})
+                    All Records ({interventions.length})
                   </Button>
                   <Button 
                     variant={statusFilter === 'pending' ? 'default' : 'outline'}
@@ -743,6 +748,14 @@ export default function AgentCommandCenterPage() {
                     className={statusFilter === 'dismissed' ? 'bg-gray-600 hover:bg-gray-700' : ''}
                   >
                     Dismissed ({interventions.filter(i => i.status === 'dismissed').length})
+                  </Button>
+                  <Button
+                    variant={statusFilter === 'modeled' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => { setStatusFilter('modeled'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
+                    className={statusFilter === 'modeled' ? 'bg-slate-700 hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}
+                  >
+                    Modeled Prompts ({interventions.filter(i => i.status === 'modeled').length})
                   </Button>
                 </div>
               </CardHeader>
@@ -797,7 +810,9 @@ export default function AgentCommandCenterPage() {
                         data-testid={`intervention-${intervention.id}`}
                       >
                         <div className="flex items-start gap-4">
-                          <div className={`p-3 rounded-full ${getSeverityColor(intervention.severity)}`}>
+                          <div className={`p-3 rounded-full ${isModeledPrompt(intervention)
+                            ? 'bg-slate-100 text-slate-700'
+                            : getSeverityColor(intervention.severity)}`}>
                             {getTypeIcon(intervention.type)}
                           </div>
                           <div className="flex-1">
@@ -818,7 +833,11 @@ export default function AgentCommandCenterPage() {
                                 size="md"
                                 testId={`autonomy-badge-${intervention.id}`}
                               />
-                              <Badge className={getSeverityColor(intervention.severity)}>{intervention.severity}</Badge>
+                              <Badge className={isModeledPrompt(intervention)
+                                ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                                : getSeverityColor(intervention.severity)}>
+                                {isModeledPrompt(intervention) ? `Modeled priority: ${intervention.severity}` : intervention.severity}
+                              </Badge>
                             </div>
                             <p className="text-sm text-gray-600 mb-3">{intervention.description}</p>
                             <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
@@ -837,7 +856,7 @@ export default function AgentCommandCenterPage() {
                             <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
                               <div className="flex items-center gap-2 mb-2">
                                 <Sparkles className="h-4 w-4 text-purple-600" />
-                                <span className="font-medium text-purple-800">AI Recommendation</span>
+                                <span className="font-medium text-purple-800">Suggested action</span>
                               </div>
                               <p className="text-sm text-purple-700">{intervention.suggestedAction}</p>
                               <p className="text-xs text-purple-600 mt-2">Impact: {intervention.impact}</p>
@@ -845,7 +864,7 @@ export default function AgentCommandCenterPage() {
                           </div>
                         </div>
                         
-                        {intervention.status === 'pending' && canEdit && (
+                        {intervention.status === 'pending' && !isModeledPrompt(intervention) && canEdit && (
                           <div className="flex items-center gap-3 mt-4 justify-end">
                             <Button
                               variant="outline"

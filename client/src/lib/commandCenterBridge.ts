@@ -12,7 +12,7 @@ export interface AgentAction {
     description: string;
     projectId: string;
     projectName: string;
-    confidence: number;
+    confidence: number | null;
     suggestedAction: string;
     impact: string;
     agentSource: string;
@@ -49,7 +49,9 @@ export async function routeToCommandCenter(action: AgentAction): Promise<{ succe
   const { actionType, sourceComponent, interventionData } = action;
   
   try {
-    const confidenceStr = (interventionData.confidence / 100).toFixed(2);
+    const confidenceStr = interventionData.confidence === null
+      ? null
+      : (interventionData.confidence / 100).toFixed(2);
     
     if (actionType === 'approve' || actionType === 'acknowledge') {
       const intervention = await persistIntervention({

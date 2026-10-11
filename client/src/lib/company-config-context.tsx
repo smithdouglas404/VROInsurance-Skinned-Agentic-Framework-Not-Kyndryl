@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from './utils';
+import { companyIdentityFact } from "@shared/companyIdentityFact";
 import { createContext, useContext, useEffect, useRef, ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
@@ -265,7 +266,7 @@ function parseConfig(raw: any): CompanyConfig {
     companyName: raw.companyName || "Unknown Company",
     companySlug: slugify(raw.companyName || "unknown"),
     industry: raw.industry || aiResearch.industry || "",
-    ticker: raw.ticker || aiResearch.ticker,
+    ticker: companyIdentityFact(raw.ticker) ?? companyIdentityFact(aiResearch.ticker),
     logoUrl: raw.logoUrl,
     primaryColor: raw.primaryColor || "#183A56",
     secondaryColor: raw.secondaryColor || "#2E7D32",
@@ -274,10 +275,10 @@ function parseConfig(raw: any): CompanyConfig {
     cfo: raw.cfo || aiResearch.cfo || "",
     cro: raw.cro || aiResearch.cro,
     employees: raw.employees || aiResearch.employees || 0,
-    revenue: raw.revenue || aiResearch.revenue || "",
+    revenue: companyIdentityFact(raw.revenue) ?? companyIdentityFact(aiResearch.revenue) ?? "",
     currency: raw.currency || "USD",
     locale: raw.locale || "en-US",
-    headquarters: raw.headquarters || aiResearch.headquarters || "",
+    headquarters: companyIdentityFact(raw.headquarters) ?? companyIdentityFact(aiResearch.headquarters) ?? "",
     fiscalYear: raw.fiscalYear || aiResearch.fiscalYear || "",
     divisions: divisionsData.length > 0 ? divisionsData : (aiResearch.divisions || []),
     strategicPlan: strategicPlan.name ? strategicPlan : (aiResearch.strategicPlan || DEFAULT_COMPANY_CONFIG.strategicPlan),

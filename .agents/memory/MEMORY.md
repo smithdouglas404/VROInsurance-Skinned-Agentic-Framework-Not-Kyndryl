@@ -22,7 +22,7 @@
 - [Deck-to-dashboard mapping](deck-to-dashboard.md) — uploaded strategy decks map via hardcoded-in-code facts cached in grounded_facts (run-once-then-replay); per-tenant UI extras must be null-gated so other tenants render unchanged.
 - [Runtime provider authentication](provider-runtime-auth.md) — secret-store metadata can differ from a running workflow; diagnose from sanitized provider outcomes, not existence checks alone.
 - [Sustainability disclosures](sustainability-disclosures.md) — keep source periods and company scope; update summary and detail together without filling unreported emissions fields with estimates.
-- [Bupa Global scope boundaries](bupa-global-scope-boundaries.md) — keep Group/composite disclosures separate from standalone facts; modeled delivery and budgets stay drafts.
+- [Bupa Global scope boundaries](bupa-global-scope-boundaries.md) — keep Group facts separate; leave unsupported profile fields blank, not as absence/provenance notices.
 - [Live external research provider](external-forces-provider.md) — use Replit-managed OpenAI search for current-events scans and only surface forces linked to provider-returned source URLs.
 - [Delivery budget scope](delivery-budget-scope.md) — mixed project budget units require per-project ratios until currency and scale are reconciled; label averages explicitly.
 - [Browser verification](browser-verification.md) — activate tabs with real pointer events and wait for query-backed content, not just mounted containers.
@@ -33,7 +33,7 @@
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.
 - [Return scenario policy](return-scenario-policy.md) — preserve historical baseline comparisons; local demo exploration never grants tenant-scoped persistence permission.
 - [Business outcome traceability](business-outcome-traceability.md) — reconcile headlines to project operating inputs; no random variation, inferred realized money, or mixing customer units.
-- [Access policy](auth-access-policy.md) — public white-label access stays narrow; client data is tenant-scoped and unrelated admin authority remains restricted.
+- [Access policy](auth-access-policy.md) — keep public access narrow; after company-switch access is verified, selecting a company switches directly.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
 - [Regional financial scope](regional-financial-scope.md) — show country-level figures only as labeled subsets; never substitute them for regional totals or change the metric basis.

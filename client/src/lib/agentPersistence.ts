@@ -8,7 +8,7 @@ export interface PersistableIntervention {
   description: string;
   projectId: string;
   projectName: string;
-  confidence: string;
+  confidence: string | null;
   suggestedAction: string;
   impact: string;
   status: 'pending' | 'approved' | 'dismissed' | 'executing';

@@ -307,65 +307,114 @@ export const INTERVENTION_KINDS: readonly IntvKind[] = [
     type: "budget",
     agent: "Budget Agent",
     build: (c) => ({
-      title: `Budget variance on ${c.shortName}`,
-      description: `Forecast spend on ${c.shortName} is trending above the approved baseline for this period.`,
-      action: `Re-baseline the ${c.shortName} budget and review ${c.feature} scope for low-value workstreams.`,
-      impact: `Protects margin on ${c.shortName} and avoids an end-of-quarter overrun.`,
+      title: `Budget assumptions review — ${c.shortName}`,
+      description: `Modeled planning prompt to confirm the proposed budget envelope and ${c.feature} scope with the project owner. No spend variance is asserted.`,
+      action: `Ask ${c.shortName}'s project owner to confirm the funding baseline and ${c.feature} scope before treating this as a delivery issue.`,
+      impact: `Potential planning benefit for ${c.shortName} only; no savings or margin impact is reported.`,
     }),
   },
   {
     type: "timeline",
     agent: "Schedule Agent",
     build: (c) => ({
-      title: `Schedule slippage on ${c.shortName}`,
-      description: `Critical-path milestones for ${c.feature} are drifting beyond their committed dates.`,
-      action: `Resequence ${c.feature} on ${c.shortName} and add a focused recovery sprint for the ${c.team}.`,
-      impact: `Recovers the ${c.shortName} go-live date and protects its committed PI objectives.`,
+      title: `Milestone sequence review — ${c.shortName}`,
+      description: `Modeled planning prompt to validate the proposed dates and sequencing for ${c.feature}. No schedule slippage is asserted.`,
+      action: `Review ${c.shortName}'s proposed ${c.feature} milestones with ${c.team} and record any owner-confirmed date changes.`,
+      impact: `Potential schedule-planning benefit for ${c.shortName} only; no recovery outcome is reported.`,
     }),
   },
   {
     type: "resource",
     agent: "Resource Agent",
     build: (c) => ({
-      title: `Capacity gap on ${c.shortName}`,
-      description: `${c.team} capacity in ${c.discipline} is below the demand needed to hit ${c.shortName} sprint goals.`,
-      action: `Rebalance ${c.discipline} allocations on ${c.shortName} and onboard a contractor for the gap.`,
-      impact: `Restores ${c.team} velocity and reduces burnout risk on ${c.shortName}.`,
+      title: `Capacity assumptions review — ${c.shortName}`,
+      description: `Modeled planning prompt to validate proposed ${c.discipline} capacity for ${c.feature}. No staffing gap or committed sprint goal is asserted.`,
+      action: `Ask the project owner of ${c.shortName} to confirm ${c.team} capacity and whether additional ${c.discipline} support is needed.`,
+      impact: `Potential capacity-planning benefit for ${c.shortName} only; no velocity or workload outcome is reported.`,
     }),
   },
   {
     type: "dependency",
     agent: "Dependency Agent",
     build: (c) => ({
-      title: `Cross-team dependency risk on ${c.shortName}`,
-      description: `An upstream dependency for ${c.feature} is amber and threatens the ${c.shortName} plan.`,
-      action: `Escalate the ${c.feature} dependency for ${c.shortName} at the ART sync and agree a firm hand-off date.`,
-      impact: `Prevents a cascade delay from ${c.shortName} into dependent value streams.`,
+      title: `Dependency mapping review — ${c.shortName}`,
+      description: `Modeled planning prompt to confirm upstream and downstream dependencies for ${c.feature}. No blocked hand-off or dependency breach is asserted.`,
+      action: `Ask ${c.shortName}'s project owner to validate the ${c.feature} dependency map and assign any confirmed hand-off dates.`,
+      impact: `Potential coordination benefit for ${c.shortName} only; no prevented delay or downstream outcome is reported.`,
     }),
   },
   {
     type: "quality",
     agent: "Quality Agent",
     build: (c) => ({
-      title: `Quality threshold breach on ${c.shortName}`,
-      description: `Defect escape rate and rework on ${c.feature} are above the quality guardrail.`,
-      action: `Add automated regression coverage for ${c.feature} on ${c.shortName} and a hardening sprint.`,
-      impact: `Reduces production incidents on ${c.shortName} and rework cost.`,
+      title: `Quality evidence review — ${c.shortName}`,
+      description: `Modeled planning prompt to confirm the quality measures and test evidence for ${c.feature}. No defect threshold breach is asserted.`,
+      action: `Ask the project owner of ${c.shortName} to confirm the quality guardrails and test evidence needed for ${c.feature}.`,
+      impact: `Potential quality-planning benefit for ${c.shortName} only; no incident or rework reduction is reported.`,
     }),
   },
   {
     type: "risk",
     agent: "Risk Agent",
     build: (c) => ({
-      title: `Emerging delivery risk on ${c.shortName}`,
-      description: `A new risk on ${c.shortName} could impact ${c.feature} scope or compliance.`,
-      action: `Assign a mitigation owner for ${c.shortName} and track ${c.discipline} exposure to closure.`,
-      impact: `Keeps ${c.shortName} risk exposure within the agreed appetite.`,
+      title: `Risk register review — ${c.shortName}`,
+      description: `Modeled planning prompt to review potential delivery and compliance assumptions for ${c.feature}. No new risk event is asserted.`,
+      action: `Ask ${c.shortName}'s project owner to confirm whether any ${c.discipline} risks need an owner or mitigation plan.`,
+      impact: `Potential risk-planning benefit for ${c.shortName} only; no risk reduction or realized outcome is reported.`,
     }),
   },
 ] as const;
 const SEVERITY = ["medium", "medium", "medium", "high", "high", "critical"] as const;
-const INTV_STATUS = ["pending", "pending", "approved", "approved", "dismissed", "executing"] as const;
+
+export interface DensityInterventionDecisionState {
+  status?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: Date | string | null;
+  dismissedBy?: string | null;
+  dismissedAt?: Date | string | null;
+  isAutonomous?: string | null;
+  selfApproved?: string | null;
+}
+
+/** Clear only the decision state inserted by the old density generator.
+ * Later decisions with a different actor or explicit autonomy evidence survive.
+ */
+export function modeledDensityInterventionDecision(
+  row: DensityInterventionDecisionState,
+): {
+  status: "modeled";
+  approvedBy: null;
+  approvedAt: null;
+  dismissedBy: null;
+  dismissedAt: null;
+  isAutonomous: "false";
+  selfApproved: "false";
+} | null {
+  const noDecisionEvidence =
+    !row.approvedBy &&
+    !row.approvedAt &&
+    !row.dismissedBy &&
+    !row.dismissedAt &&
+    row.isAutonomous !== "true" &&
+    row.selfApproved !== "true";
+  const generatedApproval = row.status === "approved" && row.approvedBy === "Portfolio Lead";
+  const generatedDismissal = row.status === "dismissed" && row.dismissedBy === "Portfolio Lead";
+  const generatedExecution = row.status === "executing" && noDecisionEvidence;
+  const untouchedPending = row.status === "pending" && noDecisionEvidence;
+
+  if (!(row.status === "modeled" || generatedApproval || generatedDismissal || generatedExecution || untouchedPending)) {
+    return null;
+  }
+  return {
+    status: "modeled",
+    approvedBy: null,
+    approvedAt: null,
+    dismissedBy: null,
+    dismissedAt: null,
+    isAutonomous: "false",
+    selfApproved: "false",
+  };
+}
 
 const FEATURE_THEMES = [
   { suffix: "Platform Foundation", crit: "Core platform capabilities are available and stable" },
@@ -855,15 +904,11 @@ export async function ensureTenantDensity(
       };
     };
 
-    // Refresh any pre-existing density interventions so a re-apply / backfill
-    // differentiates them per project. Touches ONLY our `-dfintv-` rows, and on
-    // those updates ONLY the presentational fields that drive the cards —
-    // type/title/description/suggestedAction/impact and agentSource (the "AI
-    // Agent" label). Stateful fields (status, approval, severity, confidence,
-    // triggerSource) and every non-density (wizard / curated / simulation) row
-    // are left intact.
+    // Refresh only density-owned prompts. Replace their generated decision state
+    // with a non-actionable modeled status, but preserve later human decisions
+    // whose actor is not the old placeholder "Portfolio Lead".
     const existingDf = await db
-      .select({ id: interventionsTable.id })
+      .select()
       .from(interventionsTable)
       .where(
         and(
@@ -877,6 +922,7 @@ export async function ensureTenantDensity(
       const idx = parseInt(m[1], 10);
       const kind = INTERVENTION_KINDS[idx % INTERVENTION_KINDS.length];
       const c = kind.build(buildIntvCtx(idx));
+      const decisionPatch = modeledDensityInterventionDecision(row);
       await db
         .update(interventionsTable)
         .set({
@@ -886,8 +932,11 @@ export async function ensureTenantDensity(
           suggestedAction: c.action,
           impact: c.impact,
           agentSource: kind.agent,
+          confidence: null,
+          triggerSource: "modeled_planning",
+          ...(decisionPatch ?? {}),
         })
-        .where(eq(interventionsTable.id, row.id));
+        .where(and(eq(interventionsTable.id, row.id), eq(interventionsTable.configId, configId)));
     }
 
     const intvHave = intvCounts.get(p.id) ?? 0;
@@ -897,10 +946,6 @@ export async function ensureTenantDensity(
       const kind = INTERVENTION_KINDS[idx % INTERVENTION_KINDS.length];
       const seed = `${p.id}:intv:${idx}`;
       const severity = pick(SEVERITY, seed);
-      const status = pick(INTV_STATUS, `${seed}:status`);
-      const now = new Date();
-      const approvedAt = status === "approved" ? now : null;
-      const dismissedAt = status === "dismissed" ? now : null;
       const c = kind.build(buildIntvCtx(idx));
       await db
         .insert(interventionsTable)
@@ -912,23 +957,51 @@ export async function ensureTenantDensity(
           description: c.description,
           projectId: p.id,
           projectName: p.name,
-          confidence: `0.${numFrom(seed, 78, 96)}`,
+          confidence: null,
           suggestedAction: c.action,
           impact: c.impact,
-          status,
+          status: "modeled",
           agentSource: kind.agent,
           isAutonomous: "false",
           selfApproved: "false",
-          triggerSource: idx % 2 === 0 ? "agent_detection" : "metric_breach",
-          approvedBy: status === "approved" ? "Portfolio Lead" : null,
-          approvedAt,
-          dismissedBy: status === "dismissed" ? "Portfolio Lead" : null,
-          dismissedAt,
+          triggerSource: "modeled_planning",
+          approvedBy: null,
+          approvedAt: null,
+          dismissedBy: null,
+          dismissedAt: null,
           configId,
         })
         .onConflictDoNothing();
       result.interventions++;
     }
+  }
+
+  // Normalize legacy synthetic scenario-review rows from the risk agent as
+  // modeled prompts too. Their explicit markers distinguish them from owner
+  // decisions and from real telemetry; never convert rows with decision evidence.
+  const modeledScenarioRows = await db
+    .select()
+    .from(interventionsTable)
+    .where(
+      and(
+        eq(interventionsTable.configId, configId),
+        eq(interventionsTable.status, "pending"),
+        eq(interventionsTable.agentSource, "risk"),
+        like(interventionsTable.title, "MODELED scenario review — %"),
+        like(interventionsTable.description, "Synthetic planning scenario only;%"),
+      ),
+    );
+  for (const row of modeledScenarioRows) {
+    const decisionPatch = modeledDensityInterventionDecision(row);
+    if (!decisionPatch) continue;
+    await db
+      .update(interventionsTable)
+      .set({
+        ...decisionPatch,
+        confidence: null,
+        triggerSource: "modeled_planning",
+      })
+      .where(and(eq(interventionsTable.id, row.id), eq(interventionsTable.configId, configId)));
   }
 
   // Executive insights — generated only when this tenant is the ACTIVE config

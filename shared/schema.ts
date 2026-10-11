@@ -685,11 +685,11 @@ export const interventions = pgTable("interventions", {
   confidence: text("confidence").default("0.85"),
   suggestedAction: text("suggested_action").notNull(),
   impact: text("impact"),
-  status: text("status").default("pending"), // pending, approved, dismissed, executing
+  status: text("status").default("pending"), // pending, approved, dismissed, executing, modeled (non-actionable planning prompt)
   agentSource: text("agent_source").notNull(), // Which agent detected this
   isAutonomous: text("is_autonomous").default("false"), // true if created by agent without human input
   selfApproved: text("self_approved").default("false"), // true if agent self-approved (full autonomy)
-  triggerSource: text("trigger_source").default("manual"), // metric_breach, agent_detection, agent_escalation, manual
+  triggerSource: text("trigger_source").default("manual"), // metric_breach, agent_detection, agent_escalation, manual, modeled_planning
   escalatedFromAgentId: text("escalated_from_agent_id"), // If escalated from another agent
   approvedBy: text("approved_by"),
   approvedAt: timestamp("approved_at"),

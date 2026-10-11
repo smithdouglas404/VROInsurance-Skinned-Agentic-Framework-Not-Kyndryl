@@ -1,4 +1,5 @@
 import { tenantFetch } from "@/lib/queryClient";
+import { companyIdentityFact } from "@shared/companyIdentityFact";
 import { documentAnalysisOptions } from "@/lib/documentAnalysisPolling";
 import { isDocumentAnalysisAccessError } from "@/lib/documentUpload";
 import { DocumentAnalysisRecovery } from "@/components/DocumentAnalysisRecovery";
@@ -225,7 +226,6 @@ export default function WhiteLabelWizardPage() {
   });
 
   const [switchError, setSwitchError] = useState<string | null>(null);
-  const [switchTarget, setSwitchTarget] = useState<{ id: string; name: string } | null>(null);
   const handledSwitchTargetRef = useRef<string | null>(null);
 
   const switchAccessMutation = useMutation({
@@ -265,7 +265,6 @@ export default function WhiteLabelWizardPage() {
       return res.json();
     },
     onSuccess: () => {
-      setSwitchTarget(null);
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/switch/configs"] });
@@ -277,9 +276,10 @@ export default function WhiteLabelWizardPage() {
     onSettled: (): void => { switchMutation.reset(); },
   });
 
-  const requestCompanySwitch = (id: string, name: string) => {
+  const requestCompanySwitch = (id: string) => {
+    if (switchMutation.isPending) return;
     setSwitchError(null);
-    setSwitchTarget({ id, name });
+    switchMutation.mutate({ id });
   };
 
   useEffect(() => {
@@ -287,7 +287,7 @@ export default function WhiteLabelWizardPage() {
         handledSwitchTargetRef.current === requestedSwitchId) return;
     handledSwitchTargetRef.current = requestedSwitchId;
     const target = existingConfigs.find(config => config.id === requestedSwitchId);
-    if (target) requestCompanySwitch(target.id, target.companyName);
+    if (target) requestCompanySwitch(target.id);
     else setSwitchError("That company is no longer available. Choose a company to switch.");
   }, [existingConfigs, isCompanySwitcher, loadingConfigs, requestedSwitchId, switchAccessGranted]);
 
@@ -678,7 +678,7 @@ export default function WhiteLabelWizardPage() {
     } else if (config.id === activeConfigId) {
       setLocation("/home");
     } else {
-      requestCompanySwitch(config.id, config.companyName);
+      requestCompanySwitch(config.id);
     }
   };
 
@@ -781,34 +781,6 @@ export default function WhiteLabelWizardPage() {
           <Button variant="outline" onClick={() => setApplyChoiceOpen(false)}>Cancel</Button>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!switchTarget} onOpenChange={(open) => {
-        if (!open && !switchMutation.isPending) {
-          setSwitchTarget(null);
-          setSwitchError(null);
-        }
-      }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirm company switch</DialogTitle>
-            <DialogDescription>
-              Switch to {switchTarget?.name}? Your access has already been verified.
-            </DialogDescription>
-          </DialogHeader>
-          {switchError && <p id="company-switch-error" role="alert" className="text-sm text-red-600">{switchError}</p>}
-          <div className="flex justify-end gap-3">
-              <button type="button" disabled={switchMutation.isPending} onClick={() => {
-                setSwitchTarget(null);
-                setSwitchError(null);
-              }} className="rounded-md border px-4 py-2 text-sm">Cancel</button>
-              <button type="button" disabled={switchMutation.isPending || !switchTarget}
-                onClick={() => switchTarget && switchMutation.mutate({ id: switchTarget.id })}
-                className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50"
-                data-testid="button-confirm-company-switch">
-                {switchMutation.isPending ? "Switching…" : "Switch company"}
-              </button>
-          </div>
-        </DialogContent>
-      </Dialog>
       <RouteBreadcrumb />
       <header className="border-b border-slate-200 bg-white px-6 py-4 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -873,7 +845,7 @@ export default function WhiteLabelWizardPage() {
               onCreateNew={handleCreateNew}
               onDelete={handleDeleteConfig}
               isDeletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : undefined}
-              onResetToDefault={() => activeConfigId ? requestCompanySwitch("default", "the reference demo") : setLocation("/home")}
+              onResetToDefault={() => activeConfigId ? requestCompanySwitch("default") : setLocation("/home")}
               isDefaultActive={!activeConfigId}
               onReresearch={handleReresearch}
               reresearchingId={reresearchingId}
@@ -902,7 +874,7 @@ export default function WhiteLabelWizardPage() {
                 if (configId === activeConfigId) {
                   setLocation("/home");
                 } else {
-                  requestCompanySwitch(configId, existingConfigs.find(c => c.id === configId)?.companyName || "this company");
+                  requestCompanySwitch(configId);
                 }
               }}
             />
@@ -1321,7 +1293,7 @@ function CompanyCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <h4 className="font-semibold text-slate-900 truncate" data-testid={`text-company-name-${config.id}`}>{config.companyName}</h4>
-          {config.ticker && <span className="text-xs text-slate-400 font-mono">{config.ticker}</span>}
+          {companyIdentityFact(config.ticker) && <span className="text-xs text-slate-400 font-mono">{companyIdentityFact(config.ticker)}</span>}
           {isCurrentlyActive && (
             <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-semibold border border-blue-200">Currently Active</span>
           )}
@@ -1331,8 +1303,8 @@ function CompanyCard({
         </div>
         <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
           {config.industry && <span>{config.industry}</span>}
-          {config.headquarters && <span>{config.headquarters}</span>}
-          {config.revenue && <span>{config.revenue}</span>}
+          {companyIdentityFact(config.headquarters) && <span>{companyIdentityFact(config.headquarters)}</span>}
+          {companyIdentityFact(config.revenue) && <span>{companyIdentityFact(config.revenue)}</span>}
         </div>
         <div className="flex items-center gap-3 mt-1.5">
           {config.primaryColor && (
@@ -2353,8 +2325,8 @@ function Step3AIResearch({
               <InfoCard label="CEO" value={research.ceo} icon={Users} />
               <InfoCard label="CFO" value={research.cfo} icon={Users} />
               <InfoCard label="Employees" value={research.employees?.toLocaleString()} icon={Users} />
-              <InfoCard label="Revenue" value={research.revenue} icon={BarChart3} />
-              <InfoCard label="Headquarters" value={research.headquarters} icon={Globe} />
+              {companyIdentityFact(research.revenue) && <InfoCard label="Revenue" value={companyIdentityFact(research.revenue)} icon={BarChart3} />}
+              {companyIdentityFact(research.headquarters) && <InfoCard label="Headquarters" value={companyIdentityFact(research.headquarters)} icon={Globe} />}
               <InfoCard label="Currency / Locale" value={`${research.currency} (${getCurrencySymbol(research.currency)}) / ${research.locale}`} icon={Globe} />
               
               <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
@@ -2906,7 +2878,9 @@ function Step4Review({
               )}
               <div>
                 <p className="text-slate-900 font-medium">{research.companyName}</p>
-                <p className="text-sm text-slate-500">{research.industry} | {research.headquarters}</p>
+                <p className="text-sm text-slate-500">
+                  {[research.industry, companyIdentityFact(research.headquarters)].filter(Boolean).join(" | ")}
+                </p>
                 <p className="text-sm text-slate-500">Currency: {getCurrencySymbol(research.currency)} ({research.currency}) | Locale: {research.locale}</p>
               </div>
             </div>

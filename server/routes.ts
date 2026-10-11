@@ -1,6 +1,7 @@
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
+import { companyIdentityFact } from "@shared/companyIdentityFact";
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 import { averageProjectPredictability } from "@shared/projectPredictability";
 import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
@@ -2965,6 +2966,20 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
+      const explicitModeledPrompt =
+        parsed.data.status === "modeled" ||
+        parsed.data.triggerSource === "modeled_planning" ||
+        parsed.data.title.startsWith("MODELED scenario review —") ||
+        parsed.data.description.startsWith("Synthetic planning scenario only;");
+      if (explicitModeledPrompt) {
+        parsed.data.status = "modeled";
+        parsed.data.confidence = null;
+        parsed.data.isAutonomous = "false";
+        parsed.data.selfApproved = "false";
+        parsed.data.approvedBy = null;
+        parsed.data.dismissedBy = null;
+        parsed.data.triggerSource = "modeled_planning";
+      }
       const postCfgId = await getRequestConfigId(req);
       if (parsed.data.projectId) {
         const ownedProjects = await storage.getProjects(postCfgId);
@@ -2972,7 +2987,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         if (owned) {
           parsed.data.projectName = owned.name;
         } else if (parsed.data.isAutonomous === "true" ||
-            ["metric_breach", "agent_detection", "agent_escalation"].includes(parsed.data.triggerSource ?? "")) {
+            ["metric_breach", "agent_detection", "agent_escalation", "modeled_planning"].includes(parsed.data.triggerSource ?? "")) {
           // Legacy automated portfolio templates can have demo-only project
           // identifiers. Preserve their context explicitly, without a bad link.
           parsed.data.description = `[scope:unassigned; reason:insufficient-context] [Simulation] Unresolved project reference: ${parsed.data.projectId} (${parsed.data.projectName ?? "unnamed"}). ${parsed.data.description}`;
@@ -2984,7 +2999,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       const intervention = await storage.scoped(postCfgId).createIntervention(parsed.data);
       
-      if (intervention.severity === 'critical' || intervention.severity === 'high') {
+      if (intervention.status !== "modeled" && intervention.triggerSource !== "modeled_planning" &&
+          (intervention.severity === 'critical' || intervention.severity === 'high')) {
         broadcastCriticalAlert({
           id: intervention.id,
           title: intervention.title,
@@ -8350,24 +8366,30 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
 
       const research = await researchCompany(companyName);
+      const cleanedResearch = {
+        ...research,
+        ticker: companyIdentityFact(research.ticker) ?? null,
+        revenue: companyIdentityFact(research.revenue) ?? "",
+        headquarters: companyIdentityFact(research.headquarters) ?? "",
+      };
 
       const [config] = await db.insert(whiteLabelConfigs).values({
-        companyName: research.companyName,
-        industry: research.industry,
-        ticker: research.ticker || null,
-        primaryColor: research.brandColors?.primary || "#183A56",
-        secondaryColor: research.brandColors?.secondary || "#2E7D32",
-        accentColor: research.brandColors?.accent || "#C8102E",
-        ceo: research.ceo,
-        cfo: research.cfo,
-        cro: research.cro || null,
-        employees: research.employees,
-        revenue: research.revenue,
-        currency: research.currency || "USD",
-        locale: research.locale || "en-US",
-        headquarters: research.headquarters,
-        fiscalYear: research.fiscalYear,
-        aiResearchData: JSON.stringify(research),
+        companyName: cleanedResearch.companyName,
+        industry: cleanedResearch.industry,
+        ticker: cleanedResearch.ticker,
+        primaryColor: cleanedResearch.brandColors?.primary || "#183A56",
+        secondaryColor: cleanedResearch.brandColors?.secondary || "#2E7D32",
+        accentColor: cleanedResearch.brandColors?.accent || "#C8102E",
+        ceo: cleanedResearch.ceo,
+        cfo: cleanedResearch.cfo,
+        cro: cleanedResearch.cro || null,
+        employees: cleanedResearch.employees,
+        revenue: cleanedResearch.revenue,
+        currency: cleanedResearch.currency || "USD",
+        locale: cleanedResearch.locale || "en-US",
+        headquarters: cleanedResearch.headquarters,
+        fiscalYear: cleanedResearch.fiscalYear,
+        aiResearchData: JSON.stringify(cleanedResearch),
         divisionsData: JSON.stringify(research.divisions),
         projectsData: JSON.stringify(research.projects),
         strategicPlan: JSON.stringify(research.strategicPlan),
@@ -8883,6 +8905,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       const { companyName } = validation;
       const research = req.body.research;
+      const cleanedResearch = {
+        ...research,
+        ticker: companyIdentityFact(research.ticker) ?? null,
+        revenue: companyIdentityFact(research.revenue) ?? "",
+        headquarters: companyIdentityFact(research.headquarters) ?? "",
+      };
 
       const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, status: whiteLabelConfigs.status })
         .from(whiteLabelConfigs)
@@ -8898,7 +8926,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const [config] = await db.insert(whiteLabelConfigs).values({
         companyName,
         industry: research.industry || null,
-        ticker: research.ticker || null,
+        ticker: cleanedResearch.ticker,
         logoUrl: req.body.logoUrl || null,
         primaryColor: research.brandColors?.primary || "#183A56",
         secondaryColor: research.brandColors?.secondary || "#2E7D32",
@@ -8907,15 +8935,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         cfo: research.cfo || null,
         cro: research.cro || null,
         employees: typeof research.employees === "number" ? research.employees : null,
-        revenue: research.revenue || null,
+        revenue: cleanedResearch.revenue || null,
         currency: research.currency || "USD",
         locale: research.locale || "en-US",
-        headquarters: research.headquarters || null,
+        headquarters: cleanedResearch.headquarters || null,
         fiscalYear: research.fiscalYear || null,
         heroImageUrl: req.body.heroImageUrl || null,
         faviconUrl: req.body.faviconUrl || null,
         tagline: req.body.tagline || null,
-        aiResearchData: JSON.stringify(research),
+        aiResearchData: JSON.stringify(cleanedResearch),
         divisionsData: JSON.stringify(research.divisions),
         projectsData: JSON.stringify(research.projects),
         strategicPlan: research.strategicPlan ? JSON.stringify(research.strategicPlan) : null,

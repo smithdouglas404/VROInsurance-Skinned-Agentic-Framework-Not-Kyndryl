@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 
-test("switch route validates password before loading the manager or selected company", async () => {
+test("switch route validates access, then switches directly when a company is selected", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
-    url: "http://localhost/white-label/switch?target=ready-company",
+    url: "http://localhost/white-label/switch",
     pretendToBeVisual: true,
   });
   const globals = globalThis as unknown as Record<string, unknown>;
@@ -19,10 +19,10 @@ test("switch route validates password before loading the manager or selected com
     });
   }
   globals.requestAnimationFrame = (callback: FrameRequestCallback) => setTimeout(() => callback(Date.now()), 0);
+  globals.cancelAnimationFrame = clearTimeout;
   globals.addEventListener = dom.window.addEventListener.bind(dom.window);
   globals.removeEventListener = dom.window.removeEventListener.bind(dom.window);
   globals.dispatchEvent = dom.window.dispatchEvent.bind(dom.window);
-  globals.cancelAnimationFrame = clearTimeout;
   globals.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   globals.IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.localStorage.setItem("white-label-wizard-document-config-id", "old-draft");
@@ -95,8 +95,23 @@ test("switch route validates password before loading the manager or selected com
     assert.equal(requests.some(request => request.path === "/api/white-label/switch/research-queue"), true);
     assert.equal(dom.window.document.querySelector('[data-testid="input-company-switch-access-password"]'), null);
     assert.equal(dom.window.document.querySelector('[data-testid="input-document-upload"]'), null);
-    assert.match(dom.window.document.querySelector('[role="dialog"]')?.textContent || "", /Ready Company/);
-    assert.ok(dom.window.document.querySelector('[data-testid="button-confirm-company-switch"]'));
+    assert.equal(requests.some(request => request.path === "/api/white-label/switch/ready-company"), false);
+    assert.equal(dom.window.document.querySelector('[role="dialog"]'), null);
+
+    await React.act(async () => {
+      (dom.window.document.querySelector(
+        '[data-testid="card-company-ready-company"]',
+      ) as HTMLDivElement).click();
+      await new Promise(resolve => setTimeout(resolve, 100));
+    });
+
+    assert.equal(
+      requests.some(request =>
+        request.path === "/api/white-label/switch/ready-company" && request.method === "POST",
+      ),
+      true,
+    );
+    assert.equal(dom.window.document.querySelector('[data-testid="button-confirm-company-switch"]'), null);
   } finally {
     await React.act(async () => root.unmount());
     client.clear();

@@ -18,9 +18,12 @@ export interface AutonomyBadgeInput {
 }
 
 export type AutonomyRouting =
+  | "modeled-planning"
   | "agent-self-approved"
   | "agent-to-agent"
+  | "agent-executing"
   | "autonomous-pending-human"
+  | "human-executing"
   | "human-approved"
   | "human-dismissed"
   | "human-pending";
@@ -28,9 +31,13 @@ export type AutonomyRouting =
 export function classifyIntervention(i: AutonomyBadgeInput): AutonomyRouting {
   const isAutonomous = i.isAutonomous === true || i.isAutonomous === "true";
   const isSelfApproved = i.selfApproved === true || i.selfApproved === "true";
+  if (i.status === "modeled") return "modeled-planning";
   if (isSelfApproved) return "agent-self-approved";
   if (i.status === "dismissed") return "human-dismissed";
   if (i.status === "approved") return "human-approved";
+  if (i.status === "executing" && i.approvedBy) return "human-executing";
+  if (i.status === "executing" && isAutonomous) return "agent-executing";
+  if (i.triggerSource === "modeled_planning") return "modeled-planning";
   if (isAutonomous && i.triggerSource === "agent_escalation") return "agent-to-agent";
   if (isAutonomous) return "autonomous-pending-human";
   return "human-pending";
@@ -60,6 +67,8 @@ export function explainRouting(
   const modeLabel = mode ? ` (tenant autonomy: ${mode.toUpperCase()})` : "";
 
   switch (routing) {
+    case "modeled-planning":
+      return "Modeled planning prompt only. No observed breach, owner approval, or completed action is asserted.";
     case "agent-self-approved":
       return (
         `${agent} self-approved this action${modeLabel}. Rule: ` +
@@ -71,6 +80,8 @@ export function explainRouting(
         `Escalated agent → agent${modeLabel}. The originating agent did not have ` +
         `authority to act, so it handed the decision to ${agent} for routing or execution.`
       );
+    case "agent-executing":
+      return `Executing by ${agent}${modeLabel}. Completion is not asserted.`;
     case "autonomous-pending-human":
       return (
         `Detected by ${agent} autonomously${modeLabel}. ` +
@@ -80,6 +91,8 @@ export function explainRouting(
       );
     case "human-approved":
       return `Approved by ${i.approvedBy ?? "a human reviewer"}${modeLabel}. The action was executed after explicit approval.`;
+    case "human-executing":
+      return `Approved by ${i.approvedBy}${modeLabel}. The action is executing; completion is not asserted.`;
     case "human-dismissed":
       return `Dismissed by ${i.dismissedBy ?? "a human reviewer"}${modeLabel}. The agent's recommendation was rejected; no action was taken.`;
     case "human-pending":
@@ -105,6 +118,11 @@ const ROUTING_STYLES: Record<
   AutonomyRouting,
   { label: string; className: string; icon: React.ComponentType<{ className?: string }>; pulse?: boolean }
 > = {
+  "modeled-planning": {
+    label: "Modeled planning prompt",
+    className: "bg-slate-100 text-slate-700 border-slate-300",
+    icon: Sparkles,
+  },
   "agent-self-approved": {
     label: "Auto-executed · agent",
     className: "bg-green-100 text-green-800 border-green-300",
@@ -114,6 +132,16 @@ const ROUTING_STYLES: Record<
     label: "Auto-executed · agent → agent",
     className: "bg-green-100 text-green-800 border-green-300",
     icon: Zap,
+  },
+  "agent-executing": {
+    label: "Executing · agent",
+    className: "bg-blue-100 text-blue-800 border-blue-300",
+    icon: Bot,
+  },
+  "human-executing": {
+    label: "Executing · human-approved",
+    className: "bg-blue-100 text-blue-800 border-blue-300",
+    icon: User,
   },
   "autonomous-pending-human": {
     label: "Awaiting approval · agent-detected",
