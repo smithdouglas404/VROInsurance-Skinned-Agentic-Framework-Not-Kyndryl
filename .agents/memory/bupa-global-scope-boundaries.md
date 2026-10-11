@@ -15,8 +15,12 @@ description: Parent-company reporting scope and boundaries between Bupa Group, i
 
 **Rule:** The Bupa tenant exists for Bupa Group; its annual report is the source for company facts, not a replacement project plan. Preserve existing Bupa planning records during report extraction or restoration. Never run a destructive replace/apply to load report facts, and verify project counts before declaring a Bupa data repair complete.
 
+**Rule:** Preserve the existing Bupa Global tenant and its project identity as a subsidiary/child of Bupa Group; do not rename or replace that tenant in place. Add Group reporting above it while keeping subsidiary projects and their history attached.
+
 **Why:** The user explicitly corrected the tenant scope to Bupa Group. The report's market-unit table combines Bupa Global with India and the UK, while Other Businesses and an associate customer count are separate disclosures. Mixing those scopes would create false facts.
 
 **Why:** `applyWhiteLabel` has an explicitly confirmed replace path that deletes tenant-scoped projects and related planning records. Report facts must be restored without invoking that path.
 
-**How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, leave unsupported profile fields empty, and compare pre/post project counts for any Bupa data change.
+**Why:** The original Bupa Global config was changed in place to Bupa Group, while historical onboarding evidence still references Bupa Global projects. Treat the parent/subsidiary relationship as explicit, not as a company-name rename.
+
+**How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, leave unsupported profile fields empty, and compare pre/post project counts for any Bupa data change. If tenant hierarchy cannot be represented without moving records, inspect the schema and ask before migrating.
