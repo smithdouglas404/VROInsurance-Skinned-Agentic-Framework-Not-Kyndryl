@@ -233,7 +233,9 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
           CASE WHEN (SELECT count(*) FROM milestones m WHERE m.config_id=${configId} AND m.project_id=p.id
             AND btrim(coalesce(m.name,''))<>'' AND m.target_date IS NOT NULL AND btrim(coalesce(m.status,''))<>'' AND btrim(coalesce(m.pi_number,''))<>'') < 3 THEN 'complete milestones <3' END,
           CASE WHEN (SELECT count(*) FROM project_financials pf WHERE pf.config_id=${configId} AND pf.project_id=p.id) <> 1 THEN 'financial rows !=1' END,
-          CASE WHEN NOT EXISTS (SELECT 1 FROM project_financials pf WHERE pf.config_id=${configId} AND pf.project_id=p.id
+          CASE WHEN coalesce((SELECT ai_research_data::jsonb->>'businessCaseMode'
+            FROM white_label_configs WHERE id=${configId}), '') <> 'not-valued'
+            AND NOT EXISTS (SELECT 1 FROM project_financials pf WHERE pf.config_id=${configId} AND pf.project_id=p.id
             AND CASE WHEN btrim(coalesce(pf.capitalex,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.capitalex::numeric ELSE 0 END > 0
             AND CASE WHEN btrim(coalesce(pf.opex,'')) ~ '^[0-9]+([.][0-9]+)?$' THEN pf.opex::numeric ELSE 0 END > 0
             AND btrim(coalesce(pf.npv,'')) ~ '^-?[0-9]+([.][0-9]+)?$'

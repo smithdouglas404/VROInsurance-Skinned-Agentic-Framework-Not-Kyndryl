@@ -95,7 +95,7 @@ export interface DivisionData {
     target2025?: string;
     unit: string;
     trend: "up" | "down" | "stable";
-    status?: "on-track" | "at-risk" | "delayed";
+    status?: "on-track" | "at-risk" | "delayed" | "not-disclosed";
     source?: string;
   }>;
   okrs: Array<{
@@ -148,7 +148,17 @@ export interface ResearchResult {
   sustainabilityData: {
     esgRating?: string;
     carbonTargets?: string[];
-    climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
+    climateMetrics?: Array<{
+      name: string;
+      value: string;
+      unit: string;
+      target?: string;
+      source?: string;
+      category?: string;
+      description?: string;
+      targetYear?: number;
+      baseYear?: number;
+    }>;
     reportingDisclosure?: {
       period?: string;
       frameworks?: string[];
@@ -280,6 +290,10 @@ export interface ResearchResult {
     irr: string;
     paybackMonths: string;
   }>;
+  // Some subsidiaries or business units have no separately disclosed
+  // cash-flow evidence. Keep their cases as draft proposals without fabricating
+  // ROI, NPV, IRR, payback, committee approvals, or named sponsors.
+  businessCaseMode?: "standard" | "not-valued";
   projectResources?: Array<{
     projectId: string;
     name: string;
@@ -435,6 +449,7 @@ export interface ResearchResult {
     source: string;
     year: number;
   }>;
+  benchmarkPolicy?: "industry-defaults" | "external-only";
   businessMetrics?: Array<{
     name: string;
     currentValue: string;
@@ -3451,6 +3466,62 @@ function generateRichBusinessCases(
   if (projects.length === 0) return [];
 
   const priorityRank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+  if (research.businessCaseMode === "not-valued") {
+    const ranked = projects.slice().sort((a, b) =>
+      (priorityRank[b.priority?.toLowerCase()] || 0) - (priorityRank[a.priority?.toLowerCase()] || 0),
+    );
+    const selected: typeof projects = [];
+    for (const division of research.divisions) {
+      const candidate = ranked.find(project =>
+        project.divisionId === division.id && !selected.some(item => item.id === project.id),
+      );
+      if (candidate) selected.push(candidate);
+    }
+    for (const project of ranked) {
+      if (selected.length >= 6) break;
+      if (!selected.some(item => item.id === project.id)) selected.push(project);
+    }
+    const currencySymbol = research.currency === "GBP" ? "£" : research.currency === "EUR" ? "€" : "$";
+    return selected.slice(0, 6).map((project, index) => {
+      const division = research.divisions.find(item => item.id === project.divisionId) || research.divisions[0];
+      const divisionName = division?.name || "Bupa Global";
+      const deliveryAtRisk = ["at-risk", "delayed"].includes((project.status || "").toLowerCase());
+      const modeledEnvelope = `${currencySymbol}${project.budgetTotal}m — modeled planning estimate, not an approved budget`;
+      const unavailable = "Not valued — standalone member volumes, unit costs, benefit baselines, and approved funding were not found in reviewed sources.";
+      return {
+        id: `${configId}-bc-${slugify(project.id || project.name)}`,
+        configId,
+        name: project.name,
+        description: `${project.description}\n\nDraft business case for discussion only. This is a modeled proposal, not a confirmed or funded Bupa Global initiative.`,
+        category: project.type || "business",
+        divisionId: divisionIdMap[project.divisionId] || project.divisionId,
+        divisionName,
+        status: "draft",
+        riskLevel: deliveryAtRisk ? "high" : "medium",
+        investment: modeledEnvelope,
+        expectedRoi: unavailable,
+        npv: unavailable,
+        irr: unavailable,
+        paybackPeriod: unavailable,
+        aiScore: "Not scored — evidence and sponsor approval required",
+        goNoGoScore: "Not assessed — draft only",
+        healthFlags: [
+          "Modeled proposal; not confirmed as an active Bupa Global initiative",
+          "No standalone financial valuation in reviewed public sources",
+          ...(deliveryAtRisk ? ["Modeled delivery status is at risk; validate before funding"] : []),
+        ],
+        competitiveContext: "WTW's 2026 Global Medical Trends Survey forecasts 10.3% global medical-cost growth (Europe 8.2%; Asia Pacific 14%). These are market forecasts, not Bupa Global claims-cost observations.",
+        regulatoryImpact: "Confirm issuing-entity and country scope before approval. DORA applies from 17 January 2025 to covered EU financial entities; it is not a global rule.",
+        nextMilestone: "Confirm accountable owner, country/entity scope, operational baseline, cost inputs, and benefits before any funding decision.",
+        source: "Modeled Bupa Global planning proposal; no evidence of an announced or approved initiative.",
+        sponsor: "Business owner to confirm",
+        score: null,
+        strategicAlignment: null,
+        governanceStage: "Draft — owner and finance review required",
+        linkedProjects: [project.name],
+      };
+    });
+  }
   projects.sort((a, b) => (priorityRank[b.priority?.toLowerCase()] || 0) - (priorityRank[a.priority?.toLowerCase()] || 0));
   const top = projects.slice(0, Math.min(6, projects.length));
 
@@ -4323,12 +4394,15 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
       for (const metric of research.sustainabilityData.climateMetrics) {
         await tx.insert(climateMetrics).values({
           configId,
-          category: "operational",
+          category: metric.category || "operational",
           metricName: metric.name,
           value: Number.isFinite(parseFloat(metric.value)) ? parseFloat(metric.value) : null,
           unit: metric.unit,
           targetValue: metric.target ? parseFloat(metric.target) : null,
-          source: "AI research — unverified sustainability metric; source document not recorded",
+          description: metric.description || null,
+          targetYear: metric.targetYear || null,
+          baseYear: metric.baseYear || null,
+          source: metric.source || "AI research — unverified sustainability metric; source document not recorded",
         }).onConflictDoNothing();
       }
     }
@@ -4708,7 +4782,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
     // T003: Industry benchmarks from research data
     let benchmarkCount = 0;
     const industryLower = (research.industry || "general").toLowerCase();
-    const benchmarkDefs = [
+    const benchmarkDefs = research.benchmarkPolicy === "external-only" ? [] : [
       { key: "project-success-rate", name: "Industry Project Success Rate", value: 72, unit: "%", category: "project" },
       { key: "avg-spi", name: "Industry Avg Schedule Performance Index", value: 0.95, unit: "decimal", category: "project" },
       { key: "avg-cpi", name: "Industry Avg Cost Performance Index", value: 0.92, unit: "decimal", category: "project" },
@@ -5689,19 +5763,39 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   if (configs.length === 0) throw new Error("Config not found");
   const config = configs[0];
   const companyName = config.companyName;
+  let research: Record<string, any> = {};
+  let grounded: Record<string, any> = {};
+  try { research = JSON.parse(config.aiResearchData || "{}"); } catch {}
+  try { grounded = JSON.parse(config.groundedFacts || "{}"); } catch {}
+  const explicitNonDisclosure = (field: string): boolean => {
+    const candidates = [
+      research.notDisclosedFields?.[field],
+      research.groundedFacts?.reviewedExtraction?.notDisclosedFields?.[field],
+      grounded.reviewedExtraction?.notDisclosedFields?.[field],
+    ];
+    return candidates.some((value) =>
+      typeof value === "string" && /\b(not disclosed|not publicly disclosed|not reported|not available)\b/i.test(value),
+    );
+  };
+  const businessCaseNotValued = research.businessCaseMode === "not-valued";
 
   const issues: DataQualityIssue[] = [];
   let totalChecks = 0;
   let passedChecks = 0;
 
-  function check(category: DataQualityIssue["category"], severity: DataQualityIssue["severity"], field: string, entityName: string, value: any, description: string, suggestedAction: string, entityId?: string) {
+  function check(category: DataQualityIssue["category"], severity: DataQualityIssue["severity"], field: string, entityName: string, value: any, description: string, suggestedAction: string, entityId?: string, explicitlyNotDisclosed = false) {
     totalChecks++;
     if (isGarbageValue(value)) {
       issues.push({
         id: makeIssueId(category, entityName, field),
-        category, severity, field, entityName, entityId,
+        category, severity: explicitlyNotDisclosed ? "info" : severity, field, entityName, entityId,
         currentValue: value === null || value === undefined ? "(empty)" : String(value),
-        description, suggestedAction,
+        description: explicitlyNotDisclosed
+          ? `${field} is explicitly not disclosed for the reviewed company scope; no broader Group or composite-unit value was substituted.`
+          : description,
+        suggestedAction: explicitlyNotDisclosed
+          ? "Keep this field undisclosed unless a standalone Bupa Global source is verified."
+          : suggestedAction,
       });
     } else {
       passedChecks++;
@@ -5723,10 +5817,10 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
     }
   }
 
-  check("leadership", "critical", "ceo", companyName, config.ceo, `CEO name is missing or placeholder`, `Research who is the current CEO of ${companyName}`);
-  check("leadership", "critical", "cfo", companyName, config.cfo, `CFO name is missing or placeholder`, `Research who is the current CFO of ${companyName}`);
-  check("company", "critical", "revenue", companyName, config.revenue, `Company revenue is missing`, `Research the total annual revenue of ${companyName}`);
-  check("company", "warning", "employees", companyName, config.employees, `Employee count is missing`, `Research the total number of employees at ${companyName}`);
+  check("leadership", "critical", "ceo", companyName, config.ceo, `CEO name is missing or placeholder`, `Research who is the current CEO of ${companyName}`, undefined, explicitNonDisclosure("ceo"));
+  check("leadership", "critical", "cfo", companyName, config.cfo, `CFO name is missing or placeholder`, `Research who is the current CFO of ${companyName}`, undefined, explicitNonDisclosure("cfo"));
+  check("company", "critical", "revenue", companyName, config.revenue, `Company revenue is missing`, `Research the total annual revenue of ${companyName}`, undefined, explicitNonDisclosure("revenue"));
+  check("company", "warning", "employees", companyName, config.employees, `Employee count is missing`, `Research the total number of employees at ${companyName}`, undefined, explicitNonDisclosure("employees"));
   check("company", "warning", "headquarters", companyName, config.headquarters, `Headquarters location is missing`, `Research headquarters of ${companyName}`);
   check("company", "warning", "industry", companyName, config.industry, `Industry classification is missing`, `Confirm the industry for ${companyName}`);
   check("company", "info", "ticker", companyName, config.ticker, `Stock ticker is not set`, `Research the stock ticker for ${companyName}, if publicly traded`);
@@ -5786,11 +5880,13 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   }
 
   const finRows = await db.select().from(projectFinancials).where(eq(projectFinancials.configId, configId));
-  for (const fin of finRows) {
-    const projName = projRows.find(p => p.id === fin.projectId)?.name || fin.projectId;
-    check("financial", "warning", "capitalex", projName, fin.capitalex, `${projName} has no capital expenditure`, `Enter capex for "${projName}"`, fin.id);
-    check("financial", "warning", "opex", projName, fin.opex, `${projName} has no operating expenditure`, `Enter opex for "${projName}"`, fin.id);
-    check("financial", "info", "npv", projName, fin.npv, `${projName} has no NPV calculated`, `Calculate the NPV for "${projName}"`, fin.id);
+  if (!businessCaseNotValued) {
+    for (const fin of finRows) {
+      const projName = projRows.find(p => p.id === fin.projectId)?.name || fin.projectId;
+      check("financial", "warning", "capitalex", projName, fin.capitalex, `${projName} has no capital expenditure`, `Enter capex for "${projName}"`, fin.id);
+      check("financial", "warning", "opex", projName, fin.opex, `${projName} has no operating expenditure`, `Enter opex for "${projName}"`, fin.id);
+      check("financial", "info", "npv", projName, fin.npv, `${projName} has no NPV calculated`, `Calculate the NPV for "${projName}"`, fin.id);
+    }
   }
 
   if (kpiRows.length === 0) {
@@ -5804,11 +5900,12 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
     });
   }
   for (const kpi of kpiRows) {
-    check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString());
+    const explicitlyUndisclosedProfit = hasExplicitUndisclosedOperatingProfitDisclosure(kpi);
+    check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosedProfit);
     // Reported facts from official filings (grounded-10k) are NOT target-bearing
     // KPIs — only expect a 2025 target on genuinely target-bearing metrics.
     if (kpiTargetIsExpected(kpi)) {
-      check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+      check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosedProfit);
     }
     if (kpi.source?.startsWith("Fallback")) {
       totalChecks++;
@@ -5897,7 +5994,8 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   const criticalCount = issues.filter(i => i.severity === "critical").length;
   const warningCount = issues.filter(i => i.severity === "warning").length;
 
-  if (issues.length > 0) {
+  const actionableIssueCount = issues.filter((issue) => issue.severity !== "info").length;
+  if (actionableIssueCount > 0) {
     await db.insert(notifications).values({
       type: criticalCount > 0 ? "error" : "warning",
       title: `Data Quality: ${issues.length} issue${issues.length !== 1 ? "s" : ""} found`,
@@ -5971,24 +6069,26 @@ export function validateResearchDataPreApply(research: ResearchResult): PreApply
   const criticalIssues: PreApplyValidationResult["criticalIssues"] = [];
   const warnings: PreApplyValidationResult["warnings"] = [];
 
-  // ── CRITICAL CHECKS — Block apply if these fail ──
+  // ── CORE SAFETY CHECKS — Block apply for broken identity/structure only ──
 
-  // Company-level critical fields
+  // Missing leadership names and financial disclosure are review findings, not
+  // safe-activation blockers. Do not force a preparer to invent facts for a
+  // subsidiary or private business unit.
   if (isGarbageOrEmpty(research.ceo)) {
-    criticalIssues.push({
+    warnings.push({
       field: "ceo",
       entity: research.companyName,
       currentValue: String(research.ceo || "(empty)"),
-      reason: "CEO name is missing or placeholder — executive leadership data required",
+      reason: "No separately verified CEO name; leave leadership attribution blank rather than borrowing a Group executive",
     });
   }
 
   if (isZeroOrGarbageRevenue(research.revenue)) {
-    criticalIssues.push({
+    warnings.push({
       field: "revenue",
       entity: research.companyName,
       currentValue: String(research.revenue || "(empty)"),
-      reason: "Company revenue is missing or zero — financial data required",
+      reason: "Revenue is not verified for this reporting scope; do not substitute a Group or composite-segment figure",
     });
   }
 
@@ -6063,14 +6163,15 @@ export function validateResearchDataPreApply(research: ResearchResult): PreApply
       }
     }
 
-    // Check that at least 50% of divisions have revenue data
+    // Revenue coverage is a completeness finding, not an activation gate:
+    // many subsidiaries and modeled service lines are not separately reported.
     const revenuePercentage = (divisionsWithRevenue / research.divisions.length) * 100;
     if (revenuePercentage < 50) {
-      criticalIssues.push({
+      warnings.push({
         field: "division.revenue",
         entity: research.companyName,
         currentValue: `${divisionsWithRevenue}/${research.divisions.length} divisions`,
-        reason: `Only ${Math.round(revenuePercentage)}% of divisions have revenue data — at least 50% required`,
+        reason: `Only ${Math.round(revenuePercentage)}% of divisions have verified revenue; keep undisclosed figures unset`,
       });
     }
 

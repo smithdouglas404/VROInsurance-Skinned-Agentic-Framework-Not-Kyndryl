@@ -991,9 +991,16 @@ export async function ensureProjectDataCompleteness(
       .where(eq(divisionsTable.configId, configId));
     const divisionNames = new Map(divisions.map((division) => [division.id, division.name]));
     const config = await tx
-      .select({ industry: whiteLabelConfigs.industry })
+      .select({ industry: whiteLabelConfigs.industry, aiResearchData: whiteLabelConfigs.aiResearchData })
       .from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId));
+    let businessCaseNotValued = false;
+    try {
+      businessCaseNotValued =
+        JSON.parse(config[0]?.aiResearchData || "{}").businessCaseMode === "not-valued";
+    } catch {
+      businessCaseNotValued = false;
+    }
     const initiativePool = /insurance|insurer|property.*casualty/i.test(config[0]?.industry ?? "")
       ? INSURANCE_INITIATIVE_POOL
       : INITIATIVE_POOL;
@@ -1050,9 +1057,11 @@ export async function ensureProjectDataCompleteness(
       const proposedProject = {
           ...generatedProjectCopy,
           budgetTotal: String(modeled.budgetTotal),
-          budgetSpent: String(modeled.budgetSpent),
-          expectedRoi: `${modeled.expectedRoi}%`,
-          roiValue: `${modeled.realizedRoi}%`,
+          ...(!businessCaseNotValued ? {
+            budgetSpent: String(modeled.budgetSpent),
+            expectedRoi: `${modeled.expectedRoi}%`,
+            roiValue: `${modeled.realizedRoi}%`,
+          } : {}),
           scopeTotal: modeled.scopeTotal,
           scopeDelivered: modeled.scopeDelivered,
           deliverablesTotal: modeled.deliverablesTotal,
@@ -1073,6 +1082,36 @@ export async function ensureProjectDataCompleteness(
       }
 
       const existingFinancial = generatedMatch && !preserveExisting ? undefined : financialByProject.get(project.id);
+      if (businessCaseNotValued) {
+        const unvaluedFields = {
+          capitalex: null,
+          opex: null,
+          contingency: null,
+          npv: null,
+          irr: null,
+          paybackMonths: null,
+        };
+        if (existingFinancial) {
+          const hasValuation = [
+            existingFinancial.capitalex,
+            existingFinancial.opex,
+            existingFinancial.contingency,
+            existingFinancial.npv,
+            existingFinancial.irr,
+            existingFinancial.paybackMonths,
+          ].some((value) => value != null && String(value).trim() !== "");
+          if (hasValuation) {
+            await tx.update(projectFinancialsTable).set(unvaluedFields)
+              .where(and(eq(projectFinancialsTable.id, existingFinancial.id), eq(projectFinancialsTable.configId, configId)));
+            financialsUpserted++;
+          }
+        } else {
+          await tx.insert(projectFinancialsTable)
+            .values({ projectId: project.id, configId, ...unvaluedFields });
+          financialsUpserted++;
+        }
+        continue;
+      }
       const existingCapex = positiveNumber(existingFinancial?.capitalex);
       const existingOpex = positiveNumber(existingFinancial?.opex);
       const existingContingency = positiveNumber(existingFinancial?.contingency);

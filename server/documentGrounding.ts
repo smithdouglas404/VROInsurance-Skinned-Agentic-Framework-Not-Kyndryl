@@ -163,6 +163,17 @@ export interface GroundedFacts {
     status?: string;
     owner?: string;
   }>;
+  // Keep the original extraction for audit, but apply only facts explicitly
+  // approved in this review layer. An application-ready empty list is an
+  // intentional exclusion, not permission to fall back to the raw extraction.
+  reviewedExtraction?: {
+    status?: string;
+    applicationReady?: boolean;
+    reviewedAt?: string;
+    sourceScope?: string;
+    notes?: string[];
+    reviewedFacts?: Partial<Omit<GroundedFacts, "reviewedExtraction">>;
+  };
   // ISO timestamp set once a Perplexity→Anthropic strategy-fact research pass has
   // been ATTEMPTED (even if it returned nothing). Prevents re-spending research
   // credits on every re-apply. Cleared naturally when a document upload rebuilds
@@ -1240,10 +1251,48 @@ export async function getGroundedFacts(configId: string): Promise<GroundedFacts 
     .where(eq(whiteLabelConfigs.id, configId));
   if (!rows.length || !rows[0].groundedFacts) return null;
   try {
-    return JSON.parse(rows[0].groundedFacts);
+    return resolveGroundedFactsForApplication(JSON.parse(rows[0].groundedFacts));
   } catch {
     return null;
   }
+}
+
+/**
+ * Turn a saved raw extraction into the allowlisted facts that may reach the
+ * dashboard. Until a reviewer explicitly marks the review ready, preserve the
+ * historical raw-facts behavior. Once ready, omitted fields and empty arrays
+ * are treated as excluded so unrelated group facts cannot leak into a
+ * subsidiary or business-unit dashboard.
+ */
+export function resolveGroundedFactsForApplication(facts: GroundedFacts): GroundedFacts {
+  const review = facts.reviewedExtraction;
+  if (!review?.applicationReady) return facts;
+  const approved = review.reviewedFacts || {};
+  return {
+    ...facts,
+    ...approved,
+    source: facts.source,
+    extractedAt: facts.extractedAt,
+    documents: facts.documents,
+    documentSnapshotHash: facts.documentSnapshotHash,
+    reviewedExtraction: review,
+    executives: approved.executives ?? [],
+    companyFacts: approved.companyFacts ?? {},
+    sustainabilityReporting: approved.sustainabilityReporting,
+    financialKpis: approved.financialKpis ?? [],
+    reviewedFinancialKpis: approved.reviewedFinancialKpis ?? approved.financialKpis ?? [],
+    climateMetrics: approved.climateMetrics ?? [],
+    policies: approved.policies ?? [],
+    capabilities: approved.capabilities ?? [],
+    challenges: approved.challenges ?? [],
+    externalInfluences: approved.externalInfluences ?? [],
+    enterpriseRisks: approved.enterpriseRisks ?? [],
+    executiveQuotes: approved.executiveQuotes ?? [],
+    businessSegments: approved.businessSegments ?? [],
+    reviewedBusinessSegments: approved.reviewedBusinessSegments ?? approved.businessSegments ?? [],
+    strategicObjectives: approved.strategicObjectives ?? [],
+    initiatives: approved.initiatives ?? [],
+  };
 }
 
 export async function saveGroundedFacts(configId: string, facts: GroundedFacts): Promise<void> {

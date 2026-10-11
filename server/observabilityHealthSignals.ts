@@ -186,11 +186,11 @@ export function planHealthSignals(
       : pick(INCIDENT_TEMPLATES.slice(0, 2).concat(INCIDENT_TEMPLATES.slice(3)), rng);
     incidents.push({
       serviceSlug: slug,
-      title: tpl.title(svc.name),
+      title: `MODELED SCENARIO — ${tpl.title(svc.name)}`,
       severity: isDown ? "sev1" : tpl.severity,
       status: isDown ? "open" : rng() < 0.5 ? "open" : "mitigating",
-      symptom: tpl.symptom,
-      rootCause: tpl.rootCause,
+      symptom: `Synthetic planning signal; not observed production telemetry. ${tpl.symptom}`,
+      rootCause: `Scenario assumption only; not a verified incident cause. ${tpl.rootCause}`,
       hoursAgo: 1 + Math.floor(rng() * 12),
     });
   }
@@ -201,11 +201,11 @@ export function planHealthSignals(
     const tpl = INCIDENT_TEMPLATES[(i + 3) % INCIDENT_TEMPLATES.length];
     incidents.push({
       serviceSlug: svc.slug,
-      title: tpl.title(svc.name),
+      title: `MODELED SCENARIO — ${tpl.title(svc.name)}`,
       severity: tpl.severity,
       status: "resolved",
-      symptom: tpl.symptom,
-      rootCause: tpl.rootCause,
+      symptom: `Synthetic planning signal; not observed production telemetry. ${tpl.symptom}`,
+      rootCause: `Scenario assumption only; not a verified incident cause. ${tpl.rootCause}`,
       hoursAgo: 24 + Math.floor(rng() * 72),
     });
   }
@@ -231,14 +231,14 @@ export function planHealthSignals(
       : 8 + Math.floor(rng() * 22);
     gates.push({
       serviceSlug: svc.slug,
-      changeRef: `PR #${4000 + Math.floor(rng() * 1500)}`,
+      changeRef: `MODELED-CHANGE-${4000 + Math.floor(rng() * 1500)}`,
       decision,
       riskScore,
       rationale: decision === "block"
-        ? "Regression vs baseline unresolved; do not roll forward."
+        ? "MODELED deployment-gate scenario—not a real change record. Regression vs baseline is assumed unresolved; do not treat this as a production block."
         : decision === "hold"
-          ? "Dependent service has an open incident; hold pending validation."
-          : "Low-risk change; all gates passed.",
+          ? "MODELED deployment-gate scenario—not a real change record. A dependent-service incident is assumed; hold pending validation."
+          : "MODELED deployment-gate scenario—not a real change record. Low-risk conditions are assumed; no production gate was evaluated.",
       signals: gateSignals(decision, riskScore),
     });
   }

@@ -7,8 +7,8 @@
 // "TBD" / "$0" / empty divisions — every dashboard widget breaks at once.
 //
 // We lock in:
-//   1. Critical issues block apply (canApply === false) for missing CEO,
-//      missing/zero revenue, no divisions, low division revenue coverage.
+//   1. Broken core structure blocks apply; undisclosed leadership/financial
+//      facts are warnings so operators are not pressured to invent them.
 //   2. Warnings DO NOT block apply but DO surface to the operator.
 //   3. Score reflects severity (more critical → lower score).
 //   4. Garbage-pattern detection catches every variant we've seen in
@@ -87,24 +87,26 @@ test('validateResearchDataPreApply: clean research → canApply === true', () =>
 // 2. Critical-issue blockers — these MUST flip canApply to false
 // ---------------------------------------------------------------------------
 
-test('validateResearchDataPreApply: missing CEO blocks apply', () => {
+test('validateResearchDataPreApply: missing CEO is a warning, not a blocker', () => {
   for (const ceo of ['', 'TBD', 'N/A', 'unknown', 'placeholder', null as any, undefined as any]) {
     const result = validateResearchDataPreApply(baseResearch({ ceo }));
-    assert.equal(result.canApply, false, `ceo=${JSON.stringify(ceo)} should have blocked`);
-    assert.ok(result.criticalIssues.some(i => i.field === 'ceo'),
-      `ceo=${JSON.stringify(ceo)}: expected ceo critical issue`);
+    assert.equal(result.canApply, true, `ceo=${JSON.stringify(ceo)} should not block safe activation`);
+    assert.ok(result.warnings.some(i => i.field === 'ceo'),
+      `ceo=${JSON.stringify(ceo)}: expected ceo warning`);
+    assert.equal(result.criticalIssues.some(i => i.field === 'ceo'), false);
   }
 });
 
-test('validateResearchDataPreApply: missing/zero revenue blocks apply', () => {
+test('validateResearchDataPreApply: missing/zero revenue is a warning, not a blocker', () => {
   // Note: the zero-detection regex matches whichever currency symbol is
   // currently active server-side ($/£/¥ are always covered). EUR-only
   // tenants exercise that path through `getServerCurrencySymbol()`.
   for (const revenue of ['', '0', '$0', '£0', '0.00', 'N/A', 'TBD', '<UNKNOWN>']) {
     const result = validateResearchDataPreApply(baseResearch({ revenue }));
-    assert.equal(result.canApply, false, `revenue=${revenue} should have blocked`);
-    assert.ok(result.criticalIssues.some(i => i.field === 'revenue'),
-      `revenue=${revenue}: expected revenue critical issue`);
+    assert.equal(result.canApply, true, `revenue=${revenue} should not block safe activation`);
+    assert.ok(result.warnings.some(i => i.field === 'revenue'),
+      `revenue=${revenue}: expected revenue warning`);
+    assert.equal(result.criticalIssues.some(i => i.field === 'revenue'), false);
   }
 });
 
@@ -114,7 +116,7 @@ test('validateResearchDataPreApply: zero divisions blocks apply', () => {
   assert.ok(result.criticalIssues.some(i => i.field === 'divisions'));
 });
 
-test('validateResearchDataPreApply: <50% divisions with revenue blocks apply', () => {
+test('validateResearchDataPreApply: <50% divisions with revenue is a warning', () => {
   // 4 divisions, only 1 has real revenue (25% < 50%)
   const result = validateResearchDataPreApply(baseResearch({
     divisions: [
@@ -128,10 +130,10 @@ test('validateResearchDataPreApply: <50% divisions with revenue blocks apply', (
         kpis: [], okrs: [], risks: [] },
     ],
   }));
-  assert.equal(result.canApply, false);
+  assert.equal(result.canApply, true);
   assert.ok(
-    result.criticalIssues.some(i => i.field === 'division.revenue'),
-    `expected division.revenue critical, got: ${JSON.stringify(result.criticalIssues)}`,
+    result.warnings.some(i => i.field === 'division.revenue'),
+    `expected division.revenue warning, got: ${JSON.stringify(result.warnings)}`,
   );
 });
 
@@ -180,12 +182,12 @@ test('validateResearchDataPreApply: TBD key results produce warnings', () => {
 // 4. Score reflects severity — more critical issues → lower score
 // ---------------------------------------------------------------------------
 
-test('validateResearchDataPreApply: score decreases as critical issues accumulate', () => {
+test('validateResearchDataPreApply: score decreases as disclosure warnings accumulate', () => {
   const clean = validateResearchDataPreApply(baseResearch());
   const oneCritical = validateResearchDataPreApply(baseResearch({ ceo: 'TBD' }));
   const twoCritical = validateResearchDataPreApply(baseResearch({ ceo: 'TBD', revenue: '$0' }));
   assert.ok(clean.score > oneCritical.score, `clean (${clean.score}) should beat 1-critical (${oneCritical.score})`);
-  assert.ok(oneCritical.score > twoCritical.score, `1-critical (${oneCritical.score}) should beat 2-critical (${twoCritical.score})`);
+  assert.ok(oneCritical.score > twoCritical.score, `one disclosure warning (${oneCritical.score}) should beat two (${twoCritical.score})`);
   assert.ok(twoCritical.score >= 0, 'score must never go negative');
 });
 
