@@ -31,6 +31,7 @@ import { getActiveCurrencySymbol } from "@/lib/utils";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
+import { BupaReportEvidencePanel } from "@/components/BupaReportEvidencePanel";
 
 interface ExecutiveInsight {
   headline: string;
@@ -148,7 +149,7 @@ const kpiStatusColors = {
   'off-track': 'text-red-600 bg-red-50'
 };
 
-const EXECUTIVE_INSIGHTS_CACHE_REVISION = "complete-executive-copy-v3";
+const EXECUTIVE_INSIGHTS_CACHE_REVISION = "bupa-group-fy2025-v1";
 
 export function AIExecutiveInsights() {
   const [, setLocation] = useLocation();
@@ -466,6 +467,8 @@ export function AIExecutiveInsights() {
             </h3>
             <p className="text-sm text-gray-700">{insights.healthSummary}</p>
           </motion.div>
+
+          <BupaReportEvidencePanel companyId={companyConfig.id} view="executive" />
 
           <div className="flex gap-2 overflow-x-auto pb-2">
             {kpiHighlights.map((kpi, i) => (

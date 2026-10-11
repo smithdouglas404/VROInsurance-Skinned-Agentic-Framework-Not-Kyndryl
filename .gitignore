@@ -24,3 +24,6 @@ attached_assets/*.mp3
 attached_assets/*.xlsx
 attached_assets/*.docx
 attached_assets/*.zip
+
+# Local tenant migration snapshots and generated exports; never publish or commit
+/generated-artifacts/

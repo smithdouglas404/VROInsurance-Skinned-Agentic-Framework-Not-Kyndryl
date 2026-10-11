@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoi } from "@/lib/formatters";
-import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
+import { divisionProfitMetricLabel, resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { hasExplicitUndisclosedOperatingProfitDisclosure } from "@shared/dataProvenance";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
@@ -30,6 +30,7 @@ import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
 import { SegmentStrategyOverview } from '@/components/segment/SegmentStrategyOverview';
+import { BupaReportEvidencePanel } from '@/components/BupaReportEvidencePanel';
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { SegmentProjectIndex, SegmentProjectStatusTiles, projectCardId } from '@/components/segment/SegmentProjectIndex';
@@ -237,6 +238,7 @@ export default function SegmentPage() {
     : "";
   const hasSourceBackedPrudentialIncome = profitProvenanceSource.startsWith("Prudential Financial");
   const hasSourceBackedAllianzProfit = profitProvenanceSource.startsWith("Allianz Group Annual Report 2025");
+  const hasSourceBackedBupaProfit = profitProvenanceSource.startsWith("Bupa Group Annual Report 2025");
   const divisionProfitPeriods = division
     ? resolveDivisionProfitPeriods({
         profit2023: division.profit2023,
@@ -244,6 +246,7 @@ export default function SegmentPage() {
         profit2025: division.profit2025,
         changePercent: division.changePercent,
         useFY2025Actual: hasSourceBackedProfit,
+        useReportedChangePercent: hasSourceBackedBupaProfit,
       })
     : null;
   const divisionCurrentPeriodLabel = hasSourceBackedProfit
@@ -513,6 +516,8 @@ export default function SegmentPage() {
                   ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`
                   : hasSourceBackedAllianzProfit
                     ? `Operating profit (loss), ${divisionCurrentPeriodLabel} — reported actual`
+                    : hasSourceBackedBupaProfit
+                      ? `${divisionProfitMetricLabel(profitProvenanceSource)}, ${divisionCurrentPeriodLabel}`
                     : hasExplicitProfitGap
                       ? `Operating Profit ${currentPeriodLabel} — not reported in reviewed sources`
                       : `Operating Profit ${currentPeriodLabel} — unverified record`}
@@ -541,6 +546,11 @@ export default function SegmentPage() {
 
           <TabsContent value="overview" className="space-y-6">
             <div className="space-y-6">
+              <BupaReportEvidencePanel
+                companyId={activeCompanyId}
+                segmentName={division.name}
+                view="segment"
+              />
               {divisionRiskAssessmentGaps.map((risk: any, index: number) => (
                 <Alert key={risk.id ?? index} data-testid="risk-assessment-gap">
                   <AlertCircle className="h-4 w-4" />

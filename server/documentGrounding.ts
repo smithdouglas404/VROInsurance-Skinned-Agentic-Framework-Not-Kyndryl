@@ -48,6 +48,22 @@ export interface GroundedBusinessSegment {
   leader?: string;
 }
 
+export type ReviewableGroundedFactField =
+  | "executives"
+  | "companyFacts"
+  | "sustainabilityReporting"
+  | "financialKpis"
+  | "climateMetrics"
+  | "policies"
+  | "capabilities"
+  | "challenges"
+  | "externalInfluences"
+  | "enterpriseRisks"
+  | "executiveQuotes"
+  | "businessSegments"
+  | "strategicObjectives"
+  | "initiatives";
+
 export interface GroundedFacts {
   source: string;
   extractedAt: string;
@@ -91,8 +107,8 @@ export interface GroundedFacts {
     sources?: string[];
   };
   financialKpis: GroundedFinancialKpi[];
-  // These lists contain the reviewed subset chosen for onboarding/application.
-  // Keep the original extraction above intact for provenance and later review.
+  // Retained for compatibility with earlier review records. Empty review arrays
+  // are not exclusions; source facts remain available unless explicitly excluded.
   reviewedFinancialKpis?: GroundedFinancialKpi[];
   climateMetrics: Array<{
     category: string;
@@ -164,16 +180,23 @@ export interface GroundedFacts {
     owner?: string;
   }>;
   // Keep the original extraction for audit, but apply only facts explicitly
-  // approved in this review layer. An application-ready empty list is an
-  // intentional exclusion, not permission to fall back to the raw extraction.
+  // edited or explicitly excluded in this review layer. Empty arrays mean no
+  // review edits, not that the uploaded report contains no facts.
   reviewedExtraction?: {
     status?: string;
     applicationReady?: boolean;
     reviewedAt?: string;
     sourceScope?: string;
     notes?: string[];
-    reviewedFacts?: Partial<Omit<GroundedFacts, "reviewedExtraction">>;
+    reviewedFacts?: Partial<Omit<GroundedFacts, "reviewedExtraction" | "reviewedExtractionHistory">>;
+    // Use only for deliberate scope or quality exclusions. Empty arrays alone
+    // never remove facts extracted from an uploaded source document.
+    excludedFields?: ReviewableGroundedFactField[];
+    excludedFactKeys?: string[];
   };
+  // Prior review decisions stay auditable when a source-first review replaces
+  // an obsolete or incorrectly scoped review.
+  reviewedExtractionHistory?: unknown[];
   // ISO timestamp set once a Perplexity→Anthropic strategy-fact research pass has
   // been ATTEMPTED (even if it returned nothing). Prevents re-spending research
   // credits on every re-apply. Cleared naturally when a document upload rebuilds
@@ -1257,17 +1280,124 @@ export async function getGroundedFacts(configId: string): Promise<GroundedFacts 
   }
 }
 
+const GROUNDED_FACT_IDENTITY_FIELDS: Record<ReviewableGroundedFactField, string[]> = {
+  executives: ["title", "name"],
+  companyFacts: ["name"],
+  sustainabilityReporting: ["period", "basis"],
+  financialKpis: ["name", "divisionName", "currentPeriod", "priorPeriod", "category"],
+  climateMetrics: ["category", "name", "baseYear", "targetYear"],
+  policies: ["name"],
+  capabilities: ["name"],
+  challenges: ["title"],
+  externalInfluences: ["type", "name"],
+  enterpriseRisks: ["category", "name"],
+  executiveQuotes: ["speaker", "role", "quote"],
+  businessSegments: ["name"],
+  strategicObjectives: ["objective"],
+  initiatives: ["name"],
+};
+
+function normalizeReviewIdentity(value: unknown): string {
+  return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function groundedFactReviewKey(
+  field: ReviewableGroundedFactField,
+  fact: Record<string, unknown>,
+): string {
+  const identity = GROUNDED_FACT_IDENTITY_FIELDS[field]
+    .map(key => normalizeReviewIdentity(fact[key]))
+    .filter(Boolean)
+    .join("|");
+  return `${field}:${identity || JSON.stringify(fact)}`;
+}
+
+function nonEmptyReviewedFields<T extends object>(value?: T): Partial<T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([, fieldValue]) => {
+    if (fieldValue === undefined || fieldValue === null) return false;
+    if (typeof fieldValue === "string") return Boolean(fieldValue.trim());
+    if (Array.isArray(fieldValue)) return fieldValue.length > 0;
+    if (typeof fieldValue === "object") return Object.keys(fieldValue as object).length > 0;
+    return true;
+  })) as Partial<T>;
+}
+
+function mergeReviewedRows<T extends object>(
+  field: ReviewableGroundedFactField,
+  sourceRows: T[] | undefined,
+  reviewedRows: T[] | undefined,
+  excludedFields: Set<ReviewableGroundedFactField>,
+  excludedFactKeys: Set<string>,
+): T[] {
+  const source = Array.isArray(sourceRows) ? sourceRows : [];
+  const reviewed = Array.isArray(reviewedRows) ? reviewedRows : [];
+  if (excludedFields.has(field)) return reviewed;
+
+  const merged = new Map<string, T>();
+  for (const row of source) {
+    const key = groundedFactReviewKey(field, row as Record<string, unknown>);
+    if (!excludedFactKeys.has(key)) merged.set(key, row);
+  }
+  for (const row of reviewed) {
+    const key = groundedFactReviewKey(field, row as Record<string, unknown>);
+    if (excludedFactKeys.has(key)) continue;
+    const previous = merged.get(key);
+    merged.set(key, {
+      ...(previous || {}),
+      ...nonEmptyReviewedFields(row),
+    } as T);
+  }
+  return [...merged.values()];
+}
+
 /**
- * Turn a saved raw extraction into the allowlisted facts that may reach the
- * dashboard. Until a reviewer explicitly marks the review ready, preserve the
- * historical raw-facts behavior. Once ready, omitted fields and empty arrays
- * are treated as excluded so unrelated group facts cannot leak into a
- * subsidiary or business-unit dashboard.
+ * Apply review corrections without losing facts extracted from the source
+ * document. Empty review arrays are not evidence that the report omitted a
+ * category; explicit scope exclusions must use excludedFields/excludedFactKeys.
  */
 export function resolveGroundedFactsForApplication(facts: GroundedFacts): GroundedFacts {
   const review = facts.reviewedExtraction;
   if (!review?.applicationReady) return facts;
   const approved = review.reviewedFacts || {};
+  const excludedFields = new Set(review.excludedFields || []);
+  const excludedFactKeys = new Set(review.excludedFactKeys || []);
+  const mergeRows = <T extends object>(
+    field: ReviewableGroundedFactField,
+    sourceRows: T[] | undefined,
+    reviewedRows: T[] | undefined,
+  ) => mergeReviewedRows(field, sourceRows, reviewedRows, excludedFields, excludedFactKeys);
+  const reviewedFinancialKpis = mergeRows(
+    "financialKpis",
+    facts.financialKpis,
+    [
+      ...(approved.financialKpis || []),
+      ...(approved.reviewedFinancialKpis || []),
+    ],
+  ) as GroundedFinancialKpi[];
+  const reviewedBusinessSegments = mergeRows(
+    "businessSegments",
+    facts.businessSegments,
+    [
+      ...(approved.businessSegments || []),
+      ...(approved.reviewedBusinessSegments || []),
+    ],
+  ) as GroundedBusinessSegment[];
+  const companyFacts = excludedFields.has("companyFacts")
+    ? nonEmptyReviewedFields(approved.companyFacts)
+    : {
+      ...facts.companyFacts,
+      ...nonEmptyReviewedFields(approved.companyFacts),
+    };
+  const sustainabilityReporting = excludedFields.has("sustainabilityReporting")
+    ? nonEmptyReviewedFields(approved.sustainabilityReporting)
+    : facts.sustainabilityReporting || approved.sustainabilityReporting
+      ? {
+        ...(facts.sustainabilityReporting || {}),
+        ...nonEmptyReviewedFields(approved.sustainabilityReporting),
+      }
+      : undefined;
+
   return {
     ...facts,
     ...approved,
@@ -1276,22 +1406,23 @@ export function resolveGroundedFactsForApplication(facts: GroundedFacts): Ground
     documents: facts.documents,
     documentSnapshotHash: facts.documentSnapshotHash,
     reviewedExtraction: review,
-    executives: approved.executives ?? [],
-    companyFacts: approved.companyFacts ?? {},
-    sustainabilityReporting: approved.sustainabilityReporting,
-    financialKpis: approved.financialKpis ?? [],
-    reviewedFinancialKpis: approved.reviewedFinancialKpis ?? approved.financialKpis ?? [],
-    climateMetrics: approved.climateMetrics ?? [],
-    policies: approved.policies ?? [],
-    capabilities: approved.capabilities ?? [],
-    challenges: approved.challenges ?? [],
-    externalInfluences: approved.externalInfluences ?? [],
-    enterpriseRisks: approved.enterpriseRisks ?? [],
-    executiveQuotes: approved.executiveQuotes ?? [],
-    businessSegments: approved.businessSegments ?? [],
-    reviewedBusinessSegments: approved.reviewedBusinessSegments ?? approved.businessSegments ?? [],
-    strategicObjectives: approved.strategicObjectives ?? [],
-    initiatives: approved.initiatives ?? [],
+    reviewedExtractionHistory: facts.reviewedExtractionHistory,
+    executives: mergeRows("executives", facts.executives, approved.executives),
+    companyFacts,
+    sustainabilityReporting,
+    financialKpis: reviewedFinancialKpis,
+    reviewedFinancialKpis,
+    climateMetrics: mergeRows("climateMetrics", facts.climateMetrics, approved.climateMetrics),
+    policies: mergeRows("policies", facts.policies, approved.policies),
+    capabilities: mergeRows("capabilities", facts.capabilities, approved.capabilities),
+    challenges: mergeRows("challenges", facts.challenges, approved.challenges),
+    externalInfluences: mergeRows("externalInfluences", facts.externalInfluences, approved.externalInfluences),
+    enterpriseRisks: mergeRows("enterpriseRisks", facts.enterpriseRisks, approved.enterpriseRisks),
+    executiveQuotes: mergeRows("executiveQuotes", facts.executiveQuotes, approved.executiveQuotes),
+    businessSegments: reviewedBusinessSegments,
+    reviewedBusinessSegments,
+    strategicObjectives: mergeRows("strategicObjectives", facts.strategicObjectives, approved.strategicObjectives),
+    initiatives: mergeRows("initiatives", facts.initiatives, approved.initiatives),
   };
 }
 
@@ -1448,7 +1579,9 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   // source of truth). Route segment facts to their named division when possible,
   // dedupe within that division, and keep identical metric names valid across
   // different segments. Re-runs first wipe their own prior grounded rows.
-  const finKpis = (facts.reviewedFinancialKpis ?? facts.financialKpis) || [];
+  const finKpis = facts.reviewedFinancialKpis?.length
+    ? facts.reviewedFinancialKpis
+    : facts.financialKpis || [];
   if (finKpis.length > 0) {
     const divRows = await db
       .select({ id: divisions.id, name: divisions.name, parentId: divisions.parentId })

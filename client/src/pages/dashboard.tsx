@@ -33,7 +33,7 @@ import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultL
 import { useDivisionKpis, useDivisions } from "@/hooks/useCompanyData";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
-import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
+import { divisionProfitMetricLabel, resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { getReportedAustraliaProfitSubset } from "@shared/divisionFinancialDisclosure";
 import { colors } from "@/lib/designTokens";
 import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
@@ -543,18 +543,20 @@ function DashboardContent() {
                                 profit2025: segment.profit2025,
                                 changePercent: segment.changePercent,
                                 useFY2025Actual: segment.profitProvenance?.status === "verified",
+                                useReportedChangePercent: segment.profitProvenance?.status === "verified"
+                                  && segment.profitProvenance.source.startsWith("Bupa Group Annual Report 2025"),
                               });
                               return hasFinancialData(profit.currentProfit) ? (
                               <>
                                 <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(profit.currentProfit)}</p>
                                 <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                   {segment.profitProvenance?.status === "verified"
-                                    ? `FY${profit.currentYear} adjusted operating income · sourced`
+                                    ? `FY${profit.currentYear} ${divisionProfitMetricLabel(segment.profitProvenance?.source)} · sourced`
                                     : "Unverified recorded profit"}
                                 </p>
                                 {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
                                   <p className="text-[10px] text-gray-500">
-                                    FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. 18
+                                    FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · {segment.profitProvenance?.source}
                                   </p>
                                 )}
                                 {hasFinancialData(profit.changePercent) ? (
@@ -623,6 +625,8 @@ function DashboardContent() {
                         profit2025: div.profit2025,
                         changePercent: div.changePercent,
                         useFY2025Actual: div.profitProvenance?.status === "verified",
+                        useReportedChangePercent: div.profitProvenance?.status === "verified"
+                          && div.profitProvenance.source.startsWith("Bupa Group Annual Report 2025"),
                       });
                       return (
                         <div key={div.id} className="rounded-lg border bg-white overflow-hidden" data-testid={`division-group-${div.id}`}>
@@ -648,12 +652,12 @@ function DashboardContent() {
                                     <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(divProfit.currentProfit)}</p>
                                     <p className={`text-[10px] ${div.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                       {div.profitProvenance?.status === "verified"
-                                        ? `FY${divProfit.currentYear} adjusted operating income · sourced`
+                                        ? `FY${divProfit.currentYear} ${divisionProfitMetricLabel(div.profitProvenance?.source)} · sourced`
                                         : "Unverified recorded profit"}
                                     </p>
                                     {div.profitProvenance?.status === "verified" && divProfit.priorProfit != null && (
                                       <p className="text-[10px] text-gray-500">
-                                        FY{divProfit.priorYear}: {formatFinancial(divProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                        FY{divProfit.priorYear}: {formatFinancial(divProfit.priorProfit)} · {div.profitProvenance?.source}
                                       </p>
                                     )}
                                     {hasFinancialData(divProfit.changePercent) && (
@@ -678,6 +682,8 @@ function DashboardContent() {
                                     profit2025: seg.profit2025,
                                     changePercent: seg.changePercent,
                                     useFY2025Actual: seg.profitProvenance?.status === "verified",
+                                    useReportedChangePercent: seg.profitProvenance?.status === "verified"
+                                      && seg.profitProvenance.source.startsWith("Bupa Group Annual Report 2025"),
                                   });
                                   return <div
                                     key={seg.id}
@@ -695,12 +701,12 @@ function DashboardContent() {
                                         {formatFinancial(segProfit.currentProfit)}{" "}
                                         <span className={`text-[10px] font-normal ${seg.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                           {seg.profitProvenance?.status === "verified"
-                                            ? `FY${segProfit.currentYear} adjusted operating income · sourced`
+                                            ? `FY${segProfit.currentYear} ${divisionProfitMetricLabel(seg.profitProvenance?.source)} · sourced`
                                             : "Unverified recorded profit"}
                                         </span>
                                         {seg.profitProvenance?.status === "verified" && segProfit.priorProfit != null && (
                                           <span className="block text-[10px] font-normal text-gray-500">
-                                            FY{segProfit.priorYear}: {formatFinancial(segProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                            FY{segProfit.priorYear}: {formatFinancial(segProfit.priorProfit)} · {seg.profitProvenance?.source}
                                           </span>
                                         )}
                                       </p>

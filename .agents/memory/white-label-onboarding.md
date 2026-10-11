@@ -11,9 +11,9 @@ The intended behavior is written down; do not reinvent it from assumptions (the 
 - `docs/research-pipeline-reference.md` — 3-tier project generation (real → inferred → industry-typical; no per-division minimum; budget ∝ revenue).
 - `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` — mandatory fields per table; "complete" = DQ audit ≥80 and zero critical; use the **actual current date** for today/as-of, never a baked-in year.
 
-## Principle: never leave a table empty just because a document was missing
-When document grounding yields nothing, fall back to web research (Perplexity for sourced context) → model knowledge (Anthropic), in that order — but **never fabricate** (prompts must permit empty arrays, and the source must be labelled). This is what the strategy-fact fallback does for policies/capabilities/challenges.
-**Why:** the user's explicit rule — empty tables read as "broken", but invented facts are worse.
+## Principle: report-first, then evidence-backed fallback
+Scan the full uploaded source text first and preserve all report-backed facts. A blank review list is not evidence that the document lacks facts, and owners should not be asked to repeat information already present. Only after a complete source scan finds no supported value should web research (Perplexity) or model knowledge (Anthropic) be considered, in that order — never fabricate, and label any non-report source. See [Uploaded report source of record](uploaded-report-source-of-record.md).
+**Why:** The annual report is the source of record; a later empty “reviewed” allowlist once discarded facts already present in the completed report-analysis checkpoint.
 
 ## Modeled portfolio realism is meaningful scope, not a verification counter or a quota
 Value-stream project counts include stored planning projects. Disclose project and assignment provenance separately; do not replace the project count with a source-verification count. Improve thin portfolios with distinct, strategy-informed work packages and capability-based assignments, not identical division templates or randomly varied metrics.

@@ -1,14 +1,18 @@
 ---
-name: Bupa Global scope boundaries
-description: Source-scope and valuation rules for modeling Bupa Global without attributing Bupa Group or composite data.
+name: Bupa Group scope boundaries
+description: Parent-company reporting scope and boundaries between Bupa Group, its composite market unit, and standalone Bupa Global.
 ---
 
-# Bupa Global evidence scope
+# Bupa Group evidence scope
 
-**Rule:** Do not attribute Bupa Group or composite Bupa Global, India and UK revenue, employee counts, executives, operating profit, or climate values to standalone Bupa Global. Preserve raw extraction for audit, but show Group sustainability information only as clearly labeled Group context. Leave unsupported company-profile fields blank; do not display absence or source-review disclaimers unless the user asks for them.
+**Rule:** The Bupa tenant represents Bupa Group, the parent company. Use the three reportable market units in the Group annual report: Bupa Asia Pacific; Europe and Latin America; and Bupa Global, India and UK. Keep Other Businesses and Saudi associate customer totals separate from those units.
 
-**Rule:** Bupa Global's modeled projects, statuses, budget envelopes, KPIs and targets, staffing, service topology, incidents, change gates, and observability signals are planning scenarios—not reported, approved, funded, staffed, or actual outcomes. Modeled budget envelopes are allowed when labeled; keep ROI, NPV, IRR, payback, and realized financial returns unvalued when evidence is insufficient.
+**Rule:** Never allocate the composite Bupa Global, India and UK unit's revenue, profit, or customer totals to standalone Bupa Global. Standalone Bupa Global may appear only as qualitative context unless it has its own source-backed figures.
 
-**Why:** The reviewed source set combines Group reporting with a composite Bupa Global, India and UK unit, while standalone financial inputs are not disclosed. Mixing those scopes would create false standalone facts. The user also explicitly rejected absence/provenance notices in the company profile.
+**Rule:** Preserve the original standalone Bupa Global extraction as audit history and append a separate Group review. Keep unsupported company-profile fields blank; do not display absence or source-review disclaimers unless asked.
 
-**How to apply:** Keep entity and period boundaries in internal evidence and prevent cross-entity substitutions. In company identity/profile cards, show only supported values and leave unsupported ticker, headquarters, or financial fields empty. Label planning scenarios and modeled budgets only where they are actually presented as planning content.
+**Rule:** Annual-report activities are not a Group project register. Do not invent Group projects, budgets, owners, delivery statuses, staffing, or realized returns. If standalone Bupa Global planning scenarios are reintroduced, label them as scenarios rather than approved or reported outcomes; leave ROI, NPV, IRR, and payback unvalued without evidence.
+
+**Why:** The user explicitly corrected the tenant scope to Bupa Group. The report's market-unit table combines Bupa Global with India and the UK, while Other Businesses and an associate customer count are separate disclosures. Mixing those scopes would create false facts.
+
+**How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, and leave unsupported profile fields empty.

@@ -1,4 +1,5 @@
 - [White-label onboarding](white-label-onboarding.md) — grounded fallback, apply-time reconciliation, document-first traps, subsidiary execs, uploaded-doc retention, and long-running operations.
+- [Uploaded report source of record](uploaded-report-source-of-record.md) — extract source facts before review; empty review arrays never erase them or trigger repeat questions.
 - [Tenant-neutral onboarding](tenant-neutral-onboarding.md) — every reusable company finding belongs in shared tenant rules; source facts stay scoped, repairs preserve owner values and active selection.
 - [Merge marker validation](merge-marker-validation.md) — decorative equals-sign comments can falsely block merge continuation; replace those separators with dashes.
 - [Credit-safe AI enrichment](white-label-onboarding.md) — "run once then replay": cache AI output in grounded_facts (survives purge), mark + replay on re-apply, leave unmarked on failure to retry.
@@ -22,7 +23,7 @@
 - [Deck-to-dashboard mapping](deck-to-dashboard.md) — uploaded strategy decks map via hardcoded-in-code facts cached in grounded_facts (run-once-then-replay); per-tenant UI extras must be null-gated so other tenants render unchanged.
 - [Runtime provider authentication](provider-runtime-auth.md) — secret-store metadata can differ from a running workflow; diagnose from sanitized provider outcomes, not existence checks alone.
 - [Sustainability disclosures](sustainability-disclosures.md) — keep source periods and company scope; update summary and detail together without filling unreported emissions fields with estimates.
-- [Bupa Global scope boundaries](bupa-global-scope-boundaries.md) — keep Group facts separate; leave unsupported profile fields blank, not as absence/provenance notices.
+- [Bupa Group scope boundaries](bupa-global-scope-boundaries.md) — parent-company facts only; keep the composite market unit and standalone Bupa Global distinct.
 - [Live external research provider](external-forces-provider.md) — use Replit-managed OpenAI search for current-events scans and only surface forces linked to provider-returned source URLs.
 - [Delivery budget scope](delivery-budget-scope.md) — mixed project budget units require per-project ratios until currency and scale are reconciled; label averages explicitly.
 - [Browser verification](browser-verification.md) — activate tabs with real pointer events and wait for query-backed content, not just mounted containers.

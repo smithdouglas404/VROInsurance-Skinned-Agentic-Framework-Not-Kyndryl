@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDivisionProfitPeriods } from "../shared/divisionProfitPeriods";
+import { divisionProfitMetricLabel, resolveDivisionProfitPeriods } from "../shared/divisionProfitPeriods";
 
 test("uses a verified FY2025 actual and compares it with FY2024", () => {
   const periods = resolveDivisionProfitPeriods({
@@ -30,6 +30,23 @@ test("uses absolute prior-year loss for a source-reported turnaround", () => {
   });
 
   assert.equal(periods.changePercent, 226.8);
+});
+
+test("preserves a reported CER growth rate and labels Bupa's underlying profit basis", () => {
+  const periods = resolveDivisionProfitPeriods({
+    profit2023: null,
+    profit2024: 422,
+    profit2025: 463,
+    changePercent: 10,
+    useFY2025Actual: true,
+    useReportedChangePercent: true,
+  });
+
+  assert.equal(periods.changePercent, 10);
+  assert.equal(
+    divisionProfitMetricLabel("Bupa Group Annual Report 2025, printed p.15"),
+    "underlying profit (non-GAAP), GBP millions",
+  );
 });
 
 test("does not use an unverified FY2025 field or overwrite FY2023/FY2024 display", () => {
