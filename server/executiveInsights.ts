@@ -12,7 +12,6 @@ import { aggregateAtRiskEpicBudgets, aggregateProjectBudgets, formatBudgetAggreg
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 import { discloseRecordedProfits, classifyProjectEvidence } from "@shared/dataProvenance";
 import { discloseTenantMetricEvidence } from "./metricEvidence";
-import { formatBupaAnnualReportContext } from "@shared/bupaGroupAnnualReport2025";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -362,9 +361,6 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
   const segmentFinancialContext = (division: typeof divisions[number]) => {
     const disclosed = discloseRecordedProfits(division);
     if (disclosed.profitProvenance.status === "verified") {
-      if (disclosed.profitProvenance.source.startsWith("Bupa Group Annual Report 2025")) {
-        return `  • ${division.name}: source-backed underlying profit (non-GAAP), GBP millions — FY2024 comparative at constant exchange rates ${displayStoredValue(division.profit2024)}; FY2025 ${displayStoredValue(division.profit2025)}. Source: ${disclosed.profitProvenance.source}.`;
-      }
       return `  • ${division.name}: source-backed operating profit (loss), EUR millions — FY2024 ${displayStoredValue(division.profit2024)}; FY2025 ${displayStoredValue(division.profit2025)}. Source: ${disclosed.profitProvenance.source}.`;
     }
     return `  • ${division.name}: unverified stored profit-related fields (do not present as reported actuals; units and source are not established here) — profit2023 ${displayStoredValue(division.profit2023)}; profit2024 ${displayStoredValue(division.profit2024)}; profit2025 ${displayStoredValue(division.profit2025)}; changePercent ${displayStoredValue(division.changePercent)}.`;
@@ -446,8 +442,6 @@ ${reBrief ? [
   reBrief.disclosure,
   ...reBrief.priorities.map(priority => `${priority.title} | REPORTED FACT: ${priority.reportedFact} | PROPOSED ACTION: ${priority.proposedAction} | SOURCES: ${priority.sources.map(source => `${source.title} (${source.period}) ${source.url}`).join('; ')}`),
 ].join('\n') : 'No reviewed Re strategy evidence is available for this tenant.'}
-
-${formatBupaAnnualReportContext(configId)}
 `;
   console.log(`[ExecutiveInsights] Context built in ${Date.now() - ctxStart}ms (${context.length} chars)`);
   return context;
@@ -552,7 +546,7 @@ async function doGenerateInsights(configId: string): Promise<ExecutiveInsight> {
 
 All company financials, division data, KPIs, strategic themes, and project details are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any financial figures not present in the context.
 
-EVIDENCE AND UNIT RULES: This context includes source-backed facts, modeled planning values, and unverified stored records. Preserve each evidence label and never present modeled/unverified values as reported actuals. Preserve a reported figure's original currency, period, measurement basis, and geographic scope exactly; do not convert currencies or add a company currency symbol to unitless or unverified fields. Do not call a stored target approved unless the context explicitly says it is approved. Do not reassign Group or composite market-unit evidence to standalone Bupa Global or its modeled service lines.
+EVIDENCE AND UNIT RULES: This context includes source-backed facts, modeled planning values, and unverified stored records. Preserve each evidence label and never present modeled/unverified values as reported actuals. Preserve a reported figure's original currency, period, measurement basis, and geographic scope exactly; do not convert currencies or add a company currency symbol to unitless or unverified fields. Do not call a stored target approved unless the context explicitly says it is approved.
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action

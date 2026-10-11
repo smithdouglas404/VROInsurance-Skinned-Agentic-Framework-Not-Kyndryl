@@ -3103,68 +3103,6 @@ export function completeDocumentResearch(research: ResearchResult): ResearchResu
   return research;
 }
 
-export function filterQuestionsAnsweredByReport<
-  T extends { question?: string; category?: string; context?: string },
->(questions: T[], facts?: GroundedFacts): T[] {
-  if (!facts) return questions;
-  const financialKpiText = facts.financialKpis
-    .map(item => `${item.name} ${item.category || ""}`)
-    .join(" ");
-  const climateMetricText = facts.climateMetrics
-    .map(item => `${item.category} ${item.name} ${item.description || ""}`)
-    .join(" ");
-  const normalizedClimateMetricText = climateMetricText.toLowerCase().replace(/[^a-z0-9]+/g, " ");
-  const available = {
-    financial: facts.financialKpis.length > 0 ||
-      Boolean(facts.companyFacts.revenue || facts.companyFacts.operatingProfit),
-    revenue: Boolean(facts.companyFacts.revenue) ||
-      /\b(revenue|turnover|premium volume|insurance premiums?)\b/i.test(financialKpiText),
-    profit: Boolean(facts.companyFacts.operatingProfit) ||
-      /\b(profit|earnings|net income|margin)\b/i.test(financialKpiText),
-    segments: (facts.businessSegments?.length || 0) > 0,
-    leadership: facts.executives.length > 0 || facts.executiveQuotes.length > 0,
-    climate: facts.climateMetrics.length > 0,
-  };
-  const categoryChecks: Array<{ available: boolean; pattern: RegExp }> = [
-    {
-      available: available.financial,
-      pattern: /\b(financial results?|financial kpis?|revenue|operating profit|profit before tax|earnings|turnover|premiums?)\b/i,
-    },
-    {
-      available: available.segments,
-      pattern: /\b(business segments?|divisions?|market units?|reportable businesses)\b/i,
-    },
-    {
-      available: available.leadership,
-      pattern: /\b(leadership|executives?|ceo|cfo|chairman|chairwoman|executive quotes?)\b/i,
-    },
-    {
-      available: available.climate,
-      pattern: /\b(climate|sustainability|esg|emissions?|carbon|net zero|renewable electricity|scope [123])\b/i,
-    },
-  ];
-
-  return questions.filter(item => {
-    const question = item.question || "";
-    if (/\b(revenue|turnover|premium volume|insurance premiums?)\b/i.test(question) && !available.revenue) return true;
-    if (/\b(profit|earnings|net income|margin)\b/i.test(question) && !available.profit) return true;
-    const askedScope = question.match(/\bscope\s*([123])\b/i)?.[1];
-    if (askedScope && !normalizedClimateMetricText.includes(`scope ${askedScope}`)) return true;
-    if (/\bceo|chief executive officer\b/i.test(question)
-      && !facts.executives.some(executive => /\bceo|chief executive officer\b/i.test(executive.title))) return true;
-    if (/\bcfo|chief financial officer\b/i.test(question)
-      && !facts.executives.some(executive => /\bcfo|chief financial officer\b/i.test(executive.title))) return true;
-    if (/\b(executive quote|verbatim quote)\b/i.test(question) && !facts.executiveQuotes.length) return true;
-    // Keep questions that genuinely ask which entity a source figure belongs to;
-    // the fact being present does not resolve a scope ambiguity.
-    if (/\b(standalone|subsidiar(?:y|ies)|legal entity|reporting boundary|attribut(?:e|ion)|consolidated vs|group vs)\b/i.test(question)) {
-      return true;
-    }
-    const searchable = `${question} ${item.category || ""}`;
-    return !categoryChecks.some(check => check.available && check.pattern.test(searchable));
-  });
-}
-
 function mergeGroundedFactsIntoResearch(
   companyName: string,
   existingResearch: ResearchResult,
@@ -3210,10 +3148,7 @@ function mergeGroundedFactsIntoResearch(
   if (chiefFinancial?.name?.trim()) updated.cfo = chiefFinancial.name;
 
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const businessSegments = facts.reviewedBusinessSegments?.length
-    ? facts.reviewedBusinessSegments
-    : facts.businessSegments || [];
-  for (const segment of businessSegments) {
+  for (const segment of facts.reviewedBusinessSegments || facts.businessSegments || []) {
     const division = updated.divisions?.find(item => normalize(item.name) === normalize(segment.name));
     if (!division) continue;
     if (segment.leader?.trim()) division.head = segment.leader;
@@ -3325,13 +3260,9 @@ export async function analyzeUploadedDocuments(
   const groundedEvidence = groundedFacts ? JSON.stringify({
     companyFacts: groundedFacts.companyFacts,
     executives: groundedFacts.executives.slice(0, 20),
-    financialKpis: (groundedFacts.reviewedFinancialKpis?.length
-      ? groundedFacts.reviewedFinancialKpis
-      : groundedFacts.financialKpis).slice(0, 40),
+    financialKpis: (groundedFacts.reviewedFinancialKpis || groundedFacts.financialKpis).slice(0, 40),
     climateMetrics: groundedFacts.climateMetrics.slice(0, 24),
-    businessSegments: (groundedFacts.reviewedBusinessSegments?.length
-      ? groundedFacts.reviewedBusinessSegments
-      : groundedFacts.businessSegments)?.slice(0, 15),
+    businessSegments: (groundedFacts.reviewedBusinessSegments || groundedFacts.businessSegments)?.slice(0, 15),
     strategicObjectives: groundedFacts.strategicObjectives?.slice(0, 15),
     initiatives: groundedFacts.initiatives?.slice(0, 15),
     enterpriseRisks: groundedFacts.enterpriseRisks.slice(0, 15),
@@ -3354,7 +3285,6 @@ export async function analyzeUploadedDocuments(
   const requestPrompt = `Extract a compact onboarding research object for "${companyName}" from ONLY the supplied reports.
 Return exactly one complete JSON object with updatedResearch and newQuestions; no Markdown or surrounding explanation. Target 4500 tokens and stay below the 12000-token output limit.
 Build a concise onboarding snapshot, not an exhaustive transcription. Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure. Respect the explicit item limits below, keep descriptions/quotes/source notes under 180 characters, and do not repeat report text.
-The uploaded report is the source of record. Preserve facts already present in VERIFIED FACTS EXTRACTED ACROSS THE REPORT WINDOWS; never blank, replace, or ask the user to repeat report-backed financial results, business segments, executive statements, or climate metrics. Ask only for facts truly absent from the report or unresolved entity/reporting boundaries.
 Required updatedResearch keys:
 companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number or null if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
 Keep financial definitions distinct: total business volume is not revenue, and PVNBP/AUM are not revenue. Preserve explicit report caveats about net revenue.
@@ -3422,12 +3352,9 @@ ${docSummaries}`;
     } as unknown as ResearchResult;
     return {
       updatedResearch: completeDocumentResearch(updatedResearch),
-      newQuestions: filterQuestionsAnsweredByReport(
-        (Array.isArray(object.newQuestions) ? object.newQuestions : []) as Array<{
-          id: string; question: string; context: string; category: string;
-        }>,
-        groundedFacts,
-      ),
+      newQuestions: (Array.isArray(object.newQuestions) ? object.newQuestions : []) as Array<{
+        id: string; question: string; context: string; category: string;
+      }>,
     };
   } catch (err: any) {
     clearTimeout(docTimer);

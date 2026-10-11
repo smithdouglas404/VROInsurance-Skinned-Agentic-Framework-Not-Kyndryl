@@ -33,28 +33,24 @@ function rawGroupExtraction(): GroundedFacts {
   };
 }
 
-test("application-ready review does not erase source facts with empty review lists", () => {
+test("application-ready review excludes raw group facts unless explicitly approved", () => {
   const resolved = resolveGroundedFactsForApplication(rawGroupExtraction());
 
-  assert.deepEqual(resolved.companyFacts, {
-    revenue: "£18.2bn",
-    employees: 106514,
-    currency: "GBP",
-  });
-  assert.equal(resolved.executives.length, 1);
-  assert.equal(resolved.financialKpis.length, 1);
-  assert.deepEqual(resolved.reviewedFinancialKpis, resolved.financialKpis);
-  assert.equal(resolved.climateMetrics.length, 1);
-  assert.equal(resolved.policies.length, 1);
-  assert.equal(resolved.capabilities.length, 1);
-  assert.equal(resolved.challenges.length, 1);
-  assert.equal(resolved.externalInfluences.length, 1);
-  assert.equal(resolved.enterpriseRisks.length, 1);
-  assert.equal(resolved.executiveQuotes.length, 1);
-  assert.equal(resolved.businessSegments?.length, 1);
-  assert.deepEqual(resolved.reviewedBusinessSegments, resolved.businessSegments);
-  assert.equal(resolved.strategicObjectives?.length, 1);
-  assert.equal(resolved.initiatives?.length, 1);
+  assert.deepEqual(resolved.companyFacts, { currency: "GBP" });
+  assert.deepEqual(resolved.executives, []);
+  assert.deepEqual(resolved.financialKpis, []);
+  assert.deepEqual(resolved.reviewedFinancialKpis, []);
+  assert.deepEqual(resolved.climateMetrics, []);
+  assert.deepEqual(resolved.policies, []);
+  assert.deepEqual(resolved.capabilities, []);
+  assert.deepEqual(resolved.challenges, []);
+  assert.deepEqual(resolved.externalInfluences, []);
+  assert.deepEqual(resolved.enterpriseRisks, []);
+  assert.deepEqual(resolved.executiveQuotes, []);
+  assert.deepEqual(resolved.businessSegments, []);
+  assert.deepEqual(resolved.reviewedBusinessSegments, []);
+  assert.deepEqual(resolved.strategicObjectives, []);
+  assert.deepEqual(resolved.initiatives, []);
 
   // The saved object remains an audit trail; resolving it for application does
   // not mutate or erase the original extraction.
@@ -71,50 +67,4 @@ test("review not marked application-ready preserves the legacy extraction", () =
   assert.equal(resolved.companyFacts.revenue, "£18.2bn");
   assert.equal(resolved.executives[0].name, "Group Executive");
   assert.equal(resolved.businessSegments?.[0].revenue, "£5.756bn");
-});
-
-test("review corrections override matching source facts but retain other extracted facts", () => {
-  const raw = rawGroupExtraction();
-  raw.financialKpis.push({ name: "Underlying profit", value2024: "£1.0bn", unit: "GBP" });
-  raw.reviewedExtraction!.reviewedFacts = {
-    companyFacts: { revenue: "£18.154bn" },
-    financialKpis: [{ name: "Group revenue", value2024: "£18.154bn", unit: "GBP" }],
-    businessSegments: [{
-      name: "Bupa Global, India and UK",
-      revenue: "£5,756m",
-      description: "Composite reportable Group market unit",
-    }],
-  };
-
-  const resolved = resolveGroundedFactsForApplication(raw);
-
-  assert.deepEqual(resolved.companyFacts, {
-    revenue: "£18.154bn",
-    employees: 106514,
-    currency: "GBP",
-  });
-  assert.equal(resolved.financialKpis.length, 2);
-  assert.equal(resolved.financialKpis.find(kpi => kpi.name === "Group revenue")?.value2024, "£18.154bn");
-  assert.equal(resolved.financialKpis.find(kpi => kpi.name === "Underlying profit")?.value2024, "£1.0bn");
-  assert.equal(resolved.businessSegments?.length, 1);
-  assert.equal(resolved.businessSegments?.[0].revenue, "£5,756m");
-});
-
-test("a deliberate category exclusion must be explicit", () => {
-  const raw = rawGroupExtraction();
-  raw.reviewedExtraction!.excludedFields = ["financialKpis", "businessSegments", "climateMetrics"];
-  raw.reviewedExtraction!.reviewedFacts = {
-    financialKpis: [],
-    businessSegments: [],
-    climateMetrics: [],
-  };
-
-  const resolved = resolveGroundedFactsForApplication(raw);
-
-  assert.deepEqual(resolved.financialKpis, []);
-  assert.deepEqual(resolved.reviewedFinancialKpis, []);
-  assert.deepEqual(resolved.businessSegments, []);
-  assert.deepEqual(resolved.reviewedBusinessSegments, []);
-  assert.deepEqual(resolved.climateMetrics, []);
-  assert.equal(resolved.executiveQuotes.length, 1);
 });

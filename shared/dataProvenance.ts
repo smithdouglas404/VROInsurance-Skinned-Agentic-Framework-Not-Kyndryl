@@ -43,8 +43,6 @@ export const PROFIT_PROVENANCE: UnverifiedRecordProvenance = {
 const PRUDENTIAL_SEGMENT_INCOME_SOURCE = "Prudential Financial, Inc. 2025 Annual Report, printed p.18";
 export const ALLIANZ_FY2025_PROFIT_SOURCE_MARKER =
   "Verified Allianz FY2025 segment operating-profit source: FY2024/FY2025 reportable-segment results.";
-export const BUPA_GROUP_FY2025_PROFIT_SOURCE_MARKER =
-  "Verified Bupa Group FY2025 market-unit underlying-profit source: Bupa Group Annual Report 2025, printed p.15.";
 
 export const CLIMATE_PROVENANCE: UnverifiedRecordProvenance = {
   status: "unverified",
@@ -73,16 +71,6 @@ export function discloseRecordedProfits<T extends { description?: string | null 
         status: "verified",
         disclosure: "Source-backed operating profit (loss), reported in EUR millions for FY2024 and FY2025.",
         source: "Allianz Group Annual Report 2025 and FY2025 Financial Supplement, reportable-segment results",
-      },
-    };
-  }
-  if (description.includes(BUPA_GROUP_FY2025_PROFIT_SOURCE_MARKER)) {
-    return {
-      ...record,
-      profitProvenance: {
-        status: "verified",
-        disclosure: "Source-backed underlying profit (non-GAAP), reported by Bupa Group market unit in GBP millions; FY2024 comparative is at constant exchange rates.",
-        source: "Bupa Group Annual Report 2025, printed p.15",
       },
     };
   }

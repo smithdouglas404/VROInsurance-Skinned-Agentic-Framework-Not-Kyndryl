@@ -24,7 +24,7 @@ import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from '@/lib/formatters';
-import { divisionProfitMetricLabel, resolveDivisionProfitPeriods } from '@shared/divisionProfitPeriods';
+import { resolveDivisionProfitPeriods } from '@shared/divisionProfitPeriods';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
@@ -472,8 +472,6 @@ export default function FinOpsDashboard() {
                         profit2025: segment.profit2025,
                         changePercent: segment.changePercent,
                         useFY2025Actual: segment.profitProvenance?.status === "verified",
-                        useReportedChangePercent: segment.profitProvenance?.status === "verified"
-                          && segment.profitProvenance.source.startsWith("Bupa Group Annual Report 2025"),
                       });
                       return <Link key={segment.id} href={`/segment/${segment.id}`}>
                         <div 
@@ -484,12 +482,12 @@ export default function FinOpsDashboard() {
                           <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(profit.currentProfit)}</FitText>
                           <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                             {segment.profitProvenance?.status === "verified"
-                              ? `FY${profit.currentYear} ${divisionProfitMetricLabel(segment.profitProvenance?.source)} · sourced`
+                              ? `FY${profit.currentYear} adjusted operating income · sourced`
                               : "Unverified recorded profit"}
                           </p>
                           {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
                             <p className="text-[10px] text-gray-500">
-                              FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · {segment.profitProvenance?.source}
+                              FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. 18
                             </p>
                           )}
                           {hasFinancialData(profit.changePercent) ? (
