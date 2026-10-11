@@ -33,6 +33,7 @@
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.
 - [Return scenario policy](return-scenario-policy.md) — preserve historical baseline comparisons; local demo exploration never grants tenant-scoped persistence permission.
 - [Business outcome traceability](business-outcome-traceability.md) — reconcile headlines to project operating inputs; no random variation, inferred realized money, or mixing customer units.
+- [Unmatched source-extraction review](unmatched-source-extraction-review.md) — preserve unmatched candidate rows, not just counts, so later reviewers can verify them against the source.
 - [Access policy](auth-access-policy.md) — keep public access narrow; after company-switch access is verified, selecting a company switches directly.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
