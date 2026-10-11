@@ -101,10 +101,17 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
     };
 
     const configRows = await tx
-      .select({ id: whiteLabelConfigs.id })
+      .select({ id: whiteLabelConfigs.id, aiResearchData: whiteLabelConfigs.aiResearchData })
       .from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId));
     if (configRows.length !== 1) throw new Error(`Unknown tenant config ${configId}`);
+    let businessCaseNotValued = false;
+    try {
+      businessCaseNotValued =
+        JSON.parse(configRows[0].aiResearchData || "{}").businessCaseMode === "not-valued";
+    } catch {
+      businessCaseNotValued = false;
+    }
 
     // Serialize completeness passes for this tenant, including concurrent retries.
     await tx.execute(sql`select id from white_label_configs where id = ${configId} for update`);
@@ -407,8 +414,12 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         epic = epicById.get(stableId);
         if (!epic) {
           const progress = progressFor(project.status, stableId);
-          const budget = asNumber(project.budgetTotal, numberFor(`${stableId}:budget`, 8, 40));
-          const roi = asNumber(project.expectedRoi, numberFor(`${stableId}:roi`, 12, 32));
+          const budget = businessCaseNotValued
+            ? null
+            : asNumber(project.budgetTotal, numberFor(`${stableId}:budget`, 8, 40));
+          const roi = businessCaseNotValued
+            ? null
+            : asNumber(project.expectedRoi, numberFor(`${stableId}:roi`, 12, 32));
           const targetPi = piForArt(hierarchy.artId)?.name ?? project.currentPi ?? "Next planning increment";
           const inserted = {
             id: stableId,
@@ -427,8 +438,10 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
             estimatedSize: progress < 30 ? "XL" : "L",
             wsjfScore: String(numberFor(`${stableId}:wsjf`, 12, 28)),
             mvp: `A production-ready first release of the highest-value ${project.name} workflow with monitoring and product-owner validation.`,
-            estimatedCost: String(Math.round(budget * 0.8 * 10) / 10),
-            estimatedBenefit: String(Math.round(budget * (1 + roi / 100) * 10) / 10),
+            estimatedCost: budget == null ? null : String(Math.round(budget * 0.8 * 10) / 10),
+            estimatedBenefit: budget == null || roi == null
+              ? null
+              : String(Math.round(budget * (1 + roi / 100) * 10) / 10),
             budgetUnit: project.budgetUnit ?? "$M",
             targetPi,
             actualPi: progress >= 92 ? targetPi : null,
@@ -514,8 +527,6 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
     const projectByEpic = new Map(refreshedProjects.filter((row) => row.epicId).map((row) => [row.epicId!, row]));
     for (const epic of epicRows) {
       const project = projectByEpic.get(epic.id);
-      const budget = asNumber(project?.budgetTotal ?? epic.estimatedCost, numberFor(`${epic.id}:cost`, 8, 42));
-      const roi = asNumber(project?.expectedRoi, numberFor(`${epic.id}:roi`, 12, 30));
       const progress = asNumber(epic.progress, progressFor(project?.status, epic.id));
       const set: Partial<typeof epics.$inferInsert> = {};
       if (project) {
@@ -531,8 +542,12 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (blank(epic.estimatedSize)) set.estimatedSize = progress < 30 ? "XL" : "L";
       if (blank(epic.wsjfScore)) set.wsjfScore = String(numberFor(`${epic.id}:wsjf`, 12, 28));
       if (blank(epic.mvp)) set.mvp = `A production-ready release of the highest-value ${epic.name} workflow with monitoring and product-owner validation.`;
-      if (blank(epic.estimatedCost)) set.estimatedCost = String(Math.round(budget * 0.8 * 10) / 10);
-      if (blank(epic.estimatedBenefit)) set.estimatedBenefit = String(Math.round(budget * (1 + roi / 100) * 10) / 10);
+      if (!businessCaseNotValued) {
+        const budget = asNumber(project?.budgetTotal ?? epic.estimatedCost, numberFor(`${epic.id}:cost`, 8, 42));
+        const roi = asNumber(project?.expectedRoi, numberFor(`${epic.id}:roi`, 12, 30));
+        if (blank(epic.estimatedCost)) set.estimatedCost = String(Math.round(budget * 0.8 * 10) / 10);
+        if (blank(epic.estimatedBenefit)) set.estimatedBenefit = String(Math.round(budget * (1 + roi / 100) * 10) / 10);
+      }
       if (blank(epic.targetPi)) set.targetPi = project?.currentPi ?? "Next planning increment";
       if (blank(epic.actualPi) && /done|complete/i.test(epic.status ?? "")) set.actualPi = epic.targetPi ?? project?.currentPi ?? "Completed increment";
       if (Object.keys(set).length) {

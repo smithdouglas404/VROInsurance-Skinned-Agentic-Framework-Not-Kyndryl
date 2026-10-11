@@ -15,7 +15,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { generateRichBusinessCases, validateImportPayload } from "../server/whiteLabelWizard.ts";
+import { generateProjectFinancials, generateRichBusinessCases, validateImportPayload } from "../server/whiteLabelWizard.ts";
 
 const goodResearch = {
   companyName: "Acme Corp",
@@ -67,6 +67,20 @@ test("validateImportPayload: rejects missing or empty projects", () => {
   }
 });
 
+test("generated project financial fallbacks leave unsupported values unvalued", () => {
+  const financials = generateProjectFinancials([
+    { id: "p1", budgetTotal: "25", name: "Modernization" },
+  ] as any);
+  assert.equal(financials.length, 1);
+  for (const field of ["npv", "irr", "paybackMonths"] as const) {
+    assert.match(financials[0][field], /^Not valued/);
+  }
+  for (const field of ["capex", "opex", "contingency"] as const) {
+    assert.match(financials[0][field], /^Not disclosed/);
+  }
+  assert.doesNotMatch(JSON.stringify(financials[0]), /"(?:npv|irr|paybackMonths|capex|opex|contingency)":"[^"]*\d/);
+});
+
 test("unvalued business cases cover every modeled project without financial valuations", () => {
   const divisions = [
     { id: "if", name: "Individual & Family Plans" },
@@ -116,7 +130,7 @@ test("unvalued business cases cover every modeled project without financial valu
       assert.match(businessCase[field], /^Not valued/);
       assert.doesNotMatch(businessCase[field], /\d/);
     }
-    assert.equal(businessCase.aiScore, "Not scored — evidence and sponsor approval required");
+    assert.equal(businessCase.aiScore, "Not scored — evidence and sponsor review required");
     assert.equal(businessCase.goNoGoScore, "Not assessed — draft only");
     assert.equal(businessCase.score, null);
     assert.deepEqual(businessCase.goNoGoCriteria, []);

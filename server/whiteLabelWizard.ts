@@ -700,12 +700,12 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
   "projectFinancials": [
     {
       "projectId": "proj-slug (must match a project id)",
-      "capex": "8.0",
-      "opex": "2.5",
-      "contingency": "1.5",
-      "npv": "15.2",
-      "irr": "22%",
-      "paybackMonths": "18"
+      "capex": "Not disclosed — owner confirmation required",
+      "opex": "Not disclosed — owner confirmation required",
+      "contingency": "Not disclosed — owner confirmation required",
+      "npv": "Not valued — source-backed cash-flow inputs unavailable",
+      "irr": "Not valued — source-backed cash-flow inputs unavailable",
+      "paybackMonths": "Not valued — source-backed cash-flow inputs unavailable"
     }
   ],
   "projectResources": [
@@ -762,7 +762,7 @@ RULES:
 4. Each division MUST have 1-2 risks with specific mitigations
 5. Generate at least 21 transformation projects across the portfolio from source-backed and explicitly labeled inferred tiers; do not pad divisions to a fixed count, and ensure 40%+ have dependencies
 6. Each project needs 2-4 features, each with 2-3 stories
-7. Use realistic budget figures in the company's actual currency
+7. Use source-backed budget figures in the company's actual currency; label planning assumptions clearly and never imply approval
 8. Mix project statuses: 60% active, 20% at-risk, 10% delayed, 10% completed
 9. Generate 3-5 leadership insights with inferred OKRs
 10. Generate 3-5 clarifying questions about transformation priorities
@@ -770,7 +770,7 @@ RULES:
 12. For OKRs, think "voice of the CEO" — what would the CEO say in an earnings call about each division's priorities?
 13. Generate 3-5 portfolios that group related projects by strategic theme
 14. Generate a SAFe hierarchy: 2-4 value streams per portfolio, 1-3 ARTs per value stream, 2-5 teams per ART with realistic capacity/velocity
-15. Generate projectFinancials for EVERY project with realistic capex/opex split, NPV, IRR, and payback using industry-standard ratios
+15. Do not infer project capex, opex, NPV, IRR, or payback from budgets, status, or industry ratios. Use values only when supplied as source-backed project facts; otherwise leave them explicitly unvalued
 16. Generate 2-4 resources per project with realistic roles, allocations, and day rates for the company's region/currency
 17. Generate 2-4 milestones per project with PI-aligned dates and clear deliverables
 18. Generate 15-25 interventions across these 7 agent types: governance (board/compliance), tmo (delivery/coordination), finops (budget/ROI), ocm (change management/adoption), okr-tracking (objectives tracking), value-realization (benefits delivery), risk (enterprise risk). Mix severities: 20% critical, 40% high, 40% medium
@@ -1106,20 +1106,16 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
   return projects;
 }
 
-function generateProjectFinancials(projects: ResearchResult["projects"], currency: string): NonNullable<ResearchResult["projectFinancials"]> {
-  return projects.map(p => {
-    const total = parseFloat(p.budgetTotal) || 10;
-    const capex = (total * 0.65).toFixed(1);
-    const opex = (total * 0.25).toFixed(1);
-    const contingency = (total * 0.10).toFixed(1);
-    return {
-      projectId: p.id,
-      capex, opex, contingency,
-      npv: (total * (1.2 + Math.random() * 0.8)).toFixed(1),
-      irr: `${(15 + Math.floor(Math.random() * 20))}%`,
-      paybackMonths: String(12 + Math.floor(Math.random() * 24)),
-    };
-  });
+export function generateProjectFinancials(projects: ResearchResult["projects"]): NonNullable<ResearchResult["projectFinancials"]> {
+  return projects.map(project => ({
+    projectId: project.id,
+    capex: "Not disclosed — owner confirmation required",
+    opex: "Not disclosed — owner confirmation required",
+    contingency: "Not disclosed — owner confirmation required",
+    npv: "Not valued — source-backed cash-flow inputs unavailable",
+    irr: "Not valued — source-backed cash-flow inputs unavailable",
+    paybackMonths: "Not valued — source-backed cash-flow inputs unavailable",
+  }));
 }
 
 function generateProjectResources(projects: ResearchResult["projects"]): NonNullable<ResearchResult["projectResources"]> {
@@ -2932,10 +2928,10 @@ Value Streams: ${vsSummary}
 ARTs: ${artSummary}
 Projects: ${projectSummary}
 
-Generate 8-12 Portfolio Epics (map to portfolio/value stream IDs above, WSJF 10-40, hypothesis, MVP, cost/benefit in ${facts.currency}, T-shirt size, progress %) and 4-6 Program Increments (reference ART IDs above, PI numbers, dates, committed/delivered points, predictability %).
+Generate 8-12 Portfolio Epics (map to portfolio/value stream IDs above, WSJF 10-40, hypothesis, MVP, T-shirt size, progress %) and 4-6 Program Increments (reference ART IDs above, PI numbers, dates, committed/delivered points, predictability %). Only include source-backed epic costs or benefits; otherwise leave both unvalued.
 
 Return JSON:
-{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? `${cs()}M` : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", epicsAndPiSchema, 8000);
+{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Role, not an invented person","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"Not valued — owner confirmation required","estimatedBenefit":"Not valued — source-backed evidence unavailable","budgetUnit":"${facts.currency === "EUR" ? `${cs()}M` : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", epicsAndPiSchema, 8000);
   const safeEpics = q14_epics?.epics && Array.isArray(q14_epics.epics) ? q14_epics.epics : [];
   const safePIs = q14_epics?.programIncrements && Array.isArray(q14_epics.programIncrements) ? q14_epics.programIncrements : [];
   console.log(`[Research] Q14 epics: ${safeEpics.length}, PIs: ${safePIs.length}`);
@@ -2961,7 +2957,8 @@ Return JSON:
     dataSources: sourcesList,
   };
 
-  result.projectFinancials = generateProjectFinancials(result.projects, facts.currency || "EUR");
+  result.projectFinancials = generateProjectFinancials(result.projects);
+  result.businessCaseMode = "not-valued";
   result.projectResources = generateProjectResources(result.projects);
   result.projectMilestones = generateProjectMilestones(result.projects);
 
@@ -3096,7 +3093,10 @@ export function completeDocumentResearch(research: ResearchResult): ResearchResu
       }
     }
   }
-  if (!research.projectFinancials?.length) research.projectFinancials = generateProjectFinancials(research.projects, research.currency);
+  if (!research.projectFinancials?.length) {
+    research.projectFinancials = generateProjectFinancials(research.projects);
+    research.businessCaseMode = "not-valued";
+  }
   if (!research.projectResources?.length) research.projectResources = generateProjectResources(research.projects);
   if (!research.projectMilestones?.length) research.projectMilestones = generateProjectMilestones(research.projects);
   if (!research.interventions?.length) research.interventions = generateInterventions(research.divisions, research.industry);
@@ -4116,8 +4116,6 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
       const totalDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)));
       const elapsedDays = Math.max(0, Math.round((Date.now() - startD.getTime()) / (1000 * 60 * 60 * 24)));
       const timelineElapsed = Math.min(totalDays, elapsedDays);
-      const expectedRoi = `${(12 + hashNorm * 28).toFixed(1)}%`;
-      const roiValue = projStatus === "completed" ? `${(10 + hashNorm * 25).toFixed(1)}%` : `${(progressPct * 0.15 + hashNorm * 8).toFixed(1)}%`;
       const strategicAlignment = Math.round(60 + hashNorm * 35);
 
       const trendPoints = [];
@@ -4159,7 +4157,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         budgetSpent: budgetSpent,
         startDate: startD,
         endDate: endD,
-        aiInsight: `Modeled simulation — not reported actuals. Project source label: ${projectSourceLabel}; delivery assumptions for dates, budget spent, velocity, progress and ROI are deterministic onboarding planning data for ${research.companyName}; validate before decisions.`,
+        aiInsight: `Modeled simulation — not reported actuals. Project source label: ${projectSourceLabel}; delivery assumptions for dates, budget spent, velocity and progress are deterministic onboarding planning data for ${research.companyName}; validate before decisions.`,
         scopeDelivered,
         scopeTotal,
         scopeUnit: "features",
@@ -4172,8 +4170,8 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         flowEfficiency,
         timelineElapsed,
         timelineTotal: totalDays,
-        expectedRoi,
-        roiValue,
+        expectedRoi: "Not valued — source-backed return inputs are unavailable.",
+        roiValue: "Not reported — no measured realized-return record is available.",
         strategicAlignment,
         artName: matchedArt?.name || null,
         portfolioTheme: matchedPortfolio?.name || null,
@@ -4198,7 +4196,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         artId: matchedArt ? `${configId}-${matchedArt.id}` : null,
         teamId: matchedTeam ? `${configId}-${matchedTeam.id}` : null,
         okrObjective: `Drive ${proj.name} to successful completion`,
-        okrKeyResult: `Achieve ${expectedRoi} ROI with ${predictability} delivery predictability`,
+        okrKeyResult: `Validate the planned scope and establish owner-approved delivery baselines and targets`,
         aiSignals: JSON.stringify([
           projStatus === "at-risk" ? "Budget burn rate above plan" : "Delivery velocity stable",
           progressPct < 50 ? "Scope completion below midpoint" : "Strong progress trajectory",

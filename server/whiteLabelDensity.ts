@@ -1061,7 +1061,10 @@ export async function ensureProjectDataCompleteness(
             budgetSpent: String(modeled.budgetSpent),
             expectedRoi: `${modeled.expectedRoi}%`,
             roiValue: `${modeled.realizedRoi}%`,
-          } : {}),
+          } : {
+            expectedRoi: "Not valued — source-backed return inputs are unavailable.",
+            roiValue: "Not reported — no measured realized-return record is available.",
+          }),
           scopeTotal: modeled.scopeTotal,
           scopeDelivered: modeled.scopeDelivered,
           deliverablesTotal: modeled.deliverablesTotal,
@@ -1074,7 +1077,7 @@ export async function ensureProjectDataCompleteness(
       const projectPatch = preserveRow ? fillMissingFields(project, proposedProject) : proposedProject;
       // Missing realized money is not evidence of realization. Never manufacture
       // a realized-return field while repairing an existing tenant.
-      if (preserveRow) delete projectPatch.roiValue;
+      if (preserveRow && !businessCaseNotValued) delete projectPatch.roiValue;
       if (Object.keys(projectPatch).length) {
         await tx.update(projectsTable).set(projectPatch)
           .where(and(eq(projectsTable.id, project.id), eq(projectsTable.configId, configId)));
@@ -1084,24 +1087,17 @@ export async function ensureProjectDataCompleteness(
       const existingFinancial = generatedMatch && !preserveExisting ? undefined : financialByProject.get(project.id);
       if (businessCaseNotValued) {
         const unvaluedFields = {
-          capitalex: null,
-          opex: null,
-          contingency: null,
-          npv: null,
-          irr: null,
-          paybackMonths: null,
+          capitalex: "Not disclosed — owner confirmation required",
+          opex: "Not disclosed — owner confirmation required",
+          contingency: "Not disclosed — owner confirmation required",
+          npv: "Not valued — source-backed cash-flow inputs unavailable",
+          irr: "Not valued — source-backed cash-flow inputs unavailable",
+          paybackMonths: "Not valued — source-backed cash-flow inputs unavailable",
         };
         if (existingFinancial) {
-          const hasValuation = [
-            existingFinancial.capitalex,
-            existingFinancial.opex,
-            existingFinancial.contingency,
-            existingFinancial.npv,
-            existingFinancial.irr,
-            existingFinancial.paybackMonths,
-          ].some((value) => value != null && String(value).trim() !== "");
-          if (hasValuation) {
-            await tx.update(projectFinancialsTable).set(unvaluedFields)
+          const financialPatch = fillMissingFields(existingFinancial, unvaluedFields);
+          if (Object.keys(financialPatch).length) {
+            await tx.update(projectFinancialsTable).set(financialPatch)
               .where(and(eq(projectFinancialsTable.id, existingFinancial.id), eq(projectFinancialsTable.configId, configId)));
             financialsUpserted++;
           }

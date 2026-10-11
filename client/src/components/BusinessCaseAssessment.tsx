@@ -67,14 +67,16 @@ interface BusinessCase {
   division: string;
   sponsor: string;
   status: 'draft' | 'review' | 'approved' | 'rejected' | 'deferred';
-  score: number;
-  totalInvestment: number;
+  score: number | null;
+  totalInvestment: number | null;
+  totalInvestmentLabel?: string;
   expectedRoi: string;
-  npv: number;
+  npv: number | null;
+  npvLabel?: string;
   irr: string;
   paybackPeriod: string;
-  riskLevel: 'low' | 'medium' | 'high' | 'critical';
-  strategicAlignment: number;
+  riskLevel: 'low' | 'medium' | 'high' | 'critical' | 'not-assessed';
+  strategicAlignment: number | null;
   benefitCategories: { label: string; value: number; type: 'revenue' | 'cost-savings' | 'risk-reduction' | 'capability' }[];
   investmentBreakdown: InvestmentBreakdown[];
   goNoGoCriteria: GoNoGoCriteria[];
@@ -473,6 +475,13 @@ function formatCurrency(value: number): string {
   return `${sym} ${value}`;
 }
 
+function parseMoneyOrNull(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value == null || !/\d/.test(String(value))) return null;
+  const parsed = parseMoney(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function normalizeDbBusinessCase(row: any): any {
   return {
     id: row.id,
@@ -482,14 +491,16 @@ function normalizeDbBusinessCase(row: any): any {
     division: row.divisionName || 'Enterprise',
     sponsor: row.sponsor || '—',
     status: (row.status || 'review'),
-    score: typeof row.score === 'number' ? row.score : (row.aiScore ? parseInt(String(row.aiScore), 10) : 0),
-    totalInvestment: parseMoney(row.investment),
+    score: typeof row.score === 'number' ? row.score : parseMoneyOrNull(row.aiScore),
+    totalInvestment: parseMoneyOrNull(row.investment),
+    totalInvestmentLabel: row.investment || "Not set — owner confirmation required",
     expectedRoi: row.expectedRoi || '',
-    npv: parseMoney(row.npv),
+    npv: parseMoneyOrNull(row.npv),
+    npvLabel: row.npv || "Not valued",
     irr: row.irr || '',
     paybackPeriod: row.paybackPeriod || '',
     riskLevel: (row.riskLevel || 'medium'),
-    strategicAlignment: typeof row.strategicAlignment === 'number' ? row.strategicAlignment : 0,
+    strategicAlignment: parseMoneyOrNull(row.strategicAlignment),
     benefitCategories: (Array.isArray(row.benefitCategories) ? row.benefitCategories : []).map((b: any) => ({
       label: b?.label ?? '',
       value: typeof b?.value === 'number' ? b.value : parseMoney(b?.value),
@@ -672,10 +683,12 @@ export function BusinessCaseAssessment() {
   };
 
   const goNoGoSummary = (bc: BusinessCase) => {
-    const weightedScore = bc.goNoGoCriteria.reduce((acc, c) => acc + (c.score * c.weight / 100), 0);
+    const weightedScore = bc.goNoGoCriteria.length
+      ? Math.round(bc.goNoGoCriteria.reduce((acc, c) => acc + (c.score * c.weight / 100), 0))
+      : null;
     const metCount = bc.goNoGoCriteria.filter(c => c.status === 'met').length;
     const totalCount = bc.goNoGoCriteria.length;
-    return { weightedScore: Math.round(weightedScore), metCount, totalCount };
+    return { weightedScore, metCount, totalCount };
   };
 
   const stakeholderSummary = (bc: BusinessCase) => {
@@ -747,7 +760,7 @@ export function BusinessCaseAssessment() {
                           <h3 className="font-semibold text-sm leading-tight">{bc.name}</h3>
                         </div>
                         <div className="text-right ml-2">
-                          <div className="text-2xl font-bold" style={{ color: getScoreColor(bc.score) }}>{bc.score}</div>
+                          <div className="text-2xl font-bold" style={{ color: bc.score == null ? "var(--muted-foreground)" : getScoreColor(bc.score) }}>{bc.score ?? "Not scored"}</div>
                           <div className="text-[10px] text-muted-foreground">AI Score</div>
                         </div>
                       </div>
@@ -757,19 +770,19 @@ export function BusinessCaseAssessment() {
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3 text-xs">
                         <div className="flex items-center gap-1">
                           <DollarSign size={12} className="text-muted-foreground shrink-0" />
-                          <span className="font-medium">{formatCurrency(bc.totalInvestment)}</span>
+                          <span className="font-medium">{bc.totalInvestment == null ? bc.totalInvestmentLabel : formatCurrency(bc.totalInvestment)}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <TrendingUp size={12} className="text-green-600 shrink-0" />
-                          <span>ROI planning estimate: {bc.expectedRoi}</span>
+                          <span>{bc.expectedRoi.startsWith("Not valued") ? "ROI:" : "ROI planning estimate:"} {bc.expectedRoi || "Not valued"}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <BarChart3 size={12} className="text-blue-600 shrink-0" />
-                          <span>NPV {formatCurrency(bc.npv)}</span>
+                          <span>NPV {bc.npv == null ? bc.npvLabel : formatCurrency(bc.npv)}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <Clock size={12} className="text-muted-foreground shrink-0" />
-                          <span>Payback planning estimate: {bc.paybackPeriod}</span>
+                          <span>{bc.paybackPeriod.startsWith("Not valued") ? "Payback:" : "Payback planning estimate:"} {bc.paybackPeriod || "Not valued"}</span>
                         </div>
                       </div>
 
@@ -777,7 +790,7 @@ export function BusinessCaseAssessment() {
                         <div className="flex items-center gap-1 flex-wrap">
                           <Badge className={`${getRiskColor(bc.riskLevel)} text-xs`}>
                             <Shield size={10} className="mr-1" />
-                            {bc.riskLevel} risk
+                            {bc.riskLevel === "not-assessed" ? "Risk not assessed" : `${bc.riskLevel} risk`}
                           </Badge>
                           {(() => {
                             const a = aiopsByCase[bc.id];
@@ -823,11 +836,11 @@ export function BusinessCaseAssessment() {
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger>
-                                <span className={`font-medium ${gng.weightedScore >= 75 ? 'text-green-600' : gng.weightedScore >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
-                                  Go/No-Go: {gng.metCount}/{gng.totalCount}
+                                <span className={`font-medium ${gng.weightedScore == null ? 'text-muted-foreground' : gng.weightedScore >= 75 ? 'text-green-600' : gng.weightedScore >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                                  {gng.weightedScore == null ? "Go/No-Go: Not assessed" : `Go/No-Go: ${gng.metCount}/${gng.totalCount}`}
                                 </span>
                               </TooltipTrigger>
-                              <TooltipContent><p>Weighted score: {gng.weightedScore}%</p></TooltipContent>
+                              <TooltipContent><p>{gng.weightedScore == null ? "No owner-reviewed criteria are recorded." : `Weighted score: ${gng.weightedScore}%`}</p></TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         </div>
@@ -867,7 +880,7 @@ export function BusinessCaseAssessment() {
                           <span className="mx-1">|</span>
                           <Building2 size={12} /> {selectedCase.division}
                           <span className="mx-1">|</span>
-                          Strategic Alignment: <span className="font-medium text-foreground">{selectedCase.strategicAlignment}%</span>
+                          Strategic Alignment: <span className="font-medium text-foreground">{selectedCase.strategicAlignment == null ? "Not assessed" : `${selectedCase.strategicAlignment}%`}</span>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                           ROI and payback are planning estimates, not realized outcomes.
@@ -908,11 +921,11 @@ export function BusinessCaseAssessment() {
                       <TabsContent value="investment" className="space-y-4">
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-blue-50 rounded-lg p-3 text-center">
-                            <div className="text-lg font-bold text-blue-700">{formatCurrency(selectedCase.totalInvestment)}</div>
+                            <div className="text-lg font-bold text-blue-700">{selectedCase.totalInvestment == null ? selectedCase.totalInvestmentLabel : formatCurrency(selectedCase.totalInvestment)}</div>
                             <div className="text-xs text-blue-600">Total Investment</div>
                           </div>
                           <div className="bg-green-50 rounded-lg p-3 text-center">
-                            <div className="text-lg font-bold text-green-700">{formatCurrency(selectedCase.npv)}</div>
+                            <div className="text-lg font-bold text-green-700">{selectedCase.npv == null ? selectedCase.npvLabel : formatCurrency(selectedCase.npv)}</div>
                             <div className="text-xs text-green-600">Net Present Value</div>
                           </div>
                           <div className="bg-purple-50 rounded-lg p-3 text-center">
@@ -1009,19 +1022,23 @@ export function BusinessCaseAssessment() {
                       <TabsContent value="gonogo" className="space-y-4">
                         {(() => {
                           const summary = goNoGoSummary(selectedCase);
+                          const assessed = summary.weightedScore != null;
+                          const score = summary.weightedScore ?? 0;
                           return (
-                            <div className={`p-4 rounded-lg border-2 ${summary.weightedScore >= 75 ? 'bg-green-50 border-green-300' : summary.weightedScore >= 50 ? 'bg-amber-50 border-amber-300' : 'bg-red-50 border-red-300'}`}>
+                            <div className={`p-4 rounded-lg border-2 ${!assessed ? 'bg-gray-50 border-gray-200' : score >= 75 ? 'bg-green-50 border-green-300' : score >= 50 ? 'bg-amber-50 border-amber-300' : 'bg-red-50 border-red-300'}`}>
                               <div className="flex items-center justify-between">
                                 <div>
                                   <div className="text-lg font-bold">
-                                    {summary.weightedScore >= 75 ? 'GO Recommendation' : summary.weightedScore >= 50 ? 'CONDITIONAL GO' : 'NO-GO — Criteria Not Met'}
+                                    {!assessed ? 'Not assessed' : score >= 75 ? 'GO Recommendation' : score >= 50 ? 'CONDITIONAL GO' : 'NO-GO — Criteria Not Met'}
                                   </div>
                                   <div className="text-sm text-muted-foreground">
-                                    Weighted Score: {summary.weightedScore}% | {summary.metCount} of {summary.totalCount} criteria met
+                                    {assessed
+                                      ? `Weighted Score: ${score}% | ${summary.metCount} of ${summary.totalCount} criteria met`
+                                      : "No owner-reviewed go/no-go criteria are recorded."}
                                   </div>
                                 </div>
-                                <div className="text-3xl font-bold" style={{ color: getScoreColor(summary.weightedScore) }}>
-                                  {summary.weightedScore}%
+                                <div className="text-3xl font-bold" style={{ color: getScoreColor(score) }}>
+                                  {assessed ? `${score}%` : "—"}
                                 </div>
                               </div>
                             </div>
@@ -1588,8 +1605,10 @@ export function BusinessCaseAssessment() {
                                 <span className="text-xs text-muted-foreground ml-2">{bc.division}</span>
                               </div>
                               <div className="flex items-center gap-3 text-xs">
-                                <span>{formatCurrency(bc.totalInvestment)}</span>
-                                <span className={gng.weightedScore >= 75 ? 'text-green-600' : 'text-amber-600'}>{gng.weightedScore}% ready</span>
+                                <span>{bc.totalInvestment == null ? bc.totalInvestmentLabel : formatCurrency(bc.totalInvestment)}</span>
+                                <span className={gng.weightedScore == null ? 'text-muted-foreground' : gng.weightedScore >= 75 ? 'text-green-600' : 'text-amber-600'}>
+                                  {gng.weightedScore == null ? "Not assessed" : `${gng.weightedScore}% ready`}
+                                </span>
                                 <span className="text-muted-foreground">{bc.nextMilestone}</span>
                               </div>
                             </div>
@@ -1623,7 +1642,7 @@ export function BusinessCaseAssessment() {
                         <Badge variant="outline" className="text-xs">{bc.division}</Badge>
                       </div>
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="text-muted-foreground">{formatCurrency(bc.totalInvestment)}</span>
+                        <span className="text-muted-foreground">{bc.totalInvestment == null ? bc.totalInvestmentLabel : formatCurrency(bc.totalInvestment)}</span>
                         <Badge className={getRiskColor(bc.riskLevel)} variant="outline">
                           {bc.riskLevel}
                         </Badge>

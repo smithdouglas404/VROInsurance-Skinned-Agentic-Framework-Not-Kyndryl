@@ -496,8 +496,8 @@ export default function ProjectDetailPage() {
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
       {!allianzDemo && <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
         {isOnboardingSimulation({ aiInsight: fullProject?.project?.aiInsight })
-          ? `Onboarding simulation: delivery, schedule, budget spent, progress and ROI were modeled, not reported actuals. ${projectSourceLabel && projectSourceLabel !== "not provided" ? `Project source label: ${projectSourceLabel} (not independently verified during import).` : "No project source label was captured; treat the project origin as unverified."} Validate against source records before decisions.`
-          : "Delivery, schedule and ROI may include onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
+          ? `Onboarding simulation: delivery, schedule, budget spent, and progress may be modeled, not reported actuals. Returns remain unvalued unless supported by source records. ${projectSourceLabel && projectSourceLabel !== "not provided" ? `Project source label: ${projectSourceLabel} (not independently verified during import).` : "No project source label was captured; treat the project origin as unverified."} Validate against source records before decisions.`
+          : "Delivery, schedule, or returns may include legacy onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
         {" "}Scenario returns are not realized returns.
       </p>}
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
@@ -568,7 +568,15 @@ export default function ProjectDetailPage() {
                 {fullProject?.project?.expectedRoi && <p className="text-[10px] text-gray-500">Saved ROI reference: {fullProject.project.expectedRoi}</p>}
               </> : <>
                 <p className="text-2xl font-bold text-purple-600">{formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}</p>
-                <p className="text-xs text-gray-500">{returnModel ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning` : "Expected ROI · planning estimate"}</p>
+                <p className="text-xs text-gray-500">
+                  {returnModel
+                    ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning`
+                    : project.financials.roi.expectedPercent == null
+                      ? project.financials.roi.expectedStatement?.toLowerCase().startsWith("not valued")
+                        ? "ROI · not valued"
+                        : "ROI · not recorded"
+                      : "Expected ROI · recorded forecast"}
+                </p>
               </>}
             </div>
             <Button 

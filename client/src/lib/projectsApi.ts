@@ -1,5 +1,6 @@
 import { getActiveCurrencySymbol } from './utils';
 import type { EnrichedProject } from "./projects";
+import { parseRoiPercent } from "@shared/projectRoi";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -94,7 +95,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     divisionId: p.divisionId || undefined,
     description: p.description,
     expectedROI: p.expectedRoi,
-    roiValue: parseInt(p.roiValue) || 0,
+    roiValue: parseRoiPercent(p.roiValue),
     priority: p.priority,
     aiRecommendation: "",
     status: p.status,

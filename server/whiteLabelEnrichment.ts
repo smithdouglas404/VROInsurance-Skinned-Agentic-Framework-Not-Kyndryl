@@ -582,6 +582,12 @@ async function applyRealismOverlay(
       strategicAlignment: p.strategicAlignment ?? 70,
     };
     const m = reconcileProjectMetrics(existing, ov, p.status ?? "active");
+    // The realism pass may enrich delivery telemetry, but returns, valuations,
+    // and owner/source financial inputs are never inferred from a project
+    // budget. Preserve whatever is already stored without writing its overlay.
+    const hasFinancialOkrTarget = /\b(?:roi|npv|irr|payback|revenue|savings|benefit)\b/i.test(
+      ov.okrKeyResult ?? "",
+    );
     await db
       .update(projectsTable)
       .set({
@@ -589,8 +595,6 @@ async function applyRealismOverlay(
         budgetSpent: String(m.budgetSpentM),
         scopeTotal: m.scopeTotal,
         scopeDelivered: m.scopeDelivered,
-        expectedRoi: `${m.expectedRoiPct}%`,
-        roiValue: `${m.realizedRoiPct}%`,
         okrProgress: m.okrProgressPct,
         velocity: String(m.velocity),
         predictability: `${m.predictabilityPct}%`,
@@ -598,20 +602,10 @@ async function applyRealismOverlay(
         strategicAlignment: m.strategicAlignment,
         ...(normalizePriority(ov.priority) ? { priority: normalizePriority(ov.priority)! } : {}),
         ...(ov.okrObjective ? { okrObjective: ov.okrObjective } : {}),
-        ...(ov.okrKeyResult ? { okrKeyResult: ov.okrKeyResult } : {}),
+        ...(ov.okrKeyResult && !hasFinancialOkrTarget ? { okrKeyResult: ov.okrKeyResult } : {}),
       })
       .where(eq(projectsTable.id, p.id));
 
-    if (ov.npvM != null || ov.irrPct != null || ov.paybackMonths != null) {
-      const finSet: Record<string, string> = {};
-      if (ov.npvM != null) finSet.npv = String(round1(ov.npvM));
-      if (ov.irrPct != null) finSet.irr = `${round1(ov.irrPct)}%`;
-      if (ov.paybackMonths != null) finSet.paybackMonths = String(Math.round(ov.paybackMonths));
-      await db
-        .insert(projectFinancials)
-        .values({ projectId: p.id, configId, ...finSet })
-        .onConflictDoUpdate({ target: projectFinancials.projectId, set: finSet });
-    }
     count++;
   }
   return count;
