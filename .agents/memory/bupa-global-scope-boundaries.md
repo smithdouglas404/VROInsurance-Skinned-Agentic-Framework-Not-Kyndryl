@@ -17,10 +17,14 @@ description: Parent-company reporting scope and boundaries between Bupa Group, i
 
 **Rule:** Preserve the existing Bupa Global tenant and its project identity as a subsidiary/child of Bupa Group; do not rename or replace that tenant in place. Add Group reporting above it while keeping subsidiary projects and their history attached.
 
+**Rule:** Do not assume the user saw or approved the seeded Bupa Global projects; they say they never had a chance to review them. Do not ask them to guess when records disappeared. Railway is not a recovery source for this project.
+
 **Why:** The user explicitly corrected the tenant scope to Bupa Group. The report's market-unit table combines Bupa Global with India and the UK, while Other Businesses and an associate customer count are separate disclosures. Mixing those scopes would create false facts.
 
 **Why:** `applyWhiteLabel` has an explicitly confirmed replace path that deletes tenant-scoped projects and related planning records. Report facts must be restored without invoking that path.
 
 **Why:** The original Bupa Global config was changed in place to Bupa Group, while historical onboarding evidence still references Bupa Global projects. Treat the parent/subsidiary relationship as explicit, not as a company-name rename.
+
+**Why:** The user states the planning data was not presented for review and that Railway is unrelated. A recovery discussion must not shift the burden to the user to identify the loss time or send the investigation toward an unrelated service.
 
 **How to apply:** Keep entity, period, currency, and CER/AER bases attached to financial figures. Use Group reporting for the parent profile and three market-unit rows; keep standalone Bupa Global qualitative-only. Preserve source history when adding a new scope review, leave unsupported profile fields empty, and compare pre/post project counts for any Bupa data change. If tenant hierarchy cannot be represented without moving records, inspect the schema and ask before migrating.
