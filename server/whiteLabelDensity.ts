@@ -1107,7 +1107,11 @@ export async function ensureProjectDataCompleteness(
           }
         } else {
           await tx.insert(projectFinancialsTable)
-            .values({ projectId: project.id, configId, ...unvaluedFields });
+            .values({ projectId: project.id, configId, ...unvaluedFields })
+            .onConflictDoUpdate({
+              target: projectFinancialsTable.projectId,
+              set: { configId, ...unvaluedFields },
+            });
           financialsUpserted++;
         }
         continue;

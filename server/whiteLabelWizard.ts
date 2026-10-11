@@ -94,7 +94,7 @@ export interface DivisionData {
     priorPeriod?: string;
     target2025?: string;
     unit: string;
-    trend: "up" | "down" | "stable";
+    trend: "up" | "down" | "stable" | "not-disclosed";
     status?: "on-track" | "at-risk" | "delayed" | "not-disclosed";
     source?: string;
   }>;
@@ -3457,7 +3457,7 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(businessCases).where(cfgFilter(businessCases));
 }
 
-function generateRichBusinessCases(
+export function generateRichBusinessCases(
   research: ResearchResult,
   configId: string,
   divisionIdMap: Record<string, string>,
@@ -3470,54 +3470,45 @@ function generateRichBusinessCases(
     const ranked = projects.slice().sort((a, b) =>
       (priorityRank[b.priority?.toLowerCase()] || 0) - (priorityRank[a.priority?.toLowerCase()] || 0),
     );
-    const selected: typeof projects = [];
-    for (const division of research.divisions) {
-      const candidate = ranked.find(project =>
-        project.divisionId === division.id && !selected.some(item => item.id === project.id),
-      );
-      if (candidate) selected.push(candidate);
-    }
-    for (const project of ranked) {
-      if (selected.length >= 6) break;
-      if (!selected.some(item => item.id === project.id)) selected.push(project);
-    }
-    const currencySymbol = research.currency === "GBP" ? "£" : research.currency === "EUR" ? "€" : "$";
-    return selected.slice(0, 6).map((project, index) => {
+    return ranked.map((project) => {
       const division = research.divisions.find(item => item.id === project.divisionId) || research.divisions[0];
-      const divisionName = division?.name || "Bupa Global";
-      const deliveryAtRisk = ["at-risk", "delayed"].includes((project.status || "").toLowerCase());
-      const modeledEnvelope = `${currencySymbol}${project.budgetTotal}m — modeled planning estimate, not an approved budget`;
-      const unavailable = "Not valued — standalone member volumes, unit costs, benefit baselines, and approved funding were not found in reviewed sources.";
+      const divisionName = division?.name || "Enterprise";
+      const unavailable = "Not valued — source-backed cost and benefit inputs are not available for this draft.";
       return {
         id: `${configId}-bc-${slugify(project.id || project.name)}`,
         configId,
         name: project.name,
-        description: `${project.description}\n\nDraft business case for discussion only. This is a modeled proposal, not a confirmed or funded Bupa Global initiative.`,
-        category: project.type || "business",
-        divisionId: divisionIdMap[project.divisionId] || project.divisionId,
+        description: `${project.description || "Project scope requires owner review."}\n\nDraft planning case only; not confirmed or approved. Validate scope, sponsor, costs, benefits, and evidence before a funding decision.`,
+        category: project.type || "Modeled planning",
+        divisionId: divisionIdMap[project.divisionId] || null,
         divisionName,
         status: "draft",
-        riskLevel: deliveryAtRisk ? "high" : "medium",
-        investment: modeledEnvelope,
+        riskLevel: "not-assessed",
+        investment: "Not set — owner confirmation required",
         expectedRoi: unavailable,
         npv: unavailable,
         irr: unavailable,
         paybackPeriod: unavailable,
-        aiScore: "Not scored — evidence and sponsor approval required",
+        aiScore: "Not scored — evidence and sponsor review required",
         goNoGoScore: "Not assessed — draft only",
-        healthFlags: [
-          "Modeled proposal; not confirmed as an active Bupa Global initiative",
-          "No standalone financial valuation in reviewed public sources",
-          ...(deliveryAtRisk ? ["Modeled delivery status is at risk; validate before funding"] : []),
-        ],
-        competitiveContext: "WTW's 2026 Global Medical Trends Survey forecasts 10.3% global medical-cost growth (Europe 8.2%; Asia Pacific 14%). These are market forecasts, not Bupa Global claims-cost observations.",
-        regulatoryImpact: "Confirm issuing-entity and country scope before approval. DORA applies from 17 January 2025 to covered EU financial entities; it is not a global rule.",
-        nextMilestone: "Confirm accountable owner, country/entity scope, operational baseline, cost inputs, and benefits before any funding decision.",
-        source: "Modeled Bupa Global planning proposal; no evidence of an announced or approved initiative.",
-        sponsor: "Business owner to confirm",
+        healthFlags: ["Modeled planning draft", "No company-approved financial return asserted"],
+        competitiveContext: "Not assessed — validate against company-approved market evidence.",
+        regulatoryImpact: "Not assessed — confirm applicable entity and jurisdiction before approval.",
+        nextMilestone: "Confirm scope, owner, source evidence, and financial inputs.",
+        source: "Modeled planning scaffold; not company-reported or approved. Owner confirmation required.",
+        sponsor: "Owner to confirm",
         score: null,
         strategicAlignment: null,
         governanceStage: "Draft — owner and finance review required",
+        benefitCategories: [],
+        investmentBreakdown: [],
+        goNoGoCriteria: [],
+        stakeholderFeedback: [],
+        pipelineSchedule: [],
+        aiRecommendations: [{
+          type: "validation",
+          text: "Confirm project scope, accountable owner, evidence sources, and financial inputs before assessing returns or approval.",
+        }],
         linkedProjects: [project.name],
       };
     });
@@ -3789,35 +3780,38 @@ function generateRichBusinessCases(
     return {
       configId,
       name: p.name,
-      description: p.description || `Strategic ${divisionName} initiative aligned with the corporate transformation plan.`,
-      category: division?.name?.includes("Risk") ? "Risk" : division?.name?.includes("Health") || division?.name?.includes("Salud") ? "Health" : division?.name?.includes("Life") || division?.name?.includes("Vida") ? "Life" : "Strategic",
+      description: `${p.description || "Project scope requires owner review."}\n\nDraft planning case only; not confirmed or approved.`,
+      category: p.type || "Modeled planning",
       divisionId: divisionIdMap[p.divisionId] || null,
       divisionName,
-      status: statusFromProject(p.status, isRejected),
-      riskLevel: isRejected ? "high" : riskFromProject(p.status, p.priority),
-      investment: fmtMoney(totalBudget),
-      expectedRoi: `${roiPct}%`,
-      npv: fmtMoney(npvAmt),
-      irr: `${irrPct}%`,
-      paybackPeriod: `${paybackMo} months`,
-      aiScore: String(score),
-      goNoGoScore: `${goNoGoCriteria.filter(c => c.status === "met").length}/${goNoGoCriteria.length}`,
-      healthFlags: null,
-      competitiveContext: null,
-      regulatoryImpact: `Aligned with applicable regulatory framework for ${divisionName}. Compliance review embedded in delivery checkpoints.`,
-      nextMilestone,
-      source: "wizard_auto",
-      sponsor: divisionHead ? `${divisionHead} — Head of ${divisionName}` : `${SEGMENT_LEADER_LABEL} — ${divisionName}`,
-      score,
-      strategicAlignment,
-      governanceStage: isRejected ? "Rejected — Investment Committee" : stageFromStatus(p.status),
-      benefitCategories,
-      investmentBreakdown,
-      goNoGoCriteria,
-      stakeholderFeedback,
-      pipelineSchedule,
-      aiRecommendations,
-      linkedProjects,
+      status: "draft",
+      riskLevel: "not-assessed",
+      investment: "Not set — owner confirmation required",
+      expectedRoi: "Not valued — source-backed benefit inputs are not available for this draft.",
+      npv: "Not valued — source-backed benefit inputs are not available for this draft.",
+      irr: "Not valued — source-backed benefit inputs are not available for this draft.",
+      paybackPeriod: "Not valued — source-backed benefit inputs are not available for this draft.",
+      aiScore: "Not scored — evidence and sponsor review required",
+      goNoGoScore: "Not assessed — draft only",
+      healthFlags: ["Modeled planning draft", "No company-approved financial return asserted"],
+      competitiveContext: "Not assessed — validate against company-approved market evidence.",
+      regulatoryImpact: "Not assessed — confirm applicable entity and jurisdiction before approval.",
+      nextMilestone: "Confirm scope, owner, source evidence, and financial inputs.",
+      source: "Modeled planning scaffold; not company-reported or approved. Owner confirmation required.",
+      sponsor: "Owner to confirm",
+      score: null,
+      strategicAlignment: null,
+      governanceStage: "Draft — owner and finance review required",
+      benefitCategories: [],
+      investmentBreakdown: [],
+      goNoGoCriteria: [],
+      stakeholderFeedback: [],
+      pipelineSchedule: [],
+      aiRecommendations: [{
+        type: "validation",
+        text: "Confirm project scope, accountable owner, evidence sources, and financial inputs before assessing returns or approval.",
+      }],
+      linkedProjects: [p.name],
     };
   });
 }
@@ -5407,9 +5401,9 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
     // ── T003: Notifications — initial onboarding notifications ──
     const notificationEntries = [
       { type: "info", title: "Dashboard Initialized", message: `${research.companyName} transformation dashboard is now live with ${research.divisions.length} divisions and ${research.projects.length} projects.`, severity: "info", source: "system" },
-      { type: "success", title: "Data Sources Verified", message: `${research.dataSources?.length || 0} data sources verified during onboarding. All research citations preserved for audit trail.`, severity: "info", source: "system" },
+      { type: "info", title: "Data Sources Collected", message: `${research.dataSources?.length || 0} source entries were collected during onboarding. Review citation coverage before relying on company-specific claims.`, severity: "info", source: "system" },
       { type: "warning", title: "Review Generated Data", message: `AI-generated content should be reviewed by domain experts before operational use. Check epics, alerts, and competitor benchmarks.`, severity: "warning", source: "system" },
-      { type: "info", title: "Agent Network Active", message: `${6} AI agents are now monitoring your transformation portfolio. Initial scanning complete.`, severity: "info", source: "agent" },
+      { type: "info", title: "Agent Review Roles Initialized", message: "Six tenant-scoped agent roles are available for portfolio review. No external action is taken during onboarding.", severity: "info", source: "agent" },
     ];
     for (const n of notificationEntries) {
       await tx.insert(notifications).values({
@@ -5468,11 +5462,11 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
     // ── T003: Agent Activity Log — initial scanning log entries ──
     const activityEntries = [
       { eventType: "detection", primaryAgentId: "system", primaryAgentName: "System Orchestrator", summary: `White-label onboarding initiated for ${research.companyName}. ${research.dataSources?.length || 0} data sources processed.` },
-      { eventType: "autonomous_action", primaryAgentId: "finops", primaryAgentName: "FinOps Agent", summary: `Financial baseline established: Revenue ${research.revenue} (${research.currency}). ${research.projects.length} project budgets seeded.` },
+      { eventType: "detection", primaryAgentId: "finops", primaryAgentName: "FinOps Agent", summary: `Financial review checklist prepared for ${research.projects.length} project planning records. Company-reported returns are not inferred.` },
       { eventType: "autonomous_action", primaryAgentId: "planning", primaryAgentName: "Planning Agent", summary: `SAFe hierarchy initialized: ${epicCount} epics, ${piCount} PIs, ${sprintCount} sprints, ${taskCount} tasks created.` },
-      { eventType: "autonomous_action", primaryAgentId: "governance", primaryAgentName: "Governance Agent", summary: `Governance profile loaded. ${research.governanceData?.complianceFrameworks?.length || 0} compliance frameworks, ${research.governanceData?.committees?.length || 0} board committees tracked.` },
-      { eventType: "autonomous_action", primaryAgentId: "ocm", primaryAgentName: "OCM Agent", summary: `Change readiness: ${research.ocmData?.changeReadiness || "not assessed"}. ${research.ocmData?.trainingPrograms?.length || 0} training programs, ${research.ocmData?.stakeholderGroups?.length || 0} stakeholder groups mapped.` },
-      { eventType: "agent_to_agent", primaryAgentId: "tmo", primaryAgentName: "TMO Agent", secondaryAgentId: "finops", secondaryAgentName: "FinOps Agent", summary: `Cross-agent coordination: TMO requested FinOps budget validation for ${research.projects.length} projects.` },
+      { eventType: "detection", primaryAgentId: "governance", primaryAgentName: "Governance Agent", summary: `Governance review scaffold prepared. ${research.governanceData?.complianceFrameworks?.length || 0} framework entries require source and applicability validation.` },
+      { eventType: "detection", primaryAgentId: "ocm", primaryAgentName: "OCM Agent", summary: `Change and adoption review scaffold prepared. Readiness, engagement, training, and adoption measures require owner confirmation.` },
+      { eventType: "detection", primaryAgentId: "system", primaryAgentName: "System Orchestrator", summary: "TMO and FinOps source-validation responsibilities were added to the onboarding checklist; no agent-to-agent action was executed." },
     ];
     for (const ae of activityEntries) {
       await tx.insert(agentActivityLog).values({
@@ -5495,7 +5489,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         memoryType: "insight",
         targetType: "company",
         targetName: research.companyName,
-        content: `Initial governance profile: ${research.governanceData?.complianceFrameworks?.join(", ") || "No frameworks identified"}. Board: ${research.governanceData?.boardSize || "N/A"} members (${research.governanceData?.independentDirectors || "N/A"} independent). External auditor: ${research.governanceData?.externalAuditor || "Not disclosed"}.`,
+        content: "Do not infer board, audit, compliance, or risk-framework facts. Validate source evidence and entity scope with the owner before recording company-specific governance claims.",
         confidence: "0.80",
         metadata: JSON.stringify({ source: "white-label-research", configId }),
       },
@@ -5504,7 +5498,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         memoryType: "insight",
         targetType: "company",
         targetName: research.companyName,
-        content: `Initial OCM baseline: Change readiness="${research.ocmData?.changeReadiness || "unknown"}". Employee engagement: ${research.ocmData?.employeeEngagement || "N/A"}. ${research.ocmData?.trainingPrograms?.length || 0} training programs, ${research.ocmData?.stakeholderGroups?.length || 0} stakeholder groups mapped.`,
+        content: "Do not infer employee readiness, engagement, training completion, stakeholder impact, or adoption rates. Record approved measures only after owner confirmation.",
         confidence: "0.75",
         metadata: JSON.stringify({ source: "white-label-research", configId }),
       },
@@ -5513,7 +5507,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         memoryType: "insight",
         targetType: "company",
         targetName: research.companyName,
-        content: `Initial OKR set: ${research.companyOkrs?.length || 0} company-level objectives extracted. Strategic plan: "${research.strategicPlan?.name || "N/A"}" (${research.strategicPlan?.period || "N/A"}). ${research.strategicPlan?.pillars?.length || 0} strategic pillars mapped to themes.`,
+        content: `Source-reported objectives extracted: ${research.companyOkrs?.length || 0}. Keep modeled planning objectives separate and label them as requiring owner confirmation.`,
         confidence: "0.80",
         metadata: JSON.stringify({ source: "white-label-research", configId }),
       },
@@ -5522,7 +5516,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         memoryType: "insight",
         targetType: "company",
         targetName: research.companyName,
-        content: `Financial baseline: Revenue ${research.revenue} (${research.currency}). ${research.projects.length} projects with total budgets. ESG score: ${research.fmpData?.esgScore || "N/A"}. Industry: ${research.industry}.`,
+        content: "Do not infer revenue, project-approved budgets, financial returns, or ESG results. Distinguish reported values from modeled planning fields and retain source citations.",
         confidence: "0.85",
         metadata: JSON.stringify({ source: "white-label-research", configId }),
       },
@@ -5579,9 +5573,12 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
   // missing strategy facts, then apply grounded facts to the 8 tables the wizard
   // skips. Single entry point so the apply and re-apply paths behave identically.
   let groundingInserted: Record<string, number> = {};
+  let persistedCompanyOkrCount = research.companyOkrs?.length || 0;
   try {
     const result = await enrichWhiteLabelData(configId, { skipAi: opts?.skipAi === true, initialSeed: true });
     groundingInserted = result.inserted;
+    persistedCompanyOkrCount = (await db.select({ id: okrsTable.id }).from(okrsTable)
+      .where(eq(okrsTable.configId, configId))).length;
     const totalGrounded = Object.values(groundingInserted).reduce((a, b) => a + b, 0);
     if (totalGrounded > 0) {
       console.log(`[ApplyWhiteLabel] Grounded data inserted: ${JSON.stringify(groundingInserted)}`);
@@ -5617,7 +5614,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
   const applyResult = {
     success: true,
     ...onboardingQuality,
-    summary: `Successfully applied white-label configuration for ${research.companyName}.${groundingOverrides.length > 0 ? ` Grounded overrides: ${groundingOverrides.join(", ")}.` : ""}${groundingSummary ? ` Grounded data: ${groundingSummary}.` : ""} Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.${onboardingQuality.fullOnboardingComplete ? " Full-onboarding quality checks passed." : ` ACTIVATED WITH ${onboardingQuality.fullOnboardingFindings.length} FULL-ONBOARDING GAP(S): ${onboardingQuality.fullOnboardingFindings.slice(0, 5).join(" | ")}${onboardingQuality.fullOnboardingFindings.length > 5 ? " | …" : ""}`}`,
+    summary: `Successfully applied white-label configuration for ${research.companyName}.${groundingOverrides.length > 0 ? ` Grounded overrides: ${groundingOverrides.join(", ")}.` : ""}${groundingSummary ? ` Grounded data: ${groundingSummary}.` : ""} Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${persistedCompanyOkrCount} company OKRs, governance and OCM owner-review profiles, VRO metrics, notifications, agent task queue, and agent activity logs.${onboardingQuality.fullOnboardingComplete ? " Full-onboarding quality checks passed." : ` ACTIVATED WITH ${onboardingQuality.fullOnboardingFindings.length} FULL-ONBOARDING GAP(S): ${onboardingQuality.fullOnboardingFindings.slice(0, 5).join(" | ")}${onboardingQuality.fullOnboardingFindings.length > 5 ? " | …" : ""}`}`,
   };
 
   try {
@@ -5791,12 +5788,13 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
         category, severity: explicitlyNotDisclosed ? "info" : severity, field, entityName, entityId,
         currentValue: value === null || value === undefined ? "(empty)" : String(value),
         description: explicitlyNotDisclosed
-          ? `${field} is explicitly not disclosed for the reviewed company scope; no broader Group or composite-unit value was substituted.`
+          ? `${field} is explicitly not disclosed for the reviewed company scope; no parent, Group, or composite-unit value was substituted.`
           : description,
         suggestedAction: explicitlyNotDisclosed
-          ? "Keep this field undisclosed unless a standalone Bupa Global source is verified."
+          ? "Keep this field undisclosed unless a company-scope source is verified."
           : suggestedAction,
       });
+      if (explicitlyNotDisclosed) passedChecks++;
     } else {
       passedChecks++;
     }
@@ -5821,9 +5819,9 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   check("leadership", "critical", "cfo", companyName, config.cfo, `CFO name is missing or placeholder`, `Research who is the current CFO of ${companyName}`, undefined, explicitNonDisclosure("cfo"));
   check("company", "critical", "revenue", companyName, config.revenue, `Company revenue is missing`, `Research the total annual revenue of ${companyName}`, undefined, explicitNonDisclosure("revenue"));
   check("company", "warning", "employees", companyName, config.employees, `Employee count is missing`, `Research the total number of employees at ${companyName}`, undefined, explicitNonDisclosure("employees"));
-  check("company", "warning", "headquarters", companyName, config.headquarters, `Headquarters location is missing`, `Research headquarters of ${companyName}`);
+  check("company", "warning", "headquarters", companyName, config.headquarters, `Headquarters location is missing`, `Research headquarters of ${companyName}`, undefined, explicitNonDisclosure("headquarters"));
   check("company", "warning", "industry", companyName, config.industry, `Industry classification is missing`, `Confirm the industry for ${companyName}`);
-  check("company", "info", "ticker", companyName, config.ticker, `Stock ticker is not set`, `Research the stock ticker for ${companyName}, if publicly traded`);
+  check("company", "info", "ticker", companyName, config.ticker, `Stock ticker is not set`, `Research the stock ticker for ${companyName}, if publicly traded`, undefined, explicitNonDisclosure("ticker"));
 
   const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
   const divisionsWithDisclosedProfitGap = new Set(
@@ -5900,12 +5898,13 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
     });
   }
   for (const kpi of kpiRows) {
-    const explicitlyUndisclosedProfit = hasExplicitUndisclosedOperatingProfitDisclosure(kpi);
-    check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosedProfit);
+    const explicitlyUndisclosed = hasExplicitUndisclosedOperatingProfitDisclosure(kpi) ||
+      /not found in reviewed public sources|not separately disclosed|not disclosed/i.test(kpi.source ?? "");
+    check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosed);
     // Reported facts from official filings (grounded-10k) are NOT target-bearing
     // KPIs — only expect a 2025 target on genuinely target-bearing metrics.
     if (kpiTargetIsExpected(kpi)) {
-      check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosedProfit);
+      check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString(), explicitlyUndisclosed);
     }
     if (kpi.source?.startsWith("Fallback")) {
       totalChecks++;

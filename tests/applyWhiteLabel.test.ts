@@ -873,8 +873,7 @@ test('applyWhiteLabel: mid-flight insert failure rolls back the purge', async ()
 test('deleteWhiteLabelConfig: leaves zero business_cases rows for the deleted configId', async () => {
   const { configId } = await createConfig('delete-business-cases');
 
-  // Apply once so the wizard auto-generates rich business cases for this
-  // tenant (generateRichBusinessCases creates up to 6 from the top projects).
+  // Apply once so the wizard auto-generates rich business cases for this tenant.
   await applyWhiteLabel(configId);
 
   const baselineBusinessCases = await countRows(businessCases as ConfigScopedTable, configId);

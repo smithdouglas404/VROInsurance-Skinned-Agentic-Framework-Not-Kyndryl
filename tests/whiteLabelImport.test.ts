@@ -15,7 +15,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { validateImportPayload } from "../server/whiteLabelWizard.ts";
+import { generateRichBusinessCases, validateImportPayload } from "../server/whiteLabelWizard.ts";
 
 const goodResearch = {
   companyName: "Acme Corp",
@@ -64,5 +64,92 @@ test("validateImportPayload: rejects missing or empty projects", () => {
     const r = validateImportPayload({ research: { ...goodResearch, projects } });
     assert.equal(r.ok, false);
     if (!r.ok) assert.match(r.error, /projects/);
+  }
+});
+
+test("unvalued business cases cover every modeled project without financial valuations", () => {
+  const divisions = [
+    { id: "if", name: "Individual & Family Plans" },
+    { id: "corp", name: "Corporate Plans" },
+    { id: "pc", name: "Private Client" },
+    { id: "digital", name: "Digital & Member Care" },
+  ];
+  const statusByDivision = [
+    ["active", "active", "at-risk"],
+    ["active", "active", "at-risk", "delayed"],
+    ["active", "active", "active", "at-risk", "delayed"],
+    ["active", "active", "at-risk", "delayed"],
+  ];
+  const projects = divisions.flatMap((division, divisionIndex) =>
+    statusByDivision[divisionIndex].map((status, projectIndex) => ({
+      id: `${division.id}-${projectIndex}`,
+      name: `${division.name} planning scenario ${projectIndex + 1}`,
+      description: `Modeled planning scenario in ${division.name}; not reported or approved.`,
+      divisionId: division.id,
+      status,
+      priority: projectIndex % 2 === 0 ? "high" : "medium",
+      type: "business",
+      budgetTotal: `${2 + projectIndex}`,
+    })),
+  );
+  const research = {
+    businessCaseMode: "not-valued",
+    currency: "GBP",
+    divisions,
+    projects,
+  };
+
+  const cases = generateRichBusinessCases(research as any, "bupa-config", {
+    if: "bupa-config-if",
+    corp: "bupa-config-corp",
+    pc: "bupa-config-pc",
+    digital: "bupa-config-digital",
+  });
+
+  assert.equal(cases.length, projects.length);
+  assert.equal(new Set(cases.flatMap((businessCase) => businessCase.linkedProjects)).size, projects.length);
+  for (const businessCase of cases) {
+    assert.equal(businessCase.status, "draft");
+    assert.equal(businessCase.linkedProjects.length, 1);
+    assert.match(businessCase.investment, /not set.*owner confirmation required/i);
+    for (const field of ["expectedRoi", "npv", "irr", "paybackPeriod"] as const) {
+      assert.match(businessCase[field], /^Not valued/);
+      assert.doesNotMatch(businessCase[field], /\d/);
+    }
+    assert.equal(businessCase.aiScore, "Not scored — evidence and sponsor approval required");
+    assert.equal(businessCase.goNoGoScore, "Not assessed — draft only");
+    assert.equal(businessCase.score, null);
+    assert.deepEqual(businessCase.goNoGoCriteria, []);
+    assert.deepEqual(businessCase.stakeholderFeedback, []);
+  }
+});
+
+test("standard business cases are capped at six and never imply approval or financial returns", () => {
+  const projects = Array.from({ length: 9 }, (_, index) => ({
+    id: `p${index + 1}`,
+    name: `Planning project ${index + 1}`,
+    description: "Modeled planning project.",
+    divisionId: "d1",
+    status: "active",
+    priority: "high",
+    budgetTotal: "12",
+    budgetUnit: "million",
+  }));
+  const cases = generateRichBusinessCases({
+    companyName: "Acme Corp",
+    divisions: [{ id: "d1", name: "Operations" }],
+    projects,
+  } as any, "acme-config", { d1: "acme-config-d1" });
+
+  assert.equal(cases.length, 6);
+  for (const businessCase of cases) {
+    assert.equal(businessCase.status, "draft");
+    assert.equal(businessCase.riskLevel, "not-assessed");
+    assert.match(businessCase.expectedRoi, /^Not valued/);
+    assert.match(businessCase.npv, /^Not valued/);
+    assert.match(businessCase.irr, /^Not valued/);
+    assert.match(businessCase.paybackPeriod, /^Not valued/);
+    assert.equal(businessCase.score, null);
+    assert.deepEqual(businessCase.stakeholderFeedback, []);
   }
 });

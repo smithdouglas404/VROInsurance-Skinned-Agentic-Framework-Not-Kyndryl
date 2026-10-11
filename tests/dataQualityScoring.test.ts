@@ -78,13 +78,19 @@ test('dataQualityScoring: clean research scores 100', () => {
 });
 
 test('dataQualityScoring: each critical issue costs 10 points', () => {
-  // 1 critical → score 90 (10 - 1) / 10 * 100 = 90
-  const oneCritical = validateResearchDataPreApply({ ...clean(), ceo: 'TBD' });
+  // Missing divisions are structural and critical; undisclosed leadership or
+  // company-scope revenue are review warnings, not activation blockers.
+  const oneCritical = validateResearchDataPreApply({ ...clean(), divisions: [] });
   assert.equal(oneCritical.criticalIssues.length, 1);
   assert.equal(oneCritical.score, 90, `1 critical → score should be 90, got ${oneCritical.score}`);
 
-  // 2 criticals → score 80
-  const twoCritical = validateResearchDataPreApply({ ...clean(), ceo: 'TBD', revenue: '$0' });
+  // An unnamed division and a portfolio with no division KPIs are two
+  // independent structural failures.
+  const divisionWithoutKpis = { ...clean().divisions[0], name: '', kpis: [] };
+  const twoCritical = validateResearchDataPreApply({
+    ...clean(),
+    divisions: [divisionWithoutKpis],
+  });
   assert.equal(twoCritical.criticalIssues.length, 2);
   assert.equal(twoCritical.score, 80, `2 criticals → score should be 80, got ${twoCritical.score}`);
 });
@@ -101,7 +107,7 @@ test('dataQualityScoring: each warning costs 3 points (warnings *0.3 / 10)', () 
 });
 
 test('dataQualityScoring: warnings are gentler than criticals (10x lower weight)', () => {
-  const critical = validateResearchDataPreApply({ ...clean(), ceo: 'TBD' });
+  const critical = validateResearchDataPreApply({ ...clean(), divisions: [] });
   const warning = validateResearchDataPreApply({ ...clean(), cfo: 'TBD' });
   // 1 critical = 10 pt drop, 1 warning = 3 pt drop → critical drop > 3x larger.
   const criticalDrop = 100 - critical.score;
@@ -111,21 +117,19 @@ test('dataQualityScoring: warnings are gentler than criticals (10x lower weight)
 });
 
 test('dataQualityScoring: score is floored at 0 even with many issues', () => {
-  // Stack many critical issues by making everything garbage; force the
-  // score to go below zero before max(0, ...) kicks in.
+  // Stack structural critical issues to force the score below zero before
+  // max(0, ...) kicks in.
   const garbage = clean();
-  garbage.ceo = 'TBD';
-  garbage.revenue = '$0';
-  garbage.divisions = []; // also critical
-  // 3 critical issues * 10 = 30 → score 70. Still positive. Force more by
-  // also stripping every project (warning) AND adding more divisions issues.
-  // With totalChecks=10, even 10 criticals → score=0. Verify clamp behavior.
-  for (let i = 0; i < 12; i++) {
-    // Each invalid div adds at most one critical/warning; this pushes the
-    // total deductions past 10 to test the floor.
-    (garbage as any).extraField = i;
-  }
+  const validDivision = clean().divisions[0];
+  garbage.divisions = Array.from({ length: 12 }, (_, i) => ({
+    ...validDivision,
+    id: `invalid-${i}`,
+    name: '',
+    kpis: [],
+  }));
   const result = validateResearchDataPreApply(garbage);
+  assert.ok(result.criticalIssues.length > 10, 'fixture must exceed the score denominator');
+  assert.equal(result.score, 0, 'score must clamp at zero');
   assert.ok(result.score >= 0, 'score must never go negative');
   assert.ok(result.score <= 100, 'score must never exceed 100');
 });
