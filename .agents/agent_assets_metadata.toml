@@ -112,3 +112,17 @@ mtime_ms = 1791285940864
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/eafe1914-a8c0-4b5c-bbc5-e597cddfcc4a/272d0586-dc90-46f0-bc44-ae599aec74a7"
 storage_version_token = "1791286781860776"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "fk3EH6__Eg_5nzQCWu2LU"
+uri = "file://.agents/outputs/bupa-group-fy2025-financial-candidate-audit.md"
+type = "text"
+title = "Bupa Group FY2025 financial candidate audit"
+description = "Verified source-row audit of 151 financial lines, with report and PDF page references and explicit Bupa Group/segment scope."
+logical_id = "cb1500f8-cfeb-49a4-b1b8-d68c466319d8"
+content_hash = "sha256:b90de0173313a0b4462d7179b4d5a0a7429cc92a39fb08b4aabe77e54ac1691d"
+size = 31054
+mtime_ms = 1791898304655
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/cb1500f8-cfeb-49a4-b1b8-d68c466319d8/c063c32a-8c1b-483c-8113-3044926966d0"
+storage_version_token = "1791898317415605"
+content_type = "text/markdown"

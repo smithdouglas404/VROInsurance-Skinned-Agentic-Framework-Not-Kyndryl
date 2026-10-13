@@ -41,3 +41,4 @@
 - [Modeled planning progress](modeled-planning-progress.md) — Allianz needs varied synthetic delivery states and complete AIOps coverage; do not freeze all 22 packages at Planning, 0/3.
 - [Owner-directed data changes](owner-directed-data-changes.md) — audits may identify issues, but do not infer business data corrections or alter tenant data without the owner's direction.
 - [Value Streams presentation](value-stream-presentation.md) — omit provenance notices from Value Streams while preserving displayed counts, health labels, and underlying data.
+- [Durable CodeExecution handoffs](code-execution-handoffs.md) — after long extraction fan-out, persist results or consume them in the same call; do not depend on notebook variables surviving a disconnect.
