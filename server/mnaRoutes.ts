@@ -266,6 +266,7 @@ router.post("/api/mna/agent/rules", requireRole("admin", "editor"), async (req, 
   try {
     const configId = await getRequestConfigId(req);
     const rule = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`mna-rule:${configId}:${parsed.data.ruleKey}`}))`);
       const versions = await tx.select({ version: mnaAgentRules.version }).from(mnaAgentRules).where(and(
         eq(mnaAgentRules.configId, configId),
         eq(mnaAgentRules.ruleKey, parsed.data.ruleKey),
@@ -319,6 +320,7 @@ router.post("/api/mna/agent/rules/:ruleId/activate", requireRole("admin", "edito
         eq(mnaAgentRules.id, req.params.ruleId),
       )).limit(1);
       if (!rule) return null;
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`mna-rule:${configId}:${rule.ruleKey}`}))`);
       await tx.update(mnaAgentRules).set({ status: "superseded" }).where(and(
         eq(mnaAgentRules.configId, configId),
         eq(mnaAgentRules.ruleKey, rule.ruleKey),

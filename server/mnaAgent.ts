@@ -296,7 +296,7 @@ async function applySafeStatusAction(input: {
     if (!updated) return null;
     return {
       beforeState: { status: current.status, progress: current.progress },
-      afterState: { status: updated.status, progress: updated.progress },
+      afterState: { status: updated.status, progress: updated.progress, updatedAt: updated.updatedAt.toISOString() },
       entityType: "workstream",
       entityId: updated.id,
       entityName: updated.name,
@@ -323,7 +323,7 @@ async function applySafeStatusAction(input: {
   if (!updated) return null;
   return {
     beforeState: { status: current.status, completedAt: current.completedAt },
-    afterState: { status: updated.status, completedAt: updated.completedAt },
+    afterState: { status: updated.status, completedAt: updated.completedAt, updatedAt: updated.updatedAt.toISOString() },
     entityType: "milestone",
     entityId: updated.id,
     entityName: updated.name,
@@ -858,10 +858,14 @@ export async function decideMnaAgentInbox(input: {
       if (input.decision === "undo") {
         const payload = currentItem.payload as { targetId?: unknown };
         const before = currentItem.beforeState as { status?: unknown; progress?: unknown; completedAt?: unknown } | null;
-        const after = currentItem.afterState as { status?: unknown; progress?: unknown; completedAt?: unknown } | null;
+        const after = currentItem.afterState as { status?: unknown; progress?: unknown; completedAt?: unknown; updatedAt?: unknown } | null;
         if (typeof payload.targetId !== "string" || typeof before?.status !== "string" || typeof after?.status !== "string") {
           throw new Error("This automatic action has no valid before/after state to undo.");
         }
+        if (typeof after.updatedAt !== "string" || !Number.isFinite(new Date(after.updatedAt).getTime())) {
+          throw new Error("This automatic action has no reliable change timestamp; review the target manually rather than undoing it.");
+        }
+        const expectedUpdatedAt = new Date(after.updatedAt);
         if (currentItem.actionType === "update_workstream_status") {
           if (typeof before.progress !== "number" || typeof after.progress !== "number") {
             throw new Error("This workstream action has incomplete progress history and cannot be safely undone.");
@@ -870,6 +874,7 @@ export async function decideMnaAgentInbox(input: {
             eq(mnaWorkstreams.configId, input.configId),
             eq(mnaWorkstreams.dealId, currentItem.dealId),
             eq(mnaWorkstreams.id, payload.targetId),
+            eq(mnaWorkstreams.updatedAt, expectedUpdatedAt),
             eq(mnaWorkstreams.status, after.status),
             eq(mnaWorkstreams.progress, after.progress),
           )).limit(1);
@@ -882,6 +887,7 @@ export async function decideMnaAgentInbox(input: {
             eq(mnaWorkstreams.configId, input.configId),
             eq(mnaWorkstreams.dealId, currentItem.dealId),
             eq(mnaWorkstreams.id, current.id),
+            eq(mnaWorkstreams.updatedAt, expectedUpdatedAt),
             eq(mnaWorkstreams.status, after.status),
             eq(mnaWorkstreams.progress, after.progress),
           )).returning();
@@ -904,6 +910,7 @@ export async function decideMnaAgentInbox(input: {
             eq(mnaMilestones.configId, input.configId),
             eq(mnaMilestones.dealId, currentItem.dealId),
             eq(mnaMilestones.id, payload.targetId),
+            eq(mnaMilestones.updatedAt, expectedUpdatedAt),
             eq(mnaMilestones.status, after.status),
             completedAtCondition,
           )).limit(1);
@@ -920,6 +927,7 @@ export async function decideMnaAgentInbox(input: {
             eq(mnaMilestones.configId, input.configId),
             eq(mnaMilestones.dealId, currentItem.dealId),
             eq(mnaMilestones.id, current.id),
+            eq(mnaMilestones.updatedAt, expectedUpdatedAt),
             eq(mnaMilestones.status, after.status),
             completedAtCondition,
           )).returning();
