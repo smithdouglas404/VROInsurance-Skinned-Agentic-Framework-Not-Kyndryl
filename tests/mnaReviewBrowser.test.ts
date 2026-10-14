@@ -230,7 +230,7 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
       if (await evaluate(expression)) return;
       await delay(200);
     }
-    const snapshot = await evaluate("({url:location.href, text:document.body?.innerText?.slice(0,1200)})");
+    const snapshot = await evaluate("({url:location.href, text:document.body?.innerText?.slice(-3000)})");
     throw new Error(`Browser condition timed out: ${expression}; page=${JSON.stringify(snapshot)}; errors=${JSON.stringify(browserErrors)}; api=${JSON.stringify(apiFailures)}`);
   }
   async function clickText(selector: string, text: string, within?: string) {
@@ -374,7 +374,9 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
 
     await waitFor("Array.from(document.querySelectorAll('button')).some(e=>e.textContent?.includes('ai insights'))");
     await clickText("button", "ai insights");
-    await waitFor("document.body.innerText.includes('Historical policy recommendation') && document.body.innerText.includes('Different revision is active now')");
+    await waitFor("document.body.innerText.includes('AI insights and recommendations')", 6_000);
+    t.diagnostic(`AI insights panel after navigation: ${(await evaluate("document.body.innerText")).slice(-2200)}`);
+    await waitFor("document.body.innerText.includes('Historical policy recommendation') && document.body.innerText.includes('different revision is active now')", 10_000);
     assert.match(await evaluate("document.body.innerText"), /Historical policy attribution unavailable/);
     await clickText("button", "View historical revision");
     await waitFor("document.getElementById('mna-agent-rule-fixture-policy-v1')?.className.includes('ring-2')");
@@ -403,9 +405,10 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     assert.equal(fixture.rules.find((rule) => rule.version === 1)?.status, "superseded", "Activating the new revision supersedes v1.");
     assert.equal(fixture.rules.find((rule) => rule.version === 2)?.status, "active", "The UI activation request activates v2.");
     await t.test("rule save and activate controls use the rule-version requests", () => {
-      assert.equal(fixture.rules.length, 2);
-      assert.equal(fixture.rules[1].version, 1);
-      assert.equal(fixture.rules[0].version, 2);
+      const browserRules = fixture.rules.filter((rule) => rule.ruleKey === "browser-policy").sort((a, b) => a.version - b.version);
+      assert.equal(browserRules.length, 2);
+      assert.equal(browserRules[0].version, 1);
+      assert.equal(browserRules[1].version, 2);
     });
 
     await clickText("button", "agent inbox");

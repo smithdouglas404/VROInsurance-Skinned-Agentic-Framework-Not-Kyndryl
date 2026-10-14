@@ -10,6 +10,12 @@ test("executive copy replaces damaged prose without exposing placeholders or fra
   assert.equal(cleanExecutiveText("[figure unavailable in supplied evidence][figure unavailable in supplied evidence] below target.", "", "Review priorities."), "Review priorities.");
 });
 
+test("missing executive narrative fields use a grounded fallback instead of crashing", () => {
+  assert.equal(cleanExecutiveText(undefined, "", "Review recorded project priorities."), "Review recorded project priorities.");
+  assert.equal(cleanExecutiveText(null, "", "Review recorded project priorities."), "Review recorded project priorities.");
+  assert.equal(cleanExecutiveText("   ", "", "Review recorded project priorities."), "Review recorded project priorities.");
+});
+
 test("Pacific Life replacement keeps a full executive narrative without stale financial claims", () => {
   const projects = [
     ...Array.from({ length: 12 }, () => ({ status: "active" })),

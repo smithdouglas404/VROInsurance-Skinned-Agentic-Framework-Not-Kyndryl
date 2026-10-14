@@ -348,9 +348,9 @@ export function AIExecutiveInsights() {
               <div>
                 <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
                   AI Executive Intelligence
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">Anthropic Offline</span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">Replit AI Unavailable</span>
                 </p>
-                <p className="text-xs text-red-600">Unable to reach Anthropic API — insights unavailable</p>
+                <p className="text-xs text-red-600">The configured Replit AI integration could not generate insights.</p>
               </div>
             </div>
             <Button 

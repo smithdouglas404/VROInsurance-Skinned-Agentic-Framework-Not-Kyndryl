@@ -49,3 +49,4 @@
 - [Named finance sign-off](mna-named-finance-approvals.md) — verified roster authority, immutable decision snapshots, explicit adoption and no reconstruction of missing historical approvers.
 - [Operational agent boundaries](mna-agent-operational-boundaries.md) — owner assignments and evidence requests stay human-only; requests are follow-ups, not diligence proof or finance authority.
 - [M&A analysis recovery](mna-analysis-recovery.md) — expire abandoned work by claim time; fail visibly without automatic paid replay and publish outputs atomically.
+- [M&A rule provenance](mna-rule-provenance.md) — attribute recommendations only through immutable originating rule IDs and saved run snapshots; never relabel old items.

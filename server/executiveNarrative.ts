@@ -2,7 +2,8 @@ import { getProjectStatus, summarizeProjectStatuses } from "../shared/projectSta
 import { groundNarrativeText } from "./narrativeGrounding";
 
 /** Replace unusable copy as a whole; never leave broken redactions or fragments. */
-export function cleanExecutiveText(text: string, evidence: string, fallback: string): string {
+export function cleanExecutiveText(text: unknown, evidence: string, fallback: string): string {
+  if (typeof text !== "string" || !text.trim()) return fallback;
   const guarded = groundNarrativeText(text, evidence).text;
   return /\[figure unavailable in supplied evidence\]/i.test(guarded) ? fallback : guarded;
 }

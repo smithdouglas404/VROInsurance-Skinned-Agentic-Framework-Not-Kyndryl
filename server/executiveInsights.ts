@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { getAnthropic } from "./aiModels";
+import { getModel } from "./aiModels";
 import { z } from "zod";
 import { storage, getActiveConfigId } from './storage';
 import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
@@ -28,7 +28,6 @@ export function computeAtRiskEpicBudget(epics: Array<{ id?: string; status: stri
   return aggregateAtRiskEpicBudgets(epics);
 }
 
-const anthropic = getAnthropic();
 
 const ExecutiveInsightSchema = z.object({
   headline: z.string().min(10),
@@ -616,7 +615,7 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
 REMINDER: Every number in your entire response must be copied or directly derived from the context above. If a figure is not in the context, describe it in words instead of inventing a value.`;
 
   try {
-    console.log(`[ExecutiveInsights] Calling Anthropic API for configId=${configId.substring(0,8)}...`);
+    console.log(`[ExecutiveInsights] Calling Replit AI integration for configId=${configId.substring(0,8)}...`);
     const startTime = Date.now();
 
     const controller = new AbortController();
@@ -625,7 +624,7 @@ REMINDER: Every number in your entire response must be copied or directly derive
     let object;
     try {
       ({ object } = await generateObject({
-        model: anthropic("claude-sonnet-4-5"),
+        model: getModel("claude-sonnet-4-5", "tenant"),
         schema: ExecutiveInsightSchema,
         system: systemPrompt,
         prompt: userPrompt,
@@ -639,7 +638,7 @@ REMINDER: Every number in your entire response must be copied or directly derive
       clearTimeout(timeout);
     }
 
-    console.log(`[ExecutiveInsights] Anthropic API responded in ${Date.now() - startTime}ms`);
+    console.log(`[ExecutiveInsights] Replit AI integration responded in ${Date.now() - startTime}ms`);
 
     const insight: ExecutiveInsight = {
       ...object,

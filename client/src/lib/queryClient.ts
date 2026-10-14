@@ -14,7 +14,10 @@ async function throwIfResNotOk(res: Response) {
 // back to the global active config. See docs/agent-first-architecture.md.
 //
 // Per-tab override (?tenant=<id> in the URL OR `tenantOverride` in
-// localStorage) takes precedence over the global active id. This lets two
+// sessionStorage) takes precedence over the global active id. Never use
+// localStorage here: a stale pin would override the company's current selection
+// in every tab and on later visits.
+// This lets two
 // browser sessions on the same deployment view different tenants
 // concurrently without one operator's tenant switch leaking into the other
 // session.
@@ -30,10 +33,10 @@ export function readTenantOverride(): string | null {
   try {
     const fromUrl = new URLSearchParams(window.location.search).get("tenant");
     if (fromUrl) {
-      window.localStorage?.setItem(TENANT_OVERRIDE_KEY, fromUrl);
+      window.sessionStorage?.setItem(TENANT_OVERRIDE_KEY, fromUrl);
       return fromUrl;
     }
-    return window.localStorage?.getItem(TENANT_OVERRIDE_KEY) || null;
+    return window.sessionStorage?.getItem(TENANT_OVERRIDE_KEY) || null;
   } catch {
     return null;
   }

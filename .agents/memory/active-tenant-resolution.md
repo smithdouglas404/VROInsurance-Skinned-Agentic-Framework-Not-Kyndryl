@@ -5,6 +5,17 @@ A per-tab tenant override must scope the company provider and its query cache as
 **Why:** Transport supported tenant overrides while the company provider still read global active configuration; explicit headers derived from that provider then selected the wrong tenant despite a pinned URL.
 
 **How to apply:** Resolve a pinned configuration by its explicit ID through the read-only config endpoint, key the provider query by that override, and never implement a per-tab pin by changing global applied timestamps.
+
+Persist an explicit `?tenant=<id>` pin in `sessionStorage`, never `localStorage`.
+Without a URL pin or same-tab session pin, resolve the company's current applied
+configuration.
+
+**Why:** a localStorage tenant pin survived company switches and was shared by
+every tab; the dashboard could keep displaying Allianz while the active tenant
+and server API correctly resolved to Nextera.
+
+**How to apply:** use the URL query for explicit links, scope any continuation to
+the same tab, and ignore old cross-tab `tenantOverride` values in localStorage.
 ---
 name: Active tenant resolution is implicit and mutable
 description: "Active tenant" = most-recently-applied config, not an explicit flag; it gets mutated as a side effect, which causes per-tenant ops to hit the wrong company.
