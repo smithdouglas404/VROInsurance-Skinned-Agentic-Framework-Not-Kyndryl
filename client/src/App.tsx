@@ -50,6 +50,7 @@ import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
 import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
+import MnaWorkspacePage from "@/pages/MnaWorkspacePage";
 import { legacyProjectRedirectPath } from "@/lib/projectNavigation";
 
 function Router() {
@@ -58,6 +59,7 @@ function Router() {
       <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/mna" component={MnaWorkspacePage} />
       <Route path="/white-label/new" component={WhiteLabelWizardPage} />
       <Route path="/dashboard/pmo" component={Dashboard} />
       <Route path="/dashboard/tmo" component={TMODashboard} />

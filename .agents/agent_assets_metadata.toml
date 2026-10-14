@@ -126,3 +126,17 @@ mtime_ms = 1791898304655
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/cb1500f8-cfeb-49a4-b1b8-d68c466319d8/c063c32a-8c1b-483c-8113-3044926966d0"
 storage_version_token = "1791898317415605"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "EHJChuoL1aPi5T1lkonjL"
+uri = "file://research/nextera-energy-onboarding/notes.md"
+type = "text"
+title = "NextEra Energy Onboarding Research Notes"
+description = "Research scope, coverage checklist, and source-grounded findings log for the NextEra Energy tenant."
+logical_id = "bd97fe9c-6a56-4e44-8fa3-5783d21336a6"
+content_hash = "sha256:567d7cebbaa75036fbf291a3a60caded533328ec22cdb932eb0bbdb39becf08d"
+size = 3520
+mtime_ms = 1791942448429
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/bd97fe9c-6a56-4e44-8fa3-5783d21336a6/dfb09fcf-fb61-401f-8e7e-44e1b0ee4061"
+storage_version_token = "1791942452608241"
+content_type = "text/markdown"

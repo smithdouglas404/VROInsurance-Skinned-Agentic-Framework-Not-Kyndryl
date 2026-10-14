@@ -132,3 +132,17 @@ workspaces to spot repetitive scaffolding and calibrate variety, but do not copy
 their values. Preserve explicitly proposed work packages and keep data edits
 within the requested tenant. Ensure dashboards prefer project-level deliverable
 totals when child rows are only generic scaffolding.
+
+For M&A demonstrations, keep user-supplied scenario figures visibly separate
+from company disclosures and finance-verified realization. A synergy target or
+forecast is not realized value; only evidence-backed, human-approved ledger
+entries count as realized. Costs and dissynergies reduce net value, and amounts
+in different currencies must not be combined without an explicit FX method.
+
+**Why:** The supplied Nextera Act 1 script contains illustrative transaction
+figures, but no verified Nextera deal or supporting finance files. The user
+expects credible tracking rather than demo values presented as company results.
+
+**How to apply:** Mark scenario deals and their opportunities/risks as synthetic;
+do not create company facts or pretend the script itself is financial evidence.
+Preserve evidence, approval status, period, and currency for every value entry.

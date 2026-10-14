@@ -24,3 +24,6 @@ attached_assets/*.mp3
 attached_assets/*.xlsx
 attached_assets/*.docx
 attached_assets/*.zip
+
+# Generated PDF inspection renders and extraction artifacts
+/.agents/outputs/

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { RecordProvenance, UnverifiedRecordProvenance } from "./dataProvenance";
@@ -2899,3 +2899,182 @@ export const aiResponseCache = pgTable("ai_response_cache", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 export type AiResponseCache = typeof aiResponseCache.$inferSelect;
+
+// M&A value-realization workspace. All rows are tenant-scoped and the server
+// validates each deal/workstream relationship before writes. Modeled demo
+// records are explicitly tagged; they must never be counted as verified actuals.
+export const mnaDeals = pgTable("mna_deals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  name: text("name").notNull(),
+  acquirer: text("acquirer").notNull(),
+  target: text("target").notNull(),
+  stage: text("stage").notNull().default("integration"),
+  status: text("status").notNull().default("active"),
+  currency: text("currency").notNull().default("USD"),
+  dealValue: numeric("deal_value", { precision: 20, scale: 2 }),
+  synergyTarget: numeric("synergy_target", { precision: 20, scale: 2 }).notNull().default("0"),
+  announcedAt: timestamp("announced_at"),
+  closeDate: timestamp("close_date"),
+  description: text("description"),
+  dataClassification: text("data_classification").notNull().default("owner_entered"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeals: index("mna_deals_config_updated_idx").on(table.configId, table.updatedAt),
+}));
+
+export const mnaWorkstreams = pgTable("mna_workstreams", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  name: text("name").notNull(),
+  owner: text("owner"),
+  status: text("status").notNull().default("not_started"),
+  progress: integer("progress").notNull().default(0),
+  startDate: timestamp("start_date"),
+  dueDate: timestamp("due_date"),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_workstreams_tenant_deal_idx").on(table.configId, table.dealId),
+}));
+
+export const mnaMilestones = pgTable("mna_milestones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  workstreamId: varchar("workstream_id").notNull(),
+  name: text("name").notNull(),
+  status: text("status").notNull().default("not_started"),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_milestones_tenant_deal_idx").on(table.configId, table.dealId),
+  workstream: index("mna_milestones_workstream_idx").on(table.configId, table.workstreamId),
+}));
+
+export const mnaOpportunities = pgTable("mna_opportunities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  workstreamId: varchar("workstream_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  synergyType: text("synergy_type").notNull().default("cost"),
+  status: text("status").notNull().default("identified"),
+  currency: text("currency").notNull().default("USD"),
+  targetRunRate: numeric("target_run_rate", { precision: 20, scale: 2 }).notNull().default("0"),
+  forecastRunRate: numeric("forecast_run_rate", { precision: 20, scale: 2 }).notNull().default("0"),
+  confidencePct: integer("confidence_pct").notNull().default(50),
+  oneTimeCost: numeric("one_time_cost", { precision: 20, scale: 2 }).notNull().default("0"),
+  firstBenefitDate: timestamp("first_benefit_date"),
+  evidenceSummary: text("evidence_summary"),
+  evidenceSourceId: varchar("evidence_source_id"),
+  dataClassification: text("data_classification").notNull().default("owner_entered"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_opportunities_tenant_deal_idx").on(table.configId, table.dealId),
+  workstream: index("mna_opportunities_workstream_idx").on(table.configId, table.workstreamId),
+}));
+
+export const mnaValueEntries = pgTable("mna_value_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  opportunityId: varchar("opportunity_id"),
+  entryType: text("entry_type").notNull(),
+  periodStart: timestamp("period_start"),
+  periodEnd: timestamp("period_end"),
+  amount: numeric("amount", { precision: 20, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("USD"),
+  verificationStatus: text("verification_status").notNull().default("pending"),
+  evidenceSourceId: varchar("evidence_source_id"),
+  evidenceNote: text("evidence_note"),
+  ledgerReference: text("ledger_reference"),
+  submittedBy: text("submitted_by"),
+  approvedBy: text("approved_by"),
+  approvedAt: timestamp("approved_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_value_entries_tenant_deal_idx").on(table.configId, table.dealId),
+  opportunity: index("mna_value_entries_opportunity_idx").on(table.configId, table.opportunityId),
+}));
+
+export const mnaEvidenceSources = pgTable("mna_evidence_sources", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sourceSide: text("source_side").notNull().default("shared"),
+  sourceKind: text("source_kind").notNull().default("document"),
+  extractedText: text("extracted_text").notNull().default(""),
+  rowCount: integer("row_count").notNull().default(0),
+  pageCount: integer("page_count"),
+  sourceMetadata: jsonb("source_metadata").notNull().default(sql`'{}'::jsonb`),
+  dataClassification: text("data_classification").notNull().default("owner_entered"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_evidence_tenant_deal_idx").on(table.configId, table.dealId),
+}));
+
+export const mnaVendorRows = pgTable("mna_vendor_rows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  evidenceSourceId: varchar("evidence_source_id").notNull(),
+  sourceSide: text("source_side").notNull(),
+  vendorName: text("vendor_name").notNull(),
+  normalizedVendor: text("normalized_vendor").notNull(),
+  category: text("category"),
+  annualSpend: numeric("annual_spend", { precision: 20, scale: 2 }),
+  currency: text("currency").notNull().default("USD"),
+  sourceRow: integer("source_row").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_vendor_rows_tenant_deal_idx").on(table.configId, table.dealId),
+  sourceRow: uniqueIndex("mna_vendor_rows_source_row_idx").on(table.configId, table.evidenceSourceId, table.sourceRow),
+}));
+
+export const mnaRisks = pgTable("mna_risks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  workstreamId: varchar("workstream_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  severity: text("severity").notNull().default("medium"),
+  status: text("status").notNull().default("open"),
+  valueAtRisk: numeric("value_at_risk", { precision: 20, scale: 2 }).notNull().default("0"),
+  currency: text("currency").notNull().default("USD"),
+  dueDate: timestamp("due_date"),
+  mitigation: text("mitigation"),
+  dataClassification: text("data_classification").notNull().default("owner_entered"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_risks_tenant_deal_idx").on(table.configId, table.dealId),
+}));
+
+export const mnaAuditEvents = pgTable("mna_audit_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: varchar("entity_id").notNull(),
+  action: text("action").notNull(),
+  actorId: text("actor_id"),
+  details: jsonb("details").notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDeal: index("mna_audit_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
+}));

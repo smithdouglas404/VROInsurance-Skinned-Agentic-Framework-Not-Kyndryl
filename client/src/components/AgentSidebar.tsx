@@ -25,6 +25,7 @@ const coreNavItems: NavItem[] = [
   { id: "overview", label: "Overview", icon: BarChart3 },
   { id: "portfolios", label: "Portfolios", icon: Building2 },
   { id: "business-cases", label: "Business Cases", icon: Briefcase },
+  { id: "mna", label: "M&A", icon: Briefcase },
   { id: "kpi-tracking", label: "KPIs", icon: PieChart },
   { id: "agent-command", label: "Agent Command", icon: Bot },
   { id: "operational-health", label: "Operational Health", icon: Activity },
@@ -206,6 +207,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       closeMobile();
       return;
     }
+    if (itemId === 'mna') {
+      setLocation('/mna');
+      closeMobile();
+      return;
+    }
     if (!isOnDashboard) {
       setLocation('/dashboard');
     }
@@ -215,7 +221,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
-    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework' };
+    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'mna': '/mna' };
     const isItemActive = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard);
     const activeClass = "bg-[var(--color-brand-primary)] text-white";
     
@@ -561,6 +567,11 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       closeMobile();
       return;
     }
+    if (itemId === 'mna') {
+      setLocation('/mna');
+      closeMobile();
+      return;
+    }
     if (!isOnDashboard) {
       setLocation('/dashboard');
     }
@@ -580,7 +591,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
         <div className="px-2 space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'vro-framework': '/vro-framework' };
+            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'vro-framework': '/vro-framework', 'mna': '/mna' };
             const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
             return (
               <button
