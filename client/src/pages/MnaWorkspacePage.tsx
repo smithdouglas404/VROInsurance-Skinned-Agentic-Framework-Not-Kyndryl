@@ -7,6 +7,7 @@ import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { MnaAgentConsole } from "./MnaAgentConsole";
 import { DueDiligenceImo, SynergyTracker, ValuationWorkbench } from "./MnaExecutionSurfaces";
 import { MnaCandidateReview } from "./MnaCandidateReview";
+import { MnaFinanceReconciliation } from "./MnaFinanceReconciliation";
 
 type DealMetrics = {
   targetRunRate: number | null;
@@ -652,6 +653,8 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
       )}
 
       {tab === "value ledger" && (
+        <>
+        <MnaFinanceReconciliation dealId={dealId} tenantId={tenantId} />
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <SectionTitle title="Value realization ledger" detail="Only approved ledger rows contribute to realized savings and integration-cost totals." />
@@ -713,6 +716,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             </form>
           </section>
         </div>
+        </>
       )}
 
       {tab === "evidence" && (
@@ -732,10 +736,10 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <SectionTitle title="Upload evidence" detail="PDF text is extracted. Vendor CSVs can be compared across buyer and target; all matches require human review." />
               <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); sourceMutation.mutate(); }}>
-               <label className={labelClass}>Source side<select className={inputClass} value={sourceSide} onChange={(e) => setSourceSide(e.target.value)}><option value="acquirer">Acquirer</option><option value="target">Target</option><option value="shared">Shared</option><option value="finance">Finance</option></select></label>
+               <label className={labelClass}>Source side<select className={inputClass} value={sourceSide} onChange={(e) => setSourceSide(e.target.value)}><option value="acquirer">Acquirer</option><option value="target">Target</option><option value="shared">Shared</option></select></label>
                <label className={labelClass}>Record classification<select className={inputClass} value={sourceClassification} onChange={(e) => setSourceClassification(e.target.value)}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
                 <label className={labelClass}>PDF or CSV file<input className={inputClass} type="file" accept=".pdf,.csv,application/pdf,text/csv" onChange={(e) => setSourceFile(e.target.files?.[0] ?? null)} /></label>
-                <p className="text-[11px] leading-4 text-slate-500">{sourceSide === "finance" ? "Finance CSV columns: entry_type and amount; optionally period_start, period_end, currency, ledger_reference, and evidence_note. Imported rows remain pending until a reviewer approves them." : "Vendor CSV columns: vendor or supplier name; optionally annual spend, category, and currency. Maximum 5,000 rows and 10 MB."}</p>
+                <p className="text-[11px] leading-4 text-slate-500">Vendor CSV columns: vendor or supplier name; optionally annual spend, category, and currency. Maximum 5,000 rows and 10 MB. For finance actuals, use <button type="button" className="font-semibold text-blue-700 underline" onClick={() => setTab("value ledger")}>Value Ledger → Source-to-ledger reconciliation</button>.</p>
                 <button className={`${primaryButton} w-full`} disabled={sourceMutation.isPending || !sourceFile}><FileUp className="h-4 w-4" /> {sourceMutation.isPending ? "Processing…" : "Upload and extract"}</button>
               </form>
             </div>

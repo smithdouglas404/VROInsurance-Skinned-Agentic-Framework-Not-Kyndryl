@@ -26,6 +26,8 @@ import { calculateMnaDealMetrics, normalizeMnaVendorName } from "@shared/mnaMetr
 import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
 import { registerMnaCandidateRoutes } from "./mnaCandidateRoutes";
+import { registerMnaReconciliationRoutes } from "./mnaReconciliationRoutes";
+import { parseMnaCsv as parseCsv } from "@shared/mnaCsv";
 import { mapMnaCsvRecords } from "@shared/mnaCandidateExtraction";
 import { authenticatedUserId, requireRole } from "./roleMiddleware";
 import { getRequestConfigId } from "./storage";
@@ -95,41 +97,6 @@ async function recordAudit(
       console.error("[M&A Agent] Could not queue an insight refresh:", error instanceof Error ? error.message : error);
     }
   }
-}
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (char === '"') {
-        quoted = false;
-      } else {
-        field += char;
-      }
-    } else if (char === '"' && field.length === 0) {
-      quoted = true;
-    } else if (char === ",") {
-      row.push(field.trim());
-      field = "";
-    } else if (char === "\n") {
-      row.push(field.trim());
-      if (row.some((cell) => cell.length > 0)) rows.push(row);
-      row = [];
-      field = "";
-    } else if (char !== "\r") {
-      field += char;
-    }
-  }
-  row.push(field.trim());
-  if (row.some((cell) => cell.length > 0)) rows.push(row);
-  return rows;
 }
 
 function normalizedHeader(value: string): string {
@@ -1020,16 +987,16 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
     const deal = await findDeal(configId, req.params.dealId);
     if (!deal) return res.status(404).json({ error: "Deal not found." });
     const side = String(req.body.sourceSide || "shared");
-    if (!["acquirer", "target", "shared", "finance"].includes(side)) {
-      return res.status(400).json({ error: "Choose acquirer, target, shared, or finance as the source side." });
+    if (side === "finance") {
+      return res.status(400).json({ error: "Finance CSV imports must use Value Ledger → Source-to-ledger reconciliation. Evidence uploads never create finance ledger entries." });
+    }
+    if (!["acquirer", "target", "shared"].includes(side)) {
+      return res.status(400).json({ error: "Choose acquirer, target, or shared as the source side." });
     }
     const dataClassification = String(req.body.dataClassification || "owner_entered");
     if (!["owner_entered", "public_source", "modeled_demo"].includes(dataClassification)) {
       return res.status(400).json({ error: "Choose owner-entered, public-source, or modeled-demo classification." });
     }
-    const provenancePrefix = dataClassification === "modeled_demo"
-      ? "Illustrative modeled demo data—not company-reported. "
-      : dataClassification === "public_source" ? "Public-source record. " : "";
     const filename = req.file.originalname.slice(0, 255);
     const isCsv = filename.toLowerCase().endsWith(".csv") || req.file.mimetype === "text/csv";
     let extractedText = "";
@@ -1043,77 +1010,6 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
       if (csvRows.length < 2) return res.status(400).json({ error: "The CSV needs a header row and at least one data row." });
       if (csvRows.length - 1 > MAX_CSV_ROWS) return res.status(413).json({ error: `CSV uploads are limited to ${MAX_CSV_ROWS} rows.` });
       const headers = csvRows[0].map(normalizedHeader);
-      if (side === "finance") {
-        const typeIndex = headers.findIndex((header) => ["entry_type", "type"].includes(header));
-        const amountIndex = headers.findIndex((header) => ["amount", "value", "actual_amount"].includes(header));
-        const periodStartIndex = headers.findIndex((header) => ["period_start", "start_date", "period"].includes(header));
-        const periodEndIndex = headers.findIndex((header) => ["period_end", "end_date"].includes(header));
-        const ledgerIndex = headers.findIndex((header) => ["ledger_reference", "gl_reference", "reference"].includes(header));
-        const noteIndex = headers.findIndex((header) => ["evidence_note", "memo", "description"].includes(header));
-        const currencyIndex = headers.findIndex((header) => header === "currency");
-        const acceptedTypes = new Set(["baseline", "forecast", "realized_savings", "integration_cost", "dissynergy", "adjustment"]);
-        if (typeIndex < 0 || amountIndex < 0) {
-          return res.status(400).json({ error: "Finance CSV needs entry_type and amount columns. Optional columns: period_start, period_end, currency, ledger_reference, evidence_note." });
-        }
-        const entries = csvRows.slice(1).map((cells, index) => {
-          const entryType = (cells[typeIndex] || "").trim().toLowerCase();
-          const rawAmount = (cells[amountIndex] || "").replace(/[,$\s]/g, "");
-          const amount = Number(rawAmount);
-          return {
-            entryType,
-            amount,
-            periodStart: periodStartIndex >= 0 ? (cells[periodStartIndex] || "").trim() : "",
-            periodEnd: periodEndIndex >= 0 ? (cells[periodEndIndex] || "").trim() : "",
-            currency: currencyIndex >= 0 ? (cells[currencyIndex] || "USD").trim().toUpperCase() : "USD",
-            ledgerReference: ledgerIndex >= 0 ? (cells[ledgerIndex] || "").trim() : "",
-            evidenceNote: noteIndex >= 0 ? (cells[noteIndex] || "").trim() : "",
-            sourceRow: index + 2,
-          };
-        }).filter((entry) => entry.entryType || entry.amount !== 0);
-        if (entries.length === 0 || entries.length > MAX_CSV_ROWS) {
-          return res.status(400).json({ error: "Finance CSV must contain between 1 and 5,000 value rows." });
-        }
-        if (entries.some((entry) => !acceptedTypes.has(entry.entryType) || !Number.isFinite(entry.amount) || !/^[A-Z]{3}$/.test(entry.currency))) {
-          return res.status(400).json({ error: "Each finance row needs a supported entry_type, a numeric amount, and a three-letter currency code." });
-        }
-        if (entries.some((entry) => entry.currency !== deal.currency)) {
-          return res.status(400).json({ error: `Finance CSV currency must match the deal currency (${deal.currency}); FX conversion is not configured.` });
-        }
-        const sourceText = content.slice(0, 1_000_000);
-        const sourceMetadata = { headers: csvRows[0], importedValueEntryCount: entries.length, truncated: content.length > 1_000_000 };
-        const [source] = await db.insert(mnaEvidenceSources).values({
-          configId,
-          dealId: req.params.dealId,
-          filename,
-          mimeType: "text/csv",
-          sourceSide: "finance",
-          sourceKind: "finance_csv",
-          extractedText: sourceText,
-          rowCount: entries.length,
-          sourceMetadata,
-          dataClassification,
-          createdBy: actorId(req),
-        }).returning();
-        await db.insert(mnaValueEntries).values(entries.map((entry) => ({
-          configId,
-          dealId: req.params.dealId,
-          opportunityId: null,
-          entryType: entry.entryType,
-          amount: String(entry.amount),
-          periodStart: parseDate(entry.periodStart),
-          periodEnd: parseDate(entry.periodEnd),
-          currency: entry.currency,
-          verificationStatus: "pending",
-          evidenceSourceId: source.id,
-          evidenceNote: [provenancePrefix + (entry.evidenceNote || ""), `Imported from ${filename}, row ${entry.sourceRow}.`].filter(Boolean).join(" "),
-          ledgerReference: entry.ledgerReference || null,
-          submittedBy: actorId(req),
-          approvedBy: null,
-          approvedAt: null,
-        })));
-        await recordAudit(req, configId, req.params.dealId, "evidence", source.id, "finance_csv_imported", { filename, rowCount: entries.length });
-        return res.status(201).json({ ...source, preview: source.extractedText.slice(0, 1800), importedValueEntryCount: entries.length });
-      }
       const vendorIndex = headers.findIndex((header) => ["vendor", "vendor_name", "supplier", "supplier_name"].includes(header));
       const spendIndex = headers.findIndex((header) => ["annual_spend", "annual_amount", "spend", "amount"].includes(header));
       const categoryIndex = headers.findIndex((header) => ["category", "spend_category", "service_category"].includes(header));
@@ -1150,7 +1046,7 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
         filename,
         mimeType: "text/csv",
         sourceSide: side,
-        sourceKind: side === "finance" ? "finance_csv" : "vendor_csv",
+        sourceKind: "vendor_csv",
         extractedText,
         rowCount: parsedVendorRows.length,
         sourceMetadata: metadata,
@@ -1417,8 +1313,13 @@ router.post("/api/mna/deals/:dealId/valuation", requireRole("admin", "editor"), 
 
 export function registerMnaRoutes(app: Express) {
   registerMnaCandidateRoutes(router, recordAudit, parseCsv, queueMnaAgentRun);
+  registerMnaReconciliationRoutes(router, parseCsv, queueMnaAgentRun);
   app.use(router);
   void resumeQueuedMnaAgentRuns().catch((error) => {
     console.error("[M&A Agent] Could not resume queued analysis runs:", error instanceof Error ? error.message : error);
   });
 }
+
+// Export the assembled routes without starting background recovery, for isolated
+// HTTP integration checks and other server compositions.
+export { router as mnaRouter };

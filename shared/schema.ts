@@ -3023,6 +3023,32 @@ export const mnaValueEntries = pgTable("mna_value_entries", {
   opportunity: index("mna_value_entries_opportunity_idx").on(table.configId, table.opportunityId),
 }));
 
+export const mnaFinanceReconciliationRows = pgTable("mna_finance_reconciliation_rows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  sourceId: varchar("source_id").notNull(),
+  sourceRow: integer("source_row").notNull(),
+  entryType: text("entry_type").notNull(),
+  amount: text("amount").notNull(),
+  currency: text("currency").notNull(),
+  periodStart: text("period_start").notNull(),
+  periodEnd: text("period_end").notNull(),
+  ledgerReference: text("ledger_reference").notNull(),
+  opportunityId: varchar("opportunity_id"),
+  fxRate: text("fx_rate"),
+  fxSource: text("fx_source"),
+  fxEffectiveDate: text("fx_effective_date"),
+  note: text("note"),
+  rawRecord: jsonb("raw_record").$type<Record<string, string>>().notNull(),
+  postedEntryId: varchar("posted_entry_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, table => ({
+  sourceRecord: uniqueIndex("mna_reconciliation_source_row_idx").on(table.configId, table.dealId, table.sourceId, table.sourceRow),
+  tenantDeal: index("mna_reconciliation_tenant_deal_idx").on(table.configId, table.dealId),
+}));
+
 export const mnaEvidenceSources = pgTable("mna_evidence_sources", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   configId: text("config_id").notNull(),

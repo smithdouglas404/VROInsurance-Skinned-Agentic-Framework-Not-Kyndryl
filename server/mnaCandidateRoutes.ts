@@ -25,7 +25,7 @@ export function registerMnaCandidateRoutes(router: Router, audit: Audit, parseCs
   }
   async function sourcesFor(configId: string, dealId: string) {
     const sources = await db.select().from(mnaEvidenceSources).where(and(eq(mnaEvidenceSources.configId, configId), eq(mnaEvidenceSources.dealId, dealId)));
-    return sources.filter(s => s.sourceKind !== "finance_csv").map(source => {
+    return sources.filter(s => s.sourceSide !== "finance" && s.sourceKind !== "finance_csv").map(source => {
       const metadata = (source.sourceMetadata || {}) as Record<string, unknown>;
       if (source.sourceKind === "vendor_csv" && !Array.isArray(metadata.records)) {
         const mapped = mapMnaCsvRecords(parseCsv(source.extractedText));
