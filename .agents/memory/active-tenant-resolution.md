@@ -55,3 +55,15 @@ Promote only the intended company's complete tenant data; never overwrite the en
 Wait for the company configuration to resolve before issuing tenant-keyed AI requests, and send the same explicit tenant identifier used in the query cache key.
 **Why:** a transient `default` client configuration replaced a correctly resolved company during hydration, causing the executive panel to disappear and initiate AI generation for the wrong tenant.
 **How to apply:** distinguish “configuration not loaded” from a genuinely selected default company. Shared request helpers must preserve explicit tenant headers rather than overwrite them with mutable global state.
+
+Database-backed browser fixtures that might survive an interrupted test must use
+the `wl-int-` company-name prefix and must not set `applied_at`. Teardown alone is
+not enough to protect the active company.
+
+**Why:** a browser review test repeatedly left an applied fixture tenant behind
+after aborted runs; because active-company selection follows newest `applied_at`,
+the test company became the dashboard tenant even though its data rows were
+separate.
+
+**How to apply:** keep browser-test configs unapplied, use the established
+test-tenant prefix, and still clean all fixture-owned rows in `finally`.

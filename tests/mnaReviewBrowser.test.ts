@@ -44,7 +44,14 @@ async function startFixtureApp(configId: string, dealId: string, userIds: { admi
     server: { middlewareMode: true, hmr: { server }, allowedHosts: true },
     appType: "custom",
   });
-  const rules: RuleFixture[] = [];
+  const rules: RuleFixture[] = [
+    { id: "fixture-policy-v2", ruleKey: "browser-provenance", version: 2, name: "Fixture policy v2",
+      instructions: "Review evidence with current integration status.", autonomyMode: "hitl", status: "active",
+      changeNote: "Second policy revision.", activatedAt: "2026-10-14T11:00:00Z", createdAt: "2026-10-14T10:00:00Z" },
+    { id: "fixture-policy-v1", ruleKey: "browser-provenance", version: 1, name: "Fixture policy v1",
+      instructions: "Review evidence before recommending status changes.", autonomyMode: "hitl", status: "superseded",
+      changeNote: "Initial policy.", activatedAt: "2026-10-14T09:00:00Z", createdAt: "2026-10-14T08:00:00Z" },
+  ];
   const inbox: InboxFixture[] = [
     { id: "hitl-approve", dealId, dealName: "Browser review fixture", actionType: "update_workstream_status",
       status: "pending", executionMode: "hitl", title: "Approve fixture status update",
@@ -128,6 +135,25 @@ async function startFixtureApp(configId: string, dealId: string, userIds: { admi
     response(res, 200, rule);
   });
   app.get("/api/mna/agent/inbox", (_req, res) => response(res, 200, inbox));
+  app.get("/api/mna/deals/:requestedDealId/agent", (req, res) => {
+    if (req.params.requestedDealId !== dealId) return response(res, 404, { error: "Deal not found." });
+    const source = rules.find((rule) => rule.id === "fixture-policy-v1")!;
+    const active = rules.find((rule) => rule.ruleKey === source.ruleKey && rule.status === "active");
+    response(res, 200, {
+      insights: [
+        { id: "historical-recommendation", runId: "historical-run", kind: "recommendation", severity: "medium",
+          title: "Historical policy recommendation", body: "Review the saved integration evidence.",
+          evidence: [], ruleProvenance: { status: "available", source, active,
+            activeState: active?.id === source.id ? "current" : active ? "different" : "inactive" } },
+        { id: "unavailable-recommendation", runId: "legacy-run", kind: "recommendation", severity: "low",
+          title: "Legacy recommendation", body: "Review the older recommendation.",
+          evidence: [], ruleProvenance: { status: "unavailable" } },
+      ],
+      runs: [{ id: "historical-run", status: "completed", summary: "Review the original recommendation." }],
+      questions: [],
+      activeRules: rules.filter((rule) => rule.status === "active"),
+    });
+  });
   app.post("/api/mna/agent/inbox/:itemId/decision", (req, res) => {
     const item = inbox.find((entry) => entry.id === req.params.itemId);
     if (!item) return response(res, 404, { error: "Inbox item not found." });
@@ -254,7 +280,9 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
   }
 
   try {
-    await db.insert(whiteLabelConfigs).values({ id: configId, companyName: "M&A Browser Fixture", status: "active", appliedAt: new Date() });
+    // Keep test tenants out of active-company resolution even if the test
+    // process is interrupted before teardown.
+    await db.insert(whiteLabelConfigs).values({ id: configId, companyName: `wl-int-mna-browser-${configId}`, status: "draft", appliedAt: null });
     await db.insert(users).values([
       { id: ids.admin, firstName: "Fixture", lastName: "Admin", email: `fixture-admin-${ids.admin}@example.test` },
       { id: ids.submitter, firstName: "Fixture", lastName: "Submitter", email: `fixture-submitter-${ids.submitter}@example.test` },
@@ -343,6 +371,15 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     await evaluate(`fetch('/__test/session/admin',{method:'POST',credentials:'include'}).then(r=>{if(!r.ok)throw Error('admin fixture login failed')})`);
     await waitFor("document.body.innerText.includes('Browser review fixture')");
     t.diagnostic("Loaded the fixture deal in the browser.");
+
+    await waitFor("Array.from(document.querySelectorAll('button')).some(e=>e.textContent?.includes('ai insights'))");
+    await clickText("button", "ai insights");
+    await waitFor("document.body.innerText.includes('Historical policy recommendation') && document.body.innerText.includes('Different revision is active now')");
+    assert.match(await evaluate("document.body.innerText"), /Historical policy attribution unavailable/);
+    await clickText("button", "View historical revision");
+    await waitFor("document.getElementById('mna-agent-rule-fixture-policy-v1')?.className.includes('ring-2')");
+    assert.match(await evaluate("document.body.innerText"), /Fixture policy v1/);
+    t.diagnostic("Recommendation provenance showed its saved policy revision, active-version warning, unavailable legacy source and history link.");
 
     await waitFor("Array.from(document.querySelectorAll('button')).some(e=>e.textContent?.includes('agent rules'))");
     await clickText("button", "agent rules");

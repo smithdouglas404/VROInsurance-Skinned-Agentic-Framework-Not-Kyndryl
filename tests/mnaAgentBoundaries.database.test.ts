@@ -76,10 +76,17 @@ test("database-backed rule history, HITL decisions, HOOTL undo and tenant bounda
       { id: foreignStream, configId: foreignConfig, dealId: foreignDeal, name: "FOREIGN_STREAM_SENTINEL", progress: 44 },
     ]);
     await db.insert(mnaMilestones).values({ id: milestone, configId, dealId, workstreamId: stream, name: "Integration readiness" });
-    await db.insert(mnaAgentRuns).values({ id: runId, configId, dealId, triggerType: "test", status: "completed" });
+    await db.insert(mnaAgentRuns).values({
+      id: runId, configId, dealId, triggerType: "test", status: "completed",
+      ruleSnapshot: [{ id: autoRule.id, ruleKey: autoRule.ruleKey, version: autoRule.version, name: autoRule.name, autonomyMode: autoRule.autonomyMode }],
+    });
     await db.insert(mnaAgentInsights).values({ id: insightId, configId, dealId, runId, kind: "recommendation", severity: "info", title: "Status proposal", body: "Review integration work." });
     await t.test("HITL approval changes exactly its target and links audit, notifications and queued re-analysis once", async () => {
-      const item = (await propose("update_workstream_status", stream, "complete"))!;
+      const item = (await propose("update_workstream_status", stream, "complete", { ...autoRule, autonomyMode: "hitl" }))!;
+      const inboxProvenance = (await listMnaAgentInbox(configId)).find((row) => row.id === item.id)!.ruleProvenance;
+      assert.equal(inboxProvenance.status, "available");
+      assert.equal(inboxProvenance.source.id, autoRule.id);
+      assert.equal(inboxProvenance.source.version, autoRule.version);
       assert.equal((await target()).status, "not_started");
       const results = await Promise.allSettled([decide(item.id, "approve"), decide(item.id, "approve")]);
       assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
@@ -94,9 +101,45 @@ test("database-backed rule history, HITL decisions, HOOTL undo and tenant bounda
       assert.equal(followups.length, 1); assert.equal(followups[0].status, "queued"); assert.equal(followups[0].dealId, dealId);
       await processAgentRun(followups[0].id, configId, dealId, async input => {
         assert.doesNotMatch(input.prompt, /SECOND_DEAL_SENTINEL|FOREIGN_DEAL_SENTINEL|SECOND_STREAM_SENTINEL|FOREIGN_STREAM_SENTINEL/);
-        return { summary: "Integration status needs review.", insights: [{ kind: "insight", severity: "info", title: "Scoped status finding", body: "Review the current integration status.", evidenceIds: [stream] }], recommendations: [] };
+        return {
+          summary: "Integration status needs review.",
+          insights: [{ kind: "insight", severity: "info", title: "Scoped status finding", body: "Review the current integration status.", evidenceIds: [stream] }],
+          recommendations: [{
+            title: "Review integration evidence", body: "Retain the policy-based human review.", severity: "info",
+            ruleKey: autoRule.ruleKey, actionType: "none", targetId: "", proposedStatus: "none",
+            proposedOwner: "", requestText: "", evidenceIds: [stream],
+          }],
+        };
       });
-      assert.ok((await listMnaAgentWorkspace(configId, dealId))!.insights.some(i => i.title === "Scoped status finding"));
+      const workspace = (await listMnaAgentWorkspace(configId, dealId))!;
+      assert.ok(workspace.insights.some(i => i.title === "Scoped status finding"));
+      const recommendation = workspace.insights.find(i => i.title === "Review integration evidence")!;
+      assert.equal(recommendation.ruleId, autoRule.id);
+      assert.equal(recommendation.ruleProvenance.status, "available");
+      assert.equal(recommendation.ruleProvenance.source.id, autoRule.id);
+      assert.equal(recommendation.ruleProvenance.source.version, autoRule.version);
+      assert.equal(recommendation.ruleProvenance.activeState, "current");
+
+      await db.update(mnaAgentRules).set({ status: "superseded" }).where(and(
+        eq(mnaAgentRules.configId, configId), eq(mnaAgentRules.ruleKey, autoRule.ruleKey), eq(mnaAgentRules.status, "active"),
+      ));
+      const revisions = await db.select({ version: mnaAgentRules.version }).from(mnaAgentRules).where(and(
+        eq(mnaAgentRules.configId, configId), eq(mnaAgentRules.ruleKey, autoRule.ruleKey),
+      ));
+      const nextVersion = Math.max(...revisions.map((row) => row.version)) + 1;
+      await db.insert(mnaAgentRules).values({
+        id: randomUUID(), configId, ruleKey: autoRule.ruleKey, version: nextVersion,
+        name: "Boundary review next revision", instructions: "Retain exact source policy attribution for review.",
+        autonomyMode: "hitl", status: "active", changeNote: "New active version.", activatedAt: new Date(),
+      });
+      const afterRevision = (await listMnaAgentWorkspace(configId, dealId))!.insights.find(i => i.title === "Review integration evidence")!;
+      assert.equal(afterRevision.ruleProvenance.source.version, autoRule.version, "The historical source remains unchanged.");
+      assert.equal(afterRevision.ruleProvenance.active.version, nextVersion);
+      assert.equal(afterRevision.ruleProvenance.activeState, "different");
+      const savedInboxItem = await inbox(item.id);
+      const inboxAfterRevision = (await listMnaAgentInbox(configId)).find((row) => row.id === savedInboxItem.id)!;
+      assert.equal(inboxAfterRevision.ruleProvenance.source.version, autoRule.version);
+      assert.equal(inboxAfterRevision.ruleProvenance.activeState, "different");
       assert.equal((await listMnaAgentWorkspace(configId, secondDeal))!.insights.length, 0);
       assert.equal(await listMnaAgentWorkspace(configId, foreignDeal), null);
     });

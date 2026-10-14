@@ -98,6 +98,7 @@ export default function MnaWorkspacePage() {
   const companyConfig = useCompanyConfig();
   const tenantId = companyConfig.id || "default";
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [selectionReady, setSelectionReady] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -246,7 +247,7 @@ export default function MnaWorkspacePage() {
                 {deals.map((deal) => (
                   <button
                     key={deal.id}
-                    onClick={() => setSelectedDealId(deal.id)}
+                    onClick={() => { setSelectedRuleId(null); setSelectedDealId(deal.id); }}
                     className={`w-full min-w-0 rounded-lg border px-3 py-3 text-left transition-colors ${
                       selectedDealId === deal.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"
                     }`}
@@ -276,6 +277,11 @@ export default function MnaWorkspacePage() {
                 key={`${tenantId}:${selectedDealId}`}
                 dealId={selectedDealId}
                 tenantId={tenantId}
+                selectedRuleId={selectedRuleId}
+                onOpenRule={(targetDealId, ruleId) => {
+                  setSelectedDealId(targetDealId);
+                  setSelectedRuleId(ruleId);
+                }}
                 onBack={() => setSelectedDealId(null)}
               />
             ) : (
@@ -335,9 +341,15 @@ export default function MnaWorkspacePage() {
   );
 }
 
-function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenantId: string; onBack: () => void }) {
+function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack }: {
+  dealId: string;
+  tenantId: string;
+  selectedRuleId: string | null;
+  onOpenRule: (dealId: string, ruleId: string) => void;
+  onBack: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(selectedRuleId ? "agent rules" : "overview");
   const [formError, setFormError] = useState("");
   const [editingDeal, setEditingDeal] = useState(false);
   const [dealEditForm, setDealEditForm] = useState({ name: "", acquirer: "", target: "", stage: "integration", transactionSide: "unspecified", status: "active", currency: "USD", dealValue: "", synergyTarget: "", announcedAt: "", closeDate: "", description: "", dataClassification: "owner_entered" });
@@ -356,6 +368,10 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
     evidenceSourceId: "", ledgerReference: "", evidenceNote: "",
   });
   const [riskForm, setRiskForm] = useState({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "", dataClassification: "owner_entered" });
+
+  useEffect(() => {
+    if (selectedRuleId) setTab("agent rules");
+  }, [selectedRuleId]);
 
   const detailQuery = useQuery({
     queryKey: ["/api/mna/deals", tenantId, dealId],
@@ -791,7 +807,16 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
         </section>
       )}
       {["ai insights", "agent inbox", "agent rules"].includes(tab) && (
-        <MnaAgentConsole tenantId={tenantId} dealId={dealId} view={tab as "ai insights" | "agent inbox" | "agent rules"} />
+        <MnaAgentConsole
+          tenantId={tenantId}
+          dealId={dealId}
+          view={tab as "ai insights" | "agent inbox" | "agent rules"}
+          selectedRuleId={selectedRuleId}
+          onOpenRule={(targetDealId, ruleId) => {
+            setTab("agent rules");
+            onOpenRule(targetDealId, ruleId);
+          }}
+        />
       )}
       {editingDeal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4">

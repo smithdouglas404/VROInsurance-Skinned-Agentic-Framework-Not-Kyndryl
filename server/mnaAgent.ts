@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { and, asc, desc, eq, isNull, gt } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, gt, inArray } from "drizzle-orm";
 import { MNA_INTERRUPTED_MESSAGE, MNA_RUN_TIMEOUT_MS, startMnaRunRecovery } from "./mnaRunRecovery";
 import { z } from "zod";
 import {
@@ -60,6 +60,25 @@ const answerSchema = z.object({
 
 type ActiveRule = typeof mnaAgentRules.$inferSelect;
 type AgentActionType = "update_workstream_status" | "update_milestone_status" | "assign_workstream_owner" | "request_checklist_evidence";
+type RuleSnapshotEntry = { id: string; ruleKey: string; version: number; name: string; autonomyMode: string };
+
+function ruleProvenance(ruleId: string | null, snapshot: unknown, activeRules: ActiveRule[]) {
+  const entries: RuleSnapshotEntry[] = Array.isArray(snapshot) ? snapshot.filter((entry): entry is RuleSnapshotEntry =>
+    Boolean(entry) && typeof entry === "object"
+      && typeof entry.id === "string" && typeof entry.ruleKey === "string"
+      && Number.isInteger(entry.version) && typeof entry.name === "string"
+      && typeof entry.autonomyMode === "string",
+  ) : [];
+  const source = ruleId ? entries.find((entry) => entry.id === ruleId) : undefined;
+  if (!source) return { status: "unavailable" as const };
+  const active = activeRules.find((rule) => rule.ruleKey === source.ruleKey);
+  return {
+    status: "available" as const,
+    source,
+    active: active ? { id: active.id, ruleKey: active.ruleKey, version: active.version, name: active.name } : null,
+    activeState: !active ? "inactive" as const : active.id === source.id ? "current" as const : "different" as const,
+  };
+}
 
 function uniqueActiveRules(rows: ActiveRule[]) {
   const byKey = new Map<string, ActiveRule>();
@@ -512,17 +531,18 @@ ${JSON.stringify(snapshot.context)}`,
 
     let withheldActions = 0;
     for (const recommendation of groundedRecommendations) {
+      const matchedRule = rules.find((rule) => rule.ruleKey === recommendation.ruleKey);
       const [saved] = await tx.insert(mnaAgentInsights).values({
         configId,
         dealId,
         runId,
+        ruleId: matchedRule?.id ?? null,
         kind: "recommendation",
         severity: recommendation.severity,
         title: recommendation.title,
         body: recommendation.body,
         evidence: evidenceRefs(recommendation.evidenceIds, snapshot.evidenceIds),
       }).returning();
-      const matchedRule = rules.find((rule) => rule.ruleKey === recommendation.ruleKey);
       try {
         await writeRecommendationAction(configId, dealId, runId, saved.id, matchedRule, recommendation, snapshot.evidenceIds, tx);
       } catch (error) {
@@ -671,16 +691,42 @@ export async function listMnaAgentWorkspace(configId: string, dealId: string) {
     db.select().from(mnaAgentQuestions).where(and(eq(mnaAgentQuestions.configId, configId), eq(mnaAgentQuestions.dealId, dealId))).orderBy(desc(mnaAgentQuestions.createdAt)).limit(20),
     activeRulesForTenant(configId),
   ]);
-  return { insights, runs, questions, activeRules: activeRules.map(({ id, ruleKey, version, name, autonomyMode }) => ({ id, ruleKey, version, name, autonomyMode })) };
+  const runIds = [...new Set(insights.map((insight) => insight.runId))];
+  const provenanceRuns = runIds.length ? await db.select({ id: mnaAgentRuns.id, ruleSnapshot: mnaAgentRuns.ruleSnapshot })
+    .from(mnaAgentRuns).where(and(
+      eq(mnaAgentRuns.configId, configId),
+      eq(mnaAgentRuns.dealId, dealId),
+      inArray(mnaAgentRuns.id, runIds),
+    )) : [];
+  const snapshots = new Map(provenanceRuns.map((run) => [run.id, run.ruleSnapshot]));
+  const withProvenance = insights.map((insight) => ({
+    ...insight,
+    ruleProvenance: insight.kind === "recommendation"
+      ? ruleProvenance(insight.ruleId, snapshots.get(insight.runId), activeRules)
+      : null,
+  }));
+  return { insights: withProvenance, runs, questions, activeRules: activeRules.map(({ id, ruleKey, version, name, autonomyMode }) => ({ id, ruleKey, version, name, autonomyMode })) };
 }
 
 export async function listMnaAgentInbox(configId: string) {
-  const [items, deals] = await Promise.all([
+  const [items, deals, activeRules] = await Promise.all([
     db.select().from(mnaAgentInbox).where(eq(mnaAgentInbox.configId, configId)).orderBy(desc(mnaAgentInbox.createdAt)).limit(100),
     db.select({ id: mnaDeals.id, name: mnaDeals.name }).from(mnaDeals).where(eq(mnaDeals.configId, configId)),
+    activeRulesForTenant(configId),
   ]);
   const dealNames = new Map(deals.map((deal) => [deal.id, deal.name]));
-  return items.map((item) => ({ ...item, dealName: dealNames.get(item.dealId) ?? "Unavailable deal" }));
+  const runIds = [...new Set(items.map((item) => item.runId))];
+  const runs = runIds.length ? await db.select({ id: mnaAgentRuns.id, dealId: mnaAgentRuns.dealId, ruleSnapshot: mnaAgentRuns.ruleSnapshot })
+    .from(mnaAgentRuns).where(and(
+      eq(mnaAgentRuns.configId, configId),
+      inArray(mnaAgentRuns.id, runIds),
+    )) : [];
+  const snapshots = new Map(runs.map((run) => [`${run.dealId}:${run.id}`, run.ruleSnapshot]));
+  return items.map((item) => ({
+    ...item,
+    dealName: dealNames.get(item.dealId) ?? "Unavailable deal",
+    ruleProvenance: ruleProvenance(item.ruleId, snapshots.get(`${item.dealId}:${item.runId}`), activeRules),
+  }));
 }
 
 type MnaAgentMutationStore = Pick<typeof db, "select" | "update" | "insert">;

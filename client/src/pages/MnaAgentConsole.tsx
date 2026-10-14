@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Check, CircleAlert, Clock3, RotateCcw, Send, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { tenantFetch } from "@/lib/queryClient";
@@ -8,6 +8,13 @@ type AgentWorkspace = {
   runs: any[];
   questions: any[];
   activeRules: any[];
+};
+
+type RuleProvenance = {
+  status: "unavailable" | "available";
+  source?: { id: string; ruleKey: string; version: number; name: string; autonomyMode: string };
+  active?: { id: string; ruleKey: string; version: number; name: string } | null;
+  activeState?: "current" | "different" | "inactive";
 };
 
 type AgentRule = {
@@ -53,17 +60,21 @@ export function MnaAgentConsole({
   tenantId,
   dealId,
   view,
+  selectedRuleId,
+  onOpenRule,
 }: {
   tenantId: string;
   dealId: string;
   view: "ai insights" | "agent inbox" | "agent rules";
+  selectedRuleId?: string | null;
+  onOpenRule: (dealId: string, ruleId: string) => void;
 }) {
-  if (view === "ai insights") return <InsightsPanel tenantId={tenantId} dealId={dealId} />;
-  if (view === "agent inbox") return <InboxPanel tenantId={tenantId} />;
-  return <RulesPanel tenantId={tenantId} />;
+  if (view === "ai insights") return <InsightsPanel tenantId={tenantId} dealId={dealId} onOpenRule={onOpenRule} />;
+  if (view === "agent inbox") return <InboxPanel tenantId={tenantId} onOpenRule={onOpenRule} />;
+  return <RulesPanel tenantId={tenantId} selectedRuleId={selectedRuleId} />;
 }
 
-function InsightsPanel({ tenantId, dealId }: { tenantId: string; dealId: string }) {
+function InsightsPanel({ tenantId, dealId, onOpenRule }: { tenantId: string; dealId: string; onOpenRule: (dealId: string, ruleId: string) => void }) {
   const queryClient = useQueryClient();
   const [questionText, setQuestionText] = useState("");
   const [questionError, setQuestionError] = useState("");
@@ -125,6 +136,7 @@ function InsightsPanel({ tenantId, dealId }: { tenantId: string; dealId: string 
             <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${item.kind === "alert" ? "bg-amber-100 text-amber-900" : item.kind === "recommendation" ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"}`}>{item.kind === "recommendation" ? "Potential recommendation" : item.kind}</span><span className="rounded-full bg-white/70 px-2 py-1 text-[10px] font-semibold text-slate-600">{item.severity}</span><time className="ml-auto text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</time></div>
             <h4 className="mt-2 text-sm font-semibold text-slate-900">{item.title}</h4>
             <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-slate-700">{item.body}</p>
+             {item.kind === "recommendation" && <RuleProvenanceNote provenance={item.ruleProvenance} dealId={dealId} onOpenRule={onOpenRule} />}
             {Array.isArray(item.evidence) && item.evidence.length > 0 && <p className="mt-2 text-[10px] text-slate-500">Evidence record IDs: {item.evidence.map((entry: any) => entry.recordId).join(", ")}</p>}
           </article>)}</div>}
     </section>
@@ -158,7 +170,7 @@ function InsightsPanel({ tenantId, dealId }: { tenantId: string; dealId: string 
   </div>;
 }
 
-function InboxPanel({ tenantId }: { tenantId: string }) {
+function InboxPanel({ tenantId, onOpenRule }: { tenantId: string; onOpenRule: (dealId: string, ruleId: string) => void }) {
   const queryClient = useQueryClient();
   const [showResolved, setShowResolved] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -220,6 +232,7 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
             </div>
             <h3 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h3>
             <p className="mt-1 text-sm leading-5 text-slate-600">{item.rationale}</p>
+            <RuleProvenanceNote provenance={item.ruleProvenance} dealId={item.dealId} onOpenRule={onOpenRule} />
             {item.payload?.targetId && <p className="mt-2 text-[10px] text-slate-500">Target record: {item.payload.targetId}{!isOwnerAssignment && !isEvidenceRequest && item.payload.proposedStatus ? ` · Proposed status: ${titleCase(item.payload.proposedStatus)}` : ""}</p>}
             {isOwnerAssignment && <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-950">
               <p><strong>Current owner:</strong> {item.payload?.expectedOwner || "Unassigned"} <span aria-hidden="true">→</span> <strong>Proposed owner: {item.payload?.proposedOwner || "Not specified"}</strong></p>
@@ -254,7 +267,7 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
   </section>;
 }
 
-function RulesPanel({ tenantId }: { tenantId: string }) {
+function RulesPanel({ tenantId, selectedRuleId }: { tenantId: string; selectedRuleId?: string | null }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState({
     ruleKey: "",
@@ -267,6 +280,10 @@ function RulesPanel({ tenantId }: { tenantId: string }) {
   const [formError, setFormError] = useState("");
   const rulesKey = ["/api/mna/agent/rules", tenantId];
   const rulesQuery = useQuery({ queryKey: rulesKey, queryFn: () => api<AgentRule[]>("/api/mna/agent/rules") });
+  useEffect(() => {
+    if (!selectedRuleId || !rulesQuery.data) return;
+    document.getElementById(`mna-agent-rule-${selectedRuleId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [selectedRuleId, rulesQuery.data]);
   const saveMutation = useMutation({
     mutationFn: () => api<AgentRule>("/api/mna/agent/rules", { method: "POST", body: JSON.stringify(form) }),
     onSuccess: async () => {
@@ -298,7 +315,7 @@ function RulesPanel({ tenantId }: { tenantId: string }) {
       {activateMutation.isError && <div className="mt-4"><ErrorBox message={(activateMutation.error as Error).message} /></div>}
       {rulesQuery.isLoading ? <p className="mt-4 text-sm text-slate-500">Loading rule history…</p>
         : grouped.length === 0 ? <p className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">No custom rules yet. The built-in evidence, tenant-isolation, and finance-approval controls are active.</p>
-          : <div className="mt-4 space-y-3">{grouped.map((rule) => <article key={rule.id} className="rounded-lg border border-slate-200 p-4">
+          : <div className="mt-4 space-y-3">{grouped.map((rule) => <article id={`mna-agent-rule-${rule.id}`} key={rule.id} className={`rounded-lg border p-4 ${selectedRuleId === rule.id ? "border-blue-400 ring-2 ring-blue-200" : "border-slate-200"}`}>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold text-slate-900">{rule.name}</h3>
               <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{rule.ruleKey} · v{rule.version}</span>
@@ -326,6 +343,29 @@ function RulesPanel({ tenantId }: { tenantId: string }) {
         <button className={`${buttonPrimary} w-full`} disabled={saveMutation.isPending}>{saveMutation.isPending ? "Saving new version…" : "Save version"}</button>
       </form>
     </section>
+  </div>;
+}
+
+function RuleProvenanceNote({ provenance, dealId, onOpenRule }: {
+  provenance?: RuleProvenance;
+  dealId: string;
+  onOpenRule: (dealId: string, ruleId: string) => void;
+}) {
+  if (provenance?.status !== "available" || !provenance.source) {
+    return <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+      Historical policy attribution unavailable. This item was not rewritten or assigned to a current rule.
+    </p>;
+  }
+  const { source, active, activeState } = provenance;
+  return <div className={`mt-3 rounded-md border px-3 py-2 text-[11px] ${activeState === "different" || activeState === "inactive" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span><strong>Originating policy:</strong> {source.name} · v{source.version}</span>
+      <button type="button" className="font-semibold text-blue-700 underline" onClick={() => onOpenRule(dealId, source.id)}>
+        View historical revision
+      </button>
+    </div>
+    {activeState === "different" && active && <p className="mt-1">A different revision is active now: {active.name} · v{active.version}. This item remains linked to v{source.version}.</p>}
+    {activeState === "inactive" && <p className="mt-1">This policy is no longer active. The item remains linked to its original revision.</p>}
   </div>;
 }
 

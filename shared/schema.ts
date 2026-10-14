@@ -3272,6 +3272,7 @@ export const mnaAgentInsights = pgTable("mna_agent_insights", {
   configId: text("config_id").notNull(),
   dealId: varchar("deal_id").notNull(),
   runId: varchar("run_id").notNull(),
+  ruleId: varchar("rule_id"),
   kind: text("kind").notNull(),
   severity: text("severity").notNull().default("info"),
   title: text("title").notNull(),
