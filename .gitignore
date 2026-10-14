@@ -13,6 +13,7 @@ vite.config.ts.*
 # Database dumps (kept locally for prod-seed re-syncs, never deployed)
 *.sql
 !migrations/0004_mna_imo_models.sql
+!migrations/0005_mna_synergy_candidates.sql
 !migrations/0002_project_return_scenarios.sql
 !migrations/0003_business_outcome_records.sql
 attached_assets/*.sql

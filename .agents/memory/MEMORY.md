@@ -43,3 +43,5 @@
 - [Value Streams presentation](value-stream-presentation.md) — omit provenance notices from Value Streams while preserving displayed counts, health labels, and underlying data.
 - [Durable CodeExecution handoffs](code-execution-handoffs.md) — after long extraction fan-out, persist results or consume them in the same call; do not depend on notebook variables surviving a disconnect.
 - [Nextera M&A demo](nextera-mna-demo.md) — keep public deal facts separate from labeled modeled execution/value cases so the showcase is full without implying reported or realized outcomes.
+- [M&A evidence provenance](mna-evidence-provenance.md) — retain real PDF pages/CSV record rows; fuzzy vendor/service matches require human confirmation and never establish realized savings.
+- [M&A review transactions](mna-review-transactions.md) — audit both candidate and opportunity atomically; failed post-commit insight refresh must not report a saved review as failed.

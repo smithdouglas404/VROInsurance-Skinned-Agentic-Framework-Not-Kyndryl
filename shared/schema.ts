@@ -3042,6 +3042,32 @@ export const mnaEvidenceSources = pgTable("mna_evidence_sources", {
   tenantDeal: index("mna_evidence_tenant_deal_idx").on(table.configId, table.dealId),
 }));
 
+export type MnaCandidateReference = { sourceId: string; filename: string; page?: number; row?: number; quote: string };
+export const mnaSynergyCandidates = pgTable("mna_synergy_candidates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  candidateKey: text("candidate_key").notNull(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  vendorNames: jsonb("vendor_names").$type<string[]>().notNull(),
+  references: jsonb("references").$type<MnaCandidateReference[]>().notNull(),
+  status: text("status").notNull().default("pending"),
+  confirmedVendor: text("confirmed_vendor"),
+  proposedAnnualSavings: numeric("proposed_annual_savings", { precision: 20, scale: 2 }),
+  currency: text("currency").notNull(),
+  reviewNote: text("review_note"),
+  reviewedBy: text("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  opportunityId: varchar("opportunity_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  dedup: uniqueIndex("mna_candidate_key_idx").on(table.configId, table.dealId, table.candidateKey),
+  tenantDeal: index("mna_candidates_tenant_deal_idx").on(table.configId, table.dealId),
+}));
+
 export const mnaVendorRows = pgTable("mna_vendor_rows", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   configId: text("config_id").notNull(),

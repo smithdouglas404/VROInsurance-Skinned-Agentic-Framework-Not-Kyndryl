@@ -6,6 +6,7 @@ import { tenantFetch } from "@/lib/queryClient";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { MnaAgentConsole } from "./MnaAgentConsole";
 import { DueDiligenceImo, SynergyTracker, ValuationWorkbench } from "./MnaExecutionSurfaces";
+import { MnaCandidateReview } from "./MnaCandidateReview";
 
 type DealMetrics = {
   targetRunRate: number | null;
@@ -715,7 +716,9 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
       )}
 
       {tab === "evidence" && (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4">
+          <MnaCandidateReview dealId={dealId} tenantId={tenantId} onOpenOpportunities={() => setTab("opportunities")} />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <SectionTitle title="Deal evidence" detail="Uploaded source text is retained with row or page context so a reviewer can inspect its origin." />
             <div className="mt-4 space-y-3">
@@ -743,6 +746,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
               {matchesQuery.data?.matches?.length ? <p className="mt-3 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5" /> Candidate matches are not approved synergies.</p> : null}
             </div>
           </section>
+        </div>
         </div>
       )}
 

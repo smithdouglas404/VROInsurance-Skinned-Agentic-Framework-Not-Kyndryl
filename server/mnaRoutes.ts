@@ -25,6 +25,8 @@ import { ensureMnaImoTemplates, listMnaImoItems, summarizeMnaChecklist } from ".
 import { calculateMnaDealMetrics, normalizeMnaVendorName } from "@shared/mnaMetrics";
 import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
+import { registerMnaCandidateRoutes } from "./mnaCandidateRoutes";
+import { mapMnaCsvRecords } from "@shared/mnaCandidateExtraction";
 import { authenticatedUserId, requireRole } from "./roleMiddleware";
 import { getRequestConfigId } from "./storage";
 import {
@@ -1140,7 +1142,8 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
         return res.status(400).json({ error: "Currency cells must use three-letter codes such as USD or CAD." });
       }
       extractedText = content.slice(0, 1_000_000);
-      metadata = { headers: csvRows[0], importedVendorCount: parsedVendorRows.length, truncated: content.length > 1_000_000 };
+      const mappedRows = mapMnaCsvRecords(csvRows);
+      metadata = { headers: csvRows[0], importedVendorCount: parsedVendorRows.length, records: mappedRows.records, truncated: content.length > 1_000_000 || mappedRows.truncated };
       const [source] = await db.insert(mnaEvidenceSources).values({
         configId,
         dealId: req.params.dealId,
@@ -1172,7 +1175,13 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
     const textResult = await parser.getText();
     pageCount = textResult.pages?.length || null;
     extractedText = textResult.text.slice(0, 1_000_000).trim();
-    metadata = { truncated: textResult.text.length > 1_000_000 };
+    let remainingPageText = 1_000_000;
+    const pages = textResult.pages.map((page) => {
+      const text = page.text.slice(0, remainingPageText);
+      remainingPageText -= text.length;
+      return { page: page.num, text };
+    }).filter(page => page.text.trim());
+    metadata = { pages, truncated: textResult.text.length > 1_000_000 || remainingPageText === 0 };
     const [source] = await db.insert(mnaEvidenceSources).values({
       configId,
       dealId: req.params.dealId,
@@ -1407,6 +1416,7 @@ router.post("/api/mna/deals/:dealId/valuation", requireRole("admin", "editor"), 
 });
 
 export function registerMnaRoutes(app: Express) {
+  registerMnaCandidateRoutes(router, recordAudit, parseCsv, queueMnaAgentRun);
   app.use(router);
   void resumeQueuedMnaAgentRuns().catch((error) => {
     console.error("[M&A Agent] Could not resume queued analysis runs:", error instanceof Error ? error.message : error);
