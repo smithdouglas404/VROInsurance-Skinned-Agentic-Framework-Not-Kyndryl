@@ -30,9 +30,12 @@ test("persistent scan cache keys cannot collide across companies", () => {
 });
 test("scan route fails fast without configuration and bounds provider work", () => {
   const route = readFileSync("server/routes.ts", "utf8").split('app.get("/api/projects/:id/external-forces"')[1].split('app.get("/api/white-label/favicon"')[0];
-  assert.ok(route.indexOf("if (!hasManagedOpenAI())") < route.indexOf("await searchWithManagedOpenAI"));
-  assert.match(route, /searchWithManagedOpenAI\(userQuery, sysPrompt\)/);
+  assert.ok(route.indexOf("if (!hasManagedWebSearch())") < route.indexOf("await searchWithManagedWebSearch"));
+  assert.match(route, /searchWithManagedWebSearch\(userQuery, sysPrompt\)/);
   assert.match(route, /externalForcesInFlight\.get\(cacheKey\)/);
   assert.match(route, /setCached\(cacheKey, payload, Math\.max\(ttl \/ 3600_000, 30 \* 24\)\)/);
   assert.match(route, /storage\.getCompanyOverview\(cfgId\)/);
+  assert.match(route, /tenantConfig\?\.industry/);
+  assert.match(route, /tenantConfig\?\.headquarters/);
+  assert.doesNotMatch(route, /\|\| "insurance \/ financial services"/);
 });

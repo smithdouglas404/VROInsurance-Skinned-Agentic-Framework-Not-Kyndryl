@@ -41,5 +41,5 @@ export function getSavedExternalContext(configId: string, projectId: string, pro
 }
 
 export function externalForcesCacheKey(configId: string, projectId: string) {
-  return `external-forces:v3:${configId}:${projectId}`;
+  return `external-forces:v4:${configId}:${projectId}`;
 }

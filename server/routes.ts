@@ -92,7 +92,8 @@ import {
   safeAutoReapply,
   submitDocumentAnalysis,
 } from "./documentAnalysisJobs";
-import { citedSourceUrls, hasManagedOpenAI, ManagedOpenAINotConfiguredError, openAIWebSearchFailureKind, searchWithManagedOpenAI } from "./openaiWebSearch";
+import { citedSourceUrls, openAIWebSearchFailureKind } from "./openaiWebSearch";
+import { hasManagedWebSearch, ManagedWebSearchNotConfiguredError, searchWithManagedWebSearch } from "./managedWebSearch";
 import { PDFParse } from "pdf-parse";
 import * as fs from "fs";
 import * as path from "path";
@@ -9336,7 +9337,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================
-  // PROJECT EXTERNAL FORCES (Replit-managed OpenAI web search)
+  // PROJECT EXTERNAL FORCES (Replit-managed web search)
   // ============================================================
   type ExternalForce = {
     category: string;
@@ -9412,7 +9413,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   }
 
   function inferRegion(bu: any, company: any): string {
-    const country = (bu?.department || company?.headquarters || "").toString();
+    const country = [bu?.department, company?.headquarters].filter(Boolean).join(" ");
     const text = country.toLowerCase();
     if (/italy|italia|milan|rome|roma/.test(text)) return "Italy / Southern Europe";
     if (/france|paris/.test(text)) return "France / Western Europe";
@@ -9420,9 +9421,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     if (/germany|deutsch|berlin|munich/.test(text)) return "Germany / DACH";
     if (/spain|madrid/.test(text)) return "Spain / Iberia";
     if (/peru|lima|colombia|chile|brazil|mexico|argent/.test(text)) return "Latin America";
-    if (/usa|united states|america|new york/.test(text)) return "United States";
+    if (/\busa\b|united states|america|new york|florida|iowa/.test(text)) return "United States";
     if (/asia|japan|china|singapore|hong kong/.test(text)) return "Asia-Pacific";
-    return "Europe (EU/EEA)";
+    return "Global";
   }
 
   function severityFromText(text: string): ExternalForce["severity"] {
@@ -9520,20 +9521,26 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
          }
        }
       if (!refresh && cached && Date.now() - cached.ts < ttl) {
-          const ready = hasManagedOpenAI() && Date.now() >= externalForcesAuthFailureUntil;
+          const ready = hasManagedWebSearch() && Date.now() >= externalForcesAuthFailureUntil;
           return res.json({ ...cached.data, cached: true, liveStatus: ready ? "ready" : Date.now() < externalForcesAuthFailureUntil ? "authentication-failed" : "not-configured",
            ...(!ready ? { notice: "Showing the last successful scan. The live research connection needs attention." } : {}) });
       }
 
-       const { divisions: scopedDivisions } = await import("@shared/schema");
+       const { divisions: scopedDivisions, whiteLabelConfigs: scopedConfigs } = await import("@shared/schema");
+       const [tenantConfig] = await db.select({
+         industry: scopedConfigs.industry,
+         headquarters: scopedConfigs.headquarters,
+       }).from(scopedConfigs).where(eq(scopedConfigs.id, cfgId)).limit(1);
        const bu = project.divisionId
          ? (await db.select().from(scopedDivisions).where(and(eq(scopedDivisions.id, project.divisionId), eq(scopedDivisions.configId, cfgId))).limit(1))[0]
          : null;
        const company = await storage.getCompanyOverview(cfgId);
       const companyName = company?.companyName || "the company";
-      const industry = (company as any)?.industry || (bu as any)?.industry || "insurance / financial services";
+      const industry = tenantConfig?.industry || (company as any)?.industry || (bu as any)?.industry || "Enterprise";
       const technology = inferTechnologyFromProject(project);
-       const region = project.divisionId === `${cfgId}-DIV-RE` ? "Global reinsurance: Europe, Asia-Pacific and North America" : inferRegion(bu, company);
+       const region = project.divisionId === `${cfgId}-DIV-RE` ? "Global reinsurance: Europe, Asia-Pacific and North America" : inferRegion(bu, {
+         ...company, headquarters: tenantConfig?.headquarters || (company as any)?.headquarters,
+       });
        const saved = getSavedExternalContext(cfgId, projectId, project.name, companyName);
        const baseFallback = (msg: string, liveStatus: ExternalForcesPayload["liveStatus"] = "temporarily-unavailable"): ExternalForcesPayload => {
          const prior = cached?.data ?? (saved ? { ...saved, industry, technology, region } : null);
@@ -9544,11 +9551,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             mode: "unavailable", liveStatus, summary: msg, forces: [], citations: [], error: msg, notice: `${msg} No saved context or completed scan is available for this project.`,
          };
        };
-        if (!hasManagedOpenAI()) {
-          return res.json(baseFallback("Replit-managed OpenAI is not available in this environment yet; no live scan was run.", "not-configured"));
+        if (!hasManagedWebSearch()) {
+          return res.json(baseFallback("Replit-managed web search is not configured in this environment; no live scan was run.", "not-configured"));
        }
        if (Date.now() < externalForcesAuthFailureUntil) {
-           return res.json(baseFallback("Replit-managed OpenAI rejected authentication. The connection must be repaired; refreshing will not fix authentication.", "authentication-failed"));
+           return res.json(baseFallback("The Replit-managed research connection rejected authentication.", "authentication-failed"));
        }
        // Opening a project must not block on paid live research when reviewed
        // context or the last scan is already available. Refresh is explicit.
@@ -9616,33 +9623,33 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
        };
        let result: { content: string; citations: string[] } | null = null;
       try {
-          result = await searchWithManagedOpenAI(userQuery, sysPrompt);
+          result = await searchWithManagedWebSearch(userQuery, sysPrompt);
       } catch (e: any) {
-          if (e instanceof ManagedOpenAINotConfiguredError) {
-            return unavailable("Replit-managed OpenAI is not available in this environment yet.", "not-configured");
+          if (e instanceof ManagedWebSearchNotConfiguredError) {
+            return unavailable("Replit-managed web search is not configured in this environment.", "not-configured");
           }
           const failureKind = openAIWebSearchFailureKind(e);
           if (failureKind === "authentication") {
            externalForcesAuthFailureUntil = Date.now() + 10 * 60_000;
             console.error(`[ExternalForces] Provider authentication rejected: HTTP ${e.status}`);
-             return unavailable("Replit-managed OpenAI rejected authentication. The connection must be repaired; refreshing will not fix authentication.", "authentication-failed");
+             return unavailable("The Replit-managed research connection rejected authentication.", "authentication-failed");
          }
          if (failureKind === "quota-exhausted") {
-             return unavailable("The Replit-managed OpenAI usage allowance is exhausted.", "quota-exhausted");
+             return unavailable("The Replit-managed research usage allowance is exhausted.", "quota-exhausted");
         }
-         console.error("[ExternalForces] OpenAI web search failed", e?.status ?? "no HTTP status");
-           return unavailable("The OpenAI web-search scan could not be completed. Please try again later.");
+         console.error("[ExternalForces] Managed web search failed", e?.status ?? "no HTTP status");
+           return unavailable("The live web-search scan could not be completed. Please try again later.");
       }
 
        if (!result?.content || !result.citations.length) {
-          return unavailable("OpenAI web search did not return cited source material. No new scan was completed.");
+          return unavailable("Web search did not return cited source material. No new scan was completed.");
       }
 
        const safeCitations = (result.citations || []).filter(isSafeUrl).slice(0, 20);
        const { forces, summary, parseError } = parseForcesFromText(result.content, safeCitations);
 
       if (parseError && forces.length === 0) {
-          return unavailable("OpenAI returned an invalid response. The previous source context has been retained.");
+          return unavailable("The research service returned an invalid response. The previous source context has been retained.");
       }
 
       const payload: ExternalForcesPayload = {

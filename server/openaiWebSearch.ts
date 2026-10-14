@@ -36,9 +36,10 @@ function isHttpUrl(value: string): boolean {
 
 export function openAIWebSearchFailureKind(error: unknown): "authentication" | "quota-exhausted" | "unavailable" {
   if (!error || typeof error !== "object") return "unavailable";
-  const apiError = error as { status?: unknown; code?: unknown };
-  if (apiError.status === 401 || apiError.status === 403) return "authentication";
-  if (apiError.status === 429 && typeof apiError.code === "string" && /quota|credit|billing_hard_limit/i.test(apiError.code)) {
+  const apiError = error as { status?: unknown; statusCode?: unknown; code?: unknown };
+  const status = apiError.status ?? apiError.statusCode;
+  if (status === 401 || status === 403) return "authentication";
+  if (status === 429 && typeof apiError.code === "string" && /quota|credit|billing_hard_limit/i.test(apiError.code)) {
     return "quota-exhausted";
   }
   return "unavailable";
