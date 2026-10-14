@@ -1,0 +1,66 @@
+Build a web application called "VRO-Agentic: Autonomous Value Realization Office".
+
+This platform is an Agentic VRO solution designed for Corporate Development, Chief Transformation Officers (CTOs), and Post-Merger Integration (PMI) leads. It replaces manual VRO tracking spreadsheets with autonomous AI agents that discover, execute, govern, and reconcile M&A synergies in real time.
+
+---
+
+### CORE ARCHITECTURE & TECH STACK
+- Frontend: React (Vite) with Tailwind CSS, Lucide-react icons, and Shadcn UI components.
+- Charts & Visualizations: Recharts (for run-rate waterfall charts, velocity tracking, and synergy realization curves).
+- State Management: React Context / State pre-populated with realistic enterprise M&A data (so the app works out of the box).
+- Layout: Enterprise VRO Command Center styling with a dark executive sidebar, real-time agent execution stream, metric cards, and interactive drawer modals.
+
+---
+
+### KEY VRO MODULES & WORKFLOWS TO BUILD
+
+#### 1. VRO Executive Command Center
+- Key VRO Metrics:
+  * Total Target Synergies ($50.0M)
+  * Realized Run-Rate ($28.4M / 56.8%)
+  * Value Realization Velocity (1.4x baseline target speed)
+  * Value at Risk ($3.2M due to workstream delays)
+- Visualizations:
+  * Net Synergy Realization Waterfall (Gross Savings minus One-Time EIT Integration Costs).
+  * Run-Rate Progression vs. Deal Model Baseline (Interactive Recharts Area Chart).
+- Live Agent Activity Stream: Scrolling live feed of autonomous VRO background tasks (e.g., "Reconciliation Agent matched $420k supplier savings with General Ledger Account #4012").
+
+#### 2. Agentic Value Discovery & Synergy Harvesting
+- Showcase autonomous discovery of post-close cost and revenue synergies from unstructured data.
+- Interactive Control: "Run VRO Synergy Discovery Sweep".
+- Output Display: Interactive "Harvesting Cards" showing auto-discovered value:
+  * Card Example: "Overlapping Field Operations Software Licenses"
+  * Discovered Savings: $1.8M Run-Rate Reduction
+  * Confidence Index: 94% (Audited against vendor rate cards)
+  * Agent Execution Package: Auto-drafted contract termination notice, updated P&L run-rate forecast, and pre-filled approval workflow assigned to VP of Procurement.
+  * Action Controls: [Approve VRO Action Plan] | [Modify Parameters] | [Reject]
+
+#### 3. Autonomous Workstream Orchestration (Human-in-the-Loop Governance)
+- VRO Governance Board showing workstreams across functions (Supply Chain, IT/Systems, Operations, Corporate Overhead).
+- Filter by Agent Status: "Agent Harvested", "Pending VRO Sign-off", "Executing in ERP", "GL Verified".
+- Clicking any item opens a VRO Governance Drawer showing:
+  * Full AI agent rationale and source documents parsed.
+  * Single-click approval that converts the agent recommendation into an active ERP execution workflow.
+
+#### 4. Predictive Value-at-Risk Engine
+- Active Bottleneck Alert: "Customer Billing Migration Delay"
+- Value Impact: $420,000 synergy run-rate slippage for Q3.
+- Agent Root Cause: Regulatory compliance checks taking 14 days over baseline benchmark.
+- Agent Autonomous Mitigation: Agent proposes auto-reallocating 2 compliance resources from an ahead-of-schedule HR workstream.
+- Interactive Button: [Apply AI Mitigation Strategy] -> Instantly recalculates project timeline and updates risk indicator from Red to Green.
+
+#### 5. Audit-Ready Financial Reconciliation & Board Reporting
+- General Ledger (GL) Reconciliation Table linking realized operational savings directly to SAP/Oracle ERP line items with transaction audit IDs.
+- One-Click Executive Reporting: "Generate Board VRO Summary" button that triggers a clean, executive modal breaking down actual EPS impact, run-rate timing, and net value creation.
+
+---
+
+### UI DESIGN & ENTERPRISE STYLING
+- Visual Style: Sleek, high-density enterprise VRO styling.
+- Color Palette: Deep Slate/Navy (#0F172A), Emerald Green for realized run-rate (#10B981), Amber/Red for value-at-risk alerts (#F59E0B / #EF4444), VRO Agent Accent Cyan (#0EA5E9).
+- Use subtle animations, pulse indicators on agent activity stream items, and badges ("VRO Agent Harvested", "GL Reconciled", "Human Approved").
+
+---
+
+### INITIAL DEMO DATA
+Seed the application with data representing a $500M clean energy/infrastructure deal ("Apex Renewable Solutions") acquired by a parent utility. Ensure all interactive buttons (approving plans, applying risk mitigations) dynamically update the total Realized Run-Rate and Risk metrics across the dashboard.
