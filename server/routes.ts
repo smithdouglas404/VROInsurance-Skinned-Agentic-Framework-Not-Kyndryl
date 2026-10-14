@@ -8757,6 +8757,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       releaseMutation = await acquireDocumentMutationGuard(configId);
       await db.delete(uploadedDocumentFiles)
         .where(and(eq(uploadedDocumentFiles.id, fileId), eq(uploadedDocumentFiles.configId, configId)));
+      await db.execute(sql`UPDATE document_analysis_jobs SET retained_response=NULL WHERE config_id=${configId}`);
 
       const remaining = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
       const filenames = remaining.map(f => f.filename);

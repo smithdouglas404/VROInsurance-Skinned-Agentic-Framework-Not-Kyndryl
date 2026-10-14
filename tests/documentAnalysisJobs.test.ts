@@ -1,12 +1,15 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { validDocumentResearch, nonemptyDocumentResearch } from "./fixtures/documentAnalysisResearch";
 
 // This intentionally uses injected implementations: it validates queue
 // durability/checkpoint behavior without ever invoking a paid provider.
 import { pool } from "../server/db";
 import { documentSnapshotHash } from "../server/documentGrounding";
 import { analyzeUploadedDocuments } from "../server/whiteLabelWizard";
+import { expireRetainedAnalysisResponses } from "../server/documentAnalysisJobs";
+import { type RetainedAnalysisResponse, RESPONSE_RETENTION_MS } from "../server/documentAnalysisResponse";
 import {
   bootstrapDocumentAnalysisJobs,
   getDocumentAnalysisJob,
@@ -35,6 +38,98 @@ async function config() {
   await pool.query("INSERT INTO white_label_configs(id, company_name, status) VALUES($1,$2,'document-draft')", [id, "Queue Test Co"]);
   return id;
 }
+
+test("analysis checkpoint failure retains raw response; explicit retry recovers without provider", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  let providerCalls = 0;
+  const raw: RetainedAnalysisResponse = {
+    version: 1, complete: true, overflow: false, finishReason: "stop",
+    retainedAt: new Date().toISOString(),
+    text: "```json\n" + JSON.stringify({ updatedResearch: nonemptyDocumentResearch }) + "\n```",
+  };
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async (...args) => {
+      if (args[4]?.retained) return analyzeUploadedDocuments(...args);
+      providerCalls++;
+      await args[4]!.save(raw);
+      return { updatedResearch: { divisions: [], projects: [] } as any, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => ({ executives: [], financialKpis: [], policies: [], climateMetrics: [], enterpriseRisks: [] }) as any,
+    getGroundedFacts: async () => null as any,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => undefined,
+  });
+  await submitDocumentAnalysis(id, [{ filename: "retention.pdf", text: "private source", fileSize: 1 }]);
+  const originalQuery = pool.query.bind(pool);
+  let failed = false;
+  (pool as any).query = (...args: any[]) => {
+    if (!failed && typeof args[0] === "string" && args[0].includes("checkpoints=COALESCE")
+        && args[1]?.[3]?.includes('"analysis"')) {
+      failed = true;
+      return Promise.reject(new Error("checkpoint unavailable"));
+    }
+    return (originalQuery as any)(...args);
+  };
+  try { await runDocumentAnalysisWorkerOnceForTests(); }
+  finally { (pool as any).query = originalQuery; }
+  assert.equal(failed, true);
+  const job = await getDocumentAnalysisJob(id);
+  assert.equal(job?.status, "failed");
+  assert.ok(!JSON.stringify(job).includes("retained_response"));
+  assert.ok(!JSON.stringify(job).includes("private source"));
+  assert.equal((await pool.query("SELECT retained_response FROM document_analysis_jobs WHERE config_id=$1", [id])).rows[0].retained_response.text, raw.text);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal(providerCalls, 1, "polling a failure must not restart paid work");
+  await retryDocumentAnalysis(id);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+  assert.equal(providerCalls, 1);
+  assert.equal((await pool.query("SELECT retained_response FROM document_analysis_jobs WHERE config_id=$1", [id])).rows[0].retained_response, null);
+  // Expiry applies to failed jobs, independently of reads/retries.
+  await pool.query("UPDATE document_analysis_jobs SET retained_response=$2::jsonb WHERE config_id=$1",
+    [id, JSON.stringify({ ...raw, retainedAt: new Date(Date.now() - RESPONSE_RETENTION_MS - 1000).toISOString() })]);
+  await expireRetainedAnalysisResponses();
+  assert.equal((await pool.query("SELECT retained_response FROM document_analysis_jobs WHERE config_id=$1", [id])).rows[0].retained_response, null);
+  setDocumentAnalysisDependenciesForTests();
+});
+
+test("truncated response stays failed until explicit retry authorizes a new call", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  let providerCalls = 0;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async (...args) => {
+      providerCalls++;
+      if (providerCalls === 1) {
+        assert.equal(args[4]?.allowPaidRetry, false);
+        await args[4]!.save({
+          version: 1, text: '{"updatedResearch":', complete: false, overflow: false,
+          finishReason: "length", retainedAt: new Date().toISOString(),
+        });
+        throw new Error("Incomplete response. Explicit retry required.");
+      }
+      assert.equal(args[4]?.allowPaidRetry, true);
+      assert.equal(args[4]?.retained?.finishReason, "length");
+      return { updatedResearch: validDocumentResearch as any, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => ({ executives: [], financialKpis: [], policies: [], climateMetrics: [], enterpriseRisks: [] }) as any,
+    getGroundedFacts: async () => null as any,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => undefined,
+  });
+  await submitDocumentAnalysis(id, [{ filename: "truncated.pdf", text: "source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "failed");
+  await runDocumentAnalysisWorkerOnceForTests();
+  await submitDocumentAnalysis(id);
+  assert.equal(providerCalls, 1);
+  await retryDocumentAnalysis(id);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal(providerCalls, 2);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+  setDocumentAnalysisDependenciesForTests();
+});
 
 test("duplicate concurrent submits coalesce and worker does not repeat analysis", { skip: !canUseDb }, async () => {
   await bootstrapDocumentAnalysisJobs();

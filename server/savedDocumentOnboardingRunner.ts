@@ -2,12 +2,13 @@ import { db } from "./db";
 import { eq } from "drizzle-orm";
 import { whiteLabelConfigs, uploadedDocumentFiles } from "@shared/schema";
 import { mkdir, writeFile } from "node:fs/promises";
-import { analyzeUploadedDocuments, applyWhiteLabel, completeDocumentResearch } from "./whiteLabelWizard";
 import { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, overrideConfigWithGroundedFacts } from "./documentGrounding";
 import { buildGroundedPlanningCompanyOkrs } from "./companyPlanningOkrs";
 
 // Operator recovery path, not the public wizard job queue. Runs inside the
 // existing server, with explicit tenant identity and paid-output checkpoints.
+import { applyWhiteLabel, completeDocumentResearch } from "./whiteLabelWizard";
+import { submitDocumentAnalysis, retryDocumentAnalysis, getDocumentAnalysisJob } from "./documentAnalysisJobs";
 let state: {
   status: "idle" | "running" | "completed" | "failed";
   configId?: string; company?: string; stage?: string;
@@ -49,8 +50,21 @@ export async function runSavedDocumentOnboarding(configId: string, expectedCompa
     let research = JSON.parse(config.aiResearchData || "{}");
     if (!research.divisions?.length || !research.projects?.length) {
       stage("analyzing-saved-report");
-      const result = await analyzeUploadedDocuments(config.companyName, research, docs);
-      research = result.updatedResearch;
+      // Use the durable queue even for explicit operator recovery; a separate
+      // direct model call would bypass raw-response retention and job locks.
+      let job = await submitDocumentAnalysis(configId);
+      if (job.status === "failed") job = await retryDocumentAnalysis(configId);
+      const deadline = Date.now() + 30 * 60 * 1000;
+      while (job.status === "queued" || job.status === "running") {
+        if (Date.now() >= deadline) throw new Error("Document analysis is still running. Reconnect to its saved job; no new analysis was started.");
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const latest = await getDocumentAnalysisJob(configId);
+        if (!latest || latest.id !== job.id) throw new Error("Document analysis job changed; inspect the saved job before continuing.");
+        job = latest;
+      }
+      if (job.status !== "completed") throw new Error(job.errorMessage || "Document analysis failed. Explicit retry is required.");
+      const [analyzedConfig] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+      research = JSON.parse(analyzedConfig?.aiResearchData || "{}");
       if (!research.divisions?.length || !research.projects?.length) throw new Error("Report analysis returned no divisions or projects");
       research.companyName = config.companyName;
       await db.update(whiteLabelConfigs).set({

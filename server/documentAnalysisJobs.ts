@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { pool } from "./db";
+import { RESPONSE_RETENTION_MS } from "./documentAnalysisResponse";
 import type { PoolClient } from "pg";
 import { analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
 import {
@@ -20,6 +21,8 @@ type DbJob = {
   id: string; config_id: string; status: string; phase: string;
   progress_percent: number; error_message: string | null; retryable: boolean;
   payload: any; checkpoints: any; result: any;
+  retained_response?: any;
+  attempt?: number;
 };
 
 export class DocumentAnalysisConflictError extends Error {
@@ -168,6 +171,7 @@ export function bootstrapDocumentAnalysisJobs(): Promise<void> {
       CONSTRAINT document_analysis_jobs_config_fingerprint_uq UNIQUE(config_id, input_fingerprint)
     )
   `);
+  await pool.query("ALTER TABLE document_analysis_jobs ADD COLUMN IF NOT EXISTS retained_response jsonb");
   // Recover only rows whose config lock is actually orphaned. Another healthy
   // process keeps its session lock for the whole provider call.
   await recoverInterruptedDocumentAnalysisJobs();
@@ -499,6 +503,17 @@ async function runClaimedJob(row: DbJob): Promise<void> {
     const existing = JSON.parse(config.ai_research_data || "{}");
     cp.analysis = await dependencies.analyzeUploadedDocuments(
       config.company_name, existing, docs, cp.groundedFacts,
+      {
+        retained: row.retained_response ?? undefined,
+        allowPaidRetry: (row.attempt ?? 0) > 0,
+        save: async response => {
+          const saved = await pool.query(`UPDATE document_analysis_jobs
+            SET retained_response=$3::jsonb, updated_at=now()
+            WHERE id=$1 AND config_id=$2 AND status='running'`,
+          [row.id, row.config_id, JSON.stringify(response)]);
+          if (saved.rowCount !== 1) throw new Error("Response retention failed.");
+        },
+      },
     );
     if (!cp.analysis.updatedResearch || !Array.isArray(cp.analysis.updatedResearch.divisions)
       || !Array.isArray(cp.analysis.updatedResearch.projects)) {
@@ -507,6 +522,8 @@ async function runClaimedJob(row: DbJob): Promise<void> {
     cp.analysis.updatedResearch.companyName = config.company_name;
     await patchJob(row.id, { checkpoints: cp, progress: 82 });
   }
+  // Validated checkpoint is durable now; raw content is no longer needed.
+  await pool.query("UPDATE document_analysis_jobs SET retained_response=NULL WHERE id=$1", [row.id]);
   if (!cp.researchSaved) {
     await patchJob(row.id, { phase: "saving-research", progress: 84 });
     await pool.query(`UPDATE white_label_configs SET ai_research_data=$2,
@@ -610,11 +627,26 @@ async function pollOnce() {
 export async function startDocumentAnalysisWorker(): Promise<void> {
   if (workerTimer) return;
   await bootstrapDocumentAnalysisJobs();
+  // Private job storage only: never returned by publicJob or any raw endpoint.
+  // Expire failed responses even when nobody opens/retries their job.
+  const cleanup = () => expireRetainedAnalysisResponses().catch(() => {
+    console.error("[DocumentAnalysis] Response retention cleanup failed");
+  });
+  await cleanup();
+  const retentionTimer = setInterval(() => void cleanup(), 60 * 60 * 1000);
+  retentionTimer.unref();
   workerTimer = setInterval(() => void pollOnce(), 1000);
   workerTimer.unref();
   void pollOnce();
 }
 
+export async function expireRetainedAnalysisResponses(): Promise<void> {
+  await pool.query(`UPDATE document_analysis_jobs
+    SET retained_response=NULL WHERE retained_response IS NOT NULL
+    AND ((retained_response->>'retainedAt')::timestamptz < $1
+      OR NOT EXISTS (SELECT 1 FROM white_label_configs c WHERE c.id=config_id))`,
+  [new Date(Date.now() - RESPONSE_RETENTION_MS)]);
+}
 export async function runDocumentAnalysisWorkerOnceForTests(): Promise<void> {
   await pollOnce();
 }

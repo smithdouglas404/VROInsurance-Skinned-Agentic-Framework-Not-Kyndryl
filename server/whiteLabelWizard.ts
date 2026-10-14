@@ -18,7 +18,8 @@ import { serializeKeyResults, parseKeyResults, formatKeyResult, buildModeledDivi
 import { z } from "zod";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import type { XaiProvider } from "@ai-sdk/xai";
-import { generateObject, streamObject } from "ai";
+import { generateObject, streamText, type LanguageModel } from "ai";
+import { type AnalysisResponseRecovery, parseRetainedAnalysis, retainAnalysisStream } from "./documentAnalysisResponse";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
 import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
@@ -3243,7 +3244,22 @@ export async function analyzeUploadedDocuments(
   existingResearch: ResearchResult,
   documentTexts: Array<{ filename: string; text: string }>,
   groundedFacts?: GroundedFacts,
+  recovery?: AnalysisResponseRecovery,
+  getAnalysisModel: () => Promise<LanguageModel> = async () => (await getAnthropic())("claude-sonnet-4-5"),
 ): Promise<{ updatedResearch: ResearchResult; newQuestions: Array<{ id: string; question: string; context: string; category: string }> }> {
+  if (recovery?.retained) {
+    try {
+      const recovered = parseRetainedAnalysis(recovery.retained);
+      return {
+        updatedResearch: completeDocumentResearch(recovered.updatedResearch as unknown as ResearchResult),
+        newQuestions: recovered.newQuestions ?? [],
+      };
+    } catch {
+      if (!recovery.allowPaidRetry) {
+        throw new Error("Saved analysis response is unusable. Explicit retry may require another paid call.");
+      }
+    }
+  }
   // Researched tenants already have a usable project/division skeleton. Reuse
   // the checkpointed, source-grounded extraction instead of asking one model
   // response to rewrite the entire nested research object.
@@ -3254,9 +3270,10 @@ export async function analyzeUploadedDocuments(
     };
   }
 
-  const docSummaries = documentTexts.map(d =>
+  const docSummaries = documentTexts.map(d => 
     `--- Document: ${d.filename} ---\n${d.text.substring(0, 40000)}\n`
   ).join("\n");
+
   const groundedEvidence = groundedFacts ? JSON.stringify({
     companyFacts: groundedFacts.companyFacts,
     executives: groundedFacts.executives.slice(0, 20),
@@ -3271,24 +3288,19 @@ export async function analyzeUploadedDocuments(
     challenges: groundedFacts.challenges.slice(0, 10),
   }) : "";
 
+  if (!recovery) {
+    throw new Error("Paid document analysis requires a durable job. Submit or explicitly retry the saved document analysis job.");
+  }
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 600000);
-
-  const docAnalysisSchema = z.object({
-    // ResearchResult deliberately has evolving, open-ended fields. Keep the
-    // outer envelope typed while leaving its payload flexible; prompt limits
-    // bound the output without rejecting valid report-specific fields.
-    updatedResearch: z.record(z.string(), z.any()),
-    newQuestions: z.array(z.any()).optional(),
-  }).strict();
 
   const requestPrompt = `Extract a compact onboarding research object for "${companyName}" from ONLY the supplied reports.
 Return exactly one complete JSON object with updatedResearch and newQuestions; no Markdown or surrounding explanation. Target 4500 tokens and stay below the 12000-token output limit.
 Build a concise onboarding snapshot, not an exhaustive transcription. Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure. Respect the explicit item limits below, keep descriptions/quotes/source notes under 180 characters, and do not repeat report text.
 Required updatedResearch keys:
-companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number or null if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
+companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number, 0 if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
 Keep financial definitions distinct: total business volume is not revenue, and PVNBP/AUM are not revenue. Preserve explicit report caveats about net revenue.
-strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:[{name,value}]} with at most 5 pillars and 6 financial targets; sustainabilityData has at most 6 climate metrics.
+strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:{"target name":"target value"}} with at most 5 pillars and 6 financial targets; sustainabilityData has at most 6 climate metrics.
 divisions: include named business segments and their named reportable child segments where the report presents both; exclude consolidation/total rows, and do not turn products, objectives, or initiatives into extra divisions. Preserve the stated hierarchy. Use no more than 15 divisions total. For each division return {id,name,head,revenue,revenueLastYear,yoyChange,description,color,parentId,level,kpis:[{name,value2023,value2024,target2025,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,dueDate,sourceQuote}],risks:[{type,level,description,mitigation}]}; maximum 3 KPIs, 1 OKR, and 1 risk per division.
 KPI period fields are display slots, not literal years: value2023 is the prior-period actual and value2024 is the current-period actual; the UI labels them from fiscalYear. For a FY2025 report, map FY2024 actuals to value2023 and FY2025 actuals to value2024. Use target2025 only for an explicitly reported target, never for an actual.
 projects: at most 4 concise, report-grounded projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],type,source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints,acceptanceCriteria:[]}]}]}.
@@ -3308,51 +3320,23 @@ REPORT EXCERPTS:
 ${docSummaries}`;
 
   try {
-    const docResult = streamObject({
-      model: (await getAnthropic())("claude-sonnet-4-5"),
-      schema: docAnalysisSchema,
-      // The complete research object has open-ended keys. Anthropic's native
-      // outputFormat forbids additionalProperties schemas; tool JSON supports
-      // them while the SDK still validates the returned object locally.
-      providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
+    // Text streaming deliberately avoids SDK object parsing/partial JSON repair.
+    // Persist the complete bounded response before attempting any JSON parse.
+    const docResult = streamText({
+      model: await getAnalysisModel(),
+      // Never let the SDK log provider errors containing private bodies.
+      onError: () => {},
       maxOutputTokens: 12000,
       maxRetries: 0,
       abortSignal: docAbort.signal,
       prompt: requestPrompt,
     });
-    // streamObject's object promise resolves only after its stream is drained.
-    // Consume it here even though this server-side recovery has no UI stream.
-    const completedObject = docResult.object;
-    void completedObject.catch(() => {}); // handle rejection while draining
-    let lastProgress = 0;
-    for await (const partial of docResult.partialObjectStream) {
-      if (Date.now() - lastProgress > 15000) {
-        lastProgress = Date.now();
-        console.log(`[DocumentAnalysis] ${companyName}: receiving research response`);
-      }
-    }
-    const object = await completedObject;
+    const retained = await retainAnalysisStream(docResult.fullStream, recovery?.save);
+    const object = parseRetainedAnalysis(retained);
     clearTimeout(docTimer);
-    const rawFinancialTargets = object.updatedResearch?.strategicPlan?.financialTargets;
-    const financialTargets = Array.isArray(rawFinancialTargets)
-      ? Object.fromEntries(rawFinancialTargets
-        .filter((target: any) => target && typeof target.name === "string" && target.name.trim())
-        .slice(0, 6)
-        .map((target: any) => [target.name.trim(), String(target.value ?? "")]))
-      : rawFinancialTargets && typeof rawFinancialTargets === "object"
-        ? Object.fromEntries(Object.entries(rawFinancialTargets).slice(0, 6))
-        : existingResearch.strategicPlan?.financialTargets || {};
-    const updatedResearch = {
-      ...existingResearch,
-      ...object.updatedResearch,
-      strategicPlan: {
-        ...object.updatedResearch.strategicPlan,
-        financialTargets,
-      },
-    } as unknown as ResearchResult;
     return {
-      updatedResearch: completeDocumentResearch(updatedResearch),
-      newQuestions: (Array.isArray(object.newQuestions) ? object.newQuestions : []) as Array<{
+      updatedResearch: completeDocumentResearch(object.updatedResearch as unknown as ResearchResult),
+      newQuestions: (object.newQuestions ?? []) as Array<{
         id: string; question: string; context: string; category: string;
       }>,
     };
@@ -3360,31 +3344,10 @@ ${docSummaries}`;
     clearTimeout(docTimer);
     const timedOut = docAbort.signal.aborted;
     docAbort.abort();
-    const diagnostic = {
-      errorName: typeof err?.name === "string" ? err.name : "unknown",
-      causeName: typeof err?.cause?.name === "string" ? err.cause.name : undefined,
-      finishReason: typeof err?.finishReason === "string"
-        ? err.finishReason
-        : typeof err?.cause?.finishReason === "string" ? err.cause.finishReason : undefined,
-      schemaIssuePaths: Array.isArray(err?.cause?.issues)
-        ? err.cause.issues.slice(0, 12).map((issue: any) => ({
-          path: Array.isArray(issue.path) ? issue.path.map(String).join(".") : "",
-          code: typeof issue.code === "string" ? issue.code : undefined,
-        }))
-        : undefined,
-      usage: err?.usage && typeof err.usage === "object"
-        ? {
-          inputTokens: err.usage.inputTokens,
-          outputTokens: err.usage.outputTokens,
-          totalTokens: err.usage.totalTokens,
-        }
-        : undefined,
-    };
-    console.error(`[DocumentAnalysis] ${companyName}: synthesis request failed`, JSON.stringify(diagnostic));
     if (timedOut) {
       throw new Error("Document analysis reached its 10-minute limit. Your uploaded document is saved. Please retry the analysis.");
     }
-    throw new Error(`Document analysis failed: ${err.message}`);
+    throw new Error("Document analysis could not be validated or retained. Your documents are saved. Explicit retry first checks retained responses and may repeat an unrecoverable paid call.");
   }
 }
 
@@ -5669,6 +5632,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
 }
 
 export async function deleteWhiteLabelConfig(configId: string): Promise<{ success: boolean; message: string }> {
+  await (await import("./documentAnalysisJobs")).bootstrapDocumentAnalysisJobs();
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
 
@@ -5678,6 +5642,7 @@ export async function deleteWhiteLabelConfig(configId: string): Promise<{ succes
   await db.transaction(async (tx) => {
     await purgeConfigData(tx, configId);
     await tx.delete(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
+    await tx.execute(sql`UPDATE document_analysis_jobs SET retained_response=NULL WHERE config_id=${configId}`);
     await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   });
 
