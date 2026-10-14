@@ -1,9 +1,10 @@
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import type { AiopsResourceAllocation } from '@shared/schema';
+import { formatCompactCurrency } from "@shared/compactCurrency";
 
 export function formatAllocationUsd(value: number): string {
   return Number.isFinite(value)
-    ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)
+    ? formatCompactCurrency(value, "USD", "en-US")
     : 'Unavailable';
 }
 

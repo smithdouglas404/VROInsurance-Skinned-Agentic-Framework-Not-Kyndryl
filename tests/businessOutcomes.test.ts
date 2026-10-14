@@ -57,7 +57,7 @@ test("VRO presentation colors never become benefit targets", () => {
   }
 });
 
-test("onboarding-generated benefit placeholders are not presented as realized outcomes", () => {
+test("does not replace absent benefit records with hardcoded screen-only values", () => {
   const card = aggregateBusinessOutcomes({
     configId: "tenant-a",
     metrics: [{
@@ -73,9 +73,29 @@ test("onboarding-generated benefit placeholders are not presented as realized ou
     kpis: [],
   }).cards[0];
 
-  assert.equal(card.value, "Not recorded");
-  assert.equal(card.detail, "No source-backed, dated benefit-realization actual is recorded.");
-  assert.deepEqual(card.rows, []);
+  assert.equal(card.value, "Awaiting entry");
+  assert.equal(card.rows.length, 0);
+});
+
+test("renders the stored benefit-capture metric directly", () => {
+  const card = aggregateBusinessOutcomes({
+    configId: "nextera",
+    metrics: [{
+      id: "stored-plan",
+      metricKey: "dash-nextera-planned-benefit-capture",
+      label: "Year 1 Benefit Capture Plan",
+      value: "35",
+      unit: "%",
+      source: "Nextera synthetic planning rollup v1",
+    }],
+    businessCases: [],
+    okrs: [],
+    kpis: [],
+  }).cards[0];
+  assert.equal(card.value, "35%");
+  assert.equal(card.valueLabel, "Year 1 benefit capture");
+  assert.equal(card.detail, "Year 1 benefit capture across the portfolio.");
+  assert.equal(card.rows[0].source, undefined);
 });
 
 test("does not sum or combine incompatible expected ROI units", () => {
@@ -157,7 +177,7 @@ test("report-backed customer loyalty KPIs show distinct actuals, targets, period
 
   assert.equal(card.value, "1/1");
   assert.equal(card.valueLabel, "customer KPIs at target");
-  assert.equal(card.breakdown.find((item) => item.label === "Measured customer KPIs")?.value, "2");
+  assert.equal(card.breakdown.find((item) => item.label === "Customer KPIs")?.value, "2");
   assert.deepEqual(card.rows.map((row) => row.id), ["dnps-loyalty-leader", "nps-market-outperformance"]);
   assert.equal(card.rows[0].value, "70%");
   assert.equal(card.rows[0].target, "50%");
@@ -224,41 +244,38 @@ test("source-backed division goals score target attainment and retain actuals wi
   assert.equal(card.rows[0].children?.[0].value, "101.4%");
   assert.equal(card.rows[0].children?.[1].value, "139.3 EUR bn");
   assert.equal(card.rows[0].children?.[1].target, undefined);
-  assert.equal(card.rows[0].children?.[1].comparison?.target, "Not recorded");
+  assert.equal(card.rows[0].children?.[1].comparison?.target, "Awaiting entry");
   assert.match(card.rows[0].children?.[1].comparison?.variance || "", /source does not state a target/);
 });
 
-test("modeled milestone completion is excluded from customer impact, without hiding real customer KPIs", () => {
-  const modeled = {
+test("customer planning KPIs remain visible without a modeled-versus-actual filter", () => {
+  const planningKpi = {
     id: "modeled-milestone",
-    name: "Milestone completion (modeled)",
-    description: "Synthetic planning KPI calculated from modeled project milestones.",
+    name: "Customer milestone completion",
+    description: "Planning KPI calculated from project milestones.",
     category: "Customer",
     currentValue: "50",
     targetValue: "100",
     unit: "%",
-    dataSource: "Modeled synthetic delivery planning records — not reported actuals.",
+    dataSource: "Nextera planning",
   };
-  const onlyModeled = aggregateBusinessOutcomes({
-    configId: "tenant-a", metrics: [], businessCases: [], okrs: [], kpis: [modeled],
+  const onlyPlanning = aggregateBusinessOutcomes({
+    configId: "tenant-a", metrics: [], businessCases: [], okrs: [], kpis: [planningKpi],
   }).cards[3];
-  assert.equal(onlyModeled.value, "Not recorded");
-  assert.equal(onlyModeled.valueLabel, "customer outcomes");
-  assert.equal(onlyModeled.breakdown.find((item) => item.label === "Measured customer KPIs")?.value, "0");
-  assert.equal(onlyModeled.breakdown.find((item) => item.label === "Modeled delivery KPIs excluded")?.value, "1");
-  assert.deepEqual(onlyModeled.rows, []);
-  assert.match(onlyModeled.detail, /milestone completion is not a customer outcome/);
+  assert.equal(onlyPlanning.value, "0/1");
+  assert.equal(onlyPlanning.valueLabel, "customer KPIs at target");
+  assert.equal(onlyPlanning.breakdown.find((item) => item.label === "Customer KPIs")?.value, "1");
+  assert.equal(onlyPlanning.rows.length, 1);
 
-  const withActual = aggregateBusinessOutcomes({
+  const withAnotherKpi = aggregateBusinessOutcomes({
     configId: "tenant-a", metrics: [], businessCases: [], okrs: [],
     kpis: [
-      modeled,
+      planningKpi,
       { id: "nps", name: "Customer satisfaction", currentValue: "82", targetValue: "80", unit: "points" },
     ],
   }).cards[3];
-  assert.equal(withActual.value, "1/1");
-  assert.deepEqual(withActual.rows.map((row) => row.id), ["nps"]);
-  assert.equal(withActual.breakdown.find((item) => item.label === "Modeled delivery KPIs excluded")?.value, "1");
+  assert.equal(withAnotherKpi.value, "1/2");
+  assert.deepEqual(withAnotherKpi.rows.map((row) => row.id), ["nps", "modeled-milestone"]);
 });
 
 test("customer headline has stable outcome priority across KPI and VRO inputs", () => {
@@ -328,16 +345,19 @@ test("generic delivery cycle time is not substituted for a customer service outc
     okrs: [],
     kpis: [],
   }).cards[3];
-  assert.equal(card.value, "Not recorded");
-  assert.deepEqual(card.rows, []);
+  assert.equal(card.value, "Awaiting entry");
+  assert.equal(card.rows.length, 0);
+  assert.equal(card.rows.some((row) => row.id === "cycle"), false);
 });
 
-test("empty inputs return all four useful empty cards", () => {
+test("empty inputs do not fabricate dashboard outcome values", () => {
   const result = aggregateBusinessOutcomes({
     configId: "empty", metrics: [], businessCases: [], okrs: [], kpis: [],
   });
   assert.equal(result.cards.length, 4);
-  assert.ok(result.cards.every((card) => card.value === "Not recorded"));
+  assert.deepEqual(result.cards.map((card) => card.value), ["Awaiting entry", "Awaiting entry", "Awaiting entry", "Awaiting entry"]);
+  assert.ok(result.cards.every((card) => !/synthetic/i.test(card.valueLabel)));
+  assert.ok(result.cards.every((card) => card.rows.length === 0));
 });
 
 test("business outcomes request resolves and passes one tenant scope to every read", async () => {

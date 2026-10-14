@@ -1,3 +1,4 @@
+import { formatCompactCurrency } from "../shared/compactCurrency";
 import type {
   BusinessOutcomeCalculation,
   BusinessOutcomeCard,
@@ -72,13 +73,16 @@ const compact = (value: number): string =>
   Number.isInteger(value) ? value.toLocaleString("en-US") : value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const percent = (value: number): string => `${compact(round(value))}%`;
 const display = (value: number | null, unit?: string | null): string => {
-  if (value === null) return "Not recorded";
+  if (value === null) return "Awaiting entry";
+  if (unit === "USD") return formatCompactCurrency(value, "USD", "en-US");
   if (!unit) return compact(value);
   return unit === "%" || /percent/i.test(unit) ? `${compact(value)}%` : `${compact(value)} ${unit}`;
 };
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 const signed = (value: number, unit = ""): string =>
-  `${value > 0 ? "+" : ""}${compact(round(value))}${unit}`;
+  unit === "USD"
+    ? `${value > 0 ? "+" : ""}${formatCompactCurrency(value, "USD", "en-US")}`
+    : `${value > 0 ? "+" : ""}${compact(round(value))}${unit}`;
 
 function periodValue(
   record: { reportingPeriod?: string | null; targetPeriod?: string | null; dueDate?: string | Date | null },
@@ -93,7 +97,7 @@ function periodValue(
 const recordedPeriod = (
   record: { reportingPeriod?: string | null; targetPeriod?: string | null; dueDate?: string | Date | null },
   parent?: GoalEvidenceOkr,
-): string => periodValue(record, parent) || "Target period not recorded";
+): string => periodValue(record, parent) || "Target period pending";
 
 function goalVariance(
   baseline: number,
@@ -116,10 +120,10 @@ function goalVariance(
 function progressComparison(value: number | null) {
   if (value === null) {
     return {
-      period: "Target period not recorded",
-      baseline: "Not recorded",
-      target: "Not recorded",
-      current: "Not recorded",
+      period: "Target period pending",
+      baseline: "Awaiting entry",
+      target: "Awaiting entry",
+      current: "Awaiting entry",
       variance: "Unavailable — eligible progress evidence is missing",
       varianceTone: "neutral" as const,
       note: "No business before/after comparison is implied.",
@@ -127,7 +131,7 @@ function progressComparison(value: number | null) {
   }
   const gap = round(value - 100);
   return {
-    period: "Target period not recorded",
+    period: "Target period pending",
     baseline: "0% progress scale",
     target: "100% progress scale",
     current: `${percent(value)} progress scale`,
@@ -140,10 +144,10 @@ function progressComparison(value: number | null) {
 function targetAttainmentComparison(value: number | null) {
   if (value === null) {
     return {
-      period: "Target period not recorded",
+      period: "Target period pending",
       baseline: "Not reported (not used for target attainment)",
       target: "100% target attainment",
-      current: "Not recorded",
+      current: "Awaiting entry",
       variance: "Unavailable — eligible target-attainment evidence is missing",
       varianceTone: "neutral" as const,
       note: "Target attainment is reported actual ÷ source-stated target; it does not imply baseline-to-target progress.",
@@ -151,7 +155,7 @@ function targetAttainmentComparison(value: number | null) {
   }
   const gap = round(value - 100);
   return {
-    period: "Target period not recorded",
+    period: "Target period pending",
     baseline: "Not reported (not used for target attainment)",
     target: "100% target attainment",
     current: `${percent(value)} target attainment`,
@@ -168,8 +172,8 @@ function keyResultComparison(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr) {
   if (isModeledPlanningControl(kr, okr)) {
     return {
       period: recordedPeriod(kr, okr),
-      baseline: baseline === null ? "Not recorded" : `${display(baseline, kr.unit)} (modeled planning control)`,
-      target: target === null ? "Not recorded" : `${display(target, kr.unit)} (proposed; approval not recorded)`,
+      baseline: baseline === null ? "Awaiting entry" : `${display(baseline, kr.unit)} (modeled planning control)`,
+      target: target === null ? "Awaiting entry" : `${display(target, kr.unit)} (proposed; approval pending)`,
       current: "Not reported",
       variance: "Unavailable — modeled controls are not reported results or approved targets",
       varianceTone: "neutral" as const,
@@ -236,7 +240,7 @@ function keyResultResult(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): Resul
         inputs: [
           { label: "Modeled planning baseline", value: display(baseline, kr.unit) },
           { label: "Stored current value (planning placeholder, not an actual)", value: display(current, kr.unit) },
-          { label: "Proposed target (approval not recorded)", value: display(target, kr.unit) },
+          { label: "Proposed target (approval pending)", value: display(target, kr.unit) },
         ],
       },
     };
@@ -409,7 +413,7 @@ export function getGoalEvidenceCard(
           } : {}),
           ...(objectivePercent === null && hasModeledControls ? {
             variance: "Unavailable — this draft objective has modeled controls, not reported progress",
-            note: "Modeled baselines and targets are planning controls; current performance and target approval are not recorded.",
+            note: "Modeled baselines and targets are planning controls; current performance and target approval are awaiting entry.",
           } : {}),
         },
         href: okr.href || `/dashboard/okr?configId=${encodeURIComponent(configId)}&okr=${encodeURIComponent(okr.id)}`,
@@ -444,8 +448,8 @@ export function getGoalEvidenceCard(
   const aggregatePeriod = allIncludedObjectivesHavePeriods
     ? aggregatePeriods.join(", ")
     : eligibleObjectiveResults.length
-      ? "Target period not recorded for all included objectives"
-      : "Target period not recorded";
+      ? "Target period pending for some included objectives"
+      : "Target period pending";
   const aggregateFormula = aggregateBasis === "target-attainment"
     ? "Equal mean of eligible objective target-attainment percentages"
     : aggregateBasis === "mixed"
@@ -488,7 +492,7 @@ export function getGoalEvidenceCard(
     id: "business-goals",
     title: "Strategic Goal Progress",
     value: aggregate === null
-      ? aggregateBasis === "mixed" ? "Not aggregated" : "Not recorded"
+      ? aggregateBasis === "mixed" ? "Not aggregated" : "Awaiting entry"
       : percent(aggregate),
     valueLabel: aggregate === null
       ? aggregateBasis === "mixed" ? "incompatible percentage bases" : "reported progress unavailable"
@@ -580,10 +584,10 @@ export function getCustomerDriverCard(
            value: `${compact(yearOne)} projected Year 1 service interactions`,
            valueTone: "neutral",
            comparison: {
-             period: "Year 1; calendar target period not recorded",
+             period: "Year 1; calendar target period pending",
              baseline: `${compact(driver.volume)} modeled annual interactions (full-run-rate reference)`,
              target: `${compact(yearOne)} planned Year 1 interactions`,
-             current: "Not recorded",
+             current: "Awaiting entry",
              variance: "Unavailable — no actual Year 1 interactions are recorded",
              varianceTone: "neutral",
              note: "The baseline is a modeled full-run-rate reference, not a measured before value.",
@@ -604,10 +608,10 @@ export function getCustomerDriverCard(
        value: `${compact(yearOneTotal)} projected Year 1 service interactions`,
        valueTone: "neutral",
        comparison: {
-         period: "Year 1; calendar target period not recorded",
+             period: "Year 1; calendar target period pending",
          baseline: `${compact(fullRunRateTotal)} modeled annual interactions (full-run-rate reference)`,
          target: `${compact(yearOneTotal)} planned Year 1 interactions`,
-         current: "Not recorded",
+             current: "Awaiting entry",
          variance: "Unavailable — no actual Year 1 interactions are recorded",
          varianceTone: "neutral",
          note: "The baseline is a modeled full-run-rate reference, not a measured before value.",
@@ -647,7 +651,7 @@ export function getCustomerDriverCard(
       { label: "Customer-service projects", value: String(rows.length), tone: "neutral" },
        { label: "Modeled full run-rate annual volume", value: compact(fullRunRate), tone: "neutral" },
     ],
-     detail: "Projected Year 1 customer-reaching service contacts and requests from explicit project return-model volumes and ramps; actual interactions are not recorded.",
+     detail: "Projected Year 1 customer-reaching service contacts and requests from explicit project return-model volumes and ramps; actual interactions are awaiting entry.",
     actionLabel: "View customer drivers",
     rows,
     calculation: {
@@ -659,10 +663,10 @@ export function getCustomerDriverCard(
       ],
     },
      comparison: {
-       period: "Year 1; calendar target period not recorded",
+       period: "Year 1; calendar target period pending",
        baseline: `${compact(fullRunRate)} modeled annual interactions (full-run-rate reference)`,
        target: `${compact(headline)} planned Year 1 interactions`,
-       current: "Not recorded",
+       current: "Awaiting entry",
        variance: "Unavailable — no actual Year 1 interactions are recorded",
        varianceTone: "neutral",
        note: "The baseline is a modeled full-run-rate reference, not a measured before value; totals are preserved from the return model.",

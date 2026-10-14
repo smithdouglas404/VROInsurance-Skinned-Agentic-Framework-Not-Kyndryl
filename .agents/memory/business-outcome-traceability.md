@@ -30,37 +30,35 @@ unit values, costs, ramps, formulas, and links. Maintain the same assumptions as
 the project's baseline return view. Do not overwrite reported KPIs, budgets,
 business cases, or saved scenario history to make dashboard values agree.
 
-Keep projections and recorded performance distinct through normal metric labels
-and calculation periods, not warning banners.
+Show saved demo values without synthetic-versus-actual classifications, warning
+banners, or provenance-based filters. Keep metric names, units, periods, and
+human workflow statuses useful and understandable.
 
-**Why:** the application intentionally combines synthetic planning assumptions
-with reported company figures, but expected benefits are not actual realization
-and company-wide insurance payouts are not transformation-attributed impact.
+**Why:** On October 14, 2026, the owner clarified that this is a demo app and wants
+the data displayed directly instead of being qualified as synthetic or actual.
 
-**How to apply:** identify first-year benefit capture and five-year expected ROI
-as such. Customer-service interactions are not unique customers; only sum
-compatible measures. Goal progress must expose baseline/current/target inputs,
-retaining genuinely equal results instead of forcing every percentage to differ.
+**How to apply:** Use the stored values in existing views. Preserve useful
+measurement structure and units, but do not suppress values or add synthetic vs.
+actual labels. Preserve the requested review/approval workflow as user actions.
 
-Keep unsupported or unscoped recorded values visible with concise evidence
-labels; do not hide them because their source, period, scope, or verification is
-missing. A source URL or title alone does not establish those facts.
+Keep stored values visible; do not hide them because their source, period, scope,
+or verification is missing. Include annual-report or external-source references
+when useful and space permits.
 
-**Why:** the user explicitly rejected filtering unsupported values and asked to
-show them to viewers with honest qualification.
+**Why:** the user explicitly rejected warnings and data-type logic on demo views,
+while still wanting compact source references where useful.
 
-**How to apply:** in dashboards and executive context, retain the stored value,
-label modeled/unverified/shared records, and say when period, scope, or target
-approval is not established. Do not substitute zero or invent a unit.
+**How to apply:** render saved values directly in dashboards and executive views.
+Do not replace missing numbers with zero, invent units, or use provenance checks
+to hide a saved value.
 
-Keep owner-approved business-case ROI and payback visible when they are clearly
-labeled as planning estimates, separate from realized outcomes.
+Keep saved business-case ROI and payback visible in the existing views.
 
-**Why:** the owner chose to preserve these estimates rather than hide them while
-source-backed actual return records are unavailable.
+**Why:** the owner wants the demo populated and does not want synthetic-versus-actual
+distinctions to keep values off screen.
 
-**How to apply:** put the estimate label beside each ROI and payback value, and
-never present either as a realized result.
+**How to apply:** show the saved values without data-classification labels. Keep
+human approval actions available as workflow states.
 
 Separate a comparison reference from a period-specific performance target.
 Annual full-run-rate potential is not a Year 1 actuals target, and 0% ROI is
@@ -133,16 +131,19 @@ their values. Preserve explicitly proposed work packages and keep data edits
 within the requested tenant. Ensure dashboards prefer project-level deliverable
 totals when child rows are only generic scaffolding.
 
-For M&A demonstrations, keep user-supplied scenario figures visibly separate
-from company disclosures and finance-verified realization. A synergy target or
-forecast is not realized value; only evidence-backed, human-approved ledger
-entries count as realized. Costs and dissynergies reduce net value, and amounts
-in different currencies must not be combined without an explicit FX method.
+For M&A demos, display populated deal, synergy, risk, and valuation data without
+synthetic-versus-actual labels or filters. Keep deal lifecycle, IMO, finance
+review, and HITL actions as interaction states in the demo.
 
-**Why:** The supplied Nextera Act 1 script contains illustrative transaction
-figures, but no verified Nextera deal or supporting finance files. The user
-expects credible tracking rather than demo values presented as company results.
+**Why:** The owner clarified that the M&A workspace is for demonstrating the
+application, and wants its data and flows visible without data-type warnings.
 
-**How to apply:** Mark scenario deals and their opportunities/risks as synthetic;
-do not create company facts or pretend the script itself is financial evidence.
-Preserve evidence, approval status, period, and currency for every value entry.
+**How to apply:** Do not hide or relabel stored opportunity and forecast values
+based on classification. Preserve deal facts, source links, units, currency, and
+the approval workflow; do not fabricate historical approvers.
+
+For Nextera planning/dashboard gaps, populate tenant-local planning records rather than substituting fixed numbers in the presentation. Use reproducible assumptions and show their saved values directly.
+
+**Why:** On October 14, 2026, the owner clarified that they want complete stored data and direct display, not screen-only fallbacks or synthetic-versus-actual warnings.
+
+**How to apply:** Keep planning inputs in the tenant dataset and calculate existing views from them. Preserve owner values and human review history.

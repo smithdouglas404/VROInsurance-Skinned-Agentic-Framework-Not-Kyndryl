@@ -453,7 +453,6 @@ router.get("/api/mna/deals", async (req, res) => {
       const dealOpportunities = opportunities.filter((row) => row.dealId === deal.id);
       return {
         ...deal,
-        modeledOpportunityCount: dealOpportunities.filter((row) => row.dataClassification === "modeled_demo").length,
         metrics: calculateMnaDealMetrics({
           synergyTarget: deal.synergyTarget,
           opportunities: dealOpportunities,

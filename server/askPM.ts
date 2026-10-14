@@ -32,27 +32,27 @@ async function buildSAFe6Context(configId: string, data: PMContextStorage, curre
   const portfolioSummary = `
 PORTFOLIO LEVEL (PPM):
 Strategic Themes (${strategicThemes.length}):
-${strategicThemes.map(t => `  - ${t.name}: ${t.budgetAllocation == null ? 'Budget allocation not recorded' : `${t.budgetAllocation}% budget`} | Status: ${t.status || 'unknown'}`).join('\n')}
+${strategicThemes.map(t => `  - ${t.name}: ${t.budgetAllocation == null ? 'Budget allocation pending' : `${t.budgetAllocation}% budget`} | Status: ${t.status || 'unknown'}`).join('\n')}
 
 Value Streams (${valueStreams.length}):
 ${valueStreams.map(vs => `  - ${vs.name}: Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'}`).join('\n')}
 
 Portfolio Epics (${epics.length}):
-${epics.map(e => `  - ${e.name}: Estimated cost as recorded: ${e.estimatedCost?.trim() || 'Not recorded'} | Recorded cost unit: ${e.budgetUnit || 'Not recorded'} (do not infer or convert missing units) | Status: ${e.status || 'unknown'}`).join('\n')}
+${epics.map(e => `  - ${e.name}: Estimated cost as recorded: ${e.estimatedCost?.trim() || 'Awaiting entry'} | Recorded cost unit: ${e.budgetUnit || 'Unspecified'} (do not infer or convert missing units) | Status: ${e.status || 'unknown'}`).join('\n')}
 `;
 
   const artSummary = `
 ART LEVEL (Program):
 Agile Release Trains (${arts.length}):
-${arts.map(art => `  - ${art.name}: ${art.teamCount ?? 'Not recorded'} teams | Velocity: ${art.velocity ?? 'Not recorded'} pts`).join('\n')}
+${arts.map(art => `  - ${art.name}: ${art.teamCount ?? 'Awaiting entry'} teams | Velocity: ${art.velocity ?? 'Awaiting entry'} pts`).join('\n')}
 `;
 
   const divisionSummary = `
 BUSINESS SEGMENTS:
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024;
-  const formatted = profit == null ? 'Not recorded' : profit >= 1000 ? `${currencySymbol}${(profit/1000).toFixed(1)}B` : `${currencySymbol}${profit}M`;
-  return `  - ${d.name}: ${formatted} profit (unverified stored 2024 field, not substantiated reported actuals; historical estimates may be present) | ${d.changePercent == null ? 'YoY not recorded' : `${d.changePercent}% YoY (unverified)`}`;
+  const formatted = profit == null ? 'Awaiting entry' : profit >= 1000 ? `${currencySymbol}${(profit/1000).toFixed(1)}B` : `${currencySymbol}${profit}M`;
+  return `  - ${d.name}: ${formatted} profit (unverified stored 2024 field, not substantiated reported actuals; historical estimates may be present) | ${d.changePercent == null ? 'YoY pending' : `${d.changePercent}% YoY (unverified)`}`;
 }).join('\n')}
 `;
 
@@ -72,7 +72,7 @@ PROJECT: ${p.name} (ID: ${p.id})
 - Division: ${p.divisionId || 'N/A'}
 - Status: ${(p.status || 'unknown').toUpperCase()} | Priority: ${p.priority || 'medium'} | Stage: ${p.safeStage || 'funnel'}
 - Budget (as recorded): ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} | Spent (as recorded): ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)}
-- Expected ROI: ${p.expectedRoi || 'Not recorded'}${(() => {
+- Expected ROI: ${p.expectedRoi || 'Awaiting entry'}${(() => {
   const model = getPacificLifeReturnModel(p);
   return model ? ` (illustrative ${model.horizonYears}-year cost-benefit model, not company-reported).
 - Benefit assumptions: ${model.benefitDrivers.map(d => `${d.label}: ${d.assumption}`).join('; ')}
@@ -121,8 +121,8 @@ async function buildOkrKpiContext(configId: string, data: PMContextStorage): Pro
 
   const okrSummary = okrs.length === 0 ? '  (none)' : okrs.slice(0, 30).map(o => {
     const krs = (o.keyResults || []).slice(0, 4).map(kr => {
-      const cur = kr.currentValue ?? 'not recorded';
-      const tgt = kr.targetValue ?? 'not recorded';
+      const cur = kr.currentValue ?? 'awaiting entry';
+      const tgt = kr.targetValue ?? 'awaiting entry';
       const tgtNum = Number(tgt);
       const pct = Number.isFinite(Number(cur)) && Number.isFinite(tgtNum) && tgtNum !== 0
         ? Math.round((Number(cur) / tgtNum) * 100) : null;
@@ -192,7 +192,7 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
     }
   }
 
-  const companyName = companyData?.companyName || 'the selected company (name not recorded)';
+  const companyName = companyData?.companyName || 'the selected company (name pending)';
 
   return `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 

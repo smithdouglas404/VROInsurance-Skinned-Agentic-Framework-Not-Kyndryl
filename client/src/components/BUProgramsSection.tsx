@@ -229,7 +229,7 @@ function ProjectDetailModal({
                   </h4>
                   <div className="grid grid-cols-2 gap-4 mb-4">
                     <div className="text-center p-3 bg-teal-50 rounded-lg">
-                      <p className="text-2xl font-bold text-teal-700">{program?.expectedROI || "Not recorded"}</p>
+                      <p className="text-2xl font-bold text-teal-700">{program?.expectedROI || "Awaiting entry"}</p>
                       <p className="text-xs text-teal-600">Expected ROI</p>
                     </div>
                     <div className="text-center p-3 bg-green-50 rounded-lg">
@@ -779,7 +779,7 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="p-2 bg-gray-50 rounded">
               <p className="text-lg font-bold" style={{ color: budgetPercent != null && budgetPercent > 100 ? "var(--color-brand-accent)" : "var(--color-brand-primary)" }}>
-                {budgetPercent == null ? "Not recorded" : `${Math.round(budgetPercent)}%`}
+                {budgetPercent == null ? "Awaiting entry" : `${Math.round(budgetPercent)}%`}
               </p>
               <p className="text-[10px] text-muted-foreground">Budget</p>
             </div>
@@ -1270,7 +1270,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
                 <div className="flex justify-between items-baseline">
                   <span className="text-[10px] text-blue-600">Budget</span>
                   <span className={`text-sm font-bold ${budgetPercent != null && budgetPercent > 100 ? 'text-red-600' : 'text-blue-700'}`}>
-                    {budgetPercent == null ? "Not recorded" : `${Math.round(budgetPercent)}%`}
+                    {budgetPercent == null ? "Awaiting entry" : `${Math.round(budgetPercent)}%`}
                   </span>
                 </div>
                 <div className="flex justify-between items-baseline">

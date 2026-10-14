@@ -422,7 +422,7 @@ export default function SegmentPage() {
     : staticPortfolioData?.predictability || 0;
     
   const currentPIProject = segmentProjects.find(p => p.safe?.currentPI);
-  const currentPI = currentPIProject?.safe?.currentPI || 'PI not recorded';
+  const currentPI = currentPIProject?.safe?.currentPI || 'PI pending';
   
   const expectedRoiSummary = averageExpectedRoi(segmentProjects.map(project => project.expectedROI));
   const healthScore = summarizeProjectStatuses(segmentProjects).healthScore;
@@ -905,9 +905,6 @@ export default function SegmentPage() {
                   const measuredKeyResults = keyResults.filter(
                     (kr) => kr.progress !== null && kr.target !== null && kr.target > 0,
                   );
-                  const reportedActualOnlyCount = keyResults.filter(
-                    (kr) => kr.progress !== null && (kr.target === null || kr.target <= 0),
-                  ).length;
                   const overallProgress = measuredKeyResults.length > 0
                     ? Math.round(
                       measuredKeyResults.reduce((sum: number, kr: ParsedKeyResult) => {
@@ -973,11 +970,11 @@ export default function SegmentPage() {
                             <div className="text-2xl font-bold" style={{ color: overallProgress === null ? '#64748b' : okrColor }}>
                               {overallProgress === null ? '—' : `${overallProgress}%`}
                             </div>
-                            <span className="text-xs text-gray-500">
-                              {overallProgress === null
-                                ? reportedActualOnlyCount > 0 ? 'reported actuals; target not disclosed' : 'progress not reported'
-                                : `${measuredKeyResults.length} target-backed key result${measuredKeyResults.length === 1 ? '' : 's'}`}
-                            </span>
+                            {overallProgress !== null && (
+                              <span className="text-xs text-gray-500">
+                                {measuredKeyResults.length} key result{measuredKeyResults.length === 1 ? '' : 's'}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </CardHeader>
@@ -1007,14 +1004,14 @@ export default function SegmentPage() {
                               <div key={j} className="p-3 bg-gray-50 rounded-lg">
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-sm font-medium">{kr.result || 'Key Result'}</span>
-                                  <Badge 
-                                    variant={krProgress === null ? "outline" : krProgress >= 80 ? "default" : krProgress >= 50 ? "secondary" : "destructive"}
-                                    className="text-xs"
-                                  >
-                                    {krProgress === null
-                                      ? kr.progress !== null ? 'Reported actual' : 'Progress not reported'
-                                      : `${krProgress}% of target`}
-                                  </Badge>
+                                  {krProgress !== null && (
+                                    <Badge
+                                      variant={krProgress >= 80 ? "default" : krProgress >= 50 ? "secondary" : "destructive"}
+                                      className="text-xs"
+                                    >
+                                      {krProgress}% of target
+                                    </Badge>
+                                  )}
                                 </div>
                                 {krProgress === null
                                   ? kr.progress !== null
@@ -1022,7 +1019,7 @@ export default function SegmentPage() {
                                         Reported {kr.period ? `${kr.period} ` : ''}actual: <span className="font-medium">{actualLabel}</span>.{" "}
                                         {kr.target === null ? "No target is stated in the cited source." : `Target: ${targetLabel}.`}
                                       </p>
-                                    : <p className="text-xs text-slate-500">No measured progress or actual value is available in the cited source.</p>
+                                    : null
                                   : <>
                                       <Progress value={Math.max(0, Math.min(100, krProgress))} className="h-2" />
                                       <p className="mt-1 text-xs text-slate-600">

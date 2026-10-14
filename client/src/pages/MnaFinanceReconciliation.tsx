@@ -1,3 +1,4 @@
+import { formatCompactCurrency } from "@shared/compactCurrency";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownUp, Check, FileUp, RefreshCw, Save, ShieldCheck } from "lucide-react";
@@ -79,8 +80,11 @@ function displayAmount(value: string | null | undefined, currency: string) {
   if (value == null || value === "") return "—";
   const clean = value.replaceAll(",", "");
   if (!/^-?\d+(\.\d{1,2})?$/.test(clean)) return `${value} ${currency || "(currency missing)"}`;
+  if (!/^[A-Z]{3}$/i.test(currency)) return `${value} (currency missing)`;
+  const amount = Number(clean);
+  if (Math.abs(amount) >= 1_000_000) return formatCompactCurrency(amount, currency);
   const [whole, fraction = ""] = clean.replace("-", "").split(".");
-  return `${currency || "(currency missing)"} ${clean.startsWith("-") ? "-" : ""}${new Intl.NumberFormat(undefined).format(BigInt(whole))}.${fraction.padEnd(2, "0")}`;
+  return `${currency} ${clean.startsWith("-") ? "-" : ""}${new Intl.NumberFormat(undefined).format(BigInt(whole))}.${fraction.padEnd(2, "0")}`;
 }
 
 function dateLabel(value: string | null | undefined) {
@@ -262,7 +266,7 @@ export function MnaFinanceReconciliation({ dealId, tenantId }: { dealId: string;
                       <tr key={row.id} onClick={() => selectRow(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") selectRow(row); }} tabIndex={0} aria-selected={selected} className={`cursor-pointer border-b border-slate-100 align-top transition-colors hover:bg-teal-50/60 ${selected ? "bg-teal-50" : ""}`}>
                         <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-wide ${statusStyle}`}>{row.status.replaceAll("_", " ")}</span><p className="mt-1.5 max-w-44 truncate font-semibold text-slate-800" title={row.filename}>{row.filename}</p><p className="mt-0.5 text-[10px] text-slate-500">Source row {row.sourceRow}</p></td>
                         <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">{displayAmount(row.amount, row.currency)}<span className="ml-1 text-[10px] font-medium text-slate-500">{row.currency}</span></td>
-                        <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">{displayAmount(row.convertedAmount, query.data?.dealCurrency || "")}<p className="mt-1 text-[10px] font-normal text-slate-500">{row.fxRate ? `Rate ${row.fxRate} ${row.currency} → ${query.data?.dealCurrency}` : "FX not recorded"}</p></td>
+                        <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">{displayAmount(row.convertedAmount, query.data?.dealCurrency || "")}<p className="mt-1 text-[10px] font-normal text-slate-500">{row.fxRate ? `Rate ${row.fxRate} ${row.currency} → ${query.data?.dealCurrency}` : "FX details pending"}</p></td>
                         <td className="whitespace-nowrap px-3 py-3 text-slate-700">{displayAmount(row.matchedLedgerAmount, query.data?.dealCurrency || "")}<p className="mt-1 text-[10px] text-slate-500">{row.ledgerVerificationStatus || (row.matchedLedgerEntryId ? "linked entry" : "not linked")}</p></td>
                         <td className={`whitespace-nowrap px-3 py-3 font-semibold ${Number(row.difference) < 0 ? "text-rose-800" : Number(row.difference) > 0 ? "text-amber-800" : "text-slate-700"}`}>{displayAmount(row.difference, query.data?.dealCurrency || "")}</td>
                         <td className="px-3 py-3 text-slate-600"><p>{dateLabel(row.periodStart)} – {dateLabel(row.periodEnd)}</p><p className="mt-1 max-w-36 truncate font-medium text-slate-800" title={row.ledgerReference}>{row.ledgerReference || "No ledger ref"}</p></td>

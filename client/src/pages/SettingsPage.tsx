@@ -472,13 +472,13 @@ function PortfolioStats() {
           <CardHeader className="pb-2">
             <CardDescription>Budget Utilization</CardDescription>
             <CardTitle className="text-2xl">{metrics?.financial.budgetUtilization == null ? "Not available" : `${metrics.financial.budgetUtilization}%`}</CardTitle>
-            <CardDescription>{metrics?.financial.budgetSummary ? formatBudgetAggregate(metrics.financial.budgetSummary) : 'Budget units not recorded'}</CardDescription>
+            <CardDescription>{metrics?.financial.budgetSummary ? formatBudgetAggregate(metrics.financial.budgetSummary) : 'Budget units pending'}</CardDescription>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Average expected ROI (unweighted planning estimates)</CardDescription>
-            <CardTitle className="text-2xl">{metrics?.financial.expectedROI?.value == null ? "Not recorded" : `${Number(metrics.financial.expectedROI.value.toFixed(2))}%`}</CardTitle>
+            <CardTitle className="text-2xl">{metrics?.financial.expectedROI?.value == null ? "Awaiting entry" : `${Number(metrics.financial.expectedROI.value.toFixed(2))}%`}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -494,7 +494,7 @@ function PortfolioStats() {
         <CardHeader className="pb-2">
           <CardDescription>Budget at Risk</CardDescription>
           <CardTitle className="text-2xl" data-testid="text-budget-at-risk">
-            {metrics?.financial.budgetAtRiskSummary ? formatBudgetAggregate(metrics.financial.budgetAtRiskSummary) : "Not recorded"}
+            {metrics?.financial.budgetAtRiskSummary ? formatBudgetAggregate(metrics.financial.budgetAtRiskSummary) : "Awaiting entry"}
           </CardTitle>
           <p className="text-xs text-gray-500" data-testid="text-budget-at-risk-detail">
             Recorded estimated costs of {metrics?.financial.budgetAtRiskEpicCount ?? 0} amber/red epics. Explicit units only; no FX or inferred loss.

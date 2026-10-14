@@ -754,7 +754,7 @@ export async function buildPortfolioContextString(
     `All recorded projects (complete tenant coverage):`,
     ...projectsList.map(
       (p) =>
-        `- ${p.name} | status=${p.status} | spend ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)} / ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} (${p.budgetUtilizationPct == null ? 'utilization not recorded' : `${p.budgetUtilizationPct.toFixed(1)}%`}) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
+        `- ${p.name} | status=${p.status} | spend ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)} / ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} (${p.budgetUtilizationPct == null ? 'utilization pending' : `${p.budgetUtilizationPct.toFixed(1)}%`}) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
     ),
   ];
   return lines.join('\n');

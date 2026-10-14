@@ -50,7 +50,7 @@ test("null actual is excluded but a recorded zero remains a real negative result
   assert.equal(result.comparison!.target, "$100");
   assert.match(result.comparison!.variance, /-\$100/);
   assert.match(result.comparison!.note!, /1 of 2/);
-  assert.equal(result.rows[1].value, "Not recorded");
+  assert.equal(result.rows[1].value, "Awaiting entry");
 });
 test("tenants and date ranges never mix, latest chooses end date, and missing selected kinds stay missing", () => {
   const older = record({ periodStart: "2026-02-01", periodEnd: "2026-02-28", actual: 999 });
@@ -58,10 +58,10 @@ test("tenants and date ranges never mix, latest chooses end date, and missing se
   const foreign = record({ configId: "tenant-b", actual: 123456 });
   const cards = applyRecordedOutcomeEvidence(base, [older, latest, foreign]).cards;
   assert.equal(cards[0].value, "$80");
-  assert.equal(cards[1].value, "Not recorded");
+  assert.equal(cards[1].value, "Awaiting entry");
   assert.equal(recordedOutcomePeriods([older, latest])[0].periodEnd, "2026-12-31");
   assert.equal(applyRecordedOutcomeEvidence(base, [latest], null), base);
-  assert.equal(applyRecordedOutcomeEvidence(base, [latest], { periodStart: "2027-01-01", periodEnd: "2027-03-31" }).cards[0].value, "Not recorded");
+  assert.equal(applyRecordedOutcomeEvidence(base, [latest], { periodStart: "2027-01-01", periodEnd: "2027-03-31" }).cards[0].value, "Awaiting entry");
 });
 test("project ROI percentages are compared with hurdles but never averaged", () => {
   const result = applyRecordedOutcomeEvidence(base, [
@@ -70,7 +70,7 @@ test("project ROI percentages are compared with hurdles but never averaged", () 
   ]).cards[1];
   assert.equal(result.value, "2");
   assert.equal(result.valueLabel, "project return records");
-  assert.equal(result.comparison!.current, "Portfolio actual not recorded");
+  assert.equal(result.comparison!.current, "Portfolio actual is awaiting entry");
   assert.match(result.comparison!.variance, /1 of 2 project returns below/);
 });
 test("ROI targets need explicit approval and a reference; break-even is not a required return", () => {
@@ -80,7 +80,7 @@ test("ROI targets need explicit approval and a reference; break-even is not a re
   assert.equal(card.rows[0].comparison?.target, "0% entered; not approved");
   assert.match(card.rows[0].comparison!.variance, /hurdle not approved/);
   assert.equal(card.rows[0].calculation?.substitution, "No approved required-return hurdle; no target variance is calculated");
-  assert.match(card.comparison?.variance ?? "", /no recorded actual \/ approved required-return pairs/);
+  assert.match(card.comparison?.variance ?? "", /no actual \/ approved required-return pairs are available/);
   assert.equal(outcomeRecordInputSchema.safeParse({
     ...input, targetApproved: true, targetApprovalReference: "Approval minutes",
   }).success, false);
@@ -97,8 +97,8 @@ test("actual-only period totals remain visible and distinguish missing actuals f
   const card = applyRecordedOutcomeEvidence(base, [actualOnly, missing]).cards[0];
   assert.equal(card.value, "$0");
   assert.equal(card.rows[0].value, "$0");
-  assert.equal(card.rows[1].value, "Not recorded");
-  assert.equal(card.comparison?.variance, "Not calculable — actual or target missing");
+  assert.equal(card.rows[1].value, "Awaiting entry");
+  assert.equal(card.comparison?.variance, "Not calculable — comparable actual and target entries are required");
   assert.match(card.comparison?.note ?? "", /1 of 2 records have an actual/);
 });
 test("same-period actuals show positive and negative variance without cross-period plans", () => {

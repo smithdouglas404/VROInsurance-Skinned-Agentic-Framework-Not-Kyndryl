@@ -13,7 +13,7 @@ const baseStatuses = ["on-track", "at-risk", "delayed", "critical", "planning"];
 
 function stageLabel(value: string | null | undefined) {
   const stage = getSafeStages().find(stage => stage === value);
-  return stage ? getStageLabel(stage) : "Stage not recorded";
+  return stage ? getStageLabel(stage) : "Planning stage pending";
 }
 
 export function countProjectStatuses(projects: ReadonlyArray<Pick<ProjectListItem, "status">>) {

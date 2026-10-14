@@ -65,7 +65,7 @@ export function allianzFinancialCards(models: AllianzFinancialScenario[]): Busin
     rows: models.map(m => ({
       id: m.projectId, title: m.title, value: money(m.years[0].benefitsEuros),
       href: `/project/${encodeURIComponent(m.projectId)}?tab=financials`,
-      source: { label: "Year 1 modeled benefit · not recorded realization" },
+      source: { label: "Year 1 modeled benefit · synthetic scenario; realization tracked separately" },
       calculation: {
         formula: "Annual modeled gross benefit × Year 1 ramp",
         substitution: `${money(m.annualGrossEuros)} × ${pct(m.ramp[0] * 100)} = ${money(m.years[0].benefitsEuros)}`,

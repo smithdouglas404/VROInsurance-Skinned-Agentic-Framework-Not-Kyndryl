@@ -361,10 +361,10 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
   const pmoOnly = vroMetrics.filter(m => m.category === 'dashboard-pmo');
   const displayStoredValue = (value: unknown) =>
-    value === null || value === undefined || value === "" ? "not recorded" : String(value);
+    value === null || value === undefined || value === "" ? "awaiting entry" : String(value);
   const metricContext = (metric: typeof vroMetrics[number]) => {
     const evidence = discloseTenantMetricEvidence(metric, configId);
-    return `  • ${metric.label}: ${metric.value}${metric.unit ? ` ${metric.unit}` : ''} [${evidence.evidenceLabel}; ${evidence.scopeLabel}; source: ${metric.source || "not recorded"}; ${evidence.evidenceNote}]`;
+    return `  • ${metric.label}: ${metric.value}${metric.unit ? ` ${metric.unit}` : ''} [${evidence.evidenceLabel}; ${evidence.scopeLabel}; source: ${metric.source || "pending"}; ${evidence.evidenceNote}]`;
   };
   const segmentFinancialContext = (division: typeof divisions[number]) => {
     const disclosed = discloseRecordedProfits(division);
@@ -419,7 +419,7 @@ ${valueStreams.map(vs => {
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
-${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: recorded budget ${e.estimatedCost || 'not recorded'} ${e.budgetUnit || '(unit not recorded)'} | Status: ${e.status}`).join('\n')}
+${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: recorded budget ${e.estimatedCost || 'awaiting entry'} ${e.budgetUnit || '(unit unspecified)'} | Status: ${e.status}`).join('\n')}
 
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
@@ -429,7 +429,7 @@ ${divisions.map(segmentFinancialContext).join('\n')}
 
 DIVISION KPIs (all stored database fields; source labels and targets are not independently verified here):
 ${allDivisionKpis.map(d => 
-  `  ${d.divisionName}:\n${d.kpis.map(k => `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || ''} [stored, evidence unverified] (stored target: ${displayStoredValue(k.target2025)}; approval/source unverified; source label: ${k.source || "not recorded"})`).join('\n')}`
+  `  ${d.divisionName}:\n${d.kpis.map(k => `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || ''} [stored, evidence unverified] (stored target: ${displayStoredValue(k.target2025)}; approval/source unverified; source label: ${k.source || "pending"})`).join('\n')}`
 ).join('\n')}
 
 RISK REGISTER:

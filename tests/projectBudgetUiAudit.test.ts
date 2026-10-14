@@ -7,15 +7,15 @@ import { mapAPIProjectToEnriched, mapHealthStatus, type APIProject } from "../cl
 import { aggregateAtRiskEpicBudgets, formatBudgetAggregate } from "../shared/projectBudget";
 
 test("nullable financial formatting remains visible and does not call toFixed on null", () => {
-  assert.equal(formatValueInMillions(null), "Not recorded");
-  assert.equal(formatValueInMillions(undefined), "Not recorded");
-  assert.equal(formatValueInMillions(NaN), "Not recorded");
-  assert.equal(formatValueWithUnit(null, "$m"), "Not recorded");
+  assert.equal(formatValueInMillions(null), "Awaiting entry");
+  assert.equal(formatValueInMillions(undefined), "Awaiting entry");
+  assert.equal(formatValueInMillions(NaN), "Awaiting entry");
+  assert.equal(formatValueWithUnit(null, "$m"), "Awaiting entry");
   assert.equal(formatValueWithUnit(3.2, "£m"), "£3.2M");
-  assert.equal(formatValueWithUnit(3.2, ""), "3.2 (unit not recorded)");
-  assert.equal(formatValueWithUnit(1000, "$M"), "$1.00B");
-  assert.equal(formatValueWithUnit(5000, "£K"), "£5.0M");
-  assert.equal(formatValueWithUnit(2.5, "€Bn"), "€2.50B");
+  assert.equal(formatValueWithUnit(3.2, ""), "3.2 (unit unspecified)");
+  assert.equal(formatValueWithUnit(1000, "$M"), "$1B");
+  assert.equal(formatValueWithUnit(5000, "£K"), "£5M");
+  assert.equal(formatValueWithUnit(2.5, "€Bn"), "€2.5B");
 });
 
 test("legacy enriched project mapping preserves absent budgets and neutral status", () => {
@@ -114,10 +114,10 @@ test("portfolio realized benefits do not derive from ROI percentages or progress
 
 test("budget-at-risk display uses explicit base currency and exposes missing-unit coverage", () => {
   const known = aggregateAtRiskEpicBudgets([{ status: "red", estimatedCost: 1_000_000, budgetUnit: "USD units" }]);
-  assert.equal(formatBudgetAggregate(known.budgetSummary), "USD 1,000,000 (1/1 records)");
+  assert.equal(formatBudgetAggregate(known.budgetSummary), "$1M (1/1 records)");
   const missing = aggregateAtRiskEpicBudgets([{ status: "red", estimatedCost: 1_000_000 }]);
   assert.equal(missing.amount, null);
-  assert.match(formatBudgetAggregate(missing.budgetSummary), /Not recorded; 1 records excluded/);
+  assert.match(formatBudgetAggregate(missing.budgetSummary), /Awaiting entry; 1 records excluded/);
   for (const path of ["../client/src/pages/SettingsPage.tsx", "../client/src/components/AIExecutiveInsights.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(source, /formatBudgetAggregate/);

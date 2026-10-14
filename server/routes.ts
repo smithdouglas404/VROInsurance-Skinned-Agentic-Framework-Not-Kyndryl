@@ -1611,7 +1611,7 @@ ${projectData ? `
 Status: ${projectData.status}
 Priority: ${projectData.priority}
 Business Unit: ${projectData.bu}
-Budget (as recorded): ${formatRecordedBudget(storedProject.budgetTotal, storedProject.budgetUnit)}. Spent (as recorded): ${formatRecordedBudget(storedProject.budgetSpent, storedProject.budgetUnit)}. Utilization: ${summaryBudget.utilizationPct == null ? 'Not recorded' : `${summaryBudget.utilizationPct.toFixed(1)}%`}. Do not infer a missing currency or scale.
+Budget (as recorded): ${formatRecordedBudget(storedProject.budgetTotal, storedProject.budgetUnit)}. Spent (as recorded): ${formatRecordedBudget(storedProject.budgetSpent, storedProject.budgetUnit)}. Utilization: ${summaryBudget.utilizationPct == null ? 'Awaiting entry' : `${summaryBudget.utilizationPct.toFixed(1)}%`}. Do not infer a missing currency or scale.
 Expected ROI: ${formatRoiPercent(returnModel?.roiPercent ?? parseRoiPercent(projectData.expectedRoi))} (planning estimate, not a monetary benefit or realized return)
 Timeline: ${formatProjectPi(projectData.currentPI, projectData.totalPIs)} (PI identifier, not a completed PI count)
 Key Risks: ${projectData.risks || 'None identified'}

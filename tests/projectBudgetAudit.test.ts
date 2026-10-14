@@ -13,8 +13,9 @@ test("mixed legacy USD and explicit $m never invent a common scale", () => {
   assert.equal(summary.utilizationPct, null);
   assert.equal(summary.byCurrency.USD.total, 725_300_000);
   assert.deepEqual(summary.excluded.map(record => record.id), ["legacy"]);
-  assert.match(formatBudgetAggregate(summary), /725,300,000.*1\/2.*1 records excluded/);
+  assert.match(formatBudgetAggregate(summary), /\$725\.3M.*1\/2.*1 records excluded/);
   assert.equal(formatRecordedBudget("197.5", "USD"), "197.5 USD (currency or scale not established)");
+  assert.equal(formatRecordedBudget("18", "USD millions"), "$18M");
 });
 
 test("explicit scales normalize; different currencies are grouped, never converted", () => {
@@ -39,7 +40,7 @@ test("value-stream budget formatting compacts normalized USD without changing st
     { budgetTotal: "2", budgetSpent: "1", budgetUnit: "million EUR" },
   ]);
 
-  assert.equal(formatBudgetAggregate(summary), "USD 434,000,000 (1/2 records); EUR 2,000,000 (1/2 records)");
+  assert.equal(formatBudgetAggregate(summary), "$434M (1/2 records); €2M (1/2 records)");
   assert.equal(
     formatBudgetAggregate(summary, "total", { compactCurrency: true }),
     "$434M (1/2 records); €2M (1/2 records)",
@@ -68,7 +69,7 @@ test("strict finite numbers and explicit units only", () => {
   for (const budgetUnit of ["USD", "$", "m", null, "¥m", "unknown"]) {
     assert.equal(normalizeProjectBudget({ budgetTotal: 10, budgetUnit }).total, null);
   }
-  assert.equal(formatRecordedBudget(null, "$m"), "Not recorded");
+  assert.equal(formatRecordedBudget(null, "$m"), "Awaiting entry");
   assert.equal(aggregateProjectBudgets([]).totalBudget, null);
   const overflow = aggregateProjectBudgets([
     { budgetTotal: Number.MAX_VALUE, budgetSpent: 1, budgetUnit: "USD units" },

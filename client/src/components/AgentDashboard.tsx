@@ -209,7 +209,7 @@ export function AgentDashboard({ agentId, title, subtitle }: AgentDashboardProps
                   </div>
                   <div className="flex items-center gap-4 text-xs text-gray-600">
                     <span>ROI: {program.expectedROI}</span>
-                    <span>Realized benefits: {program.valueRealized == null ? "Not recorded" : program.valueRealized}</span>
+                    <span>Realized benefits: {program.valueRealized == null ? "Awaiting entry" : program.valueRealized}</span>
                     <span>Alignment: {program.strategicAlignment}%</span>
                   </div>
                   <div className="mt-2 p-2 bg-green-50 rounded text-xs text-green-700">

@@ -1381,7 +1381,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       label: 'Avg Satisfaction',
       category: 'PMO',
       metrics: {
-        'Overall Score': '4.2/5',
+        'Overall Score': 'Awaiting entry',
         'Content Quality': '4.5/5',
         'Instructor Rating': '4.6/5',
         'Relevance': '4.0/5',
@@ -1395,7 +1395,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       pendingAlerts: [
         { id: 'sat-1', title: 'Compliance Training Feedback', severity: 'info', description: 'Participants requesting updated content', dueDate: '30 days', actionLabel: 'Review Curriculum', agent: 'OCM Agent' }
       ],
-      insight: 'Training satisfaction at 4.2/5 with instructor ratings leading at 4.6.',
+      insight: 'No satisfaction survey is stored for this view.',
       summary: 'High satisfaction overall. OCM Agent reviewing compliance training curriculum updates.'
     },
     'ocm-staff': {
@@ -1934,7 +1934,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized return</span>
-                                <span className="text-xs text-teal-700">Not recorded</span>
+                                <span className="text-xs text-teal-700">Awaiting entry</span>
                               </div>
                             </div>
                           </div>
@@ -1948,7 +1948,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-blue-600">Budget</span>
-                                <span className="text-sm font-bold text-blue-700">{enrichedProject.budget.spent != null && enrichedProject.budget.total != null && enrichedProject.budget.total > 0 ? `${Math.round((enrichedProject.budget.spent / enrichedProject.budget.total) * 100)}%` : 'Not recorded'}</span>
+                                <span className="text-sm font-bold text-blue-700">{enrichedProject.budget.spent != null && enrichedProject.budget.total != null && enrichedProject.budget.total > 0 ? `${Math.round((enrichedProject.budget.spent / enrichedProject.budget.total) * 100)}%` : 'Awaiting entry'}</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-blue-600">Timeline</span>
@@ -2004,7 +2004,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-teal-700">Not recorded</span>
+                                <span className="text-sm font-bold text-teal-700">Awaiting entry</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Programs</span>

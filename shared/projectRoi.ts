@@ -8,7 +8,7 @@ export function parseRoiPercent(value: unknown): number | null {
 }
 
 export function formatRoiPercent(value: number | null): string {
-  return value === null ? "Not recorded" : `${Number(value.toFixed(2))}%`;
+  return value === null ? "Awaiting entry" : `${Number(value.toFixed(2))}%`;
 }
 
 export function averageExpectedRoi(values: unknown[]) {

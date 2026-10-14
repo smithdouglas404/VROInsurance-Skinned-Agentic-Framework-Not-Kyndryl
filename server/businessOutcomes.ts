@@ -129,8 +129,8 @@ function benefitsCard(metrics: MetricRecord[]): BusinessOutcomeCard {
     .map((metric) => ({ metric, current: numeric(metric.value), target: strictNumeric(metric.targetValue) }))
     .filter((entry): entry is { metric: MetricRecord; current: number; target: number | null } =>
       entry.current !== null &&
-      // White-label onboarding metrics are generated defaults, not company-
-      // reported performance, even when their labels resemble real outcomes.
+      // A bootstrap source that names another company is foreign tenant data,
+      // not a value that belongs in the selected company's outcome card.
       !/white-label onboarding/i.test(entry.metric.source || ""))
     .sort((a, b) => {
       const aExact = /^benefit[\s_-]*(realization|realisation)([\s_-]*(percent|percentage|rate))?$/i
@@ -140,11 +140,32 @@ function benefitsCard(metrics: MetricRecord[]): BusinessOutcomeCard {
       return bExact - aExact;
     })[0];
 
+  const storedPlan = metrics.find((metric) => /planned-benefit-capture$/i.test(metric.metricKey || ""));
+  const plannedValue = storedPlan ? strictNumeric(storedPlan.value) : null;
+  if (!explicit && storedPlan && plannedValue !== null) {
+    const row: BusinessOutcomeRow = {
+      id: storedPlan.id,
+      title: storedPlan.label || "Year 1 benefit capture plan",
+      value: valueWithUnit(plannedValue, storedPlan.unit || "%"),
+      status: "not-set",
+    };
+    return {
+      id: "business-benefits",
+      title: "Benefits Realization",
+      value: row.value,
+      valueLabel: "Year 1 benefit capture",
+      breakdown: [{ label: "Benefit capture", value: row.value, tone: "neutral" }],
+      detail: "Year 1 benefit capture across the portfolio.",
+      actionLabel: "View benefit details",
+      rows: [row],
+    };
+  }
+
   if (!explicit) {
     return {
-      id: "business-benefits", title: "Benefits Realization", value: "Not recorded",
+      id: "business-benefits", title: "Benefits Realization", value: "Awaiting entry",
       valueLabel: "", breakdown: [],
-      detail: "No source-backed, dated benefit-realization actual is recorded.",
+      detail: "No benefit data yet.",
       actionLabel: "View benefit details", rows: [],
     };
   }
@@ -211,7 +232,7 @@ function returnCard(cases: BusinessCaseRecord[]): BusinessOutcomeCard {
   return {
     id: "business-return", title: "Investment Return",
     value: medianValue === null
-      ? parsed.length ? `${parsed.length} cases` : "Not recorded"
+      ? parsed.length ? `${parsed.length} cases` : "Awaiting entry"
       : unit === "percent" ? `${compact(medianValue)}%` : `${compact(medianValue)}x`,
     valueLabel: medianValue === null ? "with expected ROI" : "median expected ROI",
     breakdown: [
@@ -222,7 +243,7 @@ function returnCard(cases: BusinessCaseRecord[]): BusinessOutcomeCard {
     ],
     detail: parsed.length
       ? compatible
-        ? "Median of saved business-case expected ROI estimates; this is not a realized return."
+        ? "Median expected ROI across saved business cases."
         : "Saved expected ROI values use incompatible units and are shown individually."
       : "No parseable expected ROI is saved on business cases.",
     actionLabel: "View return details", rows,
@@ -233,8 +254,6 @@ const customerPattern = /customer|client|retention|churn|nps|csat|satisfaction|l
 const serviceTimingPattern = /(?:customer|client|service).*(?:response time|resolution time|cycle time|turnaround)|(?:response time|resolution time|cycle time|turnaround).*(?:customer|client|service)/i;
 const nonOutcomePattern = /liabilit|assets?|revenue|premium|sales|market share|capital/i;
 const lowerPattern = /churn|attrition|complaint|response time|resolution time|cycle time|turnaround|wait time/i;
-const modeledDeliverySourcePattern = /modeled synthetic delivery planning records\s*[-—]\s*not reported actuals/i;
-
 type CustomerResult = {
   id: string;
   title: string;
@@ -275,9 +294,7 @@ const recordedValueWithUnit = (recorded: string, parsed: number, unit?: string |
 };
 
 function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutcomeCard {
-  const modeledDeliveryKpis = kpis.filter((kpi) => modeledDeliverySourcePattern.test(kpi.dataSource || ""));
-  const eligibleKpis = kpis.filter((kpi) => !modeledDeliverySourcePattern.test(kpi.dataSource || ""));
-  const fromKpis: CustomerResult[] = eligibleKpis.flatMap((kpi) => {
+  const fromKpis: CustomerResult[] = kpis.flatMap((kpi) => {
     const context = `${kpi.name || ""} ${kpi.description || ""} ${kpi.category || ""}`;
     if (!(customerPattern.test(context) || serviceTimingPattern.test(context)) || nonOutcomePattern.test(kpi.name || "")) return [];
     const current = numeric(kpi.currentValue);
@@ -348,16 +365,13 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
   const headlineResult = primary || scaledMonetary;
   const showPrimary = targeted.length === 0 && headlineResult !== undefined;
   const periods = [...new Set(relevant.flatMap((item) => item.period ? [item.period] : []))];
-  const excludedModeledDetail = modeledDeliveryKpis.length
-    ? ` ${modeledDeliveryKpis.length} modeled project-delivery KPI${modeledDeliveryKpis.length === 1 ? " is" : "s are"} excluded because milestone completion is not a customer outcome.`
-    : "";
   return {
     id: "business-customer-impact", title: "Customer Impact",
     value: targeted.length
       ? `${onTrack}/${targeted.length}`
       : showPrimary
         ? recordedValueWithUnit(headlineResult.recordedValue, headlineResult.current, headlineResult.unit)
-        : relevant.length ? String(relevant.length) : "Not recorded",
+        : relevant.length ? String(relevant.length) : "Awaiting entry",
     valueLabel: targeted.length
       ? "customer KPIs at target"
       : showPrimary
@@ -366,34 +380,30 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
           ? relevant.length === 1 ? "customer outcome tracked" : "customer outcomes tracked"
           : "customer outcomes",
     breakdown: [
-      { label: "Measured customer KPIs", value: String(relevant.length), tone: "neutral" },
-      ...(modeledDeliveryKpis.length ? [{
-        label: "Modeled delivery KPIs excluded",
-        value: String(modeledDeliveryKpis.length),
-        tone: "neutral" as const,
-      }] : []),
+      { label: "Customer KPIs", value: String(relevant.length), tone: "neutral" },
       ...(targeted.length ? [{
         label: "Below target", value: String(targeted.length - onTrack),
         tone: targeted.length === onTrack ? "positive" as const : "warning" as const,
       }] : []),
     ],
     detail: relevant.length
-      ? `Direction-aware saved customer, retention, satisfaction, and service outcome KPIs${periods.length ? ` for ${periods.join(", ")}` : ""}.${excludedModeledDetail}`
-      : `No numeric customer outcome KPI is saved.${excludedModeledDetail}`,
+      ? `Customer, retention, satisfaction, and service outcome KPIs${periods.length ? ` for ${periods.join(", ")}` : ""}.`
+      : "No customer outcome KPIs yet.",
     actionLabel: "View customer details", rows,
   };
 }
 
 export function aggregateBusinessOutcomes(input: BusinessOutcomeInputs): BusinessOutcomesResponse {
   const financialCards = allianzFinancialCards(input.financialScenarios ?? []) ?? getFinancialOutcomeCards(input.projects ?? [], input.configId);
+  const cards = [
+    financialCards?.find(card => card.id === "business-benefits") ?? benefitsCard(input.metrics),
+    financialCards?.find(card => card.id === "business-return") ?? returnCard(input.businessCases),
+    getGoalEvidenceCard(input.okrs, input.configId),
+    getCustomerDriverCard(input.projects ?? [], input.configId) ?? customerCard(input.kpis, input.metrics),
+  ];
   return {
     configId: input.configId,
-    cards: [
-      financialCards?.find(card => card.id === "business-benefits") ?? benefitsCard(input.metrics),
-      financialCards?.find(card => card.id === "business-return") ?? returnCard(input.businessCases),
-      getGoalEvidenceCard(input.okrs, input.configId),
-      getCustomerDriverCard(input.projects ?? [], input.configId) ?? customerCard(input.kpis, input.metrics),
-    ],
+    cards,
     asOf: input.asOf || new Date().toISOString(),
   };
 }

@@ -229,7 +229,7 @@ function MetricCard({
       
       <div className="flex justify-between items-center">
         <span className="text-[10px] text-gray-500">
-          {metric.targetValue === null ? "Target not recorded" : `Target: ${metric.targetValue}${metric.unit}`}
+          {metric.targetValue === null ? "Target pending" : `Target: ${metric.targetValue}${metric.unit}`}
         </span>
         {progress !== null && (
           <span className={cn(
@@ -246,7 +246,7 @@ function MetricCard({
           <span className={cn("text-[10px] font-medium", domainColors.accent)}>{metric.source}</span>
         </div>
       )}
-      <p className="mt-1 text-[9px] leading-snug text-gray-500">{metric.scopeLabel}; target, period, and measurement scope are not verified.</p>
+      <p className="mt-1 text-[9px] leading-snug text-gray-500">{metric.scopeLabel}; target and period are planning assumptions.</p>
     </motion.div>
   );
 }
@@ -356,7 +356,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     return (
       <div className="flex items-center justify-center py-8 text-gray-500" data-testid="metrics-empty">
         <Database className="h-5 w-5 mr-2" />
-        <span className="text-sm">No metrics available yet. Simulation will populate data shortly.</span>
+        <span className="text-sm">No metrics available yet.</span>
       </div>
     );
   }

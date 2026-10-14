@@ -1,3 +1,5 @@
+import { formatCompactCurrency } from "./compactCurrency";
+
 import {
   PACIFIC_RETURN_CONFIG_ID,
   calculatePacificReturnModel,
@@ -97,9 +99,8 @@ export function validatePacificReturnAssumptions(project: Project, input: unknow
 }
 
 const formatNumber = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
-const formatDollars = (value: number) => new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", maximumFractionDigits: value < 100 ? 2 : 0,
-}).format(value);
+const formatDollars = (value: number) =>
+  formatCompactCurrency(value, "USD", "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function calculatePacificReturnScenario(project: Project, input: unknown): PacificLifeReturnModel {
   const definition = definitionFor(project);

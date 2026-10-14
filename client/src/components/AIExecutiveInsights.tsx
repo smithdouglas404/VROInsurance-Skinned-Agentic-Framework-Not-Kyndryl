@@ -419,7 +419,7 @@ export function AIExecutiveInsights() {
                     Budget at Risk
                   </div>
                   <div className="text-base font-bold text-red-700 leading-tight" data-testid="header-text-budget-at-risk">
-                    {budgetAtRiskSummary ? formatBudgetAggregate(budgetAtRiskSummary) : "Not recorded"}
+                    {budgetAtRiskSummary ? formatBudgetAggregate(budgetAtRiskSummary) : "Awaiting entry"}
                   </div>
                   <div className="text-[10px] text-red-500 leading-tight" data-testid="header-text-budget-at-risk-detail">
                     {budgetAtRiskEpicCount} amber/red epics · explicit units only, no FX

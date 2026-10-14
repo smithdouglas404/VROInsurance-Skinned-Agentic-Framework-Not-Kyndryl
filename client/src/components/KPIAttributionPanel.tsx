@@ -162,7 +162,7 @@ function KpiSnapshot({ title, snapshot }: { title: string; snapshot: Kpi | null 
               <div key={field.label} className="grid grid-cols-[7rem_1fr] gap-2">
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 break-words font-medium">
-                  {safeUrl ? <a href={value!} target="_blank" rel="noopener noreferrer" className="text-[var(--color-brand-primary)] underline">{value}</a> : value || "Not recorded"}
+                  {safeUrl ? <a href={value!} target="_blank" rel="noopener noreferrer" className="text-[var(--color-brand-primary)] underline">{value}</a> : value || "Awaiting entry"}
                 </dd>
               </div>
             );
@@ -647,7 +647,7 @@ export function KPIAttributionPanel() {
                         </div>
                         <div className="mt-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">Period/source:</span>{" "}
-                          {[kpi.reportingPeriod || kpi.dataSourceDate || kpi.lastMeasuredDate || "Period not recorded", kpi.dataSource || "Source not recorded"].join(" · ")}
+                          {[kpi.reportingPeriod || kpi.dataSourceDate || kpi.lastMeasuredDate || "Period pending", kpi.dataSource || "Source pending"].join(" · ")}
                         </div>
                         {kpi.improvementDirection && <p className="mt-2 text-xs text-muted-foreground">Improvement direction: {kpi.improvementDirection} is better</p>}
                         {kpi.dataSourceUrl && /^https?:\/\//i.test(kpi.dataSourceUrl) && <a href={kpi.dataSourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-[var(--color-brand-primary)] underline">View evidence source</a>}
@@ -661,8 +661,8 @@ export function KPIAttributionPanel() {
                             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                               <div className="mt-2 space-y-2 border-t pt-3 text-xs text-muted-foreground">
                                 {kpi.description && <p>{kpi.description}</p>}
-                                <p>Measurement frequency: {kpi.measurementFrequency || "Not recorded"}</p>
-                                <p>Last measured: {kpi.lastMeasuredDate || "Not recorded"}</p>
+                                <p>Measurement frequency: {kpi.measurementFrequency || "Awaiting entry"}</p>
+                                <p>Last measured: {kpi.lastMeasuredDate || "Awaiting entry"}</p>
                                 {annotation.warnings.map((warning) => <p key={warning} className="text-amber-700">Warning: {warning}</p>)}
                                 {canViewHistory && isEditableProjectKpi(kpi, annotation, coverage.projects) && <KpiHistory configId={config.id} kpiId={kpi.id} />}
                               </div>

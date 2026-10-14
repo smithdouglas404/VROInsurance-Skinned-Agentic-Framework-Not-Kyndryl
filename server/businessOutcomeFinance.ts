@@ -9,6 +9,7 @@ import {
   PACIFIC_RETURN_CONFIG_ID,
   type PacificLifeReturnModel,
 } from "../shared/pacificLifeProjectReturns";
+import { formatCompactCurrency } from "../shared/compactCurrency";
 
 export interface FinancialOutcomeProject {
   id: string;
@@ -29,13 +30,10 @@ type EligibleProject = {
   totalCostUsd: number;
 };
 
-const usd = (value: number): string => {
-  const absolute = Math.abs(value).toLocaleString("en-US", {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-  return value < 0 ? `-$${absolute}` : `$${absolute}`;
-};
+const usd = (value: number): string => formatCompactCurrency(value, "USD", "en-US", {
+  minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  maximumFractionDigits: 2,
+});
 
 const number = (value: number): string => value.toLocaleString("en-US", {
   maximumFractionDigits: 6,
@@ -60,8 +58,8 @@ const benefitsComparison = (annual: number, yearOne: number): BusinessOutcomeCom
   period: "Year 1 — modeled benefit plan",
   baseline: `${usd(annual)} annual full-run-rate reference`,
   target: `${usd(yearOne)} Year 1 planned gross benefits`,
-  current: "Actual benefits not recorded",
-  variance: "Not calculable without Year 1 actuals",
+  current: "Actual benefits: awaiting entry",
+  variance: "Not calculable until Year 1 actuals are entered",
   varianceTone: "neutral",
   note: "Capture compares the Year 1 plan with full rollout; it is not actual attainment or a shortfall.",
 });
@@ -69,8 +67,8 @@ const benefitsComparison = (annual: number, yearOne: number): BusinessOutcomeCom
 const returnComparison = (roi: number, net: number, years: number): BusinessOutcomeComparison => ({
   period: `${years}-year cumulative projection — not annualized`,
   baseline: "0% ROI / $0 net benefit — break-even",
-  target: "Break-even minimum; required return not recorded",
-  current: `${percent(roi)} projected ROI; actual return not recorded`,
+  target: "Break-even minimum; required-return hurdle pending",
+  current: `${percent(roi)} projected ROI; actual return pending`,
   variance: Number.isFinite(roi)
     ? `${roi > 0 ? "+" : ""}${percent(roi).replace("%", " pp")} vs break-even; ${usd(net)} net benefit`
     : "Not calculable without a nonzero cost base",

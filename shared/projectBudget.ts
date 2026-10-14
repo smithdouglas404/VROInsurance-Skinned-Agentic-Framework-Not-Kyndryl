@@ -1,3 +1,5 @@
+import { formatCompactCurrency } from "./compactCurrency";
+
 import { getProjectStatus } from "./projectStatus";
 
 /** Monetary aggregation requires both an explicit currency and scale. No FX. */
@@ -91,7 +93,7 @@ export function aggregateProjectBudgets(projects: ProjectBudgetInput[], required
 
 export function formatProjectUtilization(aggregate: ReturnType<typeof aggregateProjectBudgets>): string {
   return `Average project utilization (unweighted, not portfolio consumption): ${
-    aggregate.averageProjectUtilizationPct === null ? "not recorded" : `${aggregate.averageProjectUtilizationPct.toFixed(1)}%`
+    aggregate.averageProjectUtilizationPct === null ? "Awaiting entry" : `${aggregate.averageProjectUtilizationPct.toFixed(1)}%`
   } (${aggregate.utilizationProjectCount}/${aggregate.totalRecords} projects with a positive budget and recorded spending)`;
 }
 
@@ -111,24 +113,18 @@ export function formatBudgetAggregate(
 ): string {
   const groups = Object.entries(aggregate.byCurrency).map(([currency, values]) =>
     `${values[field] === null
-      ? `${currency} not recorded`
-      : options.compactCurrency
-        ? `${new Intl.NumberFormat("en-US", {
-          style: "currency",
-          currency,
-          notation: "compact",
-          maximumFractionDigits: 1,
-          minimumFractionDigits: 0,
-        }).format(values[field]!)}`
-        : `${currency} ${values[field]!.toLocaleString("en-US", { maximumFractionDigits: 2 })}`} (${values[field === "total" ? "totalCount" : "spentCount"]}/${aggregate.totalRecords} records)`);
-  return `${groups.join("; ") || "Not recorded"}${aggregate.excluded.length ? `; ${aggregate.excluded.length} records excluded or incomplete (unknown units or amounts)` : ""}`;
+      ? `${currency} amount pending`
+      : formatCompactCurrency(values[field]!, currency, "en-US")} (${values[field === "total" ? "totalCount" : "spentCount"]}/${aggregate.totalRecords} records)`);
+  return `${groups.join("; ") || "Awaiting entry"}${aggregate.excluded.length ? `; ${aggregate.excluded.length} records excluded or incomplete (unknown units or amounts)` : ""}`;
 }
 
 export function formatRecordedBudget(value: unknown, unit: unknown): string {
   const number = parseBudgetNumber(value);
-  if (number === null) return "Not recorded";
+  if (number === null) return "Awaiting entry";
   const recordedUnit = typeof unit === "string" ? unit.trim() : "";
   const normalized = normalizeProjectBudget({ budgetTotal: number, budgetUnit: recordedUnit });
-  const display = `${number.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${recordedUnit || "(unit not recorded)"}`;
+  const display = !normalized.reason && normalized.currency && normalized.total !== null
+    ? formatCompactCurrency(normalized.total, normalized.currency, "en-US")
+    : `${number.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${recordedUnit || "(unit unspecified)"}`;
   return recordedUnit && normalized.reason ? `${display} (currency or scale not established)` : display;
 }

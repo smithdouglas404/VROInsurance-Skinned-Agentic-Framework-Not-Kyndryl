@@ -102,7 +102,7 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
             <span className="font-semibold">{category.name}</span>
           </div>
           <Badge variant={isOverBudget ? 'destructive' : 'default'}>
-            {category.variance == null ? 'Forecast not recorded' : `${category.variance.toFixed(1)}%`}
+            {category.variance == null ? 'Awaiting entry' : `${category.variance.toFixed(1)}%`}
           </Badge>
         </div>
         <div className="grid grid-cols-3 gap-4 text-sm">
@@ -116,7 +116,7 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
           </div>
           <div>
             <p className="text-xs text-gray-500">Forecast</p>
-            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>Not recorded</p>
+            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>Awaiting entry</p>
           </div>
         </div>
         {category.budgetSummary.utilizationPct != null && <Progress value={category.budgetSummary.utilizationPct} className="h-1.5 mt-3" />}
@@ -139,7 +139,7 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Savings Identified</p>
-                   <p className="font-bold text-green-600">Not recorded</p>
+                   <p className="font-bold text-green-600">Awaiting entry</p>
                 </div>
               </div>
               
@@ -381,12 +381,12 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Forecast</p>
-                          <FitText className="font-bold text-gray-600" maxFontSize={24}>Not recorded</FitText>
+                          <FitText className="font-bold text-gray-600" maxFontSize={24}>Awaiting entry</FitText>
                         </div>
                         <BarChart3 className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                       </div>
                       <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                        No recorded forecast to compare with budget
+                        No forecast variance is stored.
                       </p>
                     </CardContent>
                   </Card>
@@ -395,11 +395,11 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Savings Identified</p>
-                          <FitText className="font-bold text-purple-600" maxFontSize={24}>Not recorded</FitText>
+                          <FitText className="font-bold text-purple-600" maxFontSize={24}>Awaiting entry</FitText>
                         </div>
                         <PieChart className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">Validated monetary savings not recorded</p>
+                      <p className="text-xs text-gray-500 mt-2">No validated savings record is stored.</p>
                     </CardContent>
                   </Card>
                   <Card className="relative transition-shadow" data-testid="metric-profit">
@@ -419,7 +419,7 @@ export default function FinOpsDashboard() {
 
               <AgentCommentary
                 agentName="FinOps Agent"
-                commentary="Project budgets are grouped by their recorded currency and explicit scale. Unknown-unit records are disclosed, not converted. Forecasts and validated monetary savings are not recorded."
+                commentary="Project budgets are grouped by their recorded currency and explicit scale. Unknown-unit records are disclosed, not converted. Forecast and savings figures are synthetic planning scenarios; approved actuals remain separate."
                 reasoning="Only recorded project budget and spending amounts are used. No currency conversion or inferred realized benefits."
                 sources={[
                   { label: 'projects', caption: 'Tenant-scoped recorded budget amounts and units' },

@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from './utils';
+import { formatMoney } from './formatters';
 import { pmoProjects, vroPrograms, riskIssues, buPortfolios } from './buPrograms';
 
 function cs() { return getActiveCurrencySymbol(); }
@@ -312,7 +313,7 @@ export function generateSimulationEvent(): SimulationEvent {
     metrics: {
       impact: getRandomItem(impactValues),
       timeframe: getRandomItem(timeframes),
-      value: Math.random() > 0.5 ? `${cs()}${(Math.random() * 10 + 1).toFixed(1)}m` : undefined
+      value: Math.random() > 0.5 ? formatMoney(Math.random() * 10 + 1) : undefined
     },
     actions: ACTIONS_BY_TYPE[eventCategory.type],
     citations: [getRandomItem(CITATIONS), getRandomItem(CITATIONS)],

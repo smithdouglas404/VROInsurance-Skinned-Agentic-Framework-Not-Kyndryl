@@ -1,4 +1,4 @@
-import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatCurrency } from '../lib/utils';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -16,8 +16,6 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import yaml from 'js-yaml';
-
-function cs() { return getActiveCurrencySymbol(); }
 
 
 interface WhatIfPanelProps {
@@ -155,9 +153,8 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
     if (terminalMonths > 12) complianceNotes.push('Extended terminal illness period (>12 months) increases claims exposure.');
     if (wouldHaveBeenEligible > 1000) complianceNotes.push(`Large customer expansion (${wouldHaveBeenEligible.toLocaleString()}) requires capacity review.`);
     
-    const revenueImpact = eligibilityChange > 0 
-      ? `+${cs()}${Math.round(eligibilityChange * 125000).toLocaleString()} annual premium`
-      : `${eligibilityChange < 0 ? '-' : ''}${cs()}${Math.abs(Math.round(eligibilityChange * 125000)).toLocaleString()} annual premium`;
+    const annualPremiumDelta = Math.round(eligibilityChange * 125000);
+    const revenueImpact = `${annualPremiumDelta > 0 ? "+" : ""}${formatCurrency(annualPremiumDelta)} annual premium`;
 
     return { 
       eligibilityChange, 
@@ -168,7 +165,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
       historicalImpact: {
         wouldHaveBeenEligible,
         additionalClaims,
-        claimsValue: `${cs()}${claimsValue.toLocaleString()}`
+        claimsValue: formatCurrency(claimsValue)
       }
     };
   }, [maxAge, minAge, survivalDays, terminalMonths, includeTerminalIllness, originalValues]);
@@ -466,8 +463,8 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
               <CardContent className="space-y-4">
                 <HistoricalStat label="Claims Submitted" value={HISTORICAL_DATA.claimsSubmitted} color="blue" />
                 <HistoricalStat label="Claims Paid" value={HISTORICAL_DATA.claimsPaid} color="green" />
-                <HistoricalStat label="Average Claim Value" value={`$${HISTORICAL_DATA.averageClaimValue.toLocaleString()}`} color="purple" isText />
-                <HistoricalStat label="Total Paid Out" value={`$${(HISTORICAL_DATA.claimsPaid * HISTORICAL_DATA.averageClaimValue).toLocaleString()}`} color="green" isText />
+                <HistoricalStat label="Average Claim Value" value={formatCurrency(HISTORICAL_DATA.averageClaimValue)} color="purple" isText />
+                <HistoricalStat label="Total Paid Out" value={formatCurrency(HISTORICAL_DATA.claimsPaid * HISTORICAL_DATA.averageClaimValue)} color="green" isText />
               </CardContent>
             </Card>
 

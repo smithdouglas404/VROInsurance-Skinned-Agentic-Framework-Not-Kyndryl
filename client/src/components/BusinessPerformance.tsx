@@ -438,7 +438,7 @@ function ShareholderReturnsCard() {
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">{cs()}{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">{formatMoney(shareholderReturns.totalReturnTarget2024_27)}+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">

@@ -89,9 +89,9 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
                   {objective.division}
                 </span>
                 <span>{objective.owner}</span>
-                <span className="flex items-center gap-1 text-green-600">
+                  <span className="flex items-center gap-1 text-green-600">
                   <DollarSign className="h-3 w-3" />
-                  Monetary benefits not recorded
+                    Awaiting entry
                 </span>
               </div>
             </div>

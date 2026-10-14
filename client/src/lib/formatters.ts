@@ -1,5 +1,6 @@
 import { getActiveCurrencyConfig } from "./utils";
 import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { formatCompactCurrency } from "@shared/compactCurrency";
 
 function getSymbol(): string {
   const { currency } = getActiveCurrencyConfig();
@@ -21,6 +22,10 @@ function fmtPrefix(sym: string, value: string): string {
   return needsSpace ? `${sym} ${value}` : `${sym}${value}`;
 }
 
+function compactDecimal(value: number, digits: number): string {
+  return value.toFixed(digits).replace(/\.?0+$/, "");
+}
+
 function formatMoneyWithSymbol(valueInMillions: number | null | undefined, sym: string): string {
   if (valueInMillions === null || valueInMillions === undefined) {
     return "N/A";
@@ -28,12 +33,12 @@ function formatMoneyWithSymbol(valueInMillions: number | null | undefined, sym: 
   if (valueInMillions === 0) {
     return fmtPrefix(sym, "0");
   }
-  // Promote 999.5+ to B (otherwise toFixed(1) would print "1000.0M").
-  if (Math.abs(valueInMillions) >= 999.95) {
-    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(2)}B`);
+  // Promote before rounding would otherwise make the M value display as 1,000M.
+  if (Math.abs(valueInMillions) >= 999.5) {
+    return fmtPrefix(sym, `${compactDecimal(valueInMillions / 1000, 2)}B`);
   }
   if (Math.abs(valueInMillions) >= 1) {
-    return fmtPrefix(sym, `${valueInMillions.toFixed(1)}M`);
+    return fmtPrefix(sym, `${compactDecimal(valueInMillions, 1)}M`);
   }
   if (Math.abs(valueInMillions) >= 0.001) {
     return fmtPrefix(sym, `${(valueInMillions * 1000).toFixed(0)}K`);
@@ -64,22 +69,8 @@ export function hasFinancialData(value: number | null | undefined): boolean {
 }
 
 export function formatValueInMillions(valueInMillions: number | null | undefined): string {
-  if (valueInMillions == null || !Number.isFinite(valueInMillions)) return "Not recorded";
-  const sym = getSymbol();
-  // Handle the rounding crossover: 999.5 would render as "1000M". Promote to B early.
-  if (valueInMillions >= 999.5) {
-    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(2)}B`);
-  }
-  if (valueInMillions >= 100) {
-    return fmtPrefix(sym, `${valueInMillions.toFixed(0)}M`);
-  }
-  if (valueInMillions >= 1) {
-    return fmtPrefix(sym, `${valueInMillions.toFixed(1)}M`);
-  }
-  if (valueInMillions >= 0.001) {
-    return fmtPrefix(sym, `${(valueInMillions * 1000).toFixed(0)}K`);
-  }
-  return fmtPrefix(sym, `${valueInMillions.toFixed(2)}M`);
+  if (valueInMillions == null || !Number.isFinite(valueInMillions)) return "Awaiting entry";
+  return formatMoneyWithSymbol(valueInMillions, getSymbol());
 }
 
 export function formatLargeNumber(value: number, unit: string = ''): string {
@@ -101,17 +92,7 @@ export function formatPercentSimple(value: number, decimals: number = 1): string
 
 export function formatCurrency(value: number, currency?: string): string {
   const { currency: activeCurrency, locale } = getActiveCurrencyConfig();
-  const currencyCode = currency || activeCurrency;
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: currencyCode,
-      maximumFractionDigits: 0,
-    }).format(value);
-  } catch {
-    const sym = currency || getSymbol();
-    return `${sym}${value.toLocaleString()}`;
-  }
+  return formatCompactCurrency(value, currency || activeCurrency, locale);
 }
 
 export function formatDisplayValue(value: number, isInMillions: boolean = true): string {
@@ -143,8 +124,8 @@ export function formatRoi(roi: string | null | undefined, fallback: string = "â€
 }
 
 export function formatValueWithUnit(value: number | null | undefined, unit: string): string {
-  if (value == null || !Number.isFinite(value)) return "Not recorded";
-  if (!unit) return `${value} (unit not recorded)`;
+  if (value == null || !Number.isFinite(value)) return "Awaiting entry";
+  if (!unit) return `${value} (unit unspecified)`;
   // Reported-metric units commonly put an ISO currency code after the scale
   // ("B USD", "million GBP"). Unlike legacy symbol-only project budget units,
   // these are authoritative and must not inherit the active tenant currency.

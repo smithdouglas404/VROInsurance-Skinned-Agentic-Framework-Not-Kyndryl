@@ -11,11 +11,10 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/comp
 import { cn } from "@/lib/utils";
 import type { AiopsCrossPageSummary, AiopsValueStreamHealthChip } from "@shared/schema";
 import { HandoffBadges } from "@/components/aiops/HandoffBadges";
+import { formatCompactCurrency } from "@shared/compactCurrency";
 
 function fmtUsd(n: number): string {
-  if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(n) >= 1_000) return `$${Math.round(n / 1000)}k`;
-  return `$${n}`;
+  return formatCompactCurrency(n, "USD", "en-US");
 }
 
 function useAiopsCrossPage() {

@@ -5,6 +5,7 @@ import { TrendingUp, TrendingDown, Info, ChevronDown, ChevronUp, Calculator, Tar
 import { cn } from '@/lib/utils';
 import { useSimulation } from '@/lib/liveSimulationEngine';
 import { usePortfolioData } from '@/hooks/usePortfolioData';
+import { formatMoney } from '@/lib/formatters';
 
 interface TraceableMetricBreakdown {
   level: 'okr' | 'kr' | 'kpi' | 'project';
@@ -323,7 +324,7 @@ export function VROMetricCard({ metric, index }: VROMetricCardProps) {
                               <div className="flex items-center gap-3">
                                 <span className="text-sm font-medium text-gray-900">
                                   {typeof item.value === 'number' && item.value > 100 
-                                    ? `$${item.value.toLocaleString()}m` 
+                                    ? formatMoney(item.value)
                                     : item.value}
                                 </span>
                                 <Badge variant="outline" className="text-xs">

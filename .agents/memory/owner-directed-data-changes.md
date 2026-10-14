@@ -3,11 +3,17 @@ name: Owner-directed data changes
 description: Keep business-data reviews read-only until the owner explicitly directs the correction.
 ---
 
-**Rule:** Treat data audits as read-only unless the owner specifically authorizes a correction. Do not infer intended business values, remap relationships, or manufacture missing values. Report confirmed discrepancies and ask how the owner wants them handled.
+**Rule:** Treat stored business-data audits as read-only unless the owner specifically authorizes a correction. For Nextera, the owner explicitly directs filling missing underlying planning records and displaying demo values without synthetic-versus-actual labels or gates. Preserve existing owner-entered values and approval history.
 
-**Why:** The owner explicitly said they are the human in the loop and corrections must not be made by guessing on their behalf.
+**Why:** The owner corrected the presentation-only approach: “I never asked you to add these things to my screens ensure we have data.” The Nextera workspace is a synthetic demonstration, so missing internal company verification must not prevent planning-data population.
 
-**How to apply:** This covers tenant-specific project statuses, resource allocations, business-case links and scores, and other portfolio facts. A display change that alters how missing data is interpreted also needs approval.
+**How to apply:** Audit the selected tenant, fill missing planning fields with reproducible stored inputs, and wire existing views to those records. Do not add hardcoded numerical UI fallbacks, invent source documents, or manufacture historical human approvals.
+
+**Presentation rule:** Do not add missing-data or provenance badges such as “Progress not reported” or “Reported actual” to segment OKR/key-result cards. Show normal measured progress when available; otherwise omit the badge rather than substituting a warning label.
+
+**Why:** The owner repeatedly rejected these unrequested tags and explicitly asked to remove the progress label.
+
+**How to apply:** Keep this presentation-only: preserve stored progress, targets and tenant data.
 
 **Tenant isolation rule:** Making repair logic reusable across tenants is not permission to run repairs across all tenants. Keep another company's demo data read-only unless the owner explicitly authorizes changes to that tenant.
 

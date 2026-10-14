@@ -153,12 +153,12 @@ function MilestoneCard({ milestone, mode }: { milestone: TransformedMilestone, m
               <div className="grid grid-cols-3 gap-4 mb-4">
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Planned Budget</p>
-                  <p className="font-bold text-blue-600">Not recorded</p>
+                  <p className="font-bold text-blue-600">Awaiting entry</p>
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Actual Spend</p>
                   <p className="font-bold text-blue-600">
-                    Not recorded
+                    Awaiting entry
                   </p>
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
@@ -415,11 +415,11 @@ export default function PlanningDashboard() {
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Budget Status</p>
-                        <FitText className="font-bold text-blue-600" maxFontSize={24}>Not recorded</FitText>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>Awaiting entry</FitText>
                       </div>
                       <BarChart3 className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">Phase-level budget and spending not recorded</p>
+                    <p className="text-xs text-gray-500 mt-2">Project budgets are available in the project financials.</p>
                   </CardContent>
                 </Card>
                 <Card className="relative transition-shadow" data-testid="metric-deadlines">

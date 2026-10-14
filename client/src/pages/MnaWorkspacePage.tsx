@@ -1,3 +1,4 @@
+import { formatCompactCurrency } from "@shared/compactCurrency";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowLeft, Briefcase, FileUp, Plus, RefreshCw, ShieldCheck } from "lucide-react";
@@ -38,8 +39,6 @@ type MnaDeal = {
   announcedAt: string | null;
   closeDate: string | null;
   description: string | null;
-  dataClassification: string;
-  modeledOpportunityCount?: number;
   metrics: DealMetrics;
 };
 
@@ -67,11 +66,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 function money(value: string | number | null | undefined, currency: string) {
   const amount = Number(value ?? 0);
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: /^[A-Z]{3}$/i.test(currency) ? currency : "USD",
-    maximumFractionDigits: 0,
-  }).format(Number.isFinite(amount) ? amount : 0);
+  return formatCompactCurrency(Number.isFinite(amount) ? amount : 0, currency);
 }
 
 function optionalMoney(value: string | number | null | undefined, currency: string) {
@@ -114,14 +109,17 @@ export default function MnaWorkspacePage() {
     announcedAt: "",
     closeDate: "",
     description: "",
-    dataClassification: "owner_entered",
   });
 
   const dealsQuery = useQuery({
     queryKey: ["/api/mna/deals", tenantId],
     queryFn: () => api<MnaDeal[]>("/api/mna/deals"),
+    retry: 2,
+    retryDelay: attempt => Math.min(1000 * 2 ** attempt, 5000),
+    refetchOnReconnect: true,
   });
   const deals = dealsQuery.data ?? [];
+  const loadFailed = dealsQuery.isError && deals.length === 0;
 
   useEffect(() => {
     if (dealsQuery.isLoading || dealsQuery.isError || selectionReady) return;
@@ -164,7 +162,7 @@ export default function MnaWorkspacePage() {
       setDealForm({
         name: "", acquirer: companyConfig?.companyName || "", target: "", stage: "integration", transactionSide: "buy_side",
         currency: companyConfig?.currency || "USD", dealValue: "", synergyTarget: "", announcedAt: "",
-        closeDate: "", description: "", dataClassification: "owner_entered",
+        closeDate: "", description: "",
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/mna/deals", tenantId] });
     },
@@ -230,10 +228,18 @@ export default function MnaWorkspacePage() {
           <aside className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between px-2 py-2">
               <h2 className="text-sm font-bold text-slate-900">Deals</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{deals.length}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{loadFailed || dealsQuery.isLoading ? "—" : deals.length}</span>
             </div>
             {dealsQuery.isLoading ? (
               <p className="px-2 py-6 text-sm text-slate-500">Loading deals…</p>
+            ) : loadFailed ? (
+              <div className="px-2 py-8 text-center">
+                <p className="text-sm font-semibold text-slate-800">Saved deals could not be loaded</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">The request failed. Retry to load this company’s deal records.</p>
+                <button className={`${secondaryButton} mt-4`} onClick={() => dealsQuery.refetch()}>
+                  <RefreshCw className="h-4 w-4" /> Retry
+                </button>
+              </div>
             ) : deals.length === 0 ? (
               <div className="px-2 py-8 text-center">
                 <p className="text-sm font-semibold text-slate-800">No deals in this company yet</p>
@@ -259,8 +265,8 @@ export default function MnaWorkspacePage() {
                     </div>
                     <p className="mt-1 min-w-0 truncate text-xs text-slate-500">{deal.acquirer} + {deal.target}</p>
                     <div className="mt-3 flex min-w-0 justify-between gap-2 text-xs">
-                      <span className="min-w-0 truncate text-slate-500">{deal.modeledOpportunityCount || ["modeled_demo", "synthetic_demo"].includes(deal.dataClassification) ? "Illustrative forecast" : "Forecast run-rate"}</span>
-                      <span className="shrink-0 font-semibold text-slate-800">{deal.metrics.opportunityCount ? money(deal.metrics.forecastRunRate, deal.currency) : "Not modeled"}</span>
+                      <span className="min-w-0 truncate text-slate-500">Forecast run-rate</span>
+                      <span className="shrink-0 font-semibold text-slate-800">{deal.metrics.opportunityCount ? money(deal.metrics.forecastRunRate, deal.currency) : "—"}</span>
                     </div>
                   </button>
                 ))}
@@ -288,11 +294,11 @@ export default function MnaWorkspacePage() {
               <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <div className="max-w-md">
                   <Briefcase className="mx-auto h-8 w-8 text-slate-300" />
-                  <h2 className="mt-3 text-lg font-semibold text-slate-900">Start with a deal</h2>
-                  <p className="mt-1 text-sm text-slate-600">Deal records, value tracking, and evidence stay isolated to the selected company.</p>
-                  <button className={`${primaryButton} mt-4`} onClick={() => setShowCreate(true)}>
+                  <h2 className="mt-3 text-lg font-semibold text-slate-900">{loadFailed ? "Deal request failed" : dealsQuery.isLoading ? "Loading deals…" : "Start with a deal"}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{loadFailed ? "Use Refresh to load the saved deal workspace." : "Deal records, value tracking, and evidence stay isolated to the selected company."}</p>
+                  {!loadFailed && !dealsQuery.isLoading && <button className={`${primaryButton} mt-4`} onClick={() => setShowCreate(true)}>
                     <Plus className="h-4 w-4" /> Create first deal
-                  </button>
+                  </button>}
                 </div>
               </div>
             )}
@@ -323,7 +329,6 @@ export default function MnaWorkspacePage() {
               <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealForm.synergyTarget} onChange={(e) => setDealForm({ ...dealForm, synergyTarget: e.target.value })} placeholder="Not disclosed" /></label>
               <label className={labelClass}>Announced date<input className={inputClass} type="date" value={dealForm.announcedAt} onChange={(e) => setDealForm({ ...dealForm, announcedAt: e.target.value })} /></label>
               <label className={labelClass}>Close date<input className={inputClass} type="date" value={dealForm.closeDate} onChange={(e) => setDealForm({ ...dealForm, closeDate: e.target.value })} /></label>
-              <label className={labelClass}>Record source<select className={inputClass} value={dealForm.dataClassification} onChange={(e) => setDealForm({ ...dealForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={`${labelClass} sm:col-span-2`}>Deal context<textarea className={inputClass} rows={3} value={dealForm.description} onChange={(e) => setDealForm({ ...dealForm, description: e.target.value })} placeholder="Thesis, boundaries, and source notes" /></label>
             </div>
             {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
@@ -352,22 +357,20 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
   const [tab, setTab] = useState(selectedRuleId ? "agent rules" : "overview");
   const [formError, setFormError] = useState("");
   const [editingDeal, setEditingDeal] = useState(false);
-  const [dealEditForm, setDealEditForm] = useState({ name: "", acquirer: "", target: "", stage: "integration", transactionSide: "unspecified", status: "active", currency: "USD", dealValue: "", synergyTarget: "", announcedAt: "", closeDate: "", description: "", dataClassification: "owner_entered" });
+  const [dealEditForm, setDealEditForm] = useState({ name: "", acquirer: "", target: "", stage: "integration", transactionSide: "unspecified", status: "active", currency: "USD", dealValue: "", synergyTarget: "", announcedAt: "", closeDate: "", description: "" });
   const [sourceSide, setSourceSide] = useState("acquirer");
-  const [sourceClassification, setSourceClassification] = useState("owner_entered");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [workstreamForm, setWorkstreamForm] = useState({ name: "", owner: "", dueDate: "", description: "" });
   const [milestoneForm, setMilestoneForm] = useState({ name: "", workstreamId: "", dueDate: "", description: "" });
   const [opportunityForm, setOpportunityForm] = useState({
     title: "", synergyType: "cost", workstreamId: "", targetRunRate: "", forecastRunRate: "",
     confidencePct: "50", oneTimeCost: "", firstBenefitDate: "", evidenceSummary: "", evidenceSourceId: "",
-    dataClassification: "owner_entered",
   });
   const [valueForm, setValueForm] = useState({
     opportunityId: "", entryType: "realized_savings", amount: "", periodStart: "", periodEnd: "",
     evidenceSourceId: "", ledgerReference: "", evidenceNote: "",
   });
-  const [riskForm, setRiskForm] = useState({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "", dataClassification: "owner_entered" });
+  const [riskForm, setRiskForm] = useState({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "" });
 
   useEffect(() => {
     if (selectedRuleId) setTab("agent rules");
@@ -394,7 +397,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
       if (!sourceFile) throw new Error("Choose a PDF or CSV file.");
       const formData = new FormData();
       formData.append("sourceSide", sourceSide);
-       formData.append("dataClassification", sourceClassification);
       formData.append("file", sourceFile);
       const response = await tenantFetch(`/api/mna/deals/${encodeURIComponent(dealId)}/sources`, { method: "POST", body: formData });
       const body = await response.json().catch(() => ({}));
@@ -413,9 +415,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
   if (detailQuery.isLoading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading deal…</div>;
   if (!detail) return <div className="rounded-xl border border-red-200 bg-white p-6 text-sm text-red-700">{(detailQuery.error as Error)?.message || "Deal not found."}</div>;
   const { deal, metrics } = detail;
-  const modeled = deal.dataClassification === "modeled_demo" || deal.dataClassification === "synthetic_demo";
-  const hasModeledForecast = detail.opportunities.some((opportunity) => opportunity.dataClassification === "modeled_demo");
-  const hasModeledRisk = detail.risks.some((risk) => risk.dataClassification === "modeled_demo");
   const tabs = ["overview", "synergy tracker", "valuation", "due diligence / IMO", "opportunities", "workstreams", "value ledger", "evidence", "risks", "ai insights", "agent inbox", "agent rules", "audit"];
 
   function submit(event: FormEvent<HTMLFormElement>, endpoint: string, payload: unknown) {
@@ -442,18 +441,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
 
   return (
     <div className="space-y-4">
-      {modeled && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <p><strong>Synthetic demonstration data.</strong> These amounts and entities are illustrative only, not company-reported results or verified financial actuals.</p>
-        </div>
-      )}
-      {deal.dataClassification === "public_source" && (
-        <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <p><strong>Public-source transaction.</strong> Disclosed deal terms and status are source-backed. Any forecast, opportunity, workstream progress, risk exposure, or integration-cost values labeled as modeled are illustrative—not company-reported or approved. Realized value counts only after finance-approved evidence.</p>
-        </div>
-      )}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -463,7 +450,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
               <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{titleCase(deal.stage)}</span>
               <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">{titleCase(deal.transactionSide || "unspecified")}</span>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{titleCase(deal.status)}</span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{titleCase(deal.dataClassification)}</span>
             </div>
             <p className="mt-1 text-sm text-slate-600">{deal.acquirer} {deal.transactionSide === "sell_side" ? "divesting to" : deal.transactionSide === "merger" ? "combining with" : deal.transactionSide === "unspecified" ? "in a transaction involving" : "acquiring"} {deal.target}{deal.announcedAt ? ` · Announced ${shortDate(deal.announcedAt)}` : ""}{deal.closeDate ? ` · Close ${shortDate(deal.closeDate)}` : ""}</p>
             {deal.description && <p className="mt-3 max-w-4xl whitespace-pre-wrap text-sm leading-6 text-slate-600">{deal.description}</p>}
@@ -483,7 +469,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
                 announcedAt: deal.announcedAt ? new Date(deal.announcedAt).toISOString().slice(0, 10) : "",
                 closeDate: deal.closeDate ? new Date(deal.closeDate).toISOString().slice(0, 10) : "",
                 description: deal.description ?? "",
-                dataClassification: deal.dataClassification,
               });
               setEditingDeal(true);
             }}>Edit deal</button>
@@ -493,15 +478,15 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
         </div>
         <LifecycleProgress stage={deal.stage} />
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          <Metric label="Disclosed deal value" value={optionalMoney(deal.dealValue, deal.currency)} />
+          <Metric label="Deal value" value={optionalMoney(deal.dealValue, deal.currency)} />
           <Metric label="Synergy target / year" value={optionalMoney(metrics.targetRunRate, deal.currency)} />
-          <Metric label={hasModeledForecast ? "Illustrative forecast run-rate" : "Forecast run-rate"} value={metrics.opportunityCount ? money(metrics.forecastRunRate, deal.currency) : "Not modeled"} />
-          <Metric label="Finance-approved savings" value={money(metrics.approvedRealizedSavings, deal.currency)} />
-          <Metric label="Approved integration costs" value={money(metrics.approvedIntegrationCosts, deal.currency)} />
-          <Metric label={hasModeledRisk ? "Illustrative open value at risk" : "Open value at risk"} value={money(metrics.openValueAtRisk, deal.currency)} tone={metrics.openValueAtRisk ? "amber" : undefined} />
+          <Metric label="Forecast run-rate" value={metrics.opportunityCount ? money(metrics.forecastRunRate, deal.currency) : "—"} />
+          <Metric label="Realized savings" value={money(metrics.approvedRealizedSavings, deal.currency)} />
+          <Metric label="Integration costs" value={money(metrics.approvedIntegrationCosts, deal.currency)} />
+          <Metric label="Open value at risk" value={money(metrics.openValueAtRisk, deal.currency)} tone={metrics.openValueAtRisk ? "amber" : undefined} />
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
-          <span>Net verified value: <strong className="text-slate-800">{money(metrics.netRealizedValue, deal.currency)}</strong></span>
+          <span>Net value: <strong className="text-slate-800">{money(metrics.netRealizedValue, deal.currency)}</strong></span>
           <span>Dissynergies included in net: {money(metrics.approvedDissynergies, deal.currency)}</span>
           <span>{metrics.opportunityCount} active opportunities</span>
           <span>{metrics.overdueMilestoneCount || 0} overdue milestones</span>
@@ -562,12 +547,12 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <SectionTitle title="Synergy opportunities" detail="Record cost or revenue opportunities, confidence, integration cost, workstream, and evidence." />
-            {detail.opportunities.length === 0 ? <EmptyHint text="No opportunities recorded. Add a reviewed opportunity to begin tracking." /> : (
+            {detail.opportunities.length === 0 ? <EmptyHint text="No opportunities recorded. Add an opportunity to begin tracking." /> : (
               <div className="mt-4 space-y-3">
                 {detail.opportunities.map((item) => (
                   <div key={item.id} className="rounded-lg border border-slate-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><h3 className="font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(item.synergyType)} synergy · {titleCase(item.status)} · {item.confidencePct}% confidence</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{titleCase(item.dataClassification || "owner_entered")}</span></div>
+                      <div><h3 className="font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(item.synergyType)} synergy · {titleCase(item.status)} · {item.confidencePct}% confidence</p></div>
                       {["identified", "under_review"].includes(item.status) && <div className="flex gap-2"><button className="text-xs font-semibold text-emerald-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/opportunities/${item.id}/decision`, body: { decision: "approve" } })}>Approve</button><button className="text-xs font-semibold text-red-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/opportunities/${item.id}/decision`, body: { decision: "reject" } })}>Reject</button></div>}
                     </div>
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-600">{item.description}</p>}
@@ -600,7 +585,6 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
             }}>
               <label className={labelClass}>Opportunity title<input required className={inputClass} value={opportunityForm.title} onChange={(e) => setOpportunityForm({ ...opportunityForm, title: e.target.value })} /></label>
               <label className={labelClass}>Type<select className={inputClass} value={opportunityForm.synergyType} onChange={(e) => setOpportunityForm({ ...opportunityForm, synergyType: e.target.value })}><option value="cost">Cost savings</option><option value="revenue">Revenue growth</option></select></label>
-              <label className={labelClass}>Record classification<select className={inputClass} value={opportunityForm.dataClassification} onChange={(e) => setOpportunityForm({ ...opportunityForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={labelClass}>Workstream<select className={inputClass} value={opportunityForm.workstreamId} onChange={(e) => setOpportunityForm({ ...opportunityForm, workstreamId: e.target.value })}><option value="">Unassigned</option>{detail.workstreams.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className={labelClass}>Target annual run-rate<input className={inputClass} type="number" min="0" step="0.01" value={opportunityForm.targetRunRate} onChange={(e) => setOpportunityForm({ ...opportunityForm, targetRunRate: e.target.value })} /></label>
@@ -675,8 +659,8 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
         <MnaFinanceReconciliation dealId={dealId} tenantId={tenantId} />
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <SectionTitle title="Value realization ledger" detail="Only approved ledger rows contribute to realized savings and integration-cost totals." />
-            {detail.valueEntries.length === 0 ? <EmptyHint text="Submit source-backed financial entries for review." /> : (
+            <SectionTitle title="Value realization ledger" detail="Track value entries by period, type, amount, evidence, and review status." />
+            {detail.valueEntries.length === 0 ? <EmptyHint text="Submit value entries for review." /> : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full min-w-[680px] text-left text-sm">
                   <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="py-2 pr-3">Period</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Amount</th><th className="py-2 pr-3">Evidence</th><th className="py-2">Review</th></tr></thead>
@@ -744,7 +728,7 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
             <SectionTitle title="Deal evidence" detail="Uploaded source text is retained with row or page context so a reviewer can inspect its origin." />
             <div className="mt-4 space-y-3">
               {detail.evidenceSources.length === 0 ? <EmptyHint text="Upload buyer and target vendor spend CSVs or supporting PDF documents." /> : detail.evidenceSources.map((source) => <div key={source.id} className="rounded-lg border border-slate-200 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900">{source.filename}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(source.sourceSide)} · {source.sourceKind} · {source.rowCount ? `${source.rowCount} vendor rows` : `${source.pageCount || "?"} pages`} · uploaded {shortDate(source.createdAt)}</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{titleCase(source.dataClassification)}</span></div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900">{source.filename}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(source.sourceSide)} · {source.sourceKind} · {source.rowCount ? `${source.rowCount} vendor rows` : `${source.pageCount || "?"} pages`} · uploaded {shortDate(source.createdAt)}</p></div></div>
                 <pre className="mt-3 max-h-36 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 text-[11px] leading-4 text-slate-600">{source.preview || "Text extraction returned no preview."}</pre>
               </div>)}
             </div>
@@ -754,9 +738,8 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
               <SectionTitle title="Upload evidence" detail="PDF text is extracted. Vendor CSVs can be compared across buyer and target; all matches require human review." />
               <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); sourceMutation.mutate(); }}>
                <label className={labelClass}>Source side<select className={inputClass} value={sourceSide} onChange={(e) => setSourceSide(e.target.value)}><option value="acquirer">Acquirer</option><option value="target">Target</option><option value="shared">Shared</option></select></label>
-               <label className={labelClass}>Record classification<select className={inputClass} value={sourceClassification} onChange={(e) => setSourceClassification(e.target.value)}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
                 <label className={labelClass}>PDF or CSV file<input className={inputClass} type="file" accept=".pdf,.csv,application/pdf,text/csv" onChange={(e) => setSourceFile(e.target.files?.[0] ?? null)} /></label>
-                <p className="text-[11px] leading-4 text-slate-500">Vendor CSV columns: vendor or supplier name; optionally annual spend, category, and currency. Maximum 5,000 rows and 10 MB. For finance actuals, use <button type="button" className="font-semibold text-blue-700 underline" onClick={() => setTab("value ledger")}>Value Ledger → Source-to-ledger reconciliation</button>.</p>
+                <p className="text-[11px] leading-4 text-slate-500">Vendor CSV columns: vendor or supplier name; optionally annual spend, category, and currency. Maximum 5,000 rows and 10 MB. To reconcile entries to the ledger, open <button type="button" className="font-semibold text-blue-700 underline" onClick={() => setTab("value ledger")}>Value Ledger</button>.</p>
                 <button className={`${primaryButton} w-full`} disabled={sourceMutation.isPending || !sourceFile}><FileUp className="h-4 w-4" /> {sourceMutation.isPending ? "Processing…" : "Upload and extract"}</button>
               </form>
             </div>
@@ -764,7 +747,7 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
               <SectionTitle title="Vendor overlap review" detail="Normalized exact matches only; spend totals are not automatically treated as savings." />
               {matchesQuery.isLoading ? <p className="mt-3 text-xs text-slate-500">Comparing vendor rows…</p> : matchesQuery.data?.matches?.length ? <div className="mt-3 space-y-2">{matchesQuery.data.matches.map((match: any) => <div key={match.normalizedVendor} className="rounded-md bg-blue-50 p-3"><p className="text-sm font-semibold text-slate-900">{match.acquirerRows[0]?.vendorName} ↔ {match.targetRows[0]?.vendorName}</p><p className="mt-1 text-[11px] text-blue-900">Source rows {match.acquirerRows.map((row: any) => row.sourceRow).join(", ")} and {match.targetRows.map((row: any) => row.sourceRow).join(", ")}. Review identity before creating an opportunity.</p></div>)}</div> : <EmptyHint text="Upload an acquirer and target vendor CSV to see candidate overlaps." />}
               {matchesQuery.isError && <p role="alert" className="mt-2 text-xs text-red-700">{(matchesQuery.error as Error).message}</p>}
-              {matchesQuery.data?.matches?.length ? <p className="mt-3 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5" /> Candidate matches are not approved synergies.</p> : null}
+              {matchesQuery.data?.matches?.length ? <p className="mt-3 flex items-center gap-1 text-[11px] font-semibold text-amber-700"><ShieldCheck className="h-3.5 w-3.5" /> Review candidate matches before adding them as opportunities.</p> : null}
             </div>
           </section>
         </div>
@@ -776,7 +759,7 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <SectionTitle title="Risks and value at risk" detail="Value at risk is an owner-entered estimate; overdue milestones are separately counted from dates." />
             {detail.risks.length === 0 ? <EmptyHint text="Add an integration risk and mitigation owner or action." /> : <div className="mt-4 space-y-3">{detail.risks.map((risk) => <div key={risk.id} className="rounded-lg border border-slate-200 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{risk.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(risk.severity)} · {shortDate(risk.dueDate)}</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{titleCase(risk.dataClassification || "owner_entered")}</span></div><select aria-label={`Update ${risk.title} status`} className="rounded border border-slate-300 px-2 py-1 text-xs" value={risk.status} onChange={(e) => mutation.mutate({ path: `/api/mna/deals/${dealId}/risks/${risk.id}`, method: "PATCH", body: { status: e.target.value } })}>{["open", "mitigating", "accepted", "closed"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{risk.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(risk.severity)} · {shortDate(risk.dueDate)}</p></div><select aria-label={`Update ${risk.title} status`} className="rounded border border-slate-300 px-2 py-1 text-xs" value={risk.status} onChange={(e) => mutation.mutate({ path: `/api/mna/deals/${dealId}/risks/${risk.id}`, method: "PATCH", body: { status: e.target.value } })}>{["open", "mitigating", "accepted", "closed"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></div>
               <p className="mt-2 text-sm font-semibold text-amber-800">{money(risk.valueAtRisk, risk.currency)} at risk</p>
               {risk.description && <p className="mt-2 text-sm text-slate-600">{risk.description}</p>}{risk.mitigation && <p className="mt-2 text-xs text-slate-600"><strong>Mitigation:</strong> {risk.mitigation}</p>}
             </div>)}</div>}
@@ -785,10 +768,9 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
             <SectionTitle title="Add risk" detail="Record impact and mitigation so risk totals have a traceable source." />
             <form className="mt-4 space-y-3" onSubmit={(event) => {
               submit(event, `/api/mna/deals/${dealId}/risks`, { ...riskForm, valueAtRisk: Number(riskForm.valueAtRisk || 0), workstreamId: riskForm.workstreamId || null, currency: deal.currency });
-              setRiskForm({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "", dataClassification: "owner_entered" });
+              setRiskForm({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "" });
             }}>
               <label className={labelClass}>Risk title<input className={inputClass} required value={riskForm.title} onChange={(e) => setRiskForm({ ...riskForm, title: e.target.value })} /></label>
-              <label className={labelClass}>Record classification<select className={inputClass} value={riskForm.dataClassification} onChange={(e) => setRiskForm({ ...riskForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={labelClass}>Linked workstream<select className={inputClass} value={riskForm.workstreamId} onChange={(e) => setRiskForm({ ...riskForm, workstreamId: e.target.value })}><option value="">Unassigned</option>{detail.workstreams.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3"><label className={labelClass}>Severity<select className={inputClass} value={riskForm.severity} onChange={(e) => setRiskForm({ ...riskForm, severity: e.target.value })}>{["low", "medium", "high", "critical"].map((s) => <option key={s}>{s}</option>)}</select></label><label className={labelClass}>Value at risk<input className={inputClass} type="number" min="0" step="0.01" value={riskForm.valueAtRisk} onChange={(e) => setRiskForm({ ...riskForm, valueAtRisk: e.target.value })} /></label></div>
               <label className={labelClass}>Review date<input className={inputClass} type="date" value={riskForm.dueDate} onChange={(e) => setRiskForm({ ...riskForm, dueDate: e.target.value })} /></label>
@@ -846,10 +828,9 @@ function MnaDealWorkspace({ dealId, tenantId, selectedRuleId, onOpenRule, onBack
               <label className={labelClass}>Status<select className={inputClass} value={dealEditForm.status} onChange={(e) => setDealEditForm({ ...dealEditForm, status: e.target.value })}>{["active", "paused", "complete"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></label>
               <label className={labelClass}>Currency<input className={inputClass} maxLength={3} value={dealEditForm.currency} onChange={(e) => setDealEditForm({ ...dealEditForm, currency: e.target.value.toUpperCase() })} /></label>
               <label className={labelClass}>Deal value<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.dealValue} onChange={(e) => setDealEditForm({ ...dealEditForm, dealValue: e.target.value })} /></label>
-              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.synergyTarget} onChange={(e) => setDealEditForm({ ...dealEditForm, synergyTarget: e.target.value })} placeholder="Not disclosed" /></label>
+              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.synergyTarget} onChange={(e) => setDealEditForm({ ...dealEditForm, synergyTarget: e.target.value })} placeholder="Enter target" /></label>
               <label className={labelClass}>Announced date<input className={inputClass} type="date" value={dealEditForm.announcedAt} onChange={(e) => setDealEditForm({ ...dealEditForm, announcedAt: e.target.value })} /></label>
               <label className={labelClass}>Close date<input className={inputClass} type="date" value={dealEditForm.closeDate} onChange={(e) => setDealEditForm({ ...dealEditForm, closeDate: e.target.value })} /></label>
-              <label className={labelClass}>Record source<select className={inputClass} value={dealEditForm.dataClassification} onChange={(e) => setDealEditForm({ ...dealEditForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={`${labelClass} sm:col-span-2`}>Deal context<textarea className={inputClass} rows={3} value={dealEditForm.description} onChange={(e) => setDealEditForm({ ...dealEditForm, description: e.target.value })} /></label>
             </div>
             <div className="mt-5 flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={() => setEditingDeal(false)}>Cancel</button><button className={primaryButton} disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save changes"}</button></div>

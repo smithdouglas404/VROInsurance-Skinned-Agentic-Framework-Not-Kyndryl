@@ -5,6 +5,7 @@
 // ============================================================
 
 import { getActiveCurrencySymbol } from './utils';
+import { formatMoney } from './formatters';
 import { AgentType } from './dataHub';
 import { strategicThemes, valueStreams, portfolioEpics, features, stories, tasks, teams, teamMembers } from './safe6Data';
 
@@ -1281,7 +1282,7 @@ export function getDrilldownContent(entityType: string, entityId: string): Drill
         entityType: 'value-stream',
         entityId: vs.id,
         metrics: [
-          { label: `Annual Budget`, value: (() => { const m = vs.annualBudget / 1000000; return m >= 1000 ? `${cs()}${(m / 1000).toFixed(2)}B` : `${cs()}${m.toFixed(1)}M`; })(), trend: `stable` },
+          { label: `Annual Budget`, value: formatMoney(vs.annualBudget / 1000000), trend: `stable` },
           { label: 'Owner', value: vs.owner, trend: 'stable' },
           { label: 'Linked ARTs', value: `${vs.linkedARTs.length}`, trend: 'stable' }
         ],

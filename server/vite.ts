@@ -18,13 +18,9 @@ export async function setupVite(server: Server, app: Express) {
   const vite = await createViteServer({
     ...viteConfig,
     configFile: false,
-    customLogger: {
-      ...viteLogger,
-      error: (msg, options) => {
-        viteLogger.error(msg, options);
-        process.exit(1);
-      },
-    },
+    // Browser error reports and recoverable transforms must not stop the API.
+    // Fatal startup failures still reject createViteServer().
+    customLogger: viteLogger,
     server: serverOptions,
     appType: "custom",
   });

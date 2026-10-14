@@ -1,9 +1,10 @@
 import type { BusinessOutcomeCard, BusinessOutcomeComparison, BusinessOutcomeRow, BusinessOutcomesResponse } from "./businessOutcomes";
 import { outcomePeriodKey, type OutcomePeriod, type OutcomeRecord } from "./businessOutcomeRecords";
+import { formatCompactCurrency } from "./compactCurrency";
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const format = (value: number | null, unit: string): string => value === null ? "Not recorded"
-  : unit === "USD" ? `${value < 0 ? "-" : ""}$${number(Math.abs(value))}`
+const format = (value: number | null, unit: string): string => value === null ? "Awaiting entry"
+  : unit === "USD" ? formatCompactCurrency(value, "USD", "en-US")
   : unit === "%" ? `${number(value)}%` : `${number(value)} ${unit}`;
 const signed = (value: number, unit: string) => `${value > 0 ? "+" : ""}${format(value, unit === "%" ? "pp" : unit)}`;
 const tone = (value: number): "positive" | "negative" | "neutral" => value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
@@ -24,12 +25,12 @@ function comparison(record: OutcomeRecord): BusinessOutcomeComparison {
     period: periodLabel(record),
     baseline: format(record.baseline, record.unit),
     target: record.kind === "roi" && !record.targetApproved
-      ? record.target === null ? "Not recorded — no approved hurdle" : `${format(record.target, record.unit)} entered; not approved`
+      ? record.target === null ? "No approved hurdle entered" : `${format(record.target, record.unit)} entered; not approved`
       : `${format(target, record.unit)}${record.kind === "roi" && target !== null ? " approved required return" : ""}`,
     current: `${format(record.actual, record.unit)}${record.actual !== null ? " recorded actual" : ""}`,
     variance: variance === null ? record.kind === "roi" && !record.targetApproved
       ? "Not calculable — required return hurdle not approved"
-      : "Not calculable — actual or target not recorded"
+      : "Not calculable — actual and target entries are required"
       : `${signed(variance, record.unit)} ${variance < 0 ? "unfavorable" : variance > 0 ? "favorable" : "on target"} vs target`,
     varianceTone: variance === null ? "neutral" : tone(variance),
     note: [
@@ -56,7 +57,7 @@ function recordRow(record: OutcomeRecord, original?: BusinessOutcomeRow): Busine
       formula: record.direction === "lower" ? "Target − recorded actual = favorable-direction variance" : "Recorded actual − target = favorable-direction variance",
       substitution: variance === null ? record.kind === "roi" && !record.targetApproved
         ? "No approved required-return hurdle; no target variance is calculated"
-        : "Actual or target is not recorded"
+        : "Actual and target entries are required"
         : `${format(record.direction === "lower" ? target : record.actual, record.unit)} − ${format(record.direction === "lower" ? record.actual : target, record.unit)} = ${signed(variance, record.unit)}`,
       inputs: [
         { label: "Baseline", value: format(record.baseline, record.unit) },
@@ -84,15 +85,15 @@ function totalCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: 
   const completeBaseline = matched.length > 0 && baselineMatched.length === matched.length;
   return {
     ...card,
-    value: actualRecords.length ? format(actual, unit) : "Not recorded",
+    value: actualRecords.length ? format(actual, unit) : "Awaiting entry",
     valueLabel: unit === "USD" ? "recorded benefits · matched records" : "recorded service interactions · matched records",
     detail: `Recorded outcomes for ${periodLabel(period)}. Totals use only records with both actual and target in the same period and unit. Original assumptions remain in each project's reference details.`,
     comparison: {
       period: periodLabel(period),
       baseline: completeBaseline ? format(baseline, unit) : "Incomplete for matched records",
       target: matched.length ? format(target, unit) : "No matched actual / target records",
-      current: actualRecords.length ? format(actual, unit) : "Not recorded",
-      variance: matched.length ? `${signed(difference, unit)} vs period target` : "Not calculable — actual or target missing",
+      current: actualRecords.length ? format(actual, unit) : "Awaiting entry",
+      variance: matched.length ? `${signed(difference, unit)} vs period target` : "Not calculable — comparable actual and target entries are required",
       varianceTone: matched.length ? tone(difference) : "neutral",
       note: `${actualRecords.length} of ${records.length} records have an actual; ${matched.length} have a same-period plan for variance comparison. Unreported projects are not estimated.`,
     },
@@ -125,10 +126,10 @@ function roiCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: Ou
       period: periodLabel(period),
       baseline: "Project-specific recorded baselines",
       target: "Project-specific required returns",
-      current: "Portfolio actual not recorded",
+      current: "Portfolio actual is awaiting entry",
       variance: comparable.length
         ? `${below} of ${comparable.length} project returns below their approved required return`
-        : "Not calculable — no recorded actual / approved required-return pairs",
+        : "Not calculable — no actual / approved required-return pairs are available",
       varianceTone: below ? "negative" : "neutral",
       note: "No portfolio ROI is inferred from project percentages or from a different forecast period.",
     },
@@ -210,11 +211,11 @@ export function applyRecordedOutcomeEvidence(
     cards: base.cards.map((card) => {
       const data = matching.filter((r) => r.kind === kinds[card.id]);
       if (!data.length) return {
-        ...card, value: "Not recorded", valueLabel: "selected reporting period",
+        ...card, value: "Awaiting entry", valueLabel: "selected reporting period",
         detail: `No dated outcomes recorded for ${periodLabel(selected)}. Choose the original reference view to see model assumptions and undated source records.`,
         breakdown: [], rows: [],
         calculation: { formula: "No records for this period", inputs: [] },
-        comparison: { period: periodLabel(selected), baseline: "Not recorded", target: "Not recorded", current: "Not recorded", variance: "Not calculable", varianceTone: "neutral" },
+        comparison: { period: periodLabel(selected), baseline: "Awaiting entry", target: "Awaiting entry", current: "Awaiting entry", variance: "Not calculable", varianceTone: "neutral" },
       };
       return card.id === "business-goals" ? goalCard(card, data, selected)
         : card.id === "business-return" ? roiCard(card, data, selected)

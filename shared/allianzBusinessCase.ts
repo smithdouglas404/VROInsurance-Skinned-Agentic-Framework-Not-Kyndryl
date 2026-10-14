@@ -1,3 +1,4 @@
+import { scenarioMoney } from "./allianzFinancialScenario";
 import type { AllianzFinancialScenario } from "./allianzFinancialScenario";
 
 export function resolveBusinessCaseProject<T extends { id: string; name: string }>(projects: T[], reference: string | undefined): T | undefined {
@@ -68,7 +69,7 @@ export function buildAllianzBusinessCaseDetails(
   const paybackScore = scenario.paybackMonths == null ? 20 : clamp(110 - scenario.paybackMonths * 1.5);
   const criteria = [
     { criterion: "Positive five-year investment return", weight: 30, score: financialScore,
-      evidence: `Five-year ROI ${scenario.roiPercent.toFixed(1)}%; benefits €${Math.round(scenario.totalBenefitsEuros).toLocaleString("en-US")} against costs €${Math.round(scenario.totalCostsEuros).toLocaleString("en-US")}.` },
+      evidence: `Five-year ROI ${scenario.roiPercent.toFixed(1)}%; benefits ${scenarioMoney(scenario.totalBenefitsEuros)} against costs ${scenarioMoney(scenario.totalCostsEuros)}.` },
     { criterion: "Payback within the delivery horizon", weight: 20, score: paybackScore,
       evidence: scenario.paybackMonths == null ? "Cashflows do not recover the investment within five years." : `Cashflow breakeven at ${scenario.paybackMonths.toFixed(1)} months.` },
     { criterion: "Predictable delivery and acceptance", weight: 20, score: delivery,
@@ -136,7 +137,7 @@ export function buildAllianzBusinessCaseDetails(
         text: scenario.roiPercent > 0 ? `Prioritize ${scenario.drivers[0]?.label.toLowerCase() || "operating savings"} and track benefits against the finance baseline.` : "Reduce implementation and operating cost before increasing rollout commitments.",
         impact: `Five-year ROI ${scenario.roiPercent.toFixed(1)}%; downside ${scenario.downsideRoiPercent.toFixed(1)}%, upside ${scenario.upsideRoiPercent.toFixed(1)}%.` },
       { type: "improvement", text: `Sequence the ${project.name.toLowerCase()} rollout through pilot acceptance before scaling.`,
-        impact: `Year-one adoption ${(scenario.ramp[0] * 100).toFixed(0)}%; annual run-rate benefit €${Math.round(scenario.annualGrossEuros).toLocaleString("en-US")}.` },
+        impact: `Year-one adoption ${(scenario.ramp[0] * 100).toFixed(0)}%; annual run-rate benefit ${scenarioMoney(scenario.annualGrossEuros)}.` },
       { type: riskLevel === "high" ? "risk" : "improvement",
         text: riskLevel === "high" ? "Reserve specialist capacity and close dependency exceptions before the next release." : "Track workflow throughput, control acceptance and service health at each delivery checkpoint.",
         impact: `Delivery predictability ${delivery}%; ${riskLevel} delivery risk.` },

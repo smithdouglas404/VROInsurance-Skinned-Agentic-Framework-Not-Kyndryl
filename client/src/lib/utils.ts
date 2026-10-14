@@ -1,3 +1,5 @@
+import { formatCompactCurrency } from "@shared/compactCurrency";
+
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 
@@ -57,31 +59,5 @@ export function formatCurrency(value: number | string | undefined, overrideCurre
 
   const currency = overrideCurrency || _activeCurrency;
   const locale = overrideLocale || _activeLocale;
-
-  const absNum = Math.abs(num);
-  if (absNum >= 1000000000) return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    notation: "compact",
-    maximumFractionDigits: 1
-  }).format(num);
-
-  if (absNum >= 1000000) return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    notation: "compact",
-    maximumFractionDigits: 1
-  }).format(num);
-
-  if (absNum >= 1000) return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    notation: "compact",
-    maximumFractionDigits: 0
-  }).format(num);
-
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(num);
+  return formatCompactCurrency(num, currency, locale);
 }

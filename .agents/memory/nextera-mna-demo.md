@@ -3,17 +3,17 @@ name: Nextera M&A demonstration
 description: Durable requirements for the Nextera M&A showcase tenant.
 ---
 
-For the Nextera showcase, present the entire workspace as synthetic demonstration data. Do not label individual records as real/public versus modeled/fictional, and do not block adding or displaying scenario data because internal owner verification is unavailable. Preserve citations as research references, not as a real-versus-synthetic badge or an ingestion gate. Approval states are workflow actions, not prerequisites to populate the demo.
+For the Nextera demo, show populated deal and planning data directly. Do not display or branch on synthetic-versus-actual classifications, or require source/owner verification before showing scenario values. Keep source references where useful. Approval states remain workflow actions, not prerequisites for displaying demo data.
 
-**Why:** The user explicitly directed that the Nextera showcase is synthetic data and must remain fully populated without owner-confirmation gates.
+**Why:** The user clarified that this is a demo application and wants useful data on screen without synthetic-versus-actual warnings or logic.
 
-**How to apply:** Keep source links available for research context, but present the demo consistently as synthetic. Do not stop project, deal, value-stream, or agent data entry/display for lack of internal verification. Preserve requested HITL/finance approval flows for demonstrating decisions, separately from data population.
+**How to apply:** Do not add data-classification badges, warnings, filters, or form selectors to the demo views. Preserve source links when they add context and keep HITL/finance review as a usable workflow, not a data-display gate. Do not manufacture historical approver identities.
 
 When a Nextera plan uses annual-report or external research for context, add a concise source reference in metadata or a source field when the UI has room. Do not add repetitive source-status banners.
 
-**Why:** The user wants source traceability where it fits, while keeping the workspace clearly a synthetic demonstration rather than classifying individual records.
+**Why:** The user wants the source available when it is useful but does not want source type used to qualify or hide demo data.
 
-**How to apply:** Store URLs with the relevant project, KPI or deal evidence and show compact links where supported; do not use citations to block, hide or qualify demo entries.
+**How to apply:** Store URLs with relevant project, KPI or deal evidence and show compact links where supported; citations never block or hide demo entries.
 
 Use **IMO (Integration Management Office)** for the M&A execution office, not TMO. Preserve the broader transaction lifecycle, including buy/sell/merger classification, diligence, post-close integration, risk, synergies and valuation.
 

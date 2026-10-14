@@ -1,3 +1,5 @@
+import { formatCompactCurrency } from "./compactCurrency";
+
 export interface ScenarioDriver {
   label: string; volume: number; unit: string; euroPerUnit: number;
   realization: number; annualEuros: number; validation: string;
@@ -14,7 +16,7 @@ export interface AllianzFinancialScenario {
   risks: string[]; exclusions: string[]; sourceRationale: string;
 }
 export const scenarioMoney = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  formatCompactCurrency(n, "EUR", "en-US");
 
 export function calculateAllianzScenario(input: Omit<AllianzFinancialScenario,
   "annualGrossEuros" | "totalBenefitsEuros" | "totalCostsEuros" | "netBenefitEuros" |

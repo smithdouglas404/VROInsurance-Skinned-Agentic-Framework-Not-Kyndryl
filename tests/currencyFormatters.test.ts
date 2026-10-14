@@ -39,8 +39,8 @@ test('formatMoney: sub-millions → K suffix', () => {
   assert.equal(formatMoney(0.5), '$500K');
 });
 
-test('formatMoney: millions → M suffix with one decimal', () => {
-  assert.equal(formatMoney(1), '$1.0M');
+test('formatMoney: trims unnecessary trailing zeroes from M suffix', () => {
+  assert.equal(formatMoney(1), '$1M');
   assert.equal(formatMoney(42.7), '$42.7M');
 });
 
@@ -48,14 +48,14 @@ test('formatMoney: 999.95M crossover promotes to B (no "1000.0M" bug)', () => {
   // Without the >=999.95 promotion, toFixed(1) would render "1000.0M" — the
   // entire dashboard's largest numbers would look wrong by one order of
   // magnitude. Lock in the promotion.
-  assert.equal(formatMoney(999.95), '$1.00B');
-  assert.equal(formatMoney(1000), '$1.00B');
-  assert.equal(formatMoney(1500), '$1.50B');
+  assert.equal(formatMoney(999.95), '$1B');
+  assert.equal(formatMoney(1000), '$1B');
+  assert.equal(formatMoney(1500), '$1.5B');
   assert.equal(formatMoney(10058), '$10.06B');
 });
 
 test('formatMoney: handles negative values symmetrically', () => {
-  assert.equal(formatMoney(-1500), '$-1.50B');
+  assert.equal(formatMoney(-1500), '$-1.5B');
   assert.equal(formatMoney(-42.7), '$-42.7M');
 });
 
@@ -72,7 +72,7 @@ test('formatFinancial: pending placeholder for "no data" sentinels', () => {
 
 test('formatFinancial: real values flow through formatMoney', () => {
   assert.equal(formatFinancial(42.7), '$42.7M');
-  assert.equal(formatFinancial(2500), '$2.50B');
+  assert.equal(formatFinancial(2500), '$2.5B');
 });
 
 // ---------------------------------------------------------------------------
@@ -111,8 +111,8 @@ test('hasFinancialData: zero counts as no data (would render as $0)', () => {
 // ---------------------------------------------------------------------------
 
 test('formatValueInMillions: 999.5 crossover promotes to B', () => {
-  assert.equal(formatValueInMillions(999.5), '$1.00B');
-  assert.equal(formatValueInMillions(1000), '$1.00B');
+  assert.equal(formatValueInMillions(999.5), '$1B');
+  assert.equal(formatValueInMillions(1000), '$1B');
 });
 
 test('formatValueInMillions: hundreds rendered with no decimal', () => {
@@ -197,16 +197,16 @@ test('formatValueWithUnit: currency M unit routes through formatMoney', () => {
 });
 
 test('formatValueWithUnit: currency Bn unit converts to millions then formats', () => {
-  // 14.6 €Bn is 14_600 €M — must render as €14.60B, NOT €14.6M (the bug
+  // 14.6 €Bn is 14_600 €M — must render as €14.6B, NOT €14.6M (the bug
   // would silently divide by 1000x and report tiny values for European
   // tenants whose KPIs are quoted in billions).
-  assert.equal(formatValueWithUnit(14.6, '€Bn'), '€14.60B');
-  assert.equal(formatValueWithUnit(2.5, '€B'), '€2.50B');
+  assert.equal(formatValueWithUnit(14.6, '€Bn'), '€14.6B');
+  assert.equal(formatValueWithUnit(2.5, '€B'), '€2.5B');
 });
 
 test('formatValueWithUnit: currency K unit converts down to millions', () => {
-  // 5000 €K is 5 €M, should render as €5.0M without changing currency.
-  assert.equal(formatValueWithUnit(5000, '€K'), '€5.0M');
+  // 5000 €K is 5 €M, should render as €5M without changing currency.
+  assert.equal(formatValueWithUnit(5000, '€K'), '€5M');
 });
 
 test('formatValueWithUnit: bare currency unit (no magnitude) prefixes value', () => {

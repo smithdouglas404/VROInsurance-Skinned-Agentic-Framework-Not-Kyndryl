@@ -158,7 +158,7 @@ export function MnaCandidateReview({ dealId, tenantId, onOpenOpportunities }: {
             <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-900">{candidates.length}</span>
           </div>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            Deterministic source extraction for human review. No inferred savings are treated as actuals.
+            Review extracted candidates, then add selected opportunities to the tracker.
           </p>
         </div>
         <button className={buttonClass} onClick={() => scanMutation.mutate()} disabled={scanMutation.isPending}>
@@ -248,7 +248,7 @@ export function MnaCandidateReview({ dealId, tenantId, onOpenOpportunities }: {
                     <label className={labelClass}>Human-confirmed vendor <span className="font-normal text-slate-500">· required to accept</span>
                       <input className={fieldClass} value={draft.confirmedVendor} onChange={(event) => updateDraft(candidate, { confirmedVendor: event.target.value })} placeholder="Enter the verified legal or trading name" />
                     </label>
-                    <label className={labelClass}>Proposed annual savings <span className="font-normal text-slate-500">· optional owner assumption, not actuals</span>
+                    <label className={labelClass}>Proposed annual savings <span className="font-normal text-slate-500">· optional assumption</span>
                       <div className="mt-1 flex">
                         <span className="inline-flex items-center rounded-l-md border border-r-0 border-slate-300 bg-slate-100 px-2 text-xs font-semibold text-slate-600">{candidate.currency}</span>
                         <input className={`${fieldClass} mt-0 rounded-l-none`} type="number" min="0" step="0.01" value={draft.proposedAnnualSavings} onChange={(event) => updateDraft(candidate, { proposedAnnualSavings: event.target.value })} placeholder="Leave blank if unknown" />

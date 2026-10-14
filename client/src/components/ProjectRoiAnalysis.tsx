@@ -2,6 +2,7 @@ import { TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatRoiPercent, type buildProjectRoi } from "@shared/projectRoi";
 import type { PacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
+import { formatCompactCurrency } from "@shared/compactCurrency";
 
 type ProjectRoiAnalysisProps = {
   roi: ReturnType<typeof buildProjectRoi>;
@@ -9,8 +10,8 @@ type ProjectRoiAnalysisProps = {
 };
 
 function formatMillions(value: number, signed = false) {
-  const sign = value < 0 ? "−" : signed && value > 0 ? "+" : "";
-  return `${sign}$${Number(Math.abs(value).toFixed(2)).toLocaleString()}m`;
+  const formatted = formatCompactCurrency(value * 1_000_000, "USD");
+  return signed && value > 0 ? `+${formatted}` : formatted;
 }
 
 export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
@@ -197,7 +198,7 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
           </div>
           <div className="rounded-lg bg-gray-50 p-3 text-center">
             <p className="text-xs text-gray-500">Estimated Payback</p>
-            <p className="mt-1 text-xl font-bold" data-testid="project-payback">{roi.paybackMonths ?? "Not recorded"}</p>
+            <p className="mt-1 text-xl font-bold" data-testid="project-payback">{roi.paybackMonths ?? "Awaiting entry"}</p>
             {roi.paybackMonths !== null && <p className="mt-1 text-xs text-gray-500">months</p>}
           </div>
         </div>

@@ -177,7 +177,7 @@ export function getCostCategoriesFromDivisions(mode: DataMode, data: AgentDashbo
       variance,
       division: div.ceo,
       savings,
-      aiInsight: `${projectCount} projects. Budget: ${formatBudgetAggregate(budgetSummary)}. Forecasts and validated savings are not recorded.`
+      aiInsight: `${projectCount} projects. Budget: ${formatBudgetAggregate(budgetSummary)}. Forecast and savings figures are synthetic planning scenarios; approved actuals remain separate.`
     };
   });
 }
@@ -841,7 +841,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
           name: kr.result,
           contribution: mode === 'VRO' ? 20 + j * 10 + k * 5 : 5 + j * 2 + k
         })),
-        valueImpact: 'Monetary benefits not recorded'
+        valueImpact: 'Awaiting entry'
       })),
       collaboratingAgents: mode === 'VRO'
         ? agents.slice(0, 3 + (i % 3)).map((a, j) => ({

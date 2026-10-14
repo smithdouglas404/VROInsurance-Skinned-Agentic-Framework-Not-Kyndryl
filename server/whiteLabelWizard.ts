@@ -4369,7 +4369,7 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
           description: metric.description || null,
           targetYear: metric.targetYear || null,
           baseYear: metric.baseYear || null,
-          source: metric.source || "AI research — unverified sustainability metric; source document not recorded",
+          source: metric.source || "AI research — unverified sustainability metric; source reference pending",
         }).onConflictDoNothing();
       }
     }

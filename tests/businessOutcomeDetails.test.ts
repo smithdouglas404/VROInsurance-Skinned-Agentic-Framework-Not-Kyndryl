@@ -41,11 +41,11 @@ const outcomes = {
   cards: [{
     id: "business-return" as const, title: "Business return", value: "3.4×", valueLabel: "return", breakdown: [],
     detail: "Return from approved project cases.", actionLabel: "Inspect assumptions",
-    comparison: { period: "Five-year projection", baseline: "0% break-even", target: "Required return not recorded", current: "Projected return", variance: "-14 pp vs break-even", varianceTone: "negative" as const },
+    comparison: { period: "Five-year projection", baseline: "0% break-even", target: "Required-return hurdle pending", current: "Projected return", variance: "-14 pp vs break-even", varianceTone: "negative" as const },
     calculation: { formula: "Benefits ÷ investment", substitution: "$3.4m ÷ $1m", inputs: [{ label: "Realized benefits", value: "$3.4m" }] },
     rows: [{
       id: "project-alpha", title: "Project Alpha", value: "-14%", href: "/project/alpha",
-      comparison: { period: "Five-year projection", baseline: "0% break-even", target: "Required return not recorded", current: "-14% projected", variance: "-14 pp vs break-even", varianceTone: "negative" as const },
+      comparison: { period: "Five-year projection", baseline: "0% break-even", target: "Required-return hurdle pending", current: "-14% projected", variance: "-14 pp vs break-even", varianceTone: "negative" as const },
       source: { label: "Project model", href: "/project/alpha/model" },
       calculation: { formula: "Benefits ÷ spend", inputs: [{ label: "Spend", value: "$400k" }] },
       children: [{ id: "kr-1", title: "KR: automate intake", value: "$180k", source: { label: "Operating assumptions" } }],
@@ -94,7 +94,7 @@ test("business outcome details open, expand distinct formulas and child drivers,
   const detailButton = await waitFor("[data-testid='button-business-return-details']");
   const cardComparison = await waitFor("[data-testid='business-outcome-comparison']");
   assert.match(cardComparison.textContent ?? "", /0% break-even/);
-  assert.match(cardComparison.textContent ?? "", /Required return not recorded/);
+  assert.match(cardComparison.textContent ?? "", /Required-return hurdle pending/);
   assert.ok(cardComparison.querySelector("dd.text-red-700"));
   await act(async () => { detailButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
   await waitFor("[data-testid='business-outcome-calculation']");

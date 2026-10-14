@@ -1,4 +1,5 @@
-import { getActiveCurrencySymbol, cn } from '../lib/utils';
+import { getActiveCurrencySymbol, getActiveCurrencyConfig, cn } from '../lib/utils';
+import { formatCompactCurrency } from "@shared/compactCurrency";
 import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCase";
 import { tenantFetch } from "@/lib/queryClient";
 import { useState } from 'react';
@@ -468,11 +469,8 @@ const GOVERNANCE_STAGES = [
 ];
 
 function formatCurrency(value: number): string {
-  const sym = cs();
-  if (value >= 1000000000) return `${sym} ${(value / 1000000000).toFixed(2)}B`;
-  if (value >= 1000000) return `${sym} ${(value / 1000000).toFixed(1)}M`;
-  if (value >= 1000) return `${sym} ${(value / 1000).toFixed(0)}K`;
-  return `${sym} ${value}`;
+  const { currency, locale } = getActiveCurrencyConfig();
+  return formatCompactCurrency(value, currency, locale);
 }
 
 function parseMoneyOrNull(value: unknown): number | null {

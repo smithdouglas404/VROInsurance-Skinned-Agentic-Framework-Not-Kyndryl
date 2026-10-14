@@ -552,7 +552,7 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         project: p.name,
         bu: p.bu,
         value: `${p.safe.velocity} velocity`,
-        contribution: (() => { const pct = normalizeProjectBudget({ budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit }).utilizationPct; return pct == null ? 'Spending not recorded' : `${Math.round(pct)}% budget used`; })(),
+        contribution: (() => { const pct = normalizeProjectBudget({ budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit }).utilizationPct; return pct == null ? 'Spending awaiting entry' : `${Math.round(pct)}% budget used`; })(),
         status: getProjectStatus(p.status).label
       }));
       metrics = {
@@ -746,7 +746,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       metrics = {
         'Total Value': formatValueInMillions(agentData.metrics.totalValue),
         'Realized Value': formatValueInMillions(agentData.metrics.realizedValue),
-        'Realization Rate': 'Not recorded',
+        'Realization Rate': 'Awaiting entry',
         'Programs Tracked': agentData.programs.length
       };
       relatedEntities = agentData.programs.slice(0, 5).map(p => ({ type: 'program', id: p.id, name: p.name }));
@@ -891,7 +891,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       const aheadPrograms = agentData.programs.filter(p => p.valueStatus === 'accelerating');
       metrics = {
         'Programs Ahead': aheadPrograms.length,
-        'Value Accelerated': 'Not recorded',
+        'Value Accelerated': 'Awaiting entry',
         'Avg Strategic Alignment': `${Math.round(aheadPrograms.reduce((sum, p) => sum + p.strategicAlignment, 0) / Math.max(aheadPrograms.length, 1))}%`,
         'High Performers': aheadPrograms.filter(p => p.strategicAlignment > 90).length
       };
@@ -924,9 +924,9 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
     case 'forecast':
       entityName = `${config.name} - Forecast Analysis`;
       metrics = {
-        'Forecast Total': 'Not recorded',
+        'Forecast Total': 'Awaiting entry',
         'Budget Total': formatBudgetAggregate(projectBudgets(agentData.projects)),
-        'Variance': 'Not recorded',
+        'Variance': 'Awaiting entry',
         'Projects at Risk': agentData.projects.filter(p => ['amber', 'red'].includes(getProjectStatus(p.status).tone)).length
       };
       relatedEntities = agentData.projects.filter(p => ['amber', 'red'].includes(getProjectStatus(p.status).tone)).slice(0, 5).map(p => ({ type: 'project', id: p.id, name: p.name }));
@@ -934,7 +934,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
     case 'savings':
       entityName = `${config.name} - Savings Opportunities`;
       metrics = {
-        'Savings Identified': 'Not recorded',
+        'Savings Identified': 'Awaiting entry',
         'Opportunities': agentData.programs.length,
         'Avg Confidence': `${agentData.metrics.avgConfidence}%`,
         'Validated': agentData.programs.filter(p => p.valueStatus === 'on-track').length

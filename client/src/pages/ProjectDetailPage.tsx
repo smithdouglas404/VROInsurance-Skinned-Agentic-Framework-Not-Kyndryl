@@ -248,7 +248,7 @@ export default function ProjectDetailPage() {
           : `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
       ],
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
-      pmoDataFeeds: [`Budget utilization: ${normalizedBudget.utilizationPct == null ? 'Not recorded' : `${Math.round(normalizedBudget.utilizationPct)}%`}`]
+      pmoDataFeeds: [`Budget utilization: ${normalizedBudget.utilizationPct == null ? 'Awaiting entry' : `${Math.round(normalizedBudget.utilizationPct)}%`}`]
     };
   }, [fullProject, divisionData, returnModel, financialScenario]);
 
@@ -574,7 +574,7 @@ export default function ProjectDetailPage() {
                     : project.financials.roi.expectedPercent == null
                       ? project.financials.roi.expectedStatement?.toLowerCase().startsWith("not valued")
                         ? "ROI · not valued"
-                        : "ROI · not recorded"
+                        : "ROI · synthetic planning estimate pending"
                       : "Expected ROI · recorded forecast"}
                 </p>
               </>}
@@ -642,7 +642,7 @@ export default function ProjectDetailPage() {
               </div>
               <p className="text-2xl font-bold">{formatRecordedBudget(project.financials.budget, project.financials.unit)}</p>
               {budgetUtilization != null && <Progress value={budgetUtilization} className="h-2 mt-2" />}
-              <p className="text-xs text-gray-500 mt-1">{budgetUtilization == null ? "Budget/spending not recorded" : `${Math.round(budgetUtilization)}% utilized`}</p>
+              <p className="text-xs text-gray-500 mt-1">{budgetUtilization == null ? "Budget/spend awaiting entry" : `${Math.round(budgetUtilization)}% utilized`}</p>
             </CardContent>
           </Card>
 
@@ -1290,7 +1290,7 @@ export default function ProjectDetailPage() {
                   </div>
                   <div className="flex justify-between items-center p-3 rounded-lg bg-gray-50">
                     <span>Forecast at Completion</span>
-                    <span className="text-sm text-gray-500">Not recorded</span>
+                    <span className="text-sm text-gray-500">Awaiting entry</span>
                   </div>
                   
                   {(project.financials.laborCost != null || project.financials.vendorCost != null || project.financials.infrastructureCost != null || project.financials.contingency != null) ? (
