@@ -478,7 +478,6 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       transition={{ duration: 0.5 }}
       className="space-y-6"
     >
-      <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">Legacy demonstration data. Static financial and operating metrics below are illustrative and unverified, not live reported results for the selected company.</p>
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">

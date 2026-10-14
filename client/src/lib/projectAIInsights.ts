@@ -6,6 +6,7 @@
  */
 
 import { formatProjectPi } from "@shared/projectPi";
+import { formatRecordedBudget } from "@shared/projectBudget";
 import { formatRoiPercent, parseRoiPercent } from "@shared/projectRoi";
 
 export type InsightSeverity = 'critical' | 'high' | 'medium' | 'low' | 'positive';
@@ -76,7 +77,7 @@ interface ProjectContext {
 }
 
 const fmtPct = (n: number) => `${Math.round(n)}%`;
-const fmtMoney = (n: number, unit: string = '€m') => `${unit.startsWith('€') ? '€' : unit.startsWith('$') ? '$' : ''}${n.toFixed(1)}${unit.replace(/[€$]/, '')}`;
+const fmtMoney = (n: number, unit: string = '€m') => formatRecordedBudget(n, unit);
 
 function statusToHealth(status?: string): 'green' | 'amber' | 'red' {
   const s = (status || '').toLowerCase();

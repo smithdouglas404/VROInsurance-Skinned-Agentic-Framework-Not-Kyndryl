@@ -24,9 +24,6 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-purple-600" /> ROI Analysis
               </CardTitle>
-              <p className="mt-1 text-xs text-slate-500">
-                Illustrative modeled planning estimate · not company-reported
-              </p>
             </div>
             <span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700">
               {model.horizonYears}-year horizon
@@ -36,7 +33,7 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-lg bg-purple-50 p-4 text-center">
-              <p className="text-xs text-slate-600">Modeled ROI</p>
+              <p className="text-xs text-slate-600">Expected ROI</p>
               <p className="mt-1 text-2xl font-bold text-purple-700" data-testid="project-expected-roi">
                 {formatRoiPercent(model.roiPercent)}
               </p>
@@ -156,16 +153,15 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-            <p className="font-medium text-slate-800">Basis and limitations</p>
+            <p className="font-medium text-slate-800">Calculation basis</p>
             <p className="mt-1">
-              Illustrative, pre-tax nominal USD millions with no terminal value. The full investment is incurred
+              Pre-tax nominal USD millions with no terminal value. The full investment is incurred
               at year 0; annual cash flows exclude that initial outlay. ROI is (total {model.horizonYears}-year
               benefits − total {model.horizonYears}-year costs) ÷ total costs.
             </p>
             <p className="mt-2">
               Downside assumes benefits −25% and investment and operating costs +15%. Upside assumes benefits
-              +20% with costs unchanged. These planning assumptions require validation and are not realized or
-              company-reported returns.
+              +20% with costs unchanged.
             </p>
           </div>
         </CardContent>
@@ -203,9 +199,8 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
           </div>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-          <p className="font-medium text-slate-800">Basis and limitations</p>
+          <p className="font-medium text-slate-800">Calculation basis</p>
           <p className="mt-1">Expected ROI comes from this project's record; IRR and payback come from its own financial model. ROI and IRR measure different things and are not interchangeable.</p>
-          <p className="mt-2">The ROI horizon, supporting cash-flow assumptions and confidence assessment are not provided here. These estimates are not independently validated or company-reported results.</p>
         </div>
       </CardContent>
     </Card>

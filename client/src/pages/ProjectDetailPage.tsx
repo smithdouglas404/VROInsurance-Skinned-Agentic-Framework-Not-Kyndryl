@@ -1,7 +1,6 @@
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { tenantFetch } from '@/lib/queryClient';
 import { getActiveCurrencySymbol } from '../lib/utils';
-import { getProjectSourceLabel, isOnboardingSimulation } from '@shared/dataProvenance';
 import { formatMoney } from '../lib/formatters';
 import { buildProjectRoi, formatRoiPercent } from "@shared/projectRoi";
 import { formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
@@ -479,10 +478,6 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const projectSourceLabel = getProjectSourceLabel({
-    aiInsight: fullProject?.project?.aiInsight,
-  });
-
   return (
     <>
     <DrillDownDrawer
@@ -494,12 +489,6 @@ export default function ProjectDetailPage() {
     />
     <div className="min-h-screen bg-gray-50">
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
-      {!allianzDemo && <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
-        {isOnboardingSimulation({ aiInsight: fullProject?.project?.aiInsight })
-          ? `Onboarding simulation: delivery, schedule, budget spent, and progress may be modeled, not reported actuals. Returns remain unvalued unless supported by source records. ${projectSourceLabel && projectSourceLabel !== "not provided" ? `Project source label: ${projectSourceLabel} (not independently verified during import).` : "No project source label was captured; treat the project origin as unverified."} Validate against source records before decisions.`
-          : "Delivery, schedule, or returns may include legacy onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
-        {" "}Scenario returns are not realized returns.
-      </p>}
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
@@ -564,18 +553,12 @@ export default function ProjectDetailPage() {
                 <p className={`text-2xl font-bold ${financialScenario.roiPercent < 0 ? "text-red-700" : "text-[var(--color-brand-primary)]"}`}>
                   {formatRoiPercent(financialScenario.roiPercent)}
                 </p>
-                <p className="text-xs text-gray-500">{allianzDemo ? "5-year ROI · EUR" : "Modeled 5-year EUR scenario ROI"}</p>
+                <p className="text-xs text-gray-500">5-year ROI · EUR</p>
                 {fullProject?.project?.expectedRoi && <p className="text-[10px] text-gray-500">Saved ROI reference: {fullProject.project.expectedRoi}</p>}
               </> : <>
                 <p className="text-2xl font-bold text-purple-600">{formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}</p>
                 <p className="text-xs text-gray-500">
-                  {returnModel
-                    ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning`
-                    : project.financials.roi.expectedPercent == null
-                      ? project.financials.roi.expectedStatement?.toLowerCase().startsWith("not valued")
-                        ? "ROI · not valued"
-                        : "ROI · synthetic planning estimate pending"
-                      : "Expected ROI · recorded forecast"}
+                  {returnModel ? `${returnModel.horizonYears}-year ROI` : "Expected ROI"}
                 </p>
               </>}
             </div>
@@ -1594,7 +1577,6 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
         <div className="text-xs font-semibold text-slate-700 uppercase tracking-wide">DORA telemetry</div>
         <div className="flex items-center gap-2">
           <span className={`text-[10px] px-2 py-0.5 rounded ${bandColor[data.band]}`} data-testid="dora-band">{data.band.toUpperCase()}</span>
-          <span className="text-[10px] text-slate-400 italic">data source: simulated</span>
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">

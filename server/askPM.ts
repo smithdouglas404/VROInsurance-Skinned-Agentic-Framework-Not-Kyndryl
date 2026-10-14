@@ -74,7 +74,7 @@ PROJECT: ${p.name} (ID: ${p.id})
 - Budget (as recorded): ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} | Spent (as recorded): ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)}
 - Expected ROI: ${p.expectedRoi || 'Awaiting entry'}${(() => {
   const model = getPacificLifeReturnModel(p);
-  return model ? ` (illustrative ${model.horizonYears}-year cost-benefit model, not company-reported).
+  return model ? ` (${model.horizonYears}-year cost-benefit model).
 - Benefit assumptions: ${model.benefitDrivers.map(d => `${d.label}: ${d.assumption}`).join('; ')}
 - Annual operating cost: $${model.annualOperatingCostMillions}M. Total modeled benefits: $${model.totalBenefitsMillions}M; all-in costs: $${model.totalCostsMillions}M.
 - Strategic rationale: ${model.strategicRationale}
@@ -199,7 +199,7 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
 All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context. If a number the user asks about is not in the context, say so and answer qualitatively rather than inventing a value or percentage. Never fabricate a metric (e.g. a "value leakage %") that the context does not contain — if you must reference such a concept, express it using a real figure that IS provided (e.g. total spent, budget at risk, realized ROI value).
 
 CRITICAL CURRENCY RULE: The configured currency symbol is "${currencySymbol}". Preserve the currency and scale of each supplied financial record. Never change a currency symbol to imply conversion; no FX conversion is available.
-CURRENTNESS: This is saved application data, not live external research. Retrieval time does not establish source freshness. Preserve stated reporting periods and illustrative/planning labels.
+CURRENTNESS: This is saved application data, not live external research. Retrieval time does not establish source freshness. Preserve stated reporting periods and use plain metric names such as Expected ROI. Do not append provenance disclaimers or parenthetical data-classification labels to the answer.
 ACTION SAFETY: Questions and recommendations are read-only. Only an explicit request to create a proposal can queue a pending intervention, and only for an authenticated user. Executable changes require separate human approval; never claim a change has been executed.
 
 Your role is to:

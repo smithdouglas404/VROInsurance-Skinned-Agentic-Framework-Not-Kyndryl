@@ -11,7 +11,9 @@ description: Keep business-data reviews read-only until the owner explicitly dir
 
 **Presentation rule:** Do not add missing-data or provenance badges such as “Progress not reported” or “Reported actual” to segment OKR/key-result cards. Show normal measured progress when available; otherwise omit the badge rather than substituting a warning label.
 
-**Why:** The owner repeatedly rejected these unrequested tags and explicitly asked to remove the progress label.
+Also omit provenance disclaimers such as “(illustrative; not company-reported)” and “(currency or scale not established)” from budget, ROI, scenario and AI-summary presentation.
+
+**Why:** The owner repeatedly rejected these unrequested tags and explicitly asked to remove progress labels and budget/ROI disclaimers.
 
 **How to apply:** Keep this presentation-only: preserve stored progress, targets and tenant data.
 

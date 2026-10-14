@@ -118,13 +118,20 @@ export function formatBudgetAggregate(
   return `${groups.join("; ") || "Awaiting entry"}${aggregate.excluded.length ? `; ${aggregate.excluded.length} records excluded or incomplete (unknown units or amounts)` : ""}`;
 }
 
+/** Display-only cleanup; stored units and aggregation eligibility remain unchanged. */
+export function budgetUnitDisplayLabel(unit: unknown): string {
+  return typeof unit === "string"
+    ? unit.replace(/\s*\((?:illustrative;\s*not company-reported|currency or scale not established)\)/gi, "").trim()
+    : "";
+}
+
 export function formatRecordedBudget(value: unknown, unit: unknown): string {
   const number = parseBudgetNumber(value);
   if (number === null) return "Awaiting entry";
-  const recordedUnit = typeof unit === "string" ? unit.trim() : "";
+  const recordedUnit = budgetUnitDisplayLabel(unit);
   const normalized = normalizeProjectBudget({ budgetTotal: number, budgetUnit: recordedUnit });
   const display = !normalized.reason && normalized.currency && normalized.total !== null
     ? formatCompactCurrency(normalized.total, normalized.currency, "en-US")
     : `${number.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${recordedUnit || "(unit unspecified)"}`;
-  return recordedUnit && normalized.reason ? `${display} (currency or scale not established)` : display;
+  return display;
 }

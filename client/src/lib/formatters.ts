@@ -1,6 +1,7 @@
 import { getActiveCurrencyConfig } from "./utils";
 import { formatReportedMetricValue } from "@shared/reportedMetricValue";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { budgetUnitDisplayLabel } from "@shared/projectBudget";
 
 function getSymbol(): string {
   const { currency } = getActiveCurrencyConfig();
@@ -124,6 +125,7 @@ export function formatRoi(roi: string | null | undefined, fallback: string = "â€
 }
 
 export function formatValueWithUnit(value: number | null | undefined, unit: string): string {
+  unit = budgetUnitDisplayLabel(unit);
   if (value == null || !Number.isFinite(value)) return "Awaiting entry";
   if (!unit) return `${value} (unit unspecified)`;
   // Reported-metric units commonly put an ISO currency code after the scale

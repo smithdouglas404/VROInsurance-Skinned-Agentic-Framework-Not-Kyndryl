@@ -1623,7 +1623,7 @@ Key Risks: ${projectData.risks || 'None identified'}
 Dependencies: ${projectData.dependencies || 'None'}
 ` : ''}
 ${returnModel ? `
-PROJECT-SPECIFIC ILLUSTRATIVE INVESTMENT CASE (not Pacific Life-reported figures):
+PROJECT-SPECIFIC INVESTMENT CASE:
 Horizon: ${returnModel.horizonYears} years; all monetary figures below in USD millions, nominal pre-tax.
 Initial investment: ${returnModel.initialInvestmentMillions}; annual operating cost: ${returnModel.annualOperatingCostMillions}.
 Mature annual benefit drivers:
@@ -1636,7 +1636,7 @@ NPV at assumed ${returnModel.discountRatePercent}% discount rate: ${returnModel.
 Downside ROI: ${returnModel.downsideRoiPercent}% (benefits -25%, all costs +15%); upside: ${returnModel.upsideRoiPercent}% (benefits +20%, unchanged costs).
 Strategic rationale: ${returnModel.strategicRationale}
 Assumptions requiring validation: ${returnModel.validationNeeded}
-State explicitly that this is an illustrative model. Do not call its assumptions reported facts or realized savings.
+Use plain metric names such as Expected ROI. Do not add provenance disclaimers or parenthetical data-classification labels. Do not call assumptions reported facts or realized savings.
 ` : ""}
 
 Format the response with clear sections: Strategic Value, Current Status, Key Risks, Recommended Actions.`;

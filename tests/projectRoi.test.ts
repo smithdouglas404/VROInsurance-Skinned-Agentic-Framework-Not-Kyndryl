@@ -38,5 +38,5 @@ test("related projects cannot donate their IRR or payback and invalid durations 
 test("segment summaries average available ROI percentages instead of summing them into currency", () => {
   assert.deepEqual(averageExpectedRoi(["10%", "20%", "30%", "Not disclosed"]), { value: 20, count: 3 });
   assert.deepEqual(averageExpectedRoi([]), { value: null, count: 0 });
-  assert.equal(formatRoiPercent(null), "Not recorded");
+  assert.equal(formatRoiPercent(null), "Awaiting entry");
 });

@@ -14,7 +14,7 @@ test("mixed legacy USD and explicit $m never invent a common scale", () => {
   assert.equal(summary.byCurrency.USD.total, 725_300_000);
   assert.deepEqual(summary.excluded.map(record => record.id), ["legacy"]);
   assert.match(formatBudgetAggregate(summary), /\$725\.3M.*1\/2.*1 records excluded/);
-  assert.equal(formatRecordedBudget("197.5", "USD"), "197.5 USD (currency or scale not established)");
+  assert.equal(formatRecordedBudget("197.5", "USD"), "197.5 USD");
   assert.equal(formatRecordedBudget("18", "USD millions"), "$18M");
 });
 
@@ -32,6 +32,14 @@ test("explicit scales normalize; different currencies are grouped, never convert
   assert.equal(summary.byCurrency.EUR.spent, 0);
   assert.equal(summary.currency, null);
   assert.equal(summary.totalBudget, null);
+});
+
+test("budget labels omit presentation disclaimers without changing stored-unit aggregation", () => {
+  const unit = "USD millions (illustrative; not company-reported)";
+  assert.equal(formatRecordedBudget("18", unit), "$18M");
+  assert.equal(formatRecordedBudget("18", "USD (currency or scale not established)"), "18 USD");
+  assert.equal(normalizeProjectBudget({ budgetTotal: "18", budgetUnit: unit }).total, null);
+  assert.equal(unit, "USD millions (illustrative; not company-reported)");
 });
 
 test("value-stream budget formatting compacts normalized USD without changing stored amounts or currency", () => {
