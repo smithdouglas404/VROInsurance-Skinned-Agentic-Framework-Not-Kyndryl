@@ -32,9 +32,9 @@ Status: reviewed source set; Nextera development tenant applied and full-onboard
 - Duane Arnold: proposed 610 MW restart, NRC draft EA/FONSI, final approval not verified.
 
 ## Evidence and process notes
-- Supplied PDF is a 144-page combined NEE/FPL 10-K. PDF and Markdown character mapping is unreliable; SEC HTML/table components and official source materials were used. OCR was partial through page 79 and was not treated as exhaustive.
+- Supplied PDF is a 144-page combined NEE/FPL 10-K. All 144 pages are now OCR-processed and all contact sheets visually inspected. Complete source text and deterministic PDF-page coverage index are retained under sources/nee-fy2025-annual-report-*.md. OCR coverage is complete; table-cell numerical verification still relies on SEC HTML and official records.
 - The annual-report PDF contains no standalone Chairman letter. Amy B. Lane's proxy statement is a Lead Director letter and is attributed accordingly.
 - Source registry: 34 unique URLs, snippet-only items marked; source registry and individual saved evidence are in this folder.
-- Import payload: import-payload.json. The Nextera development tenant now has two portfolios and eight planning projects (four per segment); the full-onboarding quality checks passed. The first-pass generated dashboard records were replaced only after confirmation; Intact and M&A records were preserved.
+- Import payload: import-payload.json; regular-project-plans.json adds preservation-safe delivery plans to the cached tenant research. The Nextera development tenant has five non-M&A plans per segment plus three retained M&A-linked trackers. The regular projects have formal OKRs/key results and project-control KPIs as well as epics/features/stories. Proposed targets are not reported company results. Existing tenant and M&A records were preserved.
 - Project-level budgets, dates, progress and role owners are explicitly illustrative modeled inputs, not company-reported or approved. Project business cases remain not valued. Source-backed financial and ESG facts retain their reported scope, period and citations.
 - The existing synthetic Apex M&A demo is preserved and remains clearly labeled; public-source deal terms/status and modeled integration scenarios are separately classified.

@@ -1,6 +1,7 @@
 import type { Express, Request } from "express";
 import { Router } from "express";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
@@ -15,7 +16,12 @@ import {
   mnaValueEntries,
   mnaVendorRows,
   mnaWorkstreams,
+  mnaChecklistItems,
+  mnaValuationModels,
 } from "@shared/schema";
+import { calculateMnaValuation, mnaValuationAssumptionsSchema } from "@shared/mnaValuation";
+import { imoCadence, mnaRiskTemplates } from "@shared/mnaImoTemplates";
+import { ensureMnaImoTemplates, listMnaImoItems, summarizeMnaChecklist } from "./mnaImo";
 import { calculateMnaDealMetrics, normalizeMnaVendorName } from "@shared/mnaMetrics";
 import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
@@ -73,7 +79,7 @@ async function recordAudit(
     actorId: actorId(req),
     details,
   });
-  if (["deal", "workstream", "milestone", "opportunity", "value_entry", "risk", "evidence"].includes(entityType)) {
+  if (["deal", "workstream", "milestone", "opportunity", "value_entry", "risk", "evidence", "checklist", "valuation"].includes(entityType)) {
     try {
       await queueMnaAgentRun({
         configId,
@@ -139,7 +145,8 @@ const createDealSchema = z.object({
   name: z.string().trim().min(2).max(200),
   acquirer: z.string().trim().min(2).max(160),
   target: z.string().trim().min(2).max(160),
-  stage: z.enum(["diligence", "signing", "regulatory_review", "day_1", "integration", "optimization", "complete"]).default("integration"),
+  transactionSide: z.enum(["buy_side", "sell_side", "merger", "unspecified"]).default("unspecified"),
+  stage: z.enum(["sourcing", "screening", "diligence", "valuation", "signing", "regulatory_review", "closing", "day_1", "integration", "optimization", "complete"]).default("integration"),
   status: z.enum(["active", "paused", "complete"]).default("active"),
   currency: currencySchema.default("USD"),
   dealValue: moneySchema,
@@ -178,6 +185,20 @@ const createOpportunitySchema = z.object({
   description: z.string().max(8000).nullable().optional(),
   dataClassification: z.enum(["owner_entered", "public_source", "modeled_demo"]).default("owner_entered"),
   synergyType: z.enum(["cost", "revenue"]).default("cost"),
+  owner: z.string().trim().max(200).nullable().optional(),
+  category: z.string().trim().max(200).nullable().optional(),
+  baselineCost: moneySchema,
+  validatedRunRate: moneySchema,
+  achievedRunRate: moneySchema,
+  realizedRevenue: moneySchema,
+  grossMarginPct: z.number().finite().min(0).max(100).nullable().optional(),
+  targetPhase: z.string().trim().max(200).nullable().optional(),
+  realizationSchedule: z.array(z.object({
+    period: z.string().trim().min(1).max(80),
+    costPct: z.number().finite().min(0).max(100),
+    revenuePct: z.number().finite().min(0).max(100),
+    ctaPct: z.number().finite().min(0).max(100),
+  })).max(20).nullable().optional(),
   currency: currencySchema.default("USD"),
   targetRunRate: z.number().finite().min(0).default(0),
   forecastRunRate: z.number().finite().min(0).default(0),
@@ -188,6 +209,15 @@ const createOpportunitySchema = z.object({
   evidenceSourceId: z.string().nullable().optional(),
 });
 const patchOpportunitySchema = createOpportunitySchema.partial();
+
+function opportunityExtras(value: Record<string, unknown>) {
+  const numberString = (key: string) => value[key] === undefined ? undefined : value[key] == null ? null : String(value[key]);
+  return {
+    baselineCost: numberString("baselineCost"), validatedRunRate: numberString("validatedRunRate"),
+    achievedRunRate: numberString("achievedRunRate"), realizedRevenue: numberString("realizedRevenue"),
+    grossMarginPct: numberString("grossMarginPct"),
+  };
+}
 
 const createValueEntrySchema = z.object({
   opportunityId: z.string().nullable().optional(),
@@ -207,6 +237,12 @@ const patchValueEntrySchema = z.object({
 const createRiskSchema = z.object({
   workstreamId: z.string().nullable().optional(),
   title: z.string().trim().min(2).max(240),
+  templateKey: z.string().trim().max(100).nullable().optional(),
+  category: z.string().trim().max(100).nullable().optional(),
+  probability: z.enum(["low", "medium", "high"]).nullable().optional(),
+  leadingIndicators: z.string().max(8000).nullable().optional(),
+  owner: z.string().trim().max(200).nullable().optional(),
+  escalationTier: z.number().int().min(1).max(3).nullable().optional(),
   description: z.string().max(8000).nullable().optional(),
   dataClassification: z.enum(["owner_entered", "public_source", "modeled_demo"]).default("owner_entered"),
   severity: z.enum(["low", "medium", "high", "critical"]).default("medium"),
@@ -475,6 +511,7 @@ router.post("/api/mna/deals", requireRole("admin", "editor"), async (req, res) =
       configId,
       createdBy: actor,
     }).returning();
+    await ensureMnaImoTemplates(configId, deal.id);
     await recordAudit(req, configId, deal.id, "deal", deal.id, "created", { name: deal.name });
     res.status(201).json(deal);
   } catch (error) {
@@ -690,6 +727,7 @@ router.post("/api/mna/deals/:dealId/opportunities", requireRole("admin", "editor
     }
     const [opportunity] = await db.insert(mnaOpportunities).values({
       ...parsed.data,
+      ...opportunityExtras(parsed.data),
       configId,
       dealId: req.params.dealId,
       workstreamId: parsed.data.workstreamId ?? null,
@@ -728,7 +766,7 @@ router.patch("/api/mna/deals/:dealId/opportunities/:opportunityId", requireRole(
       )).limit(1);
       if (!workstream) return res.status(400).json({ error: "Select a workstream belonging to this deal." });
     }
-    const patch: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
+    const patch: Record<string, unknown> = { ...parsed.data, ...opportunityExtras(parsed.data), updatedAt: new Date() };
     if (parsed.data.targetRunRate !== undefined) patch.targetRunRate = String(parsed.data.targetRunRate);
     if (parsed.data.forecastRunRate !== undefined) patch.forecastRunRate = String(parsed.data.forecastRunRate);
     if (parsed.data.oneTimeCost !== undefined) patch.oneTimeCost = String(parsed.data.oneTimeCost);
@@ -1239,6 +1277,132 @@ router.get("/api/mna/deals/:dealId/export.csv", async (req, res) => {
   } catch (error) {
     console.error("[M&A] Export failed:", error);
     res.status(500).json({ error: "Could not export the deal report." });
+  }
+});
+
+const imoItemSchema = z.object({
+  phase: z.enum(["due_diligence", "post_merger"]),
+  section: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(2).max(240),
+  description: z.string().max(8000).optional(),
+  ownerRole: z.string().trim().max(200).nullable().optional(),
+  owner: z.string().trim().max(200).nullable().optional(),
+  status: z.enum(["not_started", "requested", "in_progress", "blocked", "complete", "waived"]).optional(),
+  priority: z.enum(["low", "medium", "high", "critical"]).optional(),
+  targetWindow: z.string().max(200).nullable().optional(),
+  dueDate: dateStringSchema,
+  evidenceNote: z.string().trim().max(8000).nullable().optional(),
+  evidenceSourceId: z.string().nullable().optional(),
+  successMeasure: z.string().max(2000).nullable().optional(),
+  proposedTarget: z.string().max(2000).nullable().optional(),
+  targetStatus: z.enum(["template_suggestion", "approved", "rejected"]).optional(),
+}).strict();
+
+router.get("/api/mna/deals/:dealId/imo", async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    if (!await findDeal(configId, req.params.dealId)) return res.status(404).json({ error: "Deal not found." });
+    await ensureMnaImoTemplates(configId, req.params.dealId);
+    const items = await listMnaImoItems(configId, req.params.dealId);
+    res.json({ items, summary: summarizeMnaChecklist(items), riskTemplates: mnaRiskTemplates, cadence: imoCadence });
+  } catch (error) {
+    console.error("[M&A IMO] Load failed:", error);
+    res.status(500).json({ error: "Could not load the integration office." });
+  }
+});
+
+async function validImoEvidence(configId: string, dealId: string, sourceId?: string | null) {
+  if (!sourceId) return true;
+  const [source] = await db.select({ id: mnaEvidenceSources.id }).from(mnaEvidenceSources).where(and(
+    eq(mnaEvidenceSources.configId, configId), eq(mnaEvidenceSources.dealId, dealId), eq(mnaEvidenceSources.id, sourceId),
+  )).limit(1);
+  return Boolean(source);
+}
+
+router.post("/api/mna/deals/:dealId/imo/items", requireRole("admin", "editor"), async (req, res) => {
+  try {
+    const parsed = imoItemSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid checklist item.", details: parsed.error.issues });
+    const configId = await getRequestConfigId(req);
+    if (!await findDeal(configId, req.params.dealId)) return res.status(404).json({ error: "Deal not found." });
+    if (["complete", "waived"].includes(parsed.data.status || "") && !parsed.data.evidenceNote) return res.status(400).json({ error: "Record completion or waiver evidence before closing this item." });
+    if (!await validImoEvidence(configId, req.params.dealId, parsed.data.evidenceSourceId)) return res.status(400).json({ error: "Evidence must belong to this deal." });
+    const [item] = await db.insert(mnaChecklistItems).values({
+      ...parsed.data, configId, dealId: req.params.dealId, templateKey: `custom-${randomUUID()}`,
+      dueDate: parseDate(parsed.data.dueDate), createdBy: actorId(req), dataClassification: "owner_entered",
+    }).returning();
+    await recordAudit(req, configId, req.params.dealId, "checklist", item.id, "created", { title: item.title, phase: item.phase });
+    res.status(201).json(item);
+  } catch (error) {
+    console.error("[M&A IMO] Create failed:", error);
+    res.status(500).json({ error: "Could not add the checklist item." });
+  }
+});
+
+router.patch("/api/mna/deals/:dealId/imo/items/:itemId", requireRole("admin", "editor"), async (req, res) => {
+  try {
+    const parsed = imoItemSchema.partial().safeParse(req.body);
+    if (!parsed.success || !Object.keys(parsed.data || {}).length) return res.status(400).json({ error: "Invalid checklist update.", details: parsed.success ? [] : parsed.error.issues });
+    const configId = await getRequestConfigId(req);
+    const condition = and(eq(mnaChecklistItems.configId, configId), eq(mnaChecklistItems.dealId, req.params.dealId), eq(mnaChecklistItems.id, req.params.itemId));
+    const [current] = await db.select().from(mnaChecklistItems).where(condition).limit(1);
+    if (!current) return res.status(404).json({ error: "Checklist item not found." });
+    const next = { ...current, ...parsed.data };
+    if (["complete", "waived"].includes(next.status) && !next.evidenceNote?.trim()) return res.status(400).json({ error: "Record completion or waiver evidence before closing this item." });
+    if (next.targetStatus === "approved" && (!next.proposedTarget?.trim() || !next.owner?.trim() || !next.evidenceNote?.trim())) return res.status(400).json({ error: "Approving a target requires its value, accountable owner and approval evidence." });
+    if (!await validImoEvidence(configId, req.params.dealId, parsed.data.evidenceSourceId)) return res.status(400).json({ error: "Evidence must belong to this deal." });
+    const patch = { ...parsed.data, dueDate: parsed.data.dueDate === undefined ? current.dueDate : parseDate(parsed.data.dueDate), updatedAt: new Date() };
+    const [item] = await db.update(mnaChecklistItems).set(patch).where(condition).returning();
+    await recordAudit(req, configId, req.params.dealId, "checklist", item.id, "updated", {
+      before: { status: current.status, owner: current.owner, dueDate: current.dueDate, targetStatus: current.targetStatus },
+      changes: parsed.data,
+    });
+    res.json(item);
+  } catch (error) {
+    console.error("[M&A IMO] Update failed:", error);
+    res.status(500).json({ error: "Could not update the checklist item." });
+  }
+});
+
+router.get("/api/mna/deals/:dealId/valuation", async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    if (!await findDeal(configId, req.params.dealId)) return res.status(404).json({ error: "Deal not found." });
+    const models = await db.select().from(mnaValuationModels).where(and(
+      eq(mnaValuationModels.configId, configId), eq(mnaValuationModels.dealId, req.params.dealId),
+    )).orderBy(desc(mnaValuationModels.version));
+    res.json({ models });
+  } catch (error) {
+    console.error("[M&A valuation] Load failed:", error);
+    res.status(500).json({ error: "Could not load valuation versions." });
+  }
+});
+
+router.post("/api/mna/deals/:dealId/valuation", requireRole("admin", "editor"), async (req, res) => {
+  const parsed = z.object({ name: z.string().trim().min(2).max(200), assumptions: mnaValuationAssumptionsSchema }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid valuation inputs.", details: parsed.error.issues });
+  try {
+    const configId = await getRequestConfigId(req);
+    const deal = await findDeal(configId, req.params.dealId);
+    if (!deal) return res.status(404).json({ error: "Deal not found." });
+    const calculation = { ...calculateMnaValuation(parsed.data.assumptions), currency: deal.currency };
+    const model = await db.transaction(async (tx) => {
+      // Serializes model versions for this tenant/deal, including concurrent saves.
+      await tx.execute(sql`SELECT id FROM mna_deals WHERE id=${deal.id} AND config_id=${configId} FOR UPDATE`);
+      const [latest] = await tx.select().from(mnaValuationModels).where(and(
+        eq(mnaValuationModels.configId, configId), eq(mnaValuationModels.dealId, deal.id),
+      )).orderBy(desc(mnaValuationModels.version)).limit(1);
+      const [saved] = await tx.insert(mnaValuationModels).values({
+        configId, dealId: deal.id, version: (latest?.version || 0) + 1,
+        name: parsed.data.name, assumptions: parsed.data.assumptions, calculation, createdBy: actorId(req),
+      }).returning();
+      return saved;
+    });
+    await recordAudit(req, configId, deal.id, "valuation", model.id, "version_created", { version: model.version, name: model.name });
+    res.status(201).json(model);
+  } catch (error) {
+    console.error("[M&A valuation] Save failed:", error);
+    res.status(500).json({ error: "Could not save the valuation model." });
   }
 });
 

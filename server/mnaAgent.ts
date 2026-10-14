@@ -15,6 +15,8 @@ import {
   mnaRisks,
   mnaValueEntries,
   mnaWorkstreams,
+  mnaChecklistItems,
+  mnaValuationModels,
   notifications,
 } from "@shared/schema";
 import { canAutoExecuteMnaAction } from "@shared/mnaAgentPolicy";
@@ -94,7 +96,7 @@ async function loadDealContext(configId: string, dealId: string) {
   )).limit(1);
   if (!deal) return null;
 
-  const [workstreams, milestones, opportunities, valueEntries, risks, evidenceSources, auditEvents] = await Promise.all([
+  const [workstreams, milestones, opportunities, valueEntries, risks, evidenceSources, auditEvents, checklistItems, valuationModels] = await Promise.all([
     db.select().from(mnaWorkstreams).where(and(eq(mnaWorkstreams.configId, configId), eq(mnaWorkstreams.dealId, dealId))),
     db.select().from(mnaMilestones).where(and(eq(mnaMilestones.configId, configId), eq(mnaMilestones.dealId, dealId))),
     db.select().from(mnaOpportunities).where(and(eq(mnaOpportunities.configId, configId), eq(mnaOpportunities.dealId, dealId))),
@@ -102,6 +104,8 @@ async function loadDealContext(configId: string, dealId: string) {
     db.select().from(mnaRisks).where(and(eq(mnaRisks.configId, configId), eq(mnaRisks.dealId, dealId))),
     db.select().from(mnaEvidenceSources).where(and(eq(mnaEvidenceSources.configId, configId), eq(mnaEvidenceSources.dealId, dealId))).orderBy(desc(mnaEvidenceSources.createdAt)).limit(20),
     db.select().from(mnaAuditEvents).where(and(eq(mnaAuditEvents.configId, configId), eq(mnaAuditEvents.dealId, dealId))).orderBy(desc(mnaAuditEvents.createdAt)).limit(20),
+    db.select().from(mnaChecklistItems).where(and(eq(mnaChecklistItems.configId, configId), eq(mnaChecklistItems.dealId, dealId))),
+    db.select().from(mnaValuationModels).where(and(eq(mnaValuationModels.configId, configId), eq(mnaValuationModels.dealId, dealId))).orderBy(desc(mnaValuationModels.version)).limit(1),
   ]);
   const metrics = calculateMnaDealMetrics({ synergyTarget: deal.synergyTarget, opportunities, valueEntries, risks });
   const asOfDate = dateInTimeZone(new Date(), "America/New_York");
@@ -112,6 +116,8 @@ async function loadDealContext(configId: string, dealId: string) {
       .map((row) => ({ entityType: "milestone", id: row.id, name: row.name, dueDate: dateOnly(row.dueDate), status: row.status })),
     ...risks.filter((row) => row.status !== "closed" && dateOnly(row.dueDate) !== null && dateOnly(row.dueDate)! < asOfDate)
       .map((row) => ({ entityType: "risk", id: row.id, name: row.title, dueDate: dateOnly(row.dueDate), status: row.status })),
+    ...checklistItems.filter((row) => !["complete", "waived"].includes(row.status) && dateOnly(row.dueDate) !== null && dateOnly(row.dueDate)! < asOfDate)
+      .map((row) => ({ entityType: "checklist", id: row.id, name: row.title, dueDate: dateOnly(row.dueDate), status: row.status })),
   ];
   const context = {
     asOfDate,
@@ -121,6 +127,7 @@ async function loadDealContext(configId: string, dealId: string) {
       name: deal.name,
       acquirer: deal.acquirer,
       target: deal.target,
+      transactionSide: deal.transactionSide,
       stage: deal.stage,
       status: deal.status,
       currency: deal.currency,
@@ -132,6 +139,18 @@ async function loadDealContext(configId: string, dealId: string) {
       dataClassification: deal.dataClassification,
     },
     metrics,
+    checklistItems: checklistItems.map((row) => ({
+      id: row.id, phase: row.phase, section: row.section, title: row.title,
+      owner: row.owner, status: row.status, priority: row.priority, dueDate: row.dueDate,
+      targetWindow: row.targetWindow, proposedTarget: row.proposedTarget,
+      targetStatus: row.targetStatus, successMeasure: row.successMeasure,
+      evidenceNote: row.evidenceNote, evidenceSourceId: row.evidenceSourceId,
+      dataClassification: row.dataClassification,
+    })),
+    valuationModels: valuationModels.map((row) => ({
+      id: row.id, version: row.version, name: row.name, createdAt: row.createdAt,
+      assumptions: row.assumptions, calculation: row.calculation,
+    })),
     workstreams: workstreams.map((row) => ({
       id: row.id, name: row.name, owner: row.owner, status: row.status, progress: row.progress,
       startDate: row.startDate, dueDate: row.dueDate, description: row.description,
@@ -145,6 +164,10 @@ async function loadDealContext(configId: string, dealId: string) {
       status: row.status, currency: row.currency, targetRunRate: row.targetRunRate,
       forecastRunRate: row.forecastRunRate, confidencePct: row.confidencePct,
       oneTimeCost: row.oneTimeCost, firstBenefitDate: row.firstBenefitDate,
+      owner: row.owner, category: row.category, baselineCost: row.baselineCost,
+      validatedRunRate: row.validatedRunRate, achievedRunRate: row.achievedRunRate,
+      realizedRevenue: row.realizedRevenue, grossMarginPct: row.grossMarginPct,
+      targetPhase: row.targetPhase, realizationSchedule: row.realizationSchedule,
       evidenceSummary: row.evidenceSummary, evidenceSourceId: row.evidenceSourceId,
       dataClassification: row.dataClassification,
     })),
@@ -155,6 +178,8 @@ async function loadDealContext(configId: string, dealId: string) {
     })),
     risks: risks.map((row) => ({
       id: row.id, title: row.title, description: row.description, severity: row.severity,
+      probability: row.probability, category: row.category, owner: row.owner,
+      leadingIndicators: row.leadingIndicators, escalationTier: row.escalationTier,
       status: row.status, valueAtRisk: row.valueAtRisk, currency: row.currency,
       dueDate: row.dueDate, mitigation: row.mitigation, dataClassification: row.dataClassification,
     })),
@@ -168,6 +193,9 @@ async function loadDealContext(configId: string, dealId: string) {
       action: row.action, details: row.details, createdAt: row.createdAt,
     })),
     counts: {
+      checklistTotal: checklistItems.length,
+      checklistBlocked: checklistItems.filter((row) => row.status === "blocked").length,
+      checklistComplete: checklistItems.filter((row) => ["complete", "waived"].includes(row.status)).length,
       workstreams: workstreams.length,
       milestones: milestones.length,
       opportunities: opportunities.length,
@@ -184,6 +212,8 @@ async function loadDealContext(configId: string, dealId: string) {
     ...risks.map((row) => row.id),
     ...evidenceSources.map((row) => row.id),
     ...auditEvents.map((row) => row.id),
+    ...checklistItems.map((row) => row.id),
+    ...valuationModels.map((row) => row.id),
   ]);
   return { deal, context, evidenceIds, workstreams, milestones };
 }
@@ -205,6 +235,7 @@ NON-NEGOTIABLE CONTROLS:
 - Use the supplied asOfDate when judging timing. Call an item overdue only if it appears in overdueItems; a later due date is not overdue.
 - Keep public_source facts, owner_entered records, and modeled_demo/synthetic_demo scenarios distinct. Never describe modeled values as company-reported, approved, or realized.
 - Only finance-approved ledger entries count as realized value. Never recommend approving a financial entry or changing deal value, synergy target, currency, regulatory/close status, or approval state through an automated action.
+- Checklist templates, suggested targets and risk playbooks are proposals, not completed diligence or approved company policy. Owner-entered achieved run-rate and revenue are not finance-verified ledger actuals. Valuation versions are assumption-based scenarios, not reported deal values. Consider checklist blockers, missing owners/evidence, risk indicators, synergy timing and valuation changes in insights.
 - You may recommend only a workstream or milestone status update. All other actions are narrative recommendations with no executable action.
 - Cite supporting records by exact record id in evidenceIds. If evidence is insufficient, say so and leave evidenceIds empty.
 - Recommendations should be specific, reversible where possible, and explain the next step and owner when an owner exists.
@@ -544,7 +575,7 @@ export async function answerMnaQuestion(input: {
   if (!snapshot) throw new Error("Deal not found in the selected company.");
   const rules = await activeRulesForTenant(input.configId);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45_000);
+  const timeout = setTimeout(() => controller.abort(), 90_000);
   try {
     const { object } = await generateObject({
       model: getAnthropic()(generationModel),
@@ -552,7 +583,7 @@ export async function answerMnaQuestion(input: {
       system: `${systemPrompt(rules)}
 Answer the user's deal question directly. Do not assume actions have occurred unless the database context shows them. Use only data in the supplied deal context. Keep claims about illustrative data explicitly labeled. If the answer is not in the supplied records, say what is missing. Return exact evidence record ids that support the answer.`,
       prompt: `QUESTION:\n${input.question}\n\nDEAL CONTEXT JSON:\n${JSON.stringify(snapshot.context)}`,
-      maxOutputTokens: 1800,
+      maxOutputTokens: 1400,
       abortSignal: controller.signal,
       providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
     });

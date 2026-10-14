@@ -15,7 +15,9 @@ export async function reconcileTenantOverlay(configId: string) {
   const { fillAllianzMissingOperatingData } = await import("./allianzMissingOperatingData");
   const { ensureProjectDataCompleteness } = await import("./whiteLabelDensity");
   const { ensureTenantMaintenance } = await import("./tenantMaintenance");
+  const { ensureResearchProjectDelivery } = await import("./researchProjectDelivery");
   const inserted = {
+    ...await ensureResearchProjectDelivery(configId),
     ...await ensureTenantDensity(configId, { skipAi: true }),
     ...await ensureTenantDeliveryCompleteness(configId),
     ...await fillAllianzMissingOperatingData(configId),
