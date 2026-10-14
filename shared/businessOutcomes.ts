@@ -1,6 +1,7 @@
 export type BusinessOutcomeId =
   | "business-benefits"
   | "business-return"
+  | "business-planning-scenario"
   | "business-goals"
   | "business-customer-impact";
 

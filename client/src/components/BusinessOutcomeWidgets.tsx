@@ -23,6 +23,7 @@ export type { BusinessOutcomeId } from "@shared/businessOutcomes";
 const OUTCOME_ICONS = {
   "business-benefits": BadgeCheck,
   "business-return": TrendingUp,
+  "business-planning-scenario": TrendingUp,
   "business-goals": Target,
   "business-customer-impact": Users,
 };
@@ -49,6 +50,7 @@ const STATUS_LABEL = {
 const OUTCOME_ORDER: BusinessOutcomeId[] = [
   "business-benefits",
   "business-return",
+  "business-planning-scenario",
   "business-goals",
   "business-customer-impact",
 ];

@@ -33,6 +33,8 @@ import { registerAdminSeedRoutes } from "./adminSeedRoutes";
 import { registerSegmentStrategyRoutes } from "./segmentStrategyRoutes";
 import { registerBusinessOutcomesRoutes } from "./businessOutcomesRoutes";
 import { registerBusinessOutcomeRecordRoutes } from "./businessOutcomeRecordRoutes";
+import { registerPlanningAssumptionsRoutes } from "./planningAssumptionsRoutes";
+import { databasePlanningAssumptionsStore } from "./planningAssumptionsStore";
 import { databaseBusinessOutcomeRecordRepository } from "./businessOutcomeRecordStorage";
 import { listOutcomeRecordsForOverlay } from "./businessOutcomeRecordService";
 import { registerPacificLifeReturnScenarioRoutes } from "./pacificLifeReturnScenarioRoutes";
@@ -361,10 +363,13 @@ export async function registerRoutes(
       const { loadAllianzScenarios } = await import("./allianzFinancialModels");
       return loadAllianzScenarios(configId, projects);
     },
+    loadPlanningScenario: async (configId) =>
+      (await databasePlanningAssumptionsStore.load(configId)).scenario,
     listOutcomeRecords: (configId) =>
       listOutcomeRecordsForOverlay(databaseBusinessOutcomeRecordRepository, configId),
   });
   await registerBusinessOutcomeRecordRoutes(app);
+  registerPlanningAssumptionsRoutes(app);
   await registerPacificLifeReturnScenarioRoutes(app);
   registerMnaRoutes(app);
 
@@ -2299,6 +2304,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         companyOverviewRow,
         allProjectMetrics,
         allOkrsWithKr,
+        planningAssumptionSnapshot,
       ] = await Promise.all([
         storage.getDivisions(cfgId),
         storage.getProjects(cfgId),
@@ -2313,6 +2319,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         storage.getCompanyOverview(cfgId),
         storage.getAllProjectMetrics().then(rows => rows.filter(row => row.configId === cfgId)),
         storage.getOkrsWithKeyResults(cfgId),
+        databasePlanningAssumptionsStore.load(cfgId),
       ]);
 
       const divisionMap = new Map(allDivisions.map(d => [d.id, d]));
@@ -2500,6 +2507,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         projectMetrics: projectMetricsFormatted,
         okrs: okrsFormatted,
         ocmJourney,
+        planningScenario: planningAssumptionSnapshot.scenario,
       });
     } catch (error) {
       console.error("Agent dashboard data error:", error);

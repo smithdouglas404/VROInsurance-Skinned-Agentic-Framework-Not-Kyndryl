@@ -44,6 +44,7 @@ import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSi
 import { HitlAccordion } from '@/components/HitlAccordion';
 import { agentColors } from '@/lib/designTokens';
 import { FitText, FitTextGroup } from '@/components/FitText';
+import { PlanningAssumptionsEditor } from '@/components/PlanningAssumptionsEditor';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -249,7 +250,9 @@ function DeadlineCard({ deadline, mode }: { deadline: TransformedDeadline, mode:
 export default function PlanningDashboard() {
   const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
-  const liveData = useAgentData('planning');
+  const { milestones, deadlines, companyMetrics, isLoading, error, planningScenario } = usePlanningData();
+  const liveData = useAgentData('planning', planningScenario);
+  const scenario = liveData.metrics.planningScenario;
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
@@ -270,8 +273,6 @@ export default function PlanningDashboard() {
     setDrillDownEntity({ type: entityType, id: entityId });
     setDrillDownOpen(true);
   };
-  
-  const { milestones, deadlines, companyMetrics, isLoading, error } = usePlanningData();
   
   const completedPhases = milestones.filter(m => m.status === 'complete').length;
   const currentPhase = milestones.find(m => m.status === 'in-progress');
@@ -383,9 +384,10 @@ export default function PlanningDashboard() {
             {/* Hoisted from page-bottom so AIOps deep-links land on a visible row, not below the fold. */}
             <ProactiveAdjustmentsCard />
             <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
+            <PlanningAssumptionsEditor />
 
             <FitTextGroup>
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4">
                 <Card className="relative transition-shadow" data-testid="metric-phase">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
@@ -408,6 +410,16 @@ export default function PlanningDashboard() {
                       <Target className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                     </div>
                     <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-scenario-progress">
+                  <CardContent className="p-4">
+                    <div className="min-w-0">
+                      <p className="text-xs text-gray-500">Scenario Progress</p>
+                      <FitText className="font-bold text-teal-600" maxFontSize={24}>{scenario?.progressPercent ?? 0}%</FitText>
+                    </div>
+                    <Progress value={scenario?.progressPercent ?? 0} className="h-1.5 mt-2" />
+                    <p className="text-xs text-gray-500 mt-2">Saved planning progress profile</p>
                   </CardContent>
                 </Card>
                 <Card className="transition-shadow" data-testid="metric-budget">

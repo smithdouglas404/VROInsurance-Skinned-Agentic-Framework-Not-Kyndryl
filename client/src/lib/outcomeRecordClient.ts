@@ -7,7 +7,7 @@ import type {
 import { outcomePeriodKey, outcomeRecordKey } from "@shared/businessOutcomeRecords";
 import type { BusinessOutcomeId } from "@shared/businessOutcomes";
 
-export const OUTCOME_KIND_BY_CARD: Record<BusinessOutcomeId, OutcomeKind> = {
+export const OUTCOME_KIND_BY_CARD: Partial<Record<BusinessOutcomeId, OutcomeKind>> = {
   "business-benefits": "benefits",
   "business-return": "roi",
   "business-goals": "goal",

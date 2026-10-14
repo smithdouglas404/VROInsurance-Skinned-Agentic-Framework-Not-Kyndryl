@@ -341,6 +341,15 @@ export const projectReturnScenarios = pgTable("project_return_scenarios", {
 
 export type ProjectReturnScenario = typeof projectReturnScenarios.$inferSelect;
 
+// Tenant-local planning inputs are kept separate from finance actuals,
+// approvals, and source-evidence records.
+export const planningAssumptions = pgTable("planning_assumptions", {
+  configId: varchar("config_id").primaryKey(),
+  assumptions: jsonb("assumptions").notNull(),
+  updatedBy: varchar("updated_by"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Project Templates - Stores reusable project templates for the ingestion wizard
 export const projectTemplates = pgTable("project_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

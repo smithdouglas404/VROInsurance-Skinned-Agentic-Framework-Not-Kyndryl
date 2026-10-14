@@ -45,6 +45,8 @@ import { HitlAccordion } from '@/components/HitlAccordion';
 import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import { agentColors } from '@/lib/designTokens';
 import { FitText, FitTextGroup } from '@/components/FitText';
+import { PlanningAssumptionsEditor } from '@/components/PlanningAssumptionsEditor';
+import { formatCompactCurrency } from '@shared/compactCurrency';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -242,7 +244,6 @@ function SavingsOpportunityCard({ opportunity, mode }: { opportunity: Transforme
 export default function FinOpsDashboard() {
   const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
-  const liveData = useAgentData('finops');
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
@@ -265,10 +266,10 @@ export default function FinOpsDashboard() {
     setDrillDownOpen(true);
   };
   
-  const { costCategories, savingsOpportunities, companyMetrics, isLoading, error, budgetSummary } = useFinOpsData();
-  const totalSavings = null;
+  const { costCategories, savingsOpportunities, companyMetrics, isLoading, error, budgetSummary, planningScenario } = useFinOpsData();
+  const liveData = useAgentData('finops', planningScenario);
+  const scenario = liveData.metrics.planningScenario;
   const utilizationRate = budgetSummary.utilizationPct;
-  const forecastVariance = 0; // No forecast source; not a measured variance.
 
   const titleSlot = (
     <>
@@ -349,6 +350,7 @@ export default function FinOpsDashboard() {
               {/* Hoisted from page-bottom so AIOps deep-links land on a visible row, not below the fold. */}
               <InfrastructureOptimizationCard />
               <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
+              <PlanningAssumptionsEditor />
 
               <FitTextGroup>
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -381,12 +383,12 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Forecast</p>
-                          <FitText className="font-bold text-gray-600" maxFontSize={24}>Awaiting entry</FitText>
+                          <FitText className="font-bold text-gray-600" maxFontSize={24}>{scenario ? formatCompactCurrency(scenario.firstYearGrossBenefit, scenario.currency) : "Awaiting entry"}</FitText>
                         </div>
                         <BarChart3 className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                        No forecast variance is stored.
+                      <p className="text-xs mt-2 text-gray-500">
+                        {scenario ? `Year 1 at ${Math.round((scenario.firstYearGrossBenefit / (scenario.annualGrossBenefit || 1)) * 100)}% ramp` : "Set planning assumptions to calculate a forecast."}
                       </p>
                     </CardContent>
                   </Card>
@@ -394,12 +396,12 @@ export default function FinOpsDashboard() {
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs text-gray-500">Savings Identified</p>
-                          <FitText className="font-bold text-purple-600" maxFontSize={24}>Awaiting entry</FitText>
+                          <p className="text-xs text-gray-500">5-Year Net Benefit</p>
+                          <FitText className="font-bold text-purple-600" maxFontSize={24}>{scenario ? formatCompactCurrency(scenario.netBenefit, scenario.currency) : "Awaiting entry"}</FitText>
                         </div>
                         <PieChart className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">No validated savings record is stored.</p>
+                      <p className="text-xs text-gray-500 mt-2">From the planning benefit and cost assumptions.</p>
                     </CardContent>
                   </Card>
                   <Card className="relative transition-shadow" data-testid="metric-profit">
@@ -419,8 +421,8 @@ export default function FinOpsDashboard() {
 
               <AgentCommentary
                 agentName="FinOps Agent"
-                commentary="Project budgets are grouped by their recorded currency and explicit scale. Unknown-unit records are disclosed, not converted. Forecast and savings figures are synthetic planning scenarios; approved actuals remain separate."
-                reasoning="Only recorded project budget and spending amounts are used. No currency conversion or inferred realized benefits."
+                commentary="Forecast, projected benefits, ROI, and NPV use the saved planning assumptions. Project budgets and recorded spend remain unchanged."
+                reasoning="Scenario values are calculated separately; no planning assumption is written into finance actuals or approvals."
                 sources={[
                   { label: 'projects', caption: 'Tenant-scoped recorded budget amounts and units' },
                 ]}
@@ -446,9 +448,9 @@ export default function FinOpsDashboard() {
 
                 <AgentWidgetCard
                   title="Savings Opportunities"
-                  subtitle="Surfaced from segment projects"
+                  subtitle="Calculated from the saved planning assumptions"
                   icon={<PieChart className="h-4 w-4" />}
-                  badges={<Badge variant="outline" className="text-xs">{formatMoney(totalSavings)} potential</Badge>}
+                  badges={<Badge variant="outline" className="text-xs">{scenario ? formatCompactCurrency(scenario.annualRunRateNetBenefit, scenario.currency) : "Set assumptions"}</Badge>}
                   testId="widget-savings-opportunities"
                 >
                   <div className="space-y-3">

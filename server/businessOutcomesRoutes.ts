@@ -8,6 +8,7 @@ import type { Division, DivisionOkr } from "@shared/schema";
 import { z } from "zod";
 import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
 import type { Project } from "../shared/schema";
+import type { PlanningScenario } from "@shared/planningAssumptions";
 
 interface BusinessOutcomesRouteDependencies {
   storage: Pick<
@@ -17,6 +18,7 @@ interface BusinessOutcomesRouteDependencies {
   getExplicitRequestConfigId(req: TenantRequestLike): Promise<string>;
   listOutcomeRecords?(configId: string): Promise<OutcomeRecord[]>;
   loadFinancialScenarios?(configId: string, projects: Project[]): Promise<AllianzFinancialScenario[]>;
+  loadPlanningScenario?(configId: string): Promise<PlanningScenario | null>;
 }
 
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -94,13 +96,14 @@ export function registerBusinessOutcomesRoutes(
   app.get("/api/business-outcomes", async (req, res) => {
     try {
       const configId = await dependencies.getExplicitRequestConfigId(req);
-      const [metrics, businessCases, okrs, kpis, projects, divisions] = await Promise.all([
+      const [metrics, businessCases, okrs, kpis, projects, divisions, planningScenario] = await Promise.all([
         dependencies.storage.getVroMetrics(undefined, configId),
         dependencies.storage.getBusinessCases(configId),
         dependencies.storage.getOkrsWithKeyResults(configId),
         dependencies.storage.getKpis(undefined, undefined, configId),
         dependencies.storage.getProjects(configId),
         dependencies.storage.getDivisions(configId),
+        dependencies.loadPlanningScenario?.(configId) ?? Promise.resolve(null),
       ]);
       const divisionOkrs = (await Promise.all(divisions.map(async (division) => {
         const records = await dependencies.storage.getDivisionOkrs(division.id);
@@ -117,6 +120,7 @@ export function registerBusinessOutcomesRoutes(
         kpis,
         projects,
         financialScenarios: await dependencies.loadFinancialScenarios?.(configId, projects),
+        planningScenario: planningScenario ?? undefined,
       });
       if (!dependencies.listOutcomeRecords || req.query?.recorded === "false") {
         res.json(base);

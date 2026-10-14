@@ -33,7 +33,7 @@ export function useFinOpsData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, costCategories: [], savingsOpportunities: [], companyMetrics: null, budgetSummary: aggregateAgentBudgets([]) };
+    if (!data) return { isLoading, error, costCategories: [], savingsOpportunities: [], companyMetrics: null, planningScenario: null, budgetSummary: aggregateAgentBudgets([]) };
     return {
       isLoading: false,
       error: null,
@@ -41,6 +41,7 @@ export function useFinOpsData() {
       budgetSummary: aggregateAgentBudgets(data.projects),
       savingsOpportunities: getSavingsOpportunitiesFromProjects(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
+      planningScenario: data.planningScenario ?? null,
     };
   }, [data, dataMode, isLoading, error]);
 }
@@ -84,13 +85,14 @@ export function usePlanningData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, milestones: [], deadlines: [], companyMetrics: null };
+    if (!data) return { isLoading, error, milestones: [], deadlines: [], companyMetrics: null, planningScenario: null };
     return {
       isLoading: false,
       error: null,
       milestones: getMilestonesFromProjects(dataMode, data),
       deadlines: getDeadlinesFromProjects(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
+      planningScenario: data.planningScenario ?? null,
     };
   }, [data, dataMode, isLoading, error]);
 }

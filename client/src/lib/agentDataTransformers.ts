@@ -2,6 +2,7 @@ import { getActiveCurrencySymbol } from './utils';
 import { DataMode, SimulationMultipliers } from '../contexts/SimulationContext';
 import { formatValueInMillions } from './formatters';
 import { aggregateProjectBudgets, formatBudgetAggregate } from '@shared/projectBudget';
+import type { PlanningScenario } from '@shared/planningAssumptions';
 
 export function aggregateAgentBudgets(projects: AgentProject[]) {
   return aggregateProjectBudgets(projects.map(p => ({ id: p.id, budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit })));
@@ -24,6 +25,7 @@ export interface AgentDashboardData {
   // Per-tenant, deck-derived OCM engagement journey (e.g. GuideWell's QBR
   // slide-7 Clementine narrative). Null/absent for tenants without one.
   ocmJourney?: OcmJourney | null;
+  planningScenario?: PlanningScenario;
 }
 
 export interface OcmJourney {

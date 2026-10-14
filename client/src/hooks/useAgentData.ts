@@ -20,7 +20,7 @@ import { usePortfolioData } from './usePortfolioData';
 
 // Hook to get live data for a specific agent
 // viewMode affects the data: 'realtime' shows live events, 'snapshot' shows historical trend aggregates
-export function useAgentData(agentId: AgentType): AgentDataSlice {
+export function useAgentData(agentId: AgentType, planningScenario?: AgentDataSlice["metrics"]["planningScenario"] | null): AgentDataSlice {
   const { events, viewMode } = useSimulation();
   const { data: portfolioData } = usePortfolioData();
 
@@ -36,8 +36,8 @@ export function useAgentData(agentId: AgentType): AgentDataSlice {
   }, [portfolioData]);
   
   return useMemo(() => {
-    return getAgentDataSlice(agentId, events, viewMode);
-  }, [agentId, events, viewMode]);
+    return getAgentDataSlice(agentId, events, viewMode, planningScenario);
+  }, [agentId, events, viewMode, planningScenario]);
 }
 
 // Hook to get entity drilldown data

@@ -1,5 +1,7 @@
 import type { BusinessOutcomeCard, BusinessOutcomeComparison, BusinessOutcomeRow, BusinessOutcomesResponse } from "./businessOutcomes";
 import { outcomePeriodKey, type OutcomePeriod, type OutcomeRecord } from "./businessOutcomeRecords";
+import type { BusinessOutcomeId } from "./businessOutcomes";
+import type { OutcomeKind } from "./businessOutcomeRecords";
 import { formatCompactCurrency } from "./compactCurrency";
 
 const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -202,13 +204,14 @@ export function applyRecordedOutcomeEvidence(
   const selected = period || recordedOutcomePeriods(scoped)[0];
   if (!selected) return base;
   const matching = scoped.filter((r) => outcomePeriodKey(r) === outcomePeriodKey(selected));
-  const kinds = {
+  const kinds: Partial<Record<BusinessOutcomeId, OutcomeKind>> = {
     "business-benefits": "benefits", "business-customer-impact": "customer",
     "business-return": "roi", "business-goals": "goal",
   } as const;
   return {
     ...base,
     cards: base.cards.map((card) => {
+      if (!kinds[card.id]) return card;
       const data = matching.filter((r) => r.kind === kinds[card.id]);
       if (!data.length) return {
         ...card, value: "Awaiting entry", valueLabel: "selected reporting period",

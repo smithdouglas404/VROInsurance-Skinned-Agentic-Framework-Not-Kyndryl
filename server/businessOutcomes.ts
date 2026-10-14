@@ -8,6 +8,8 @@ import { getFinancialOutcomeCards } from "./businessOutcomeFinance";
 import { getGoalEvidenceCard, getCustomerDriverCard } from "./businessOutcomeEvidence";
 import { allianzFinancialCards } from "./allianzFinancialOutcomes";
 import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
+import { formatCompactCurrency } from "../shared/compactCurrency";
+import type { PlanningScenario } from "../shared/planningAssumptions";
 
 type MetricRecord = {
   id: string;
@@ -79,6 +81,7 @@ export interface BusinessOutcomeInputs {
   kpis: KpiRecord[];
   projects?: Pick<Project, "id" | "name" | "configId" | "budgetTotal">[];
   financialScenarios?: AllianzFinancialScenario[];
+  planningScenario?: PlanningScenario;
   asOf?: string;
 }
 
@@ -393,11 +396,56 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
   };
 }
 
+function planningScenarioCard(scenario: PlanningScenario): BusinessOutcomeCard {
+  const money = (value: number) => formatCompactCurrency(value, scenario.currency);
+  const percentage = (value: number) => `${compact(value)}%`;
+  const rows: BusinessOutcomeRow[] = scenario.years.map((year) => ({
+    id: `planning-scenario-year-${year.year}`,
+    title: `Year ${year.year}`,
+    value: money(year.netBenefit),
+    calculation: {
+      formula: "Gross benefit − operating cost = net benefit",
+      substitution: `${money(year.grossBenefit)} − ${money(year.operatingCost)} = ${money(year.netBenefit)}`,
+      inputs: [
+        { label: "Benefit ramp", value: percentage(year.ramp * 100) },
+        { label: "Gross benefit", value: money(year.grossBenefit) },
+        { label: "Operating cost", value: money(year.operatingCost) },
+      ],
+    },
+    valueTone: year.netBenefit < 0 ? "negative" : year.netBenefit > 0 ? "positive" : "neutral",
+  }));
+  return {
+    id: "business-planning-scenario",
+    title: "Planning Scenario",
+    value: money(scenario.netBenefit),
+    valueLabel: `${scenario.horizonYears}-year projected net benefit`,
+    breakdown: [
+      { label: "Projected ROI", value: percentage(scenario.roiPercent), tone: scenario.roiPercent >= 0 ? "positive" : "warning" },
+      { label: "NPV", value: money(scenario.npv), tone: scenario.npv >= 0 ? "positive" : "warning" },
+      { label: "Year 1 benefit", value: money(scenario.firstYearGrossBenefit), tone: "neutral" },
+      { label: "Payback", value: scenario.paybackMonths === null ? "Beyond horizon" : `${compact(scenario.paybackMonths / 12)} years`, tone: "neutral" },
+    ],
+    detail: "Calculated from the saved investment, annual benefit, operating cost, benefit ramp, and discount-rate assumptions.",
+    actionLabel: "View planning assumptions",
+    rows,
+    calculation: {
+      formula: "Total ramped benefits − initial investment − operating costs = projected net benefit",
+      substitution: `${money(scenario.totalBenefits)} − ${money(scenario.totalCost)} = ${money(scenario.netBenefit)}`,
+      inputs: [
+        { label: "Initial investment and operating costs", value: money(scenario.totalCost) },
+        { label: "Discount rate", value: percentage(scenario.discountRatePercent) },
+        { label: "Planning progress", value: percentage(scenario.progressPercent) },
+      ],
+    },
+  };
+}
+
 export function aggregateBusinessOutcomes(input: BusinessOutcomeInputs): BusinessOutcomesResponse {
   const financialCards = allianzFinancialCards(input.financialScenarios ?? []) ?? getFinancialOutcomeCards(input.projects ?? [], input.configId);
   const cards = [
     financialCards?.find(card => card.id === "business-benefits") ?? benefitsCard(input.metrics),
     financialCards?.find(card => card.id === "business-return") ?? returnCard(input.businessCases),
+    ...(input.planningScenario ? [planningScenarioCard(input.planningScenario)] : []),
     getGoalEvidenceCard(input.okrs, input.configId),
     getCustomerDriverCard(input.projects ?? [], input.configId) ?? customerCard(input.kpis, input.metrics),
   ];

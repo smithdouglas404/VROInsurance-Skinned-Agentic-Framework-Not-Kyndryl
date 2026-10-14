@@ -8,6 +8,7 @@ import type { PMOProject, VROProgram, RiskIssue, BUPortfolio } from './buProgram
 import { SimulationEvent } from './liveSimulation';
 import { formatValueInMillions, formatValueWithUnit } from './formatters';
 import { aggregateProjectBudgets, formatBudgetAggregate, normalizeProjectBudget } from '@shared/projectBudget';
+import type { PlanningScenario } from '@shared/planningAssumptions';
 import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
 
 function projectBudgets(projects: PMOProject[]) {
@@ -62,6 +63,7 @@ export interface AgentMetrics {
   avgConfidence: number;
   activeAlerts: number;
   pendingActions: number;
+  planningScenario?: PlanningScenario;
 }
 
 export interface CrossAgentMessage {
@@ -292,7 +294,12 @@ function calculateSnapshotMetrics(projects: PMOProject[], programs: VROProgram[]
 export type ViewModeType = 'realtime' | 'snapshot';
 
 // Get data slice for a specific agent
-export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] = [], viewMode: ViewModeType = 'realtime'): AgentDataSlice {
+export function getAgentDataSlice(
+  agentId: AgentType,
+  events: SimulationEvent[] = [],
+  viewMode: ViewModeType = 'realtime',
+  planningScenario?: PlanningScenario | null,
+): AgentDataSlice {
   const config = AGENT_CONFIG[agentId];
   
   // Guard against invalid agentId
@@ -306,7 +313,7 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
       risks: [],
       portfolios: [],
       events: [],
-      metrics: { totalProjects: 0, healthyProjects: 0, atRiskProjects: 0, totalValue: null, realizedValue: null, avgConfidence: 0, activeAlerts: 0, pendingActions: 0 },
+      metrics: { totalProjects: 0, healthyProjects: 0, atRiskProjects: 0, totalValue: null, realizedValue: null, avgConfidence: 0, activeAlerts: 0, pendingActions: 0, ...(planningScenario ? { planningScenario } : {}) },
       crossAgentMessages: []
     };
   }
@@ -352,9 +359,13 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
   );
   
   // Calculate metrics based on viewMode
-  const metrics = viewMode === 'snapshot'
+  const calculatedMetrics = viewMode === 'snapshot'
     ? calculateSnapshotMetrics(filteredProjects, filteredPrograms, filteredRisks)
     : calculateAgentMetrics(filteredProjects, filteredPrograms, filteredRisks, relevantEvents);
+  const metrics = {
+    ...calculatedMetrics,
+    ...(planningScenario && (agentId === 'planning' || agentId === 'finops') ? { planningScenario } : {}),
+  };
 
   return {
     agentId,
