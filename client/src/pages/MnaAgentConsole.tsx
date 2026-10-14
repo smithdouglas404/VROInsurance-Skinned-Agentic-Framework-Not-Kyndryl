@@ -169,7 +169,7 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
     refetchInterval: 4000,
   });
   const decisionMutation = useMutation({
-    mutationFn: ({ id, decision, note }: { id: string; decision: string; note: string }) => api(`/api/mna/agent/inbox/${encodeURIComponent(id)}/decision`, {
+    mutationFn: ({ id, decision, note }: { id: string; decision: string; note: string; dealId: string }) => api(`/api/mna/agent/inbox/${encodeURIComponent(id)}/decision`, {
       method: "POST",
       body: JSON.stringify({ decision, note: note || null }),
     }),
@@ -178,6 +178,7 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: inboxKey }),
         queryClient.invalidateQueries({ queryKey: ["/api/mna/deals", tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/mna/deals", tenantId, variables.dealId, "imo"] }),
       ]);
     },
   });
@@ -189,7 +190,7 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
     <PanelTitle title="Human review inbox" description="HITL actions wait here before they change deal activity. HOOTL status suggestions may be applied first, then remain here for review and can be safely undone if the record has not changed again."
       action={<label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} /> Show resolved</label>} />
     <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-900">
-      <strong>Control boundary:</strong> HOOTL may only move a non-complete workstream or milestone to <em>In progress</em> or <em>Blocked</em>. Marking complete, changing deal/financial values, and approvals always require a human.
+      <strong>Control boundary:</strong> HOOTL may only move a non-complete workstream or milestone to <em>In progress</em> or <em>Blocked</em>. Owner assignments and checklist evidence requests always require explicit human review, as do completion, deal/financial changes, and approvals.
     </div>
     {inboxQuery.isError && <div className="mt-4"><ErrorBox message={(inboxQuery.error as Error).message} /></div>}
     {decisionMutation.isError && <div className="mt-4"><ErrorBox message={(decisionMutation.error as Error).message} /></div>}
@@ -199,24 +200,54 @@ function InboxPanel({ tenantId }: { tenantId: string }) {
           const pending = item.status === "pending";
           const autoApplied = item.status === "auto_applied_pending_review";
           const actionPending = decisionMutation.isPending && decisionMutation.variables?.id === item.id;
+          const actionType = item.actionType || item.payload?.actionType || "";
+          const isOwnerAssignment = actionType === "assign_workstream_owner";
+          const isEvidenceRequest = actionType === "request_checklist_evidence";
+          const requiresHumanReview = isOwnerAssignment || isEvidenceRequest;
+          const evidenceIds = Array.isArray(item.payload?.evidenceIds) ? item.payload.evidenceIds : [];
+          const before = item.before ?? item.beforeState ?? item.history?.before;
+          const after = item.after ?? item.afterState ?? item.history?.after;
+          const createdChecklistItemId = item.createdChecklistItemId ?? item.result?.createdChecklistItemId ?? after?.createdChecklistItemId;
+          const sourceChecklistItemId = item.sourceChecklistItemId ?? item.result?.sourceChecklistItemId ?? before?.sourceChecklistItemId;
+          const beforeOwner = before?.owner ?? before?.ownerName ?? before?.ownerId;
+          const afterOwner = after?.owner ?? after?.ownerName ?? after?.ownerId;
           return <article key={item.id} className="rounded-lg border border-slate-200 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${pending ? "bg-amber-100 text-amber-900" : autoApplied ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{titleCase(item.status)}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{item.executionMode === "hootl" ? "Human-on-the-loop" : "Human-in-the-loop"}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{requiresHumanReview ? "Human-in-the-loop · required" : item.executionMode === "hootl" ? "Human-on-the-loop" : "Human-in-the-loop"}</span>
               <span className="text-xs font-semibold text-slate-700">{item.dealName}</span>
               <time className="ml-auto text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</time>
             </div>
             <h3 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h3>
             <p className="mt-1 text-sm leading-5 text-slate-600">{item.rationale}</p>
-            {item.payload?.targetId && <p className="mt-2 text-[10px] text-slate-500">Target record: {item.payload.targetId} · Proposed status: {titleCase(item.payload.proposedStatus || "")}</p>}
+            {item.payload?.targetId && <p className="mt-2 text-[10px] text-slate-500">Target record: {item.payload.targetId}{!isOwnerAssignment && !isEvidenceRequest && item.payload.proposedStatus ? ` · Proposed status: ${titleCase(item.payload.proposedStatus)}` : ""}</p>}
+            {isOwnerAssignment && <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-950">
+              <p><strong>Current owner:</strong> {item.payload?.expectedOwner || "Unassigned"} <span aria-hidden="true">→</span> <strong>Proposed owner: {item.payload?.proposedOwner || "Not specified"}</strong></p>
+              <p className="mt-1">Target workstream record: {item.payload?.targetId || "Not specified"}</p>
+            </div>}
+            {isEvidenceRequest && <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+              <p><strong>Evidence requested:</strong> {item.payload?.requestText || "No request text provided."}</p>
+              <p className="mt-1">Target IMO checklist item: {item.payload?.targetId || "Not specified"}</p>
+              {item.payload?.expectedStatus && <p>Expected status: {titleCase(item.payload.expectedStatus)}</p>}
+              {item.payload?.expectedEvidenceSourceId && <p>Expected evidence source: {item.payload.expectedEvidenceSourceId}</p>}
+              {item.payload?.expectedEvidenceNote && <p>Expected evidence note: {item.payload.expectedEvidenceNote}</p>}
+              <p className="mt-2 font-semibold">Approving creates a new open IMO checklist task for this request. It does not certify evidence or complete the original task.</p>
+            </div>}
+            {evidenceIds.length > 0 && <p className="mt-2 text-[10px] text-slate-500">Supporting evidence IDs: {evidenceIds.map((entry: any) => typeof entry === "string" ? entry : entry?.id ?? entry?.recordId ?? JSON.stringify(entry)).join(", ")}</p>}
+            {(createdChecklistItemId || sourceChecklistItemId || beforeOwner || afterOwner) && <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[10px] leading-5 text-slate-600">
+              <strong className="text-slate-700">Decision history</strong>
+              {sourceChecklistItemId && <p>Source checklist item: {sourceChecklistItemId}</p>}
+              {createdChecklistItemId && <p>Created checklist item: {createdChecklistItemId}</p>}
+              {(beforeOwner || afterOwner) && <p>Assignment: {beforeOwner || "Unassigned"} <span aria-hidden="true">→</span> {afterOwner || "Unassigned"}</p>}
+            </div>}
             {(pending || autoApplied) && <label className={`${labelClass} mt-3`}>Reviewer note<textarea className={fieldClass} rows={2} maxLength={4000} value={notes[item.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Optional rationale for this decision" /></label>}
             {pending && <div className="mt-3 flex flex-wrap gap-2">
-              <button className={buttonPrimary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "approve", note: notes[item.id] ?? "" })}><Check className="h-4 w-4" /> Approve and apply</button>
-              <button className={buttonSecondary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "reject", note: notes[item.id] ?? "" })}>Reject</button>
+              <button className={buttonPrimary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "approve", note: notes[item.id] ?? "", dealId: item.dealId })}><Check className="h-4 w-4" /> Approve and apply</button>
+              <button className={buttonSecondary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "reject", note: notes[item.id] ?? "", dealId: item.dealId })}>Reject</button>
             </div>}
             {autoApplied && <div className="mt-3 flex flex-wrap gap-2">
-              <button className={buttonPrimary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "acknowledge", note: notes[item.id] ?? "" })}><Check className="h-4 w-4" /> Acknowledge</button>
-              <button className={buttonSecondary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "undo", note: notes[item.id] ?? "" })}><Undo2 className="h-4 w-4" /> Undo if unchanged</button>
+              <button className={buttonPrimary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "acknowledge", note: notes[item.id] ?? "", dealId: item.dealId })}><Check className="h-4 w-4" /> Acknowledge</button>
+              <button className={buttonSecondary} disabled={actionPending} onClick={() => decisionMutation.mutate({ id: item.id, decision: "undo", note: notes[item.id] ?? "", dealId: item.dealId })}><Undo2 className="h-4 w-4" /> Undo if unchanged</button>
             </div>}
           </article>;
         })}</div>}

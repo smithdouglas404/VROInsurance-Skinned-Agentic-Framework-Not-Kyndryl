@@ -1,4 +1,8 @@
-export type MnaAgentActionType = "update_workstream_status" | "update_milestone_status" | "none";
+export const MNA_AGENT_ACTION_TYPES = ["update_workstream_status", "update_milestone_status", "assign_workstream_owner", "request_checklist_evidence"] as const;
+export type MnaAgentActionType = typeof MNA_AGENT_ACTION_TYPES[number] | "none";
+export function isHumanOnlyMnaAction(type: string): boolean {
+  return type === "assign_workstream_owner" || type === "request_checklist_evidence";
+}
 export type MnaAgentStatus = "not_started" | "in_progress" | "blocked" | "complete";
 
 export function isValidMnaRuleKey(value: string): boolean {

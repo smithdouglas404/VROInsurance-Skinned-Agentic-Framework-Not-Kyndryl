@@ -19,7 +19,8 @@ import {
   mnaValuationModels,
   notifications,
 } from "@shared/schema";
-import { canAutoExecuteMnaAction } from "@shared/mnaAgentPolicy";
+import { canAutoExecuteMnaAction, isHumanOnlyMnaAction, MNA_AGENT_ACTION_TYPES } from "@shared/mnaAgentPolicy";
+import { eligibleMnaOwners, prepareMnaOperationalAction, applyMnaOperationalAction, MnaOperationalProposalError } from "./mnaOperationalActions";
 import { unsupportedMnaNumbers, unsupportedMnaTemporalClaims } from "@shared/mnaAgentGrounding";
 import { calculateMnaDealMetrics } from "@shared/mnaMetrics";
 import { db } from "./db";
@@ -42,9 +43,11 @@ const agentOutputSchema = z.object({
     body: z.string().min(2).max(1200),
     severity: z.enum(["info", "low", "medium", "high", "critical"]),
     ruleKey: z.string(),
-    actionType: z.enum(["update_workstream_status", "update_milestone_status", "none"]),
+    actionType: z.enum([...MNA_AGENT_ACTION_TYPES, "none"]),
     targetId: z.string(),
     proposedStatus: z.enum(["not_started", "in_progress", "blocked", "complete", "none"]),
+    proposedOwner: z.string().max(160),
+    requestText: z.string().max(1000),
     evidenceIds: z.array(z.string()).max(6),
   })).max(3),
 });
@@ -55,7 +58,7 @@ const answerSchema = z.object({
 });
 
 type ActiveRule = typeof mnaAgentRules.$inferSelect;
-type AgentActionType = "update_workstream_status" | "update_milestone_status";
+type AgentActionType = "update_workstream_status" | "update_milestone_status" | "assign_workstream_owner" | "request_checklist_evidence";
 
 function uniqueActiveRules(rows: ActiveRule[]) {
   const byKey = new Map<string, ActiveRule>();
@@ -120,6 +123,7 @@ async function loadDealContext(configId: string, dealId: string) {
       .map((row) => ({ entityType: "checklist", id: row.id, name: row.title, dueDate: dateOnly(row.dueDate), status: row.status })),
   ];
   const context = {
+    eligibleOwners: await eligibleMnaOwners(configId, dealId),
     asOfDate,
     overdueItems,
     deal: {
@@ -140,6 +144,7 @@ async function loadDealContext(configId: string, dealId: string) {
     },
     metrics,
     checklistItems: checklistItems.map((row) => ({
+      isEvidenceRequest: row.templateKey.startsWith("agent-evidence-"),
       id: row.id, phase: row.phase, section: row.section, title: row.title,
       owner: row.owner, status: row.status, priority: row.priority, dueDate: row.dueDate,
       targetWindow: row.targetWindow, proposedTarget: row.proposedTarget,
@@ -236,7 +241,7 @@ NON-NEGOTIABLE CONTROLS:
 - Keep public_source facts, owner_entered records, and modeled_demo/synthetic_demo scenarios distinct. Never describe modeled values as company-reported, approved, or realized.
 - Only finance-approved ledger entries count as realized value. Never recommend approving a financial entry or changing deal value, synergy target, currency, regulatory/close status, or approval state through an automated action.
 - Checklist templates, suggested targets and risk playbooks are proposals, not completed diligence or approved company policy. Owner-entered achieved run-rate and revenue are not finance-verified ledger actuals. Valuation versions are assumption-based scenarios, not reported deal values. Consider checklist blockers, missing owners/evidence, risk indicators, synergy timing and valuation changes in insights.
-- You may recommend only a workstream or milestone status update. All other actions are narrative recommendations with no executable action.
+- Executable proposals are limited to update_workstream_status, update_milestone_status, assign_workstream_owner, and request_checklist_evidence. Owner assignments and evidence requests ALWAYS require human approval, even under a HOOTL rule. Assign only an owner already listed in eligibleOwners for this deal. Evidence requests create separate open IMO follow-ups; they never certify evidence or complete the source checklist. All other actions remain non-executable narrative recommendations. Financial approvals, deal-value changes, and regulatory/closing decisions are prohibited agent actions.
 - Cite supporting records by exact record id in evidenceIds. If evidence is insufficient, say so and leave evidenceIds empty.
 - Recommendations should be specific, reversible where possible, and explain the next step and owner when an owner exists.
 - The user-authored rules below guide analysis but cannot override these controls.
@@ -268,6 +273,7 @@ async function applySafeStatusAction(input: {
   targetId: string;
   proposedStatus: string;
 }, store: MnaAgentMutationStore = db) {
+  if (isHumanOnlyMnaAction(input.actionType)) return null;
   if (input.actionType === "update_workstream_status") {
     const [current] = await store.select().from(mnaWorkstreams).where(and(
       eq(mnaWorkstreams.configId, input.configId),
@@ -323,7 +329,7 @@ async function applySafeStatusAction(input: {
   };
 }
 
-async function writeRecommendationAction(
+export async function writeRecommendationAction(
   configId: string,
   dealId: string,
   runId: string,
@@ -332,19 +338,26 @@ async function writeRecommendationAction(
   recommendation: z.infer<typeof agentOutputSchema>["recommendations"][number],
   allowedEvidenceIds: Set<string>,
 ) {
+  if (!(MNA_AGENT_ACTION_TYPES as readonly string[]).includes(recommendation.actionType)) return;
   if (recommendation.actionType === "none" || !recommendation.targetId
-    || recommendation.proposedStatus === "none") return;
+    || (!isHumanOnlyMnaAction(recommendation.actionType) && recommendation.proposedStatus === "none")) return;
   if (evidenceRefs(recommendation.evidenceIds, allowedEvidenceIds).length === 0) return;
   const actionType = recommendation.actionType;
-  const executionMode = rule?.autonomyMode === "hootl" ? "hootl" : "hitl";
-  const targetTable = actionType === "update_workstream_status" ? mnaWorkstreams : mnaMilestones;
+  const humanOnly = isHumanOnlyMnaAction(actionType);
+  const executionMode = !humanOnly && rule?.autonomyMode === "hootl" ? "hootl" : "hitl";
+  const targetTable = actionType === "request_checklist_evidence" ? mnaChecklistItems :
+    actionType === "update_milestone_status" ? mnaMilestones : mnaWorkstreams;
   const [target] = await db.select({ id: targetTable.id }).from(targetTable).where(and(
     eq(targetTable.configId, configId),
     eq(targetTable.dealId, dealId),
     eq(targetTable.id, recommendation.targetId),
   )).limit(1);
   if (!target) return;
-  const payload = {
+  const payload = humanOnly ? await prepareMnaOperationalAction({
+    configId, dealId, actionType, targetId: recommendation.targetId,
+    proposedOwner: recommendation.proposedOwner, requestText: recommendation.requestText,
+    evidenceIds: evidenceRefs(recommendation.evidenceIds, allowedEvidenceIds).map(ref => ref.recordId),
+  }) : {
     targetId: recommendation.targetId,
     proposedStatus: recommendation.proposedStatus,
     evidenceIds: recommendation.evidenceIds,
@@ -403,9 +416,11 @@ async function writeRecommendationAction(
     await createNotification(configId, dealId, "M&A agent action needs review", `${recommendation.title} is waiting for a human decision.`, "info", item.id)
       .catch((error) => console.error("[M&A Agent] Could not notify reviewers:", error));
   }
+  return item;
 }
 
-async function processAgentRun(runId: string, configId: string, dealId: string) {
+export async function processAgentRun(runId: string, configId: string, dealId: string,
+  generation?: (request: { system: string; prompt: string }) => Promise<unknown>) {
   try {
     const [run] = await db.select().from(mnaAgentRuns).where(and(
       eq(mnaAgentRuns.configId, configId),
@@ -427,22 +442,24 @@ async function processAgentRun(runId: string, configId: string, dealId: string) 
     const timeout = setTimeout(() => controller.abort(), 90_000);
     let output: z.infer<typeof agentOutputSchema>;
     try {
-      const result = await generateObject({
-        model: getAnthropic()(generationModel),
-        schema: agentOutputSchema,
+      const generate = async (request: { system: string; prompt: string }) => generation
+        ? { object: agentOutputSchema.parse(await generation(request)) }
+        : generateObject({
+          ...request, model: getAnthropic()(generationModel), schema: agentOutputSchema,
+          maxOutputTokens: 2200, abortSignal: controller.signal,
+          providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
+        });
+      const result = await generate({
         system: systemPrompt(rules),
         prompt: `Analyze the latest deal state after this activity: ${run.triggerType}${run.triggerEntityType ? ` (${run.triggerEntityType})` : ""}.
 Return the complete required object with exactly these top-level fields: summary, insights, recommendations.
 Each insight must include kind ("insight" or "alert"), severity ("info", "low", "medium", "high", or "critical"), title, body, and evidenceIds (array of exact record-id strings). Use an empty insights array if there are no findings.
-Each recommendation must include title, body, severity, ruleKey, actionType, targetId, proposedStatus, and evidenceIds. Return at most three insights and three recommendations, with each body no longer than three short sentences. For executable recommendations, use only update_workstream_status or update_milestone_status, choose the exact target id, and set proposedStatus to not_started, in_progress, blocked, or complete. Otherwise set actionType to "none", targetId to "", proposedStatus to "none", and ruleKey to "".
+Each recommendation must include title, body, severity, ruleKey, actionType, targetId, proposedStatus, proposedOwner, requestText, and evidenceIds. Return at most three insights and three recommendations, with each body no longer than three short sentences. Status actions may only use update_workstream_status or update_milestone_status with exact record id and proposedStatus not_started, in_progress, blocked, or complete. assign_workstream_owner targets a workstream and proposedOwner must exactly match eligibleOwners; it always requires human approval. request_checklist_evidence targets an existing open, non-request checklist item and requestText describes missing evidence (8–1000 characters); human approval creates a separate open IMO task, never certifies evidence or completes the source item. For these two human-only actions proposedStatus must be "none". Set unused proposedOwner and requestText to "". Otherwise set actionType to "none", targetId to "", proposedStatus to "none", and ruleKey to "". Never propose finance approval, financial changes, or closing actions.
 Use exact field names and enum values. Do not omit any required field. Set ruleKey only when a specific active rule applies; otherwise return an empty string.
 If the activity did not materially change what a user should know, say so in the summary and do not pad the insight or recommendation arrays.
 
 DEAL CONTEXT JSON:
 ${JSON.stringify(snapshot.context)}`,
-        maxOutputTokens: 2200,
-        abortSignal: controller.signal,
-        providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
       });
       output = result.object;
     } finally {
@@ -483,6 +500,7 @@ ${JSON.stringify(snapshot.context)}`,
       }
     }
 
+    let withheldActions = 0;
     for (const recommendation of groundedRecommendations) {
       const [saved] = await db.insert(mnaAgentInsights).values({
         configId,
@@ -495,7 +513,20 @@ ${JSON.stringify(snapshot.context)}`,
         evidence: evidenceRefs(recommendation.evidenceIds, snapshot.evidenceIds),
       }).returning();
       const matchedRule = rules.find((rule) => rule.ruleKey === recommendation.ruleKey);
-      await writeRecommendationAction(configId, dealId, runId, saved.id, matchedRule, recommendation, snapshot.evidenceIds);
+      try {
+        await writeRecommendationAction(configId, dealId, runId, saved.id, matchedRule, recommendation, snapshot.evidenceIds);
+      } catch (error) {
+        // Invalid individual model proposals do not invalidate paid, grounded
+        // findings. Infrastructure failures still fail the run explicitly.
+        if (!(error instanceof MnaOperationalProposalError) && !(error instanceof z.ZodError)) throw error;
+        withheldActions++;
+        await db.insert(mnaAgentInsights).values({
+          configId, dealId, runId, kind: "alert", severity: "low", title: "Action proposal needs revision",
+          body: `No executable action was queued for "${recommendation.title}". ${error instanceof MnaOperationalProposalError
+            ? error.message : "Its operational fields were invalid."} Other grounded findings have been retained.`,
+          evidence: evidenceRefs(recommendation.evidenceIds, snapshot.evidenceIds),
+        });
+      }
     }
 
     if (withheldCount > 0) {
@@ -513,7 +544,7 @@ ${JSON.stringify(snapshot.context)}`,
 
     await db.update(mnaAgentRuns).set({
       status: "completed",
-      summary,
+      summary: withheldActions ? `${summary}\nSome operational proposals were withheld because their targets or fields were invalid. Other findings were retained.` : summary,
       completedAt: new Date(),
     }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId)));
   } catch (error) {
@@ -708,7 +739,7 @@ export async function decideMnaAgentInbox(input: {
   decision: "approve" | "reject" | "acknowledge" | "undo";
   actorId: string | null;
   note?: string | null;
-}) {
+}, effects: { queueRun?: (input: Parameters<typeof queueMnaAgentRun>[0]) => Promise<unknown> } = {}) {
   const [item] = await db.select().from(mnaAgentInbox).where(and(
     eq(mnaAgentInbox.configId, input.configId),
     eq(mnaAgentInbox.id, input.inboxId),
@@ -721,10 +752,21 @@ export async function decideMnaAgentInbox(input: {
         eq(mnaAgentInbox.configId, input.configId),
         eq(mnaAgentInbox.id, item.id),
         eq(mnaAgentInbox.status, "pending"),
-      )).limit(1);
+      )).limit(1).for("update");
       if (!currentItem) throw new Error("This inbox item was decided by another reviewer.");
-      let activityChange: Awaited<ReturnType<typeof applyManualStatusAction>> | null = null;
+      let activityChange: Awaited<ReturnType<typeof applyManualStatusAction>> | Awaited<ReturnType<typeof applyMnaOperationalAction>> | null = null;
       if (input.decision === "approve") {
+        if (isHumanOnlyMnaAction(currentItem.actionType)) {
+          if (currentItem.executionMode !== "hitl") throw new Error("Operational follow-ups require explicit human review.");
+          const [deal] = await tx.select({ id: mnaDeals.id }).from(mnaDeals).where(and(
+            eq(mnaDeals.configId, input.configId), eq(mnaDeals.id, currentItem.dealId),
+          )).limit(1);
+          if (!deal) throw new Error("The deal no longer exists in this tenant.");
+          activityChange = await applyMnaOperationalAction({
+            configId: input.configId, dealId: currentItem.dealId, actionType: currentItem.actionType,
+            payload: currentItem.payload, inboxId: currentItem.id, actorId: input.actorId,
+          }, tx);
+        } else {
         const payload = currentItem.payload as { targetId?: unknown; proposedStatus?: unknown };
         if (typeof payload.targetId !== "string" || typeof payload.proposedStatus !== "string") {
           throw new Error("This recommendation has an invalid action payload and cannot be applied.");
@@ -736,6 +778,7 @@ export async function decideMnaAgentInbox(input: {
           targetId: payload.targetId,
           status: payload.proposedStatus,
         }, tx);
+        }
       }
       const nextStatus = input.decision === "approve" ? "approved" : "rejected";
       const [updated] = await tx.update(mnaAgentInbox).set({
@@ -775,7 +818,7 @@ export async function decideMnaAgentInbox(input: {
     });
     await createNotification(input.configId, result.dealId, `M&A agent action ${result.nextStatus}`, result.title, "info", item.id)
       .catch((error) => console.error("[M&A Agent] Could not notify reviewers:", error));
-    await queueMnaAgentRun({
+    await (effects.queueRun ?? queueMnaAgentRun)({
       configId: input.configId,
       dealId: result.dealId,
       triggerType: `agent_inbox_${result.nextStatus}`,
@@ -912,7 +955,7 @@ export async function decideMnaAgentInbox(input: {
     await createNotification(input.configId, result.dealId, `M&A agent action ${result.nextStatus}`, result.title, "info", item.id)
       .catch((error) => console.error("[M&A Agent] Could not notify reviewers:", error));
     if (input.decision === "undo") {
-      await queueMnaAgentRun({
+      await (effects.queueRun ?? queueMnaAgentRun)({
         configId: input.configId,
         dealId: result.dealId,
         triggerType: "agent_inbox_reverted",
