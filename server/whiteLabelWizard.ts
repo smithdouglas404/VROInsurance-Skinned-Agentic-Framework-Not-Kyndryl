@@ -4056,21 +4056,27 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         "planning": { pctLow: 0, pctHigh: 10, budgetPct: 5, velFactor: 0.3 },
       };
       const sp = statusProgressMap[projStatus] || statusProgressMap["active"];
+      const isUnvaluedSourceScaffold = proj.type === "public_source_tracking_scaffold";
 
       const nameHash = proj.name.split('').reduce((h: number, c: string) => ((h << 5) - h + c.charCodeAt(0)) | 0, 0);
       const hashNorm = ((nameHash % 1000) + 1000) % 1000 / 1000;
-      const progressPct = Math.round(sp.pctLow + hashNorm * (sp.pctHigh - sp.pctLow));
-      const scopeTotal = featureCount * 5 + Math.round(hashNorm * 10);
-      const scopeDelivered = Math.round(scopeTotal * progressPct / 100);
-      const delivTotal = featureCount * 3 + Math.round(hashNorm * 5);
-      const delivDone = Math.round(delivTotal * progressPct / 100);
-      const budgetNum = parseFloat(proj.budgetTotal) || 10;
-      const budgetSpent = (budgetNum * sp.budgetPct / 100 + budgetNum * hashNorm * 0.1).toFixed(1);
-      const velocity = Math.round(8 + hashNorm * 12);
-      const okrProg = Math.round(progressPct * (0.8 + hashNorm * 0.2));
-      const epicProg = Math.round(progressPct * (0.85 + hashNorm * 0.15));
-      const predictability = `${Math.round(72 + hashNorm * 23)}%`;
-      const flowEfficiency = `${Math.round(35 + hashNorm * 40)}%`;
+      const progressPct = isUnvaluedSourceScaffold ? 0 : Math.round(sp.pctLow + hashNorm * (sp.pctHigh - sp.pctLow));
+      const scopeTotal = isUnvaluedSourceScaffold ? null : featureCount * 5 + Math.round(hashNorm * 10);
+      const scopeDelivered = isUnvaluedSourceScaffold ? null : Math.round((scopeTotal ?? 0) * progressPct / 100);
+      const delivTotal = isUnvaluedSourceScaffold ? null : featureCount * 3 + Math.round(hashNorm * 5);
+      const delivDone = isUnvaluedSourceScaffold ? null : Math.round((delivTotal ?? 0) * progressPct / 100);
+      const parsedProjectBudget = Number.parseFloat(proj.budgetTotal);
+      const hasProjectBudget =
+        !isUnvaluedSourceScaffold && Number.isFinite(parsedProjectBudget) && parsedProjectBudget > 0;
+      const budgetNum = hasProjectBudget ? parsedProjectBudget : 0;
+      const budgetSpent = hasProjectBudget
+        ? (budgetNum * sp.budgetPct / 100 + budgetNum * hashNorm * 0.1).toFixed(1)
+        : null;
+      const velocity = isUnvaluedSourceScaffold ? null : Math.round(8 + hashNorm * 12);
+      const okrProg = isUnvaluedSourceScaffold ? null : Math.round(progressPct * (0.8 + hashNorm * 0.2));
+      const epicProg = isUnvaluedSourceScaffold ? null : Math.round(progressPct * (0.85 + hashNorm * 0.15));
+      const predictability = isUnvaluedSourceScaffold ? null : `${Math.round(72 + hashNorm * 23)}%`;
+      const flowEfficiency = isUnvaluedSourceScaffold ? null : `${Math.round(35 + hashNorm * 40)}%`;
       // Dates are recomputed from status at apply-time (never read from stored
       // research) so every (re)apply yields current, status-consistent dates
       // and never serves a stale year baked in when the company was researched.
@@ -4078,17 +4084,19 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
       projectNewDates[proj.id] = { start: startD, end: endD };
       const totalDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)));
       const elapsedDays = Math.max(0, Math.round((Date.now() - startD.getTime()) / (1000 * 60 * 60 * 24)));
-      const timelineElapsed = Math.min(totalDays, elapsedDays);
-      const strategicAlignment = Math.round(60 + hashNorm * 35);
+      const timelineElapsed = isUnvaluedSourceScaffold ? null : Math.min(totalDays, elapsedDays);
+      const strategicAlignment = isUnvaluedSourceScaffold ? null : Math.round(60 + hashNorm * 35);
 
-      const trendPoints = [];
-      for (let t = 0; t < 6; t++) {
-        const base = progressPct * (t + 1) / 6;
-        trendPoints.push(Math.round(base + (hashNorm - 0.5) * 8));
+      const trendPoints: number[] = [];
+      if (!isUnvaluedSourceScaffold) {
+        for (let t = 0; t < 6; t++) {
+          const base = progressPct * (t + 1) / 6;
+          trendPoints.push(Math.round(base + (hashNorm - 0.5) * 8));
+        }
       }
       const piLabels = ["PI 24.4", "PI 25.1", "PI 25.2", "PI 25.3", "PI 25.4", "PI 26.1"];
-      const piTrendPts = piLabels.map((pi, i) => ({
-        pi, velocity: Math.round(velocity * (0.8 + i * 0.05 + hashNorm * 0.1)),
+      const piTrendPts = isUnvaluedSourceScaffold ? [] : piLabels.map((pi, i) => ({
+        pi, velocity: Math.round((velocity ?? 0) * (0.8 + i * 0.05 + hashNorm * 0.1)),
         predictability: Math.round(75 + i * 2 + hashNorm * 10),
       }));
 
@@ -4115,61 +4123,63 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
         status: projStatus,
         divisionId: scopedDivisionId,
         priority: proj.priority || "medium",
-        budgetTotal: proj.budgetTotal,
-        budgetUnit: proj.budgetUnit || config.currency || "$m",
+        budgetTotal: hasProjectBudget ? proj.budgetTotal : null,
+        budgetUnit: hasProjectBudget ? (proj.budgetUnit || config.currency || "$m") : null,
         budgetSpent: budgetSpent,
         startDate: startD,
         endDate: endD,
-        aiInsight: `Modeled simulation — not reported actuals. Project source label: ${projectSourceLabel}; delivery assumptions for dates, budget spent, velocity and progress are deterministic onboarding planning data for ${research.companyName}; validate before decisions.`,
+        aiInsight: isUnvaluedSourceScaffold
+          ? `Public-source tracking scaffold — not reported execution. Source: ${projectSourceLabel}; no company-reported project budget, spend, owner, schedule, delivery progress, or realized value was supplied. Progress, delivery metrics and financials remain blank; system-generated schedule placeholders are for editing only.`
+          : `Modeled simulation — not reported actuals. Project source label: ${projectSourceLabel}; ${hasProjectBudget ? "delivery assumptions for dates, budget spent, velocity and progress" : "dates, velocity and progress"} are deterministic onboarding planning data for ${research.companyName}; ${hasProjectBudget ? "" : "project budget and spend are unvalued because no source-backed project budget was supplied; "}validate before decisions.`,
         scopeDelivered,
         scopeTotal,
-        scopeUnit: "features",
+        scopeUnit: isUnvaluedSourceScaffold ? null : "features",
         deliverablesDone: delivDone,
         deliverablesTotal: delivTotal,
         okrProgress: okrProg,
-        velocity: String(velocity),
-        epicProgress: String(epicProg),
+        velocity: velocity == null ? null : String(velocity),
+        epicProgress: epicProg == null ? null : String(epicProg),
         predictability,
         flowEfficiency,
         timelineElapsed,
-        timelineTotal: totalDays,
+        timelineTotal: isUnvaluedSourceScaffold ? null : totalDays,
         expectedRoi: "Not valued — source-backed return inputs are unavailable.",
         roiValue: "Not reported — no measured realized-return record is available.",
         strategicAlignment,
-        artName: matchedArt?.name || null,
-        portfolioTheme: matchedPortfolio?.name || null,
-        safeStage: "implementing",
-        currentPi: `PI ${currentPiNum}.${currentPiQ}`,
-        totalPis: String(totalPis),
-        trendData: JSON.stringify(trendPoints),
-        piTrend: JSON.stringify(piTrendPts),
-        nextMilestone: projStatus === "completed" ? "Project Complete" : `Sprint ${Math.ceil(progressPct / 10) + 1} Review`,
-        valueStatus: progressPct >= 80 ? "on-track" : progressPct >= 50 ? "at-risk" : "behind",
-        prediction: progressPct >= 70 ? "On track for on-time delivery" : progressPct >= 40 ? "May need resource adjustment" : "Requires intervention to meet timeline",
-        keyOutcomes: JSON.stringify([
+        artName: isUnvaluedSourceScaffold ? null : matchedArt?.name || null,
+        portfolioTheme: isUnvaluedSourceScaffold ? null : matchedPortfolio?.name || null,
+        safeStage: isUnvaluedSourceScaffold ? "funnel" : "implementing",
+        currentPi: isUnvaluedSourceScaffold ? null : `PI ${currentPiNum}.${currentPiQ}`,
+        totalPis: isUnvaluedSourceScaffold ? null : String(totalPis),
+        trendData: isUnvaluedSourceScaffold ? null : JSON.stringify(trendPoints),
+        piTrend: isUnvaluedSourceScaffold ? null : JSON.stringify(piTrendPts),
+        nextMilestone: isUnvaluedSourceScaffold ? null : projStatus === "completed" ? "Project Complete" : `Sprint ${Math.ceil(progressPct / 10) + 1} Review`,
+        valueStatus: isUnvaluedSourceScaffold ? null : progressPct >= 80 ? "on-track" : progressPct >= 50 ? "at-risk" : "behind",
+        prediction: isUnvaluedSourceScaffold ? null : progressPct >= 70 ? "On track for on-time delivery" : progressPct >= 40 ? "May need resource adjustment" : "Requires intervention to meet timeline",
+        keyOutcomes: isUnvaluedSourceScaffold ? JSON.stringify([]) : JSON.stringify([
           `${proj.features?.[0]?.name || "Phase 1"} delivery`,
           `${scopeDelivered}/${scopeTotal} features complete`,
           `${budgetSpent}/${proj.budgetTotal} budget consumed`,
         ]),
-        portfolioId: matchedPortfolio ? `${configId}-${matchedPortfolio.id}` : null,
+        portfolioId: isUnvaluedSourceScaffold ? null : matchedPortfolio ? `${configId}-${matchedPortfolio.id}` : null,
         // No project-to-stream evidence is extracted by this pipeline. Keep the
         // direct association empty; completeness can still attach modeled ART/team
         // delivery records without inflating value-stream project counts.
         valueStreamId: null,
-        artId: matchedArt ? `${configId}-${matchedArt.id}` : null,
-        teamId: matchedTeam ? `${configId}-${matchedTeam.id}` : null,
-        okrObjective: `Drive ${proj.name} to successful completion`,
-        okrKeyResult: `Validate the planned scope and establish owner-approved delivery baselines and targets`,
-        aiSignals: JSON.stringify([
+        artId: isUnvaluedSourceScaffold ? null : matchedArt ? `${configId}-${matchedArt.id}` : null,
+        teamId: isUnvaluedSourceScaffold ? null : matchedTeam ? `${configId}-${matchedTeam.id}` : null,
+        okrObjective: isUnvaluedSourceScaffold ? null : `Drive ${proj.name} to successful completion`,
+        okrKeyResult: isUnvaluedSourceScaffold ? null : `Validate the planned scope and establish owner-approved delivery baselines and targets`,
+        aiSignals: isUnvaluedSourceScaffold ? null : JSON.stringify([
           projStatus === "at-risk" ? "Budget burn rate above plan" : "Delivery velocity stable",
           progressPct < 50 ? "Scope completion below midpoint" : "Strong progress trajectory",
         ]),
-        proactiveActions: JSON.stringify([
+        proactiveActions: isUnvaluedSourceScaffold ? null : JSON.stringify([
           projStatus === "delayed" ? "Escalate to steering committee" : "Continue current cadence",
           `Review ${proj.features?.length || 2} feature milestones`,
         ]),
-        riskMitigation: projStatus === "at-risk" ? "Resource reallocation and scope review recommended" : projStatus === "delayed" ? "Timeline recovery plan in progress" : "Standard risk monitoring active",
-        collaborators: JSON.stringify((() => {
+        riskMitigation: isUnvaluedSourceScaffold ? null : projStatus === "at-risk" ? "Resource reallocation and scope review recommended" : projStatus === "delayed" ? "Timeline recovery plan in progress" : "Standard risk monitoring active",
+        collaborators: isUnvaluedSourceScaffold ? JSON.stringify([]) : JSON.stringify((() => {
           // Map collaborators to the matched division head when possible so
           // projects don't all attribute to the CEO. Falls back to division
           // name + role when no head is recorded for that division.
@@ -4190,7 +4200,9 @@ export async function applyWhiteLabel(configId: string, opts?: TenantApplyOption
           : null,
         epicName: proj.features?.[0]?.name || `${proj.name} Epic`,
         businessUnitId: scopedDivisionId,
-        aiRecommendation: projStatus === "at-risk" ? `Consider reallocating resources to accelerate ${proj.name}. Current trajectory suggests timeline risk.`
+        aiRecommendation: isUnvaluedSourceScaffold
+          ? "Owner confirmation required: assign an accountable owner, confirm transaction/program status, and enter source-backed baselines and milestones."
+          : projStatus === "at-risk" ? `Consider reallocating resources to accelerate ${proj.name}. Current trajectory suggests timeline risk.`
           : projStatus === "delayed" ? `Immediate attention needed for ${proj.name}. Recommend scope review and stakeholder alignment.`
           : projStatus === "completed" ? `${proj.name} completed successfully. Capture lessons learned for future initiatives.`
           : `${proj.name} progressing well. Monitor velocity trends and maintain current delivery cadence.`,

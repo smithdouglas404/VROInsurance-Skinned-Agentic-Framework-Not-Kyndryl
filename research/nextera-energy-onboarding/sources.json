@@ -1,0 +1,561 @@
+{
+  "researchCutoff": "2026-10-13",
+  "generatedAt": "2026-10-13",
+  "uniqueUrlCount": 34,
+  "sourceCountNote": "URL-deduplicated; snippet-only sources are marked and are not used to support numeric claims.",
+  "sources": [
+    {
+      "key": "nee-2025-10k",
+      "title": "NextEra Energy, Inc. and Florida Power & Light Company, 2025 Form 10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000075330826000015/nee-20251231.htm",
+      "date": "2026-02-13",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full filing; selected text extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-2025-10k.md",
+        "research/nextera-energy-onboarding/sources/sec-2025-10k.md",
+        "research/nextera-energy-onboarding/sources/sec-fy2025-10k.md"
+      ],
+      "topics": [
+        "identity",
+        "segments",
+        "financials",
+        "risks",
+        "operations"
+      ]
+    },
+    {
+      "key": "nee-2025-segment-note",
+      "title": "2025 Form 10-K segment-information component R107",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000075330826000015/R107.htm",
+      "date": "2026-02-13",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full table extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/sec-nextera-2025-segment-note.md"
+      ],
+      "topics": [
+        "segment revenue",
+        "segment net income"
+      ]
+    },
+    {
+      "key": "nee-2025-assets-capex",
+      "title": "2025 Form 10-K financial component R108",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000075330826000015/R108.htm",
+      "date": "2026-02-13",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full table extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/sec-nee-2025-r108-assets-capex.md"
+      ],
+      "topics": [
+        "assets",
+        "capital investment"
+      ]
+    },
+    {
+      "key": "nee-2025-proxy",
+      "title": "NextEra Energy 2025 Notice of Annual Meeting and Proxy Statement",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000110465925030600/tm255761d1_defa14a.htm",
+      "date": "2025-04-01",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "company-hosted full text",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/02-2025-proxy-ir.md"
+      ],
+      "topics": [
+        "governance",
+        "leadership"
+      ]
+    },
+    {
+      "key": "nee-2026-proxy",
+      "title": "NextEra Energy 2026 Proxy Statement",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/2026%20Proxy.pdf",
+      "date": "2026-04-01",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full PDF text extraction; fetch truncated after line 3544",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nee-2026-proxy.md"
+      ],
+      "topics": [
+        "governance",
+        "strategy",
+        "management guidance"
+      ]
+    },
+    {
+      "key": "nee-officers",
+      "title": "NextEra Energy Officers",
+      "url": "https://www.investor.nexteraenergy.com/corporate-governance/officers",
+      "date": "accessed 2026-10-13",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full live page",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/03-leadership-officers-ir.md"
+      ],
+      "topics": [
+        "current leadership"
+      ]
+    },
+    {
+      "key": "nee-q4-2025-release",
+      "title": "NextEra Energy fourth-quarter and full-year 2025 results",
+      "url": "https://www.investor.nexteraenergy.com/news-and-events/news-releases/2026/01-27-2026-123433702",
+      "date": "2026-01-27",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full release",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-q4-fy2025-release.md"
+      ],
+      "topics": [
+        "FY2025 adjusted results",
+        "guidance"
+      ]
+    },
+    {
+      "key": "nee-q2-2026-release",
+      "title": "NextEra Energy reports second-quarter 2026 financial results",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/reports-and-fillings/quarterly-earnings/2026/Q2%202026/2026-0724%20NEEQ22026News%20Release%20vFINAL.pdf",
+      "date": "2026-07-24",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full PDF extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-q2-2026-release.md"
+      ],
+      "topics": [
+        "Q2 results",
+        "load growth",
+        "guidance"
+      ]
+    },
+    {
+      "key": "nee-q2-2026-10q",
+      "title": "NextEra Energy Q2 2026 Form 10-Q",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000075330826000060/nee-20260630.htm",
+      "date": "2026-07-24",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full filing extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/sec-q2-2026-10q.md",
+        "research/nextera-energy-onboarding/sources/sec-nextera-2026-q2-10q.md",
+        "research/nextera-energy-onboarding/sources/nextera-q2-2026-sec-symmetry-acquisition.md"
+      ],
+      "topics": [
+        "interim financials",
+        "Symmetry acquisition",
+        "risk disclosures"
+      ]
+    },
+    {
+      "key": "nee-q2-2026-index",
+      "title": "SEC filing index for NextEra Q2 2026 Form 10-Q",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000075330826000060/0000753308-26-000060-index.html",
+      "date": "2026-07-24",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full filing metadata",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/sec-q2-2026-filing-metadata.md"
+      ],
+      "topics": [
+        "filing metadata"
+      ]
+    },
+    {
+      "key": "nee-may-2026-deck",
+      "title": "NextEra Energy May 2026 Investor Presentation",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/news-and-events/events-and-presentations/2026/May%20Investor%20Presentation%20%20vF.pdf",
+      "date": "2026-05-01",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full presentation extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-may-2026-investor-presentation.md"
+      ],
+      "topics": [
+        "portfolio",
+        "data centers",
+        "guidance"
+      ]
+    },
+    {
+      "key": "nee-sep-2026-deck",
+      "title": "NextEra Energy September 2026 Investor Presentation",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/news-and-events/events-and-presentations/2026/September%20Investor%20Presentation_%20vF.pdf",
+      "date": "2026-09",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "search snippet only; discovery, not used for numeric claims",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-focus-search-snippets.md"
+      ],
+      "topics": [
+        "guidance"
+      ]
+    },
+    {
+      "key": "nee-sep-2025-deck",
+      "title": "NextEra Energy September 2025 Investor Presentation",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/news-and-events/events-and-presentations/2025/2025-09-02%20September%20Investor%20Deck.pdf",
+      "date": "2025-09-02",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "search snippet only; discovery, not used for numeric claims",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/corporate-identity-snippets.md",
+        "research/nextera-energy-onboarding/sources/search-result-snippets.md"
+      ],
+      "topics": [
+        "strategy"
+      ]
+    },
+    {
+      "key": "nee-data-appendix-2025",
+      "title": "NextEra Energy 2025 Sustainability Data Appendix",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/Sustainability/2025/Data%20Appendix.pdf",
+      "date": "2025",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full PDF text extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/2025-data-appendix.md"
+      ],
+      "topics": [
+        "SASB",
+        "emissions",
+        "water",
+        "affordability",
+        "workforce"
+      ]
+    },
+    {
+      "key": "nee-environmental-stewardship-2025",
+      "title": "NextEra Energy Environmental Stewardship",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/Sustainability/2025/Environmental%20Stewardship.pdf",
+      "date": "2025",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full PDF text extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/environmental-stewardship-2025.md"
+      ],
+      "topics": [
+        "environmental management",
+        "2045 goal qualification"
+      ]
+    },
+    {
+      "key": "nee-ghg-assurance-2024",
+      "title": "NextEra Energy CY2024 GHG Inventory Third-Party Verification Opinion",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/Sustainability/2025/2024%20Emissions%20Data%20and%20Third%20Party%20Emissions%20Assurance%20Statement.pdf",
+      "date": "2025",
+      "tier": 3,
+      "publisher": "Cameron-Cole opinion hosted by NextEra Energy",
+      "evidenceStatus": "full PDF text extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nee-2024-ghg-assurance.md"
+      ],
+      "topics": [
+        "GHG inventory",
+        "limited assurance",
+        "boundaries"
+      ]
+    },
+    {
+      "key": "nee-generation-portfolios-2025",
+      "title": "FPL and NextEra Energy Resources Generation Portfolios at December 31, 2025",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/investor-materials/supplemental-resources/generation-portfolios/2025/Copy%20of%20FPL_NextEra%20Energy%20Resources%20Generation%20Portfolios_12312025.pdf",
+      "date": "2025-12-31",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full table extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nee-fpl-neer-generation-portfolio-2025.md"
+      ],
+      "topics": [
+        "generation capacity",
+        "portfolio boundaries"
+      ]
+    },
+    {
+      "key": "fl-psc-rate-docket",
+      "title": "Florida PSC Docket 20250011",
+      "url": "https://www.psc.state.fl.us/clerks-office-dockets-level2?docketNo=20250011",
+      "date": "accessed 2026-10-13",
+      "tier": 1,
+      "publisher": "Florida Public Service Commission",
+      "evidenceStatus": "full docket page",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/fl-psc-rate-docket-20250011.md"
+      ],
+      "topics": [
+        "FPL base-rate settlement",
+        "reconsideration",
+        "appeal"
+      ]
+    },
+    {
+      "key": "fl-psc-rate-order-2026",
+      "title": "Florida PSC Order 02414-2026 in Docket 20250011-EI",
+      "url": "https://www.psc.state.fl.us/library/FILINGS/2026/02414-2026/02414-2026.pdf",
+      "date": "2026",
+      "tier": 1,
+      "publisher": "Florida Public Service Commission",
+      "evidenceStatus": "full order extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/fl-psc-rate-order-2026.md"
+      ],
+      "topics": [
+        "FPL rates",
+        "reconsideration"
+      ]
+    },
+    {
+      "key": "fpl-rate-settlement-release",
+      "title": "FPL proposed rate settlement announcement",
+      "url": "https://www.investor.nexteraenergy.com/news-and-events/news-releases/2025/08-20-2025-211213661",
+      "date": "2025-08-20",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full release",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/fpl-rate-settlement-company-release.md"
+      ],
+      "topics": [
+        "FPL rates",
+        "customer affordability"
+      ]
+    },
+    {
+      "key": "fl-psc-spp-2027-request",
+      "title": "FPL 2026 Storm Protection Plan Cost Recovery filing 05217-2026",
+      "url": "https://www.psc.state.fl.us/library/FILINGS/2026/05217-2026/05217-2026.pdf",
+      "date": "2026-08-14",
+      "tier": 1,
+      "publisher": "Florida Public Service Commission filing",
+      "evidenceStatus": "full PDF extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/fl-psc-spp-05217-2026.md",
+        "research/nextera-energy-onboarding/sources/material-risks-search-snippets.md"
+      ],
+      "topics": [
+        "proposed 2027 recovery",
+        "storm protection",
+        "not separately counted"
+      ]
+    },
+    {
+      "key": "fl-psc-spp-hearing-record",
+      "title": "FPL 2026 Storm Protection Plan Cost Recovery hearing exhibits 07109-2026",
+      "url": "https://www.psc.state.fl.us/library/FILINGS/2026/07109-2026/07109-2026.pdf",
+      "date": "2026-09-30",
+      "tier": 1,
+      "publisher": "Florida Public Service Commission filing",
+      "evidenceStatus": "full PDF extraction, long filing truncated after relevant dates",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/fl-psc-spp-hearing-exhibits-07109-2026.md"
+      ],
+      "topics": [
+        "hearing dates",
+        "storm cost recovery"
+      ]
+    },
+    {
+      "key": "nee-dominion-announcement",
+      "title": "NextEra Energy and Dominion Energy to Combine",
+      "url": "http://newsroom.nexteraenergy.com/2026-05-18-NextEra-Energy-and-Dominion-Energy-to-Combine%2C-Creating-the-Worlds-Largest-Regulated-Electric-Utility-Business-and-North-Americas-Premier-Energy-Infrastructure-Platform-Benefiting-Customers",
+      "date": "2026-05-18",
+      "tier": 3,
+      "publisher": "NextEra Energy and Dominion Energy",
+      "evidenceStatus": "full announcement",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-dominion-combination-2026.md"
+      ],
+      "topics": [
+        "proposed merger",
+        "terms",
+        "expected close"
+      ]
+    },
+    {
+      "key": "nee-dominion-regulatory-filing",
+      "title": "NextEra Energy and Dominion Energy file to combine",
+      "url": "https://www.investor.nexteraenergy.com/news-and-events/news-releases/2026/07-15-2026-225033405",
+      "date": "2026-07-15",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full release",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-july-2026-regulatory-filing-release.md"
+      ],
+      "topics": [
+        "regulatory filings",
+        "expected timing"
+      ]
+    },
+    {
+      "key": "nee-dominion-sec-425",
+      "title": "NextEra Energy Form 425 transaction update",
+      "url": "https://www.sec.gov/Archives/edgar/data/753308/000110465926114413/tm2627237d1_425.htm",
+      "date": "2026-10-07",
+      "tier": 1,
+      "publisher": "SEC",
+      "evidenceStatus": "full filing",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-sec-425-october-8-2026.md"
+      ],
+      "topics": [
+        "proxy mailing",
+        "approval risks"
+      ]
+    },
+    {
+      "key": "sc-psc-dominion-docket",
+      "title": "South Carolina PSC Docket 2026-186-EG",
+      "url": "https://dms.psc.sc.gov/Web/Dockets/Detail/119767",
+      "date": "accessed 2026-10-13",
+      "tier": 1,
+      "publisher": "South Carolina Public Service Commission",
+      "evidenceStatus": "full current docket detail",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/south-carolina-psc-docket-2026-186-eg.md"
+      ],
+      "topics": [
+        "Dominion proceeding status"
+      ]
+    },
+    {
+      "key": "nee-symmetry-announcement",
+      "title": "NextEra Energy Resources to Acquire Symmetry Energy Solutions",
+      "url": "https://www.investor.nexteraenergy.com/news-and-events/news-releases/2025/12-08-2025-123053687",
+      "date": "2025-12-08",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "full announcement",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-symmetry-acquisition-2025.md"
+      ],
+      "topics": [
+        "Symmetry acquisition announcement"
+      ]
+    },
+    {
+      "key": "nee-google-partnership",
+      "title": "NextEra Energy and Google Cloud announce strategic energy and technology partnership",
+      "url": "https://newsroom.nexteraenergy.com/2025-12-08-NextEra-Energy-and-Google-Cloud-Announce-Landmark-Strategic-Energy-and-Technology-Partnership-to-Accelerate-AI-Growth-and-Transform-the-Energy-Industry",
+      "date": "2025-12-08",
+      "tier": 3,
+      "publisher": "NextEra Energy and Google Cloud",
+      "evidenceStatus": "full release",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nextera-google-cloud-partnership-2025.md"
+      ],
+      "topics": [
+        "partnership",
+        "data center demand"
+      ]
+    },
+    {
+      "key": "nrc-duane-arnold",
+      "title": "NRC draft environmental assessment for Duane Arnold Energy Center",
+      "url": "https://www.federalregister.gov/documents/2026/08/03/2026-15629/nextera-energy-duane-arnold-llc-duane-arnold-energy-center-draft-environmental-assessment-and-draft",
+      "date": "2026-08-03",
+      "tier": 1,
+      "publisher": "Federal Register / NRC",
+      "evidenceStatus": "full notice extraction",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nrc-duane-arnold-2026.md"
+      ],
+      "topics": [
+        "proposed nuclear restart",
+        "regulatory status"
+      ]
+    },
+    {
+      "key": "epa-ghg-rule-status",
+      "title": "EPA Greenhouse Gas Standards and Guidelines for Fossil Fuel-Fired Power Plants",
+      "url": "https://www.epa.gov/stationary-sources-air-pollution/greenhouse-gas-standards-and-guidelines-fossil-fuel-fired-power",
+      "date": "accessed 2026-10-13",
+      "tier": 1,
+      "publisher": "U.S. Environmental Protection Agency",
+      "evidenceStatus": "full live page",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/epa-ghg-standards.md"
+      ],
+      "topics": [
+        "federal policy status"
+      ]
+    },
+    {
+      "key": "epa-egrid-2023",
+      "title": "EPA eGRID detailed data",
+      "url": "https://www.epa.gov/egrid/download-data",
+      "date": "2023 dataset released 2025",
+      "tier": 1,
+      "publisher": "U.S. Environmental Protection Agency",
+      "evidenceStatus": "full page",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/epa-egrid-data.md"
+      ],
+      "topics": [
+        "independent grid benchmark"
+      ]
+    },
+    {
+      "key": "fitch-rating-2026",
+      "title": "Fitch rating analysis for NextEra Energy",
+      "url": "https://www.investor.nexteraenergy.com/~/media/Files/N/NEE-IR/fixed-income-investors/download-library/03%20-%20Q2%202026/Fitch%20NextEra%20Energy%20Inc%20-%2008%20Jun%202026.pdf",
+      "date": "2026-06-08",
+      "tier": 2,
+      "publisher": "Fitch Ratings",
+      "evidenceStatus": "search snippet only; discovery, not used for numeric claims",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/material-risks-search-snippets.md"
+      ],
+      "topics": [
+        "credit risk"
+      ]
+    },
+    {
+      "key": "reuters-google-partnership",
+      "title": "Reuters coverage of NextEra and Google Cloud partnership",
+      "url": "https://www.reuters.com/business/energy/nextera-energy-google-cloud-expand-deal-add-us-capacity-2025-12-08",
+      "date": "2025-12-08",
+      "tier": 2,
+      "publisher": "Reuters",
+      "evidenceStatus": "search snippet only; discovery, not relied on",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/search-result-snippets.md"
+      ],
+      "topics": [
+        "independent cross-check"
+      ]
+    },
+    {
+      "key": "nee-ceo-letter-lookup",
+      "title": "NextEra Energy CEO Letter webpage lookup",
+      "url": "https://www.investor.nexteraenergy.com/sustainability/ceo-letter",
+      "date": "accessed 2026-10-13",
+      "tier": 3,
+      "publisher": "NextEra Energy IR",
+      "evidenceStatus": "URL resolves to Sustainability Resources; no letter content returned; gap only",
+      "evidencePaths": [
+        "research/nextera-energy-onboarding/sources/nee-ceo-letter.md"
+      ],
+      "topics": [
+        "source gap"
+      ]
+    }
+  ]
+}

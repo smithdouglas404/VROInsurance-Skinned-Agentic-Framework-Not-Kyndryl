@@ -1,0 +1,705 @@
+{
+  "researchCutoff": "2026-10-13",
+  "notice": "Public transaction facts are preserved in the deal record. Workstream owners/status/progress, opportunity run-rates, confidence, one-time costs, value-at-risk amounts and ledger forecasts are illustrative scenarios only. They must not be represented as NextEra-reported or approved figures.",
+  "deals": [
+    {
+      "name": "Symmetry Energy Solutions acquisition — integration",
+      "acquirer": "NextEra Energy Resources, LLC",
+      "target": "Symmetry Energy Solutions",
+      "stage": "integration",
+      "status": "active",
+      "currency": "USD",
+      "dealValue": 800000000,
+      "synergyTarget": null,
+      "announcedAt": "2025-12-08",
+      "closeDate": "2026-01-09",
+      "dataClassification": "public_source",
+      "description": "PUBLIC FACT: NextEra Energy Resources announced the acquisition on December 8, 2025; it closed January 9, 2026. Public filing described approximately $0.8B cash consideration plus approximately $0.3B estimated working-capital/other adjustments subject to adjustment; the $0.8B deal-value field is the base cash amount only. No company synergy target or internal integration status was disclosed. ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. All workstream owners/progress, opportunity estimates, risk values and forecast ledger entries in this workspace are a separate modeled demo scenario.\n\nPUBLIC SOURCE LINKS:\n- NextEra Energy Resources to Acquire Symmetry Energy Solutions (2025-12-08): https://www.investor.nexteraenergy.com/news-and-events/news-releases/2025/12-08-2025-123053687\n- NextEra Energy Q2 2026 Form 10-Q (2026-07-24): https://www.sec.gov/Archives/edgar/data/753308/000075330826000060/nee-20260630.htm",
+      "workstreams": [
+        {
+          "key": "imo",
+          "name": "Integration management office and Day 1 governance",
+          "owner": "Illustrative role — Integration Management Office Lead",
+          "status": "in_progress",
+          "progress": 62,
+          "startDate": "2026-01-10",
+          "dueDate": "2026-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample status for demonstrating owner assignment, governance cadence and milestone tracking; not company integration reporting.",
+          "milestones": [
+            {
+              "name": "Public transaction close recorded",
+              "status": "complete",
+              "dueDate": "2026-01-09",
+              "description": "PUBLIC FACT: acquisition closed January 9, 2026. This milestone records the public event."
+            },
+            {
+              "name": "Illustrative Day 1 operating model checkpoint",
+              "status": "complete",
+              "dueDate": "2026-02-15",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. The date/status are sample workflow data, not public integration evidence."
+            },
+            {
+              "name": "Illustrative 100-day integration review",
+              "status": "in_progress",
+              "dueDate": "2026-11-15",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Example upcoming checkpoint."
+            }
+          ]
+        },
+        {
+          "key": "procurement",
+          "name": "Procurement and supplier overlap",
+          "owner": "Illustrative role — Procurement Integration Lead",
+          "status": "in_progress",
+          "progress": 48,
+          "startDate": "2026-01-10",
+          "dueDate": "2027-03-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Demo overlap review can use the two attached synthetic vendor CSVs; matches are candidates, not savings.",
+          "milestones": [
+            {
+              "name": "Illustrative buyer/target spend files loaded",
+              "status": "complete",
+              "dueDate": "2026-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Demo CSV rows are synthetic and for testing only."
+            },
+            {
+              "name": "Illustrative vendor identity review",
+              "status": "in_progress",
+              "dueDate": "2026-11-30",
+              "description": "Candidate matches require human validation; do not infer savings from spend totals."
+            },
+            {
+              "name": "Illustrative sourcing decisions approved",
+              "status": "not_started",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "commercial",
+          "name": "Customer retention and commercial growth",
+          "owner": "Illustrative role — Commercial Integration Lead",
+          "status": "in_progress",
+          "progress": 31,
+          "startDate": "2026-01-10",
+          "dueDate": "2027-06-30",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample retention and cross-sell workstream; customer-level facts are not supplied.",
+          "milestones": [
+            {
+              "name": "Illustrative customer-retention baseline",
+              "status": "in_progress",
+              "dueDate": "2026-12-15",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Requires internal customer cohort evidence in a real integration."
+            },
+            {
+              "name": "Illustrative channel cross-sell pilot",
+              "status": "not_started",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "systems",
+          "name": "Systems, data and controls integration",
+          "owner": "Illustrative role — Technology Integration Lead",
+          "status": "blocked",
+          "progress": 22,
+          "startDate": "2026-01-10",
+          "dueDate": "2027-06-30",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample blocked status demonstrates escalation tracking; no public IT status was disclosed.",
+          "milestones": [
+            {
+              "name": "Illustrative application inventory",
+              "status": "complete",
+              "dueDate": "2026-08-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample completed milestone."
+            },
+            {
+              "name": "Illustrative target architecture decision",
+              "status": "blocked",
+              "dueDate": "2026-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample blocked gate pending owner decision."
+            },
+            {
+              "name": "Illustrative systems cutover rehearsal",
+              "status": "not_started",
+              "dueDate": "2027-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "finance",
+          "name": "Finance value capture and ledger controls",
+          "owner": "Illustrative role — Finance Value-Capture Lead",
+          "status": "in_progress",
+          "progress": 36,
+          "startDate": "2026-01-10",
+          "dueDate": "2027-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Forecast rows are pending review and must not be described as realized savings.",
+          "milestones": [
+            {
+              "name": "Public consideration terms recorded",
+              "status": "complete",
+              "dueDate": "2026-02-13",
+              "description": "PUBLIC FACT: FY2026 Q2 filing reports approximate cash consideration and estimated adjustments; exact final true-up not asserted here."
+            },
+            {
+              "name": "Illustrative synergy baseline approved",
+              "status": "not_started",
+              "dueDate": "2026-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. A real baseline requires finance-approved source evidence."
+            },
+            {
+              "name": "Illustrative first-year value review",
+              "status": "not_started",
+              "dueDate": "2027-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample review date."
+            }
+          ]
+        }
+      ],
+      "opportunities": [
+        {
+          "title": "Supplier consolidation and sourcing leverage",
+          "synergyType": "cost",
+          "workstreamKey": "procurement",
+          "targetRunRate": 22000000,
+          "forecastRunRate": 13500000,
+          "confidencePct": 55,
+          "oneTimeCost": 9000000,
+          "firstBenefitDate": "2027-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Assumes addressable supplier spend, validated overlap and executed sourcing actions. Not derived from reported company synergy guidance.",
+          "evidenceSummary": "Illustrative model assumption only; validate with buyer/target invoices, contracts, volume commitments and finance-approved baseline."
+        },
+        {
+          "title": "Systems and back-office rationalization",
+          "synergyType": "cost",
+          "workstreamKey": "systems",
+          "targetRunRate": 18000000,
+          "forecastRunRate": 9000000,
+          "confidencePct": 45,
+          "oneTimeCost": 12000000,
+          "firstBenefitDate": "2027-04-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative annual run-rate case, contingent on application, control and service-level review.",
+          "evidenceSummary": "No public synergy target. Scenario input for demonstrating opportunity review and cost-to-achieve tracking."
+        },
+        {
+          "title": "Customer-channel cross-sell and retention",
+          "synergyType": "revenue",
+          "workstreamKey": "commercial",
+          "targetRunRate": 35000000,
+          "forecastRunRate": 18000000,
+          "confidencePct": 40,
+          "oneTimeCost": 8000000,
+          "firstBenefitDate": "2027-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative revenue opportunity; not a public company forecast or booked revenue.",
+          "evidenceSummary": "Requires customer overlap, product eligibility, retention, margin and regulatory review before approval."
+        },
+        {
+          "title": "Operating and logistics efficiency",
+          "synergyType": "cost",
+          "workstreamKey": "imo",
+          "targetRunRate": 14000000,
+          "forecastRunRate": 8000000,
+          "confidencePct": 50,
+          "oneTimeCost": 7000000,
+          "firstBenefitDate": "2027-07-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative annual run-rate case for workflow demonstration.",
+          "evidenceSummary": "No public synergy target. Validate service continuity and baseline before approval."
+        }
+      ],
+      "risks": [
+        {
+          "title": "Customer attrition during account and service transition",
+          "severity": "high",
+          "status": "mitigating",
+          "valueAtRisk": 45000000,
+          "dueDate": "2027-03-31",
+          "workstreamKey": "commercial",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Scenario exposure estimate, not a reported loss or forecast.",
+          "mitigation": "Sequence customer communications, monitor retention cohorts, assign escalation owners and reconcile churn to an approved baseline."
+        },
+        {
+          "title": "Systems migration or control failure",
+          "severity": "high",
+          "status": "open",
+          "valueAtRisk": 18000000,
+          "dueDate": "2027-06-30",
+          "workstreamKey": "systems",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative exposure estimate only.",
+          "mitigation": "Complete application and control inventory, use parallel-run testing, and require named technology/control owners before cutover."
+        },
+        {
+          "title": "Supplier overlap not addressable at expected scale",
+          "severity": "medium",
+          "status": "open",
+          "valueAtRisk": 12000000,
+          "dueDate": "2027-03-31",
+          "workstreamKey": "procurement",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative risk linked to modeled procurement opportunity.",
+          "mitigation": "Validate normalized vendor identity, category, contract terms, volume and termination costs; do not treat spend overlap as savings."
+        }
+      ]
+    },
+    {
+      "name": "NextEra Energy / Dominion Energy combination — proposed integration scenario",
+      "acquirer": "NextEra Energy, Inc.",
+      "target": "Dominion Energy, Inc.",
+      "stage": "regulatory_review",
+      "status": "active",
+      "currency": "USD",
+      "dealValue": null,
+      "synergyTarget": null,
+      "announcedAt": "2026-05-18",
+      "closeDate": null,
+      "dataClassification": "public_source",
+      "description": "PUBLIC FACT: combination announced May 18, 2026; proxy/prospectus mailing and state/federal filings followed; expected close in second half of 2027 subject to approvals. South Carolina PSC docket 2026-186-EG showed activity through October 12, 2026. The transaction remains proposed, not closed; value and synergies are not populated because the reviewed sources do not disclose them. ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. The detailed integration status, roles, opportunities, risks and forecasts below are an illustrative scenario for demonstrating the workspace, not reported NextEra/Dominion plans.\n\nPUBLIC SOURCE LINKS:\n- NextEra Energy and Dominion Energy to Combine (2026-05-18): http://newsroom.nexteraenergy.com/2026-05-18-NextEra-Energy-and-Dominion-Energy-to-Combine%2C-Creating-the-Worlds-Largest-Regulated-Electric-Utility-Business-and-North-Americas-Premier-Energy-Infrastructure-Platform-Benefiting-Customers\n- NextEra Energy and Dominion Energy file to combine (2026-07-15): https://www.investor.nexteraenergy.com/news-and-events/news-releases/2026/07-15-2026-225033405\n- NextEra Energy Form 425 transaction update (2026-10-07): https://www.sec.gov/Archives/edgar/data/753308/000110465926114413/tm2627237d1_425.htm\n- South Carolina PSC Docket 2026-186-EG (accessed 2026-10-13): https://dms.psc.sc.gov/Web/Dockets/Detail/119767",
+      "workstreams": [
+        {
+          "key": "regulatory",
+          "name": "Regulatory approvals and conditions",
+          "owner": "Illustrative role — Regulatory Integration Lead",
+          "status": "in_progress",
+          "progress": 42,
+          "startDate": "2026-05-18",
+          "dueDate": "2027-09-30",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Public deal status remains subject to approvals; this progress percentage is a demo value, not an actual docket or management status.",
+          "milestones": [
+            {
+              "name": "Combination announcement recorded",
+              "status": "complete",
+              "dueDate": "2026-05-18",
+              "description": "PUBLIC FACT: combination announced on May 18, 2026."
+            },
+            {
+              "name": "South Carolina PSC docket activity logged",
+              "status": "complete",
+              "dueDate": "2026-10-12",
+              "description": "PUBLIC FACT: docket 2026-186-EG had an October 12, 2026 entry; the docket remained open. This is not a final approval."
+            },
+            {
+              "name": "Illustrative approval-condition matrix complete",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample regulatory work-product milestone."
+            },
+            {
+              "name": "Illustrative final approvals gate",
+              "status": "not_started",
+              "dueDate": "2027-09-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Planning placeholder; actual approval timing is not guaranteed."
+            }
+          ]
+        },
+        {
+          "key": "imo",
+          "name": "Integration management office and Day 1 readiness",
+          "owner": "Illustrative role — IMO Director",
+          "status": "in_progress",
+          "progress": 54,
+          "startDate": "2026-05-18",
+          "dueDate": "2027-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample status/progress to demonstrate executive oversight.",
+          "milestones": [
+            {
+              "name": "Illustrative IMO charter approved",
+              "status": "complete",
+              "dueDate": "2026-07-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. No public internal IMO record; sample completion only."
+            },
+            {
+              "name": "Illustrative Day 1 plan baseline",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample date."
+            },
+            {
+              "name": "Illustrative Day 1 readiness review",
+              "status": "not_started",
+              "dueDate": "2027-09-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Depends on actual close and regulatory approvals."
+            }
+          ]
+        },
+        {
+          "key": "synergies",
+          "name": "Synergy hypotheses and finance value ledger",
+          "owner": "Illustrative role — Finance Synergy Lead",
+          "status": "in_progress",
+          "progress": 28,
+          "startDate": "2026-06-01",
+          "dueDate": "2028-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. All scenario values are low-confidence placeholders pending due diligence and finance validation.",
+          "milestones": [
+            {
+              "name": "Illustrative value-driver tree drafted",
+              "status": "in_progress",
+              "dueDate": "2026-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative synergy baselines approved",
+              "status": "not_started",
+              "dueDate": "2027-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Requires owner-entered financial evidence."
+            },
+            {
+              "name": "Illustrative first-year value review",
+              "status": "not_started",
+              "dueDate": "2028-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample review milestone."
+            }
+          ]
+        },
+        {
+          "key": "technology",
+          "name": "Technology, cyber and data integration",
+          "owner": "Illustrative role — CIO Integration Lead",
+          "status": "blocked",
+          "progress": 18,
+          "startDate": "2026-06-01",
+          "dueDate": "2028-06-30",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample blocked status; no company technology status is claimed.",
+          "milestones": [
+            {
+              "name": "Illustrative systems inventory",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative identity and control design",
+              "status": "blocked",
+              "dueDate": "2027-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample gate pending design review."
+            },
+            {
+              "name": "Illustrative migration waves complete",
+              "status": "not_started",
+              "dueDate": "2028-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "operations",
+          "name": "Customer, workforce and utility operations continuity",
+          "owner": "Illustrative role — Operations Integration Lead",
+          "status": "in_progress",
+          "progress": 24,
+          "startDate": "2026-06-01",
+          "dueDate": "2028-06-30",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample continuity workstream across utility operations.",
+          "milestones": [
+            {
+              "name": "Illustrative critical-service map",
+              "status": "complete",
+              "dueDate": "2026-10-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative workforce retention plan",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative operating model transition",
+              "status": "not_started",
+              "dueDate": "2028-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        }
+      ],
+      "opportunities": [
+        {
+          "title": "Strategic procurement and contract harmonization",
+          "synergyType": "cost",
+          "workstreamKey": "synergies",
+          "targetRunRate": 320000000,
+          "forecastRunRate": 180000000,
+          "confidencePct": 35,
+          "oneTimeCost": 350000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Low-confidence scenario; no company synergy target was disclosed.",
+          "evidenceSummary": "Illustrative only. Validate addressable spend, regulatory commitments, contract breakage, fuel/commodity exposure and service obligations."
+        },
+        {
+          "title": "Corporate and shared-services consolidation",
+          "synergyType": "cost",
+          "workstreamKey": "imo",
+          "targetRunRate": 220000000,
+          "forecastRunRate": 110000000,
+          "confidencePct": 30,
+          "oneTimeCost": 300000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative run-rate case only; not an announced target.",
+          "evidenceSummary": "Requires function-by-function staffing, labor, systems and service-level baselines; no workforce action is assumed."
+        },
+        {
+          "title": "Grid-capital planning and engineering practices",
+          "synergyType": "cost",
+          "workstreamKey": "operations",
+          "targetRunRate": 180000000,
+          "forecastRunRate": 75000000,
+          "confidencePct": 25,
+          "oneTimeCost": 250000000,
+          "firstBenefitDate": "2028-07-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Scenario benefit requires reliability, safety and regulatory guardrails.",
+          "evidenceSummary": "Do not count avoided capex or rate-base reductions as realized savings without explicit finance/regulatory approval."
+        },
+        {
+          "title": "Large-load and infrastructure customer growth",
+          "synergyType": "revenue",
+          "workstreamKey": "operations",
+          "targetRunRate": 250000000,
+          "forecastRunRate": 100000000,
+          "confidencePct": 20,
+          "oneTimeCost": 100000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative revenue case; not contracted demand or a company forecast.",
+          "evidenceSummary": "Require signed customer contracts, jurisdictional approvals, capacity availability and margin evidence before conversion to forecast."
+        }
+      ],
+      "risks": [
+        {
+          "title": "Regulatory approval delay, conditions or transaction not closing",
+          "severity": "critical",
+          "status": "mitigating",
+          "valueAtRisk": 350000000,
+          "dueDate": "2027-09-30",
+          "workstreamKey": "regulatory",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Value-at-risk estimate is a scenario input, not company guidance or a probability-weighted loss.",
+          "mitigation": "Maintain jurisdiction-by-jurisdiction approval matrix, conditions precedent, hearing dates, filing owner and a no-close contingency plan."
+        },
+        {
+          "title": "Integration cost and dis-synergy exceed scenario case",
+          "severity": "high",
+          "status": "open",
+          "valueAtRisk": 450000000,
+          "dueDate": "2028-06-30",
+          "workstreamKey": "synergies",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative downside amount, not a reported estimate.",
+          "mitigation": "Track cost-to-achieve by ledger evidence, phase gates, customer/service guardrails and approved baseline changes."
+        },
+        {
+          "title": "Customer, workforce or critical utility service disruption",
+          "severity": "high",
+          "status": "mitigating",
+          "valueAtRisk": 180000000,
+          "dueDate": "2028-06-30",
+          "workstreamKey": "operations",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative scenario exposure only.",
+          "mitigation": "Protect reliability and customer service through cutover controls, retention measures, incident escalation and regulator communication."
+        }
+      ]
+    },
+    {
+      "name": "FPL 660 MW dual-fuel peaking facility — acquisition scenario",
+      "acquirer": "Florida Power & Light Company",
+      "target": "Undisclosed facility owner / 660 MW asset",
+      "stage": "regulatory_review",
+      "status": "active",
+      "currency": "USD",
+      "dealValue": null,
+      "synergyTarget": null,
+      "announcedAt": null,
+      "closeDate": null,
+      "dataClassification": "public_source",
+      "description": "PUBLIC FACT: FY2025 Form 10-K says FPL received FERC approval in 2025 to acquire a 660 MW gas-fired dual-fuel peaking facility and expected to close in 2027. The cited disclosure does not state the asset/seller name, purchase price, exact close date or synergy target. ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Workstream progress, illustrative opportunity values and risks below are demonstration data, not FPL forecasts or reported integration status.\n\nPUBLIC SOURCE LINKS:\n- NextEra Energy, Inc. and Florida Power & Light Company, 2025 Form 10-K (2026-02-13): https://www.sec.gov/Archives/edgar/data/753308/000075330826000015/nee-20251231.htm",
+      "workstreams": [
+        {
+          "key": "closing",
+          "name": "Closing conditions and asset transfer",
+          "owner": "Illustrative role — Transaction Close Lead",
+          "status": "in_progress",
+          "progress": 40,
+          "startDate": "2026-10-13",
+          "dueDate": "2027-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Public source states expected close in 2027 but not a specific date; year-end is an illustrative schedule placeholder.",
+          "milestones": [
+            {
+              "name": "FERC approval recorded",
+              "status": "complete",
+              "dueDate": null,
+              "description": "PUBLIC FACT: FERC approval was reported in 2025; source passage does not specify the exact decision date."
+            },
+            {
+              "name": "Illustrative transfer-condition review",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample gate."
+            },
+            {
+              "name": "Illustrative closing target window",
+              "status": "not_started",
+              "dueDate": "2027-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Year-end date is a placeholder for the public disclosure 'expected to close in 2027', not a company-set date."
+            }
+          ]
+        },
+        {
+          "key": "operations",
+          "name": "Dispatch, fuel and reliability readiness",
+          "owner": "Illustrative role — Generation Operations Lead",
+          "status": "in_progress",
+          "progress": 32,
+          "startDate": "2026-10-13",
+          "dueDate": "2027-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample operating readiness status; no asset-level performance data supplied.",
+          "milestones": [
+            {
+              "name": "Illustrative operating data baseline",
+              "status": "in_progress",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Requires validated operating records."
+            },
+            {
+              "name": "Illustrative dispatch and fuel test",
+              "status": "not_started",
+              "dueDate": "2027-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative reliability readiness gate",
+              "status": "not_started",
+              "dueDate": "2027-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "maintenance",
+          "name": "Maintenance, safety and workforce transition",
+          "owner": "Illustrative role — Asset Integration Lead",
+          "status": "not_started",
+          "progress": 0,
+          "startDate": "2026-10-13",
+          "dueDate": "2027-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample workstream for asset and workforce transfer planning.",
+          "milestones": [
+            {
+              "name": "Illustrative maintenance backlog review",
+              "status": "not_started",
+              "dueDate": "2027-03-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            },
+            {
+              "name": "Illustrative safety and operating procedures review",
+              "status": "not_started",
+              "dueDate": "2027-06-30",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        },
+        {
+          "key": "finance",
+          "name": "Finance baseline and value tracking",
+          "owner": "Illustrative role — Finance Integration Lead",
+          "status": "in_progress",
+          "progress": 20,
+          "startDate": "2026-10-13",
+          "dueDate": "2028-12-31",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Purchase price and financial baseline remain undisclosed in the cited source.",
+          "milestones": [
+            {
+              "name": "Illustrative purchase-price allocation inputs",
+              "status": "not_started",
+              "dueDate": "2027-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Internal finance evidence required."
+            },
+            {
+              "name": "Illustrative first-year operating review",
+              "status": "not_started",
+              "dueDate": "2028-12-31",
+              "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Sample milestone."
+            }
+          ]
+        }
+      ],
+      "opportunities": [
+        {
+          "title": "Fuel and dispatch optimization",
+          "synergyType": "cost",
+          "workstreamKey": "operations",
+          "targetRunRate": 15000000,
+          "forecastRunRate": 8000000,
+          "confidencePct": 35,
+          "oneTimeCost": 20000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative operating scenario, not a purchase-price or FPL forecast.",
+          "evidenceSummary": "Requires actual dispatch, heat-rate, fuel-contract, outage and market data; no value was disclosed publicly."
+        },
+        {
+          "title": "Shared maintenance and asset services",
+          "synergyType": "cost",
+          "workstreamKey": "maintenance",
+          "targetRunRate": 8000000,
+          "forecastRunRate": 4000000,
+          "confidencePct": 30,
+          "oneTimeCost": 12000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative run-rate only; not company reported.",
+          "evidenceSummary": "Validate maintenance backlog, labor agreements, service contract and availability baseline."
+        },
+        {
+          "title": "Reliability and capacity value capture",
+          "synergyType": "revenue",
+          "workstreamKey": "finance",
+          "targetRunRate": 11000000,
+          "forecastRunRate": 6000000,
+          "confidencePct": 25,
+          "oneTimeCost": 8000000,
+          "firstBenefitDate": "2028-01-01",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative contribution case, not contracted or realized revenue.",
+          "evidenceSummary": "Requires market, reliability, rate and regulatory approval evidence before approval."
+        }
+      ],
+      "risks": [
+        {
+          "title": "Closing or transfer delay extends readiness costs",
+          "severity": "high",
+          "status": "open",
+          "valueAtRisk": 18000000,
+          "dueDate": "2027-12-31",
+          "workstreamKey": "closing",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative downside amount only.",
+          "mitigation": "Track closing conditions, seller deliverables, FERC conditions and cost exposure by evidence and owner."
+        },
+        {
+          "title": "Asset performance, outage or fuel-basis differs from scenario",
+          "severity": "high",
+          "status": "mitigating",
+          "valueAtRisk": 22000000,
+          "dueDate": "2027-06-30",
+          "workstreamKey": "operations",
+          "dataClassification": "modeled_demo",
+          "description": "ILLUSTRATIVE DEMO DATA — not a NextEra Energy or counterparty forecast, approved integration plan, or reported actual. Illustrative exposure only; no actual asset performance assertion.",
+          "mitigation": "Obtain verified operating history, inspections, fuel and dispatch data; retain contingency pending technical diligence."
+        }
+      ]
+    }
+  ]
+}

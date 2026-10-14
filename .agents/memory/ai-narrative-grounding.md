@@ -107,3 +107,18 @@ illustrative investment cases, not evidence of Pacific Life's internal economics
 measures on the same cash flows, and retain explicit illustrative labeling.
 Do not silently change project budgets or force positive returns for mandatory
 controls; discuss unmonetized strategic value separately from the financial case.
+
+## M&A deal-agent timing claims
+Only label a risk, milestone, or workstream overdue when its tenant-scoped due
+date is earlier than an explicit as-of date and its saved status is still open.
+Provide those exact overdue records to the model and validate overdue claims
+server-side before saving insights or answers. Financial approvals and deal
+close changes remain human-controlled.
+
+**Why:** a live model called a risk with a future 2027 due date overdue despite
+the current date being in 2026. Prompt instructions alone do not reliably prevent
+temporal misclassification.
+
+**How to apply:** include a timezone-defined current date plus eligible overdue
+record IDs in deal-agent context; reject unsupported timing claims, just as
+unsupported numeric claims are rejected.

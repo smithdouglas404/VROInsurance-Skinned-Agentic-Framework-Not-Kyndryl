@@ -1,10 +1,11 @@
 import type { Express, Request } from "express";
 import { Router } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
 import {
+  mnaAgentRules,
   mnaAuditEvents,
   mnaDeals,
   mnaEvidenceSources,
@@ -16,9 +17,18 @@ import {
   mnaWorkstreams,
 } from "@shared/schema";
 import { calculateMnaDealMetrics, normalizeMnaVendorName } from "@shared/mnaMetrics";
+import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
 import { authenticatedUserId, requireRole } from "./roleMiddleware";
 import { getRequestConfigId } from "./storage";
+import {
+  answerMnaQuestion,
+  decideMnaAgentInbox,
+  listMnaAgentInbox,
+  listMnaAgentWorkspace,
+  queueMnaAgentRun,
+  resumeQueuedMnaAgentRuns,
+} from "./mnaAgent";
 
 const router = Router();
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
@@ -63,6 +73,20 @@ async function recordAudit(
     actorId: actorId(req),
     details,
   });
+  if (["deal", "workstream", "milestone", "opportunity", "value_entry", "risk", "evidence"].includes(entityType)) {
+    try {
+      await queueMnaAgentRun({
+        configId,
+        dealId,
+        triggerType: `${entityType}:${action}`,
+        triggerEntityType: entityType,
+        triggerEntityId: entityId,
+        triggeredBy: actorId(req),
+      });
+    } catch (error) {
+      console.error("[M&A Agent] Could not queue an insight refresh:", error instanceof Error ? error.message : error);
+    }
+  }
 }
 
 function parseCsv(text: string): string[][] {
@@ -115,14 +139,15 @@ const createDealSchema = z.object({
   name: z.string().trim().min(2).max(200),
   acquirer: z.string().trim().min(2).max(160),
   target: z.string().trim().min(2).max(160),
-  stage: z.enum(["diligence", "signing", "day_1", "integration", "optimization", "complete"]).default("integration"),
+  stage: z.enum(["diligence", "signing", "regulatory_review", "day_1", "integration", "optimization", "complete"]).default("integration"),
   status: z.enum(["active", "paused", "complete"]).default("active"),
   currency: currencySchema.default("USD"),
   dealValue: moneySchema,
-  synergyTarget: z.number().finite().min(0).default(0),
+  synergyTarget: moneySchema,
   announcedAt: dateStringSchema,
   closeDate: dateStringSchema,
   description: z.string().max(8000).nullable().optional(),
+  dataClassification: z.enum(["owner_entered", "public_source", "modeled_demo"]).default("owner_entered"),
 });
 
 const patchDealSchema = createDealSchema.partial();
@@ -151,6 +176,7 @@ const createOpportunitySchema = z.object({
   workstreamId: z.string().nullable().optional(),
   title: z.string().trim().min(2).max(240),
   description: z.string().max(8000).nullable().optional(),
+  dataClassification: z.enum(["owner_entered", "public_source", "modeled_demo"]).default("owner_entered"),
   synergyType: z.enum(["cost", "revenue"]).default("cost"),
   currency: currencySchema.default("USD"),
   targetRunRate: z.number().finite().min(0).default(0),
@@ -182,6 +208,7 @@ const createRiskSchema = z.object({
   workstreamId: z.string().nullable().optional(),
   title: z.string().trim().min(2).max(240),
   description: z.string().max(8000).nullable().optional(),
+  dataClassification: z.enum(["owner_entered", "public_source", "modeled_demo"]).default("owner_entered"),
   severity: z.enum(["low", "medium", "high", "critical"]).default("medium"),
   status: z.enum(["open", "mitigating", "accepted", "closed"]).default("open"),
   valueAtRisk: z.number().finite().min(0).default(0),
@@ -203,6 +230,207 @@ const sourceUpload = multer({
   },
 }).single("file");
 
+router.get("/api/mna/agent/rules", async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    const rules = await db.select().from(mnaAgentRules)
+      .where(eq(mnaAgentRules.configId, configId))
+      .orderBy(asc(mnaAgentRules.ruleKey), desc(mnaAgentRules.version));
+    res.json(rules);
+  } catch (error) {
+    console.error("[M&A Agent] List rules failed:", error);
+    res.status(500).json({ error: "Could not load M&A agent rules." });
+  }
+});
+
+router.post("/api/mna/agent/rules", requireRole("admin", "editor"), async (req, res) => {
+  const parsed = z.object({
+    ruleKey: z.string().trim().min(2).max(48),
+    name: z.string().trim().min(2).max(200),
+    instructions: z.string().trim().min(10).max(5000),
+    autonomyMode: z.enum(["hitl", "hootl"]).default("hitl"),
+    changeNote: z.string().trim().max(500).nullable().optional(),
+    activate: z.boolean().default(true),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid M&A agent rule.", details: parsed.error.issues });
+  if (!isValidMnaRuleKey(parsed.data.ruleKey)) {
+    return res.status(400).json({ error: "Rule key must start with a lowercase letter and contain only lowercase letters, numbers, or hyphens." });
+  }
+  try {
+    const configId = await getRequestConfigId(req);
+    const rule = await db.transaction(async (tx) => {
+      const versions = await tx.select({ version: mnaAgentRules.version }).from(mnaAgentRules).where(and(
+        eq(mnaAgentRules.configId, configId),
+        eq(mnaAgentRules.ruleKey, parsed.data.ruleKey),
+      )).orderBy(desc(mnaAgentRules.version)).limit(1);
+      const version = (versions[0]?.version ?? 0) + 1;
+      if (parsed.data.activate) {
+        await tx.update(mnaAgentRules).set({ status: "superseded" }).where(and(
+          eq(mnaAgentRules.configId, configId),
+          eq(mnaAgentRules.ruleKey, parsed.data.ruleKey),
+          eq(mnaAgentRules.status, "active"),
+        ));
+      }
+      const [created] = await tx.insert(mnaAgentRules).values({
+        configId,
+        ruleKey: parsed.data.ruleKey,
+        version,
+        name: parsed.data.name,
+        instructions: parsed.data.instructions,
+        autonomyMode: parsed.data.autonomyMode,
+        status: parsed.data.activate ? "active" : "draft",
+        changeNote: parsed.data.changeNote ?? null,
+        createdBy: actorId(req),
+        activatedAt: parsed.data.activate ? new Date() : null,
+      }).returning();
+      return created;
+    });
+    if (rule.status === "active") {
+      const deals = await db.select({ id: mnaDeals.id }).from(mnaDeals).where(eq(mnaDeals.configId, configId));
+      await Promise.all(deals.map((deal) => queueMnaAgentRun({
+        configId,
+        dealId: deal.id,
+        triggerType: `rule_activated:${rule.ruleKey}:v${rule.version}`,
+        triggerEntityType: "agent_rule",
+        triggerEntityId: rule.id,
+        triggeredBy: actorId(req),
+      }).catch((error) => console.error("[M&A Agent] Could not queue a rule refresh:", error))));
+    }
+    res.status(201).json(rule);
+  } catch (error) {
+    console.error("[M&A Agent] Create rule version failed:", error);
+    res.status(500).json({ error: "Could not save this M&A agent rule version." });
+  }
+});
+
+router.post("/api/mna/agent/rules/:ruleId/activate", requireRole("admin", "editor"), async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    const selected = await db.transaction(async (tx) => {
+      const [rule] = await tx.select().from(mnaAgentRules).where(and(
+        eq(mnaAgentRules.configId, configId),
+        eq(mnaAgentRules.id, req.params.ruleId),
+      )).limit(1);
+      if (!rule) return null;
+      await tx.update(mnaAgentRules).set({ status: "superseded" }).where(and(
+        eq(mnaAgentRules.configId, configId),
+        eq(mnaAgentRules.ruleKey, rule.ruleKey),
+        eq(mnaAgentRules.status, "active"),
+      ));
+      const [activated] = await tx.update(mnaAgentRules).set({
+        status: "active",
+        activatedAt: new Date(),
+      }).where(and(
+        eq(mnaAgentRules.configId, configId),
+        eq(mnaAgentRules.id, rule.id),
+      )).returning();
+      return activated;
+    });
+    if (!selected) return res.status(404).json({ error: "M&A agent rule version not found." });
+    const deals = await db.select({ id: mnaDeals.id }).from(mnaDeals).where(eq(mnaDeals.configId, configId));
+    await Promise.all(deals.map((deal) => queueMnaAgentRun({
+      configId,
+      dealId: deal.id,
+      triggerType: `rule_activated:${selected.ruleKey}:v${selected.version}`,
+      triggerEntityType: "agent_rule",
+      triggerEntityId: selected.id,
+      triggeredBy: actorId(req),
+    }).catch((error) => console.error("[M&A Agent] Could not queue a rule refresh:", error))));
+    res.json(selected);
+  } catch (error) {
+    console.error("[M&A Agent] Activate rule version failed:", error);
+    res.status(500).json({ error: "Could not activate this M&A agent rule version." });
+  }
+});
+
+router.get("/api/mna/agent/inbox", async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    res.json(await listMnaAgentInbox(configId));
+  } catch (error) {
+    console.error("[M&A Agent] List inbox failed:", error);
+    res.status(500).json({ error: "Could not load the M&A agent inbox." });
+  }
+});
+
+router.post("/api/mna/agent/inbox/:itemId/decision", requireRole("admin", "editor"), async (req, res) => {
+  const parsed = z.object({
+    decision: z.enum(["approve", "reject", "acknowledge", "undo"]),
+    note: z.string().trim().max(4000).nullable().optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Choose approve, reject, acknowledge, or undo." });
+  try {
+    const configId = await getRequestConfigId(req);
+    const item = await decideMnaAgentInbox({
+      configId,
+      inboxId: req.params.itemId,
+      decision: parsed.data.decision,
+      actorId: actorId(req),
+      note: parsed.data.note ?? null,
+    });
+    res.json(item);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not save the inbox decision.";
+    const status = /not found/i.test(message) ? 404 : /changed|another reviewer|no longer|awaiting|safely undone/i.test(message) ? 409 : 400;
+    res.status(status).json({ error: message });
+  }
+});
+
+router.get("/api/mna/deals/:dealId/agent", async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    const workspace = await listMnaAgentWorkspace(configId, req.params.dealId);
+    if (!workspace) return res.status(404).json({ error: "Deal not found." });
+    res.json(workspace);
+  } catch (error) {
+    console.error("[M&A Agent] Load agent workspace failed:", error);
+    res.status(500).json({ error: "Could not load M&A agent insights." });
+  }
+});
+
+router.post("/api/mna/deals/:dealId/agent/refresh", requireRole("admin", "editor"), async (req, res) => {
+  try {
+    const configId = await getRequestConfigId(req);
+    if (!await findDeal(configId, req.params.dealId)) return res.status(404).json({ error: "Deal not found." });
+    const run = await queueMnaAgentRun({
+      configId,
+      dealId: req.params.dealId,
+      triggerType: "manual_refresh",
+      triggeredBy: actorId(req),
+    });
+    res.status(202).json(run);
+  } catch (error) {
+    console.error("[M&A Agent] Queue manual refresh failed:", error);
+    res.status(500).json({ error: "Could not start the M&A agent analysis." });
+  }
+});
+
+router.post("/api/mna/deals/:dealId/agent/questions", requireRole("admin", "editor"), async (req, res) => {
+  const parsed = z.object({ question: z.string().trim().min(4).max(2000) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Enter a question of at least four characters." });
+  try {
+    const configId = await getRequestConfigId(req);
+    const question = await answerMnaQuestion({
+      configId,
+      dealId: req.params.dealId,
+      question: parsed.data.question,
+      askedBy: actorId(req),
+    });
+    res.status(201).json(question);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("Deal not found")) return res.status(404).json({ error: message });
+    console.error("[M&A Agent] Question failed:", message);
+    if (message.includes("unsupported numeric claim")) {
+      return res.status(502).json({ error: "The AI response included an unsupported number, so it was not saved. Retry with a more focused question." });
+    }
+    if (message.includes("unsupported overdue claim")) {
+      return res.status(502).json({ error: "The AI response misclassified a due date, so it was not saved. Retry or check the deal's current timing records." });
+    }
+    res.status(503).json({ error: "The configured M&A AI provider could not answer right now. Check the provider configuration and retry." });
+  }
+});
+
 router.get("/api/mna/deals", async (req, res) => {
   try {
     const configId = await getRequestConfigId(req);
@@ -212,15 +440,19 @@ router.get("/api/mna/deals", async (req, res) => {
       db.select().from(mnaValueEntries).where(eq(mnaValueEntries.configId, configId)),
       db.select().from(mnaRisks).where(eq(mnaRisks.configId, configId)),
     ]);
-    res.json(deals.map((deal) => ({
-      ...deal,
-      metrics: calculateMnaDealMetrics({
-        synergyTarget: deal.synergyTarget,
-        opportunities: opportunities.filter((row) => row.dealId === deal.id),
-        valueEntries: values.filter((row) => row.dealId === deal.id),
-        risks: risks.filter((row) => row.dealId === deal.id),
-      }),
-    })));
+    res.json(deals.map((deal) => {
+      const dealOpportunities = opportunities.filter((row) => row.dealId === deal.id);
+      return {
+        ...deal,
+        modeledOpportunityCount: dealOpportunities.filter((row) => row.dataClassification === "modeled_demo").length,
+        metrics: calculateMnaDealMetrics({
+          synergyTarget: deal.synergyTarget,
+          opportunities: dealOpportunities,
+          valueEntries: values.filter((row) => row.dealId === deal.id),
+          risks: risks.filter((row) => row.dealId === deal.id),
+        }),
+      };
+    }));
   } catch (error) {
     console.error("[M&A] List deals failed:", error);
     res.status(500).json({ error: "Could not load M&A deals." });
@@ -236,7 +468,7 @@ router.post("/api/mna/deals", requireRole("admin", "editor"), async (req, res) =
     const [deal] = await db.insert(mnaDeals).values({
       ...parsed.data,
       dealValue: parsed.data.dealValue == null ? null : String(parsed.data.dealValue),
-      synergyTarget: String(parsed.data.synergyTarget),
+      synergyTarget: parsed.data.synergyTarget == null ? null : String(parsed.data.synergyTarget),
       announcedAt: parseDate(parsed.data.announcedAt),
       closeDate: parseDate(parsed.data.closeDate),
       description: parsed.data.description ?? null,
@@ -310,7 +542,9 @@ router.patch("/api/mna/deals/:dealId", requireRole("admin", "editor"), async (re
     }
     const patch: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
     if (parsed.data.dealValue !== undefined) patch.dealValue = parsed.data.dealValue == null ? null : String(parsed.data.dealValue);
-    if (parsed.data.synergyTarget !== undefined) patch.synergyTarget = String(parsed.data.synergyTarget);
+    if (parsed.data.synergyTarget !== undefined) {
+      patch.synergyTarget = parsed.data.synergyTarget == null ? null : String(parsed.data.synergyTarget);
+    }
     if (parsed.data.announcedAt !== undefined) patch.announcedAt = parseDate(parsed.data.announcedAt);
     if (parsed.data.closeDate !== undefined) patch.closeDate = parseDate(parsed.data.closeDate);
     const [deal] = await db.update(mnaDeals).set(patch).where(and(
@@ -391,6 +625,7 @@ router.post("/api/mna/deals/:dealId/milestones", requireRole("admin", "editor"),
       configId,
       dealId: req.params.dealId,
       dueDate: parseDate(parsed.data.dueDate),
+      completedAt: parsed.data.status === "complete" ? new Date() : null,
       description: parsed.data.description ?? null,
     }).returning();
     await recordAudit(req, configId, req.params.dealId, "milestone", milestone.id, "created", { name: milestone.name });
@@ -748,6 +983,13 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
     if (!["acquirer", "target", "shared", "finance"].includes(side)) {
       return res.status(400).json({ error: "Choose acquirer, target, shared, or finance as the source side." });
     }
+    const dataClassification = String(req.body.dataClassification || "owner_entered");
+    if (!["owner_entered", "public_source", "modeled_demo"].includes(dataClassification)) {
+      return res.status(400).json({ error: "Choose owner-entered, public-source, or modeled-demo classification." });
+    }
+    const provenancePrefix = dataClassification === "modeled_demo"
+      ? "Illustrative modeled demo data—not company-reported. "
+      : dataClassification === "public_source" ? "Public-source record. " : "";
     const filename = req.file.originalname.slice(0, 255);
     const isCsv = filename.toLowerCase().endsWith(".csv") || req.file.mimetype === "text/csv";
     let extractedText = "";
@@ -809,6 +1051,7 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
           extractedText: sourceText,
           rowCount: entries.length,
           sourceMetadata,
+          dataClassification,
           createdBy: actorId(req),
         }).returning();
         await db.insert(mnaValueEntries).values(entries.map((entry) => ({
@@ -822,7 +1065,7 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
           currency: entry.currency,
           verificationStatus: "pending",
           evidenceSourceId: source.id,
-          evidenceNote: [entry.evidenceNote, `Imported from ${filename}, row ${entry.sourceRow}.`].filter(Boolean).join(" "),
+          evidenceNote: [provenancePrefix + (entry.evidenceNote || ""), `Imported from ${filename}, row ${entry.sourceRow}.`].filter(Boolean).join(" "),
           ledgerReference: entry.ledgerReference || null,
           submittedBy: actorId(req),
           approvedBy: null,
@@ -870,6 +1113,7 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
         extractedText,
         rowCount: parsedVendorRows.length,
         sourceMetadata: metadata,
+        dataClassification,
         createdBy: actorId(req),
       }).returning();
       if (side !== "finance") {
@@ -901,6 +1145,7 @@ router.post("/api/mna/deals/:dealId/sources", requireRole("admin", "editor"), (r
       extractedText,
       pageCount,
       sourceMetadata: metadata,
+      dataClassification,
       createdBy: actorId(req),
     }).returning();
     await recordAudit(req, configId, req.params.dealId, "evidence", source.id, "uploaded", { filename, sourceSide: side, pageCount });
@@ -999,4 +1244,7 @@ router.get("/api/mna/deals/:dealId/export.csv", async (req, res) => {
 
 export function registerMnaRoutes(app: Express) {
   app.use(router);
+  void resumeQueuedMnaAgentRuns().catch((error) => {
+    console.error("[M&A Agent] Could not resume queued analysis runs:", error instanceof Error ? error.message : error);
+  });
 }

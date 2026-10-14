@@ -8806,7 +8806,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const updates: any = { updatedAt: new Date() };
       
       if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
-      if (req.body.aiResearchData) updates.aiResearchData = req.body.aiResearchData;
+      if (req.body.aiResearchData !== undefined) {
+        updates.aiResearchData = typeof req.body.aiResearchData === "string"
+          ? req.body.aiResearchData
+          : JSON.stringify(req.body.aiResearchData);
+      }
+      for (const field of ["divisionsData", "projectsData", "sustainabilityData", "groundedFacts", "aiQuestions"] as const) {
+        if (req.body[field] !== undefined) {
+          const value = req.body[field];
+          updates[field] = value === null || typeof value === "string" ? value : JSON.stringify(value);
+        }
+      }
       if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
       // HITL/HOOTL Phase 1 — autonomy mode is a tenant-scoped setting that
       // controls how the UI labels agent decisions. Validated against the four
@@ -8926,6 +8936,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   app.post("/api/white-label/import", requireRole('admin', 'editor'), async (req, res) => {
+    let lockedConfigId: string | null = null;
     try {
       const validation = validateImportPayload(req.body);
       if (!validation.ok) {
@@ -8940,18 +8951,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         headquarters: companyIdentityFact(research.headquarters) ?? "",
       };
 
-      const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, status: whiteLabelConfigs.status })
-        .from(whiteLabelConfigs)
-        .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName})`);
-      if (existing.length > 0) {
-        return res.status(409).json({
-          error: `"${existing[0].companyName}" already exists. Delete it first to re-import.`,
-          existingId: existing[0].id,
-          existingStatus: existing[0].status,
-        });
-      }
-
-      const [config] = await db.insert(whiteLabelConfigs).values({
+      const configValues = {
         companyName,
         industry: research.industry || null,
         ticker: cleanedResearch.ticker,
@@ -8979,7 +8979,71 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         groundedFacts: research.groundedFacts ? JSON.stringify(research.groundedFacts) : null,
         aiQuestions: research.questions ? JSON.stringify(research.questions) : null,
         status: "imported",
-      }).returning();
+      };
+
+      const targetConfigId = typeof req.body.configId === "string" ? req.body.configId.trim() : "";
+      let config: typeof whiteLabelConfigs.$inferSelect;
+      if (targetConfigId) {
+        if (applyingConfigs.has(targetConfigId)) {
+          return res.status(409).json({ error: "Apply already in progress for this config. Please wait." });
+        }
+        applyingConfigs.add(targetConfigId);
+        lockedConfigId = targetConfigId;
+        try {
+          const [draft] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, targetConfigId));
+          if (!draft) return res.status(404).json({ error: "Draft config not found." });
+          if (
+            draft.appliedAt ||
+            !["document-draft", "imported", "incomplete"].includes(draft.status || "")
+          ) {
+            return res.status(409).json({
+              error: "Import can update only an unapplied document draft or an incomplete import.",
+              existingStatus: draft.status,
+            });
+          }
+          if (draft.companyName.trim().toLowerCase() !== companyName.toLowerCase()) {
+            return res.status(409).json({
+              error: "The import company name must match the selected draft. No tenant was changed.",
+              existingId: draft.id,
+              existingCompanyName: draft.companyName,
+            });
+          }
+          const duplicate = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+            .from(whiteLabelConfigs)
+            .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName}) AND ${whiteLabelConfigs.id} <> ${targetConfigId}`);
+          if (duplicate.length > 0) {
+            return res.status(409).json({
+              error: `"${duplicate[0].companyName}" already exists.`,
+              existingId: duplicate[0].id,
+            });
+          }
+          const [updatedConfig] = await db.update(whiteLabelConfigs).set({
+            ...configValues,
+            logoUrl: req.body.logoUrl || draft.logoUrl,
+            heroImageUrl: req.body.heroImageUrl || draft.heroImageUrl,
+            faviconUrl: req.body.faviconUrl || draft.faviconUrl,
+            tagline: req.body.tagline || draft.tagline,
+            updatedAt: new Date(),
+          }).where(eq(whiteLabelConfigs.id, targetConfigId)).returning();
+          config = updatedConfig;
+        } catch (updateErr: any) {
+          console.error("White-label draft import update error:", updateErr);
+          return res.status(500).json({ error: updateErr.message, configId: targetConfigId });
+        }
+      } else {
+        const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, status: whiteLabelConfigs.status })
+          .from(whiteLabelConfigs)
+          .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName})`);
+        if (existing.length > 0) {
+          return res.status(409).json({
+            error: `"${existing[0].companyName}" already exists. Delete it first to re-import.`,
+            existingId: existing[0].id,
+            existingStatus: existing[0].status,
+          });
+        }
+        const [newConfig] = await db.insert(whiteLabelConfigs).values(configValues).returning();
+        config = newConfig;
+      }
 
       try {
         const result = await applyWhiteLabel(config.id, { skipAi: true });
@@ -8993,6 +9057,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error: any) {
       console.error("White-label import error:", error);
       res.status(500).json({ error: error.message });
+    } finally {
+      if (lockedConfigId) applyingConfigs.delete(lockedConfigId);
     }
   });
 

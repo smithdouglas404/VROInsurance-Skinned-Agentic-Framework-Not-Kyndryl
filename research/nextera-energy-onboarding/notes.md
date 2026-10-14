@@ -1,66 +1,40 @@
-# Research Notes: NextEra Energy tenant onboarding
+# NextEra Energy onboarding — research notes
 
-**Status:** researching
-**Depth:** Deep
-**As of:** October 13, 2026
+Status: reviewed source set; Nextera development tenant applied and full-onboarding checks passed. Research cutoff: 2026-10-13 (America/New_York).
 
-## Plan
+## Verified identity and segments
+- Requested workspace label: Nextera. Legal entity: NextEra Energy, Inc. (NYSE: NEE), headquartered in Juno Beach, Florida.
+- Two reportable operating segments only: FPL and NEER; NEET is included in NEER.
+- FY2025 segment results (USD millions): FPL revenue 18,262 / net income 5,012; NEER revenue 8,760 / net income 2,975. FY2024 comparators retained in the import.
+- FPL net generating capacity for serving load per 10-K: 36,616 MW (36,372 owned + 244 PPAs). Separate portfolio table: 36,954 MW firm/non-firm system total. Keep definitions distinct.
+- NEER contracted capacity 35,647 MW and merchant capacity 1,878 MW; separate portfolio table total net generating capability 37,382.6 MW. Do not collapse bases.
 
-- **Question:** What source-backed data is needed to onboard NextEra Energy and configure its synthetic M&A demonstration without presenting scenario assumptions as company facts?
-- **Scope:** Company identity, leadership, business segments, financial and operating metrics, strategy, projects, risks, regulatory issues, sustainability, and M&A workspace context. Preserve Intact's tenant data.
-- **Audience:** Executive and M&A demonstration users.
-- **Deliverable:** A populated NextEra Energy tenant, an evidence-backed source registry, and a coverage/gap summary. The standard apply will make NextEra Energy active; the illustrative deal remains separately labeled synthetic.
+## Financials and outlook
+- FY2025 operating revenues $27.412B; operating income $8.280B; net income attributable to NEE $6.835B; adjusted net income $7.683B (non-GAAP); adjusted EPS $3.71 (non-GAAP).
+- Total assets $212.721B; cash $2.809B; operating cash flow $12.485B; capital expenditures, independent power and other investments and nuclear fuel purchases $24.606B (exact R108 label).
+- Q2 2026/interim data kept separate and marked unaudited; $3.144B quarterly GAAP net income, $2.407B adjusted net income, and $7.276B six-month operating cash flow.
+- FY2026 adjusted EPS guidance $3.92–$4.02; 8%+ adjusted EPS CAGR target through 2035; forward-looking, not actual.
+- Excluded unverified debt amounts and all values from the unverified Nextera seed KPI JSON.
 
-## Focus Areas
+## Sustainability and scope controls
+- Import includes 25 environmental/safety measures: Scope 1/2/partial Scope 3, coverage, air pollutants, water, CCR, TRIR/fatality and smart-grid data.
+- Retain both 2024 Scope 1 figures: SASB gross global 42,674,351 MT CO2e and separate Cameron-Cole limited-assured inventory 43,409,916.37 MT CO2e. Source boundaries differ; do not merge.
+- Scope 3 categories 3 and 6 only. 2045 zero-carbon language is qualified. Environmental assurance is limited and has stated exclusions; the 2023 emissions-rate baseline error is noted.
+- Sustainability values remain group-level unless the source explicitly defines FPL/NEER scope.
 
-| # | Area | Status | Sources |
-|---|---|---|---|
-| 1 | Corporate identity, leadership, segment structure, and strategy | pending | -- |
-| 2 | Audited financials, segment results, operations, and disclosed targets | pending | -- |
-| 3 | Material risks, regulatory matters, and current concerns | pending | -- |
-| 4 | Sustainability, emissions, environmental performance, and targets | pending | -- |
-| 5 | Projects, partnerships, competitive context, and M&A relevance | pending | -- |
+## Current transaction and regulatory status
+- Symmetry closed 2026-01-09; about $0.8B cash consideration plus about $0.3B estimated working-capital/other adjustments subject to adjustment. No synergy target disclosed.
+- Dominion combination remains proposed; expected close 2H 2027 subject to approvals. South Carolina docket latest cited entry 2026-10-12; not closed. No deal value or synergy target entered.
+- FPL 660 MW dual-fuel peaker: FERC approval reported in 2025; expected close in 2027; price and synergies not disclosed.
+- M&A workspace: three public-source deals plus the pre-existing synthetic Apex demo; 14 modeled workstreams, 40 milestones, 11 illustrative opportunities, eight illustrative risks and 14 pending forecast/integration-cost entries. None are approved/realized values.
+- Symmetry vendor matching demo uses two explicitly synthetic CSVs; four exact-name overlap candidates require human review and do not represent actual suppliers or savings.
+- FPL 2027 Storm Protection Plan recovery request: $1,104,884,879 proposed jurisdictional revenue requirement (not approved or actual); hearing held 2026-09-15 through 09-17, final disposition not verified.
+- Duane Arnold: proposed 610 MW restart, NRC draft EA/FONSI, final approval not verified.
 
-## Coverage Checklist
-
-- [ ] Confirm legal entity, NYSE ticker, headquarters, reporting currency, fiscal year, workforce, and source-backed brand identity.
-- [ ] Capture CEO/CFO and leadership priorities or quotes with exact attribution and page/source.
-- [ ] Reconcile FPL and NextEra Energy Resources/NEET segment scope and financials across years.
-- [ ] Capture group/segment financials, operating measures, capex, pipeline, and targets with period and unit.
-- [ ] Surface material risks and ongoing regulatory, policy, reliability, financing, execution, and climate concerns.
-- [ ] Include disclosed ESG/climate metrics with boundaries, years, units, and no estimated replacements.
-- [ ] Separate announced projects from inferred planning scaffolding; keep M&A scenario values synthetic.
-- [ ] Run the tenant completeness check; verify source attribution, M&A data, and that Intact's rows remain intact.
-
-## Findings Log
-
-### Corporate identity and strategy
-
-- Preliminary source search identifies NextEra Energy, Inc. (NYSE: NEE); verify against the 2025 filing and official investor materials before applying.
-- The uploaded FY2025 annual report is 144 PDF pages. Its embedded text map is unreliable, so page text is being OCR-checked.
-
-### Financials and segments
-
-- Pending report extraction and cross-checks.
-
-### Risks and current concerns
-
-- Pending report extraction and current-source checks.
-
-### Sustainability and environment
-
-- Pending annual-report and current sustainability-source checks.
-
-### Projects and M&A context
-
-- Existing M&A workspace contains an illustrative scenario only. No deal amount, target, synergy, confidence, or timing risk is an actual NextEra result.
-
-## Conflicts & Open Questions
-
-- Existing `nextera-okrs-kpis.json` has unverified numerical claims and future-dated milestones; do not seed any value until supported by primary evidence.
-- Confirm which executive title and segment reporting scope apply in FY2025; do not assume subsidiary heads are disclosed.
-
-## Gaps
-
-- Identify the latest available 2026 quarterly filing/result as of the research date.
-- Verify sustainability data/reporting boundaries and metrics; move unavailable fields to explicit gaps.
+## Evidence and process notes
+- Supplied PDF is a 144-page combined NEE/FPL 10-K. PDF and Markdown character mapping is unreliable; SEC HTML/table components and official source materials were used. OCR was partial through page 79 and was not treated as exhaustive.
+- The annual-report PDF contains no standalone Chairman letter. Amy B. Lane's proxy statement is a Lead Director letter and is attributed accordingly.
+- Source registry: 34 unique URLs, snippet-only items marked; source registry and individual saved evidence are in this folder.
+- Import payload: import-payload.json. The Nextera development tenant now has two portfolios and eight planning projects (four per segment); the full-onboarding quality checks passed. The first-pass generated dashboard records were replaced only after confirmation; Intact and M&A records were preserved.
+- Project-level budgets, dates, progress and role owners are explicitly illustrative modeled inputs, not company-reported or approved. Project business cases remain not valued. Source-backed financial and ESG facts retain their reported scope, period and citations.
+- The existing synthetic Apex M&A demo is preserved and remains clearly labeled; public-source deal terms/status and modeled integration scenarios are separately classified.

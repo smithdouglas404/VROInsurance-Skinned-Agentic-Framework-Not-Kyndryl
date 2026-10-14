@@ -42,3 +42,4 @@
 - [Owner-directed data changes](owner-directed-data-changes.md) — audits may identify issues, but do not infer business data corrections or alter tenant data without the owner's direction.
 - [Value Streams presentation](value-stream-presentation.md) — omit provenance notices from Value Streams while preserving displayed counts, health labels, and underlying data.
 - [Durable CodeExecution handoffs](code-execution-handoffs.md) — after long extraction fan-out, persist results or consume them in the same call; do not depend on notebook variables surviving a disconnect.
+- [Nextera M&A demo](nextera-mna-demo.md) — keep public deal facts separate from labeled modeled execution/value cases so the showcase is full without implying reported or realized outcomes.

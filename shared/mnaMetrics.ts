@@ -24,7 +24,7 @@ export interface MnaDealMetricsInput {
 }
 
 export interface MnaDealMetrics {
-  targetRunRate: number;
+  targetRunRate: number | null;
   forecastRunRate: number;
   approvedRealizedSavings: number;
   approvedIntegrationCosts: number;
@@ -63,7 +63,7 @@ export function calculateMnaDealMetrics(input: MnaDealMetricsInput): MnaDealMetr
     .reduce((sum, entry) => sum + toAmount(entry.amount), 0);
 
   return {
-    targetRunRate: cents(toAmount(input.synergyTarget)),
+    targetRunRate: input.synergyTarget == null ? null : cents(toAmount(input.synergyTarget)),
     forecastRunRate: cents(included.reduce((sum, row) => sum + toAmount(row.forecastRunRate), 0)),
     approvedRealizedSavings: cents(realizedSavings),
     approvedIntegrationCosts: cents(integrationCosts),

@@ -47,7 +47,7 @@ test("invalid and missing money values do not produce non-finite totals", () => 
     valueEntries: [{ amount: "NaN", entryType: "realized_savings", verificationStatus: "approved" }],
     risks: [{ valueAtRisk: "invalid", status: "open" }],
   });
-  assert.equal(result.targetRunRate, 0);
+  assert.equal(result.targetRunRate, null);
   assert.equal(result.forecastRunRate, 0);
   assert.equal(result.approvedRealizedSavings, 0);
   assert.equal(result.openValueAtRisk, 0);

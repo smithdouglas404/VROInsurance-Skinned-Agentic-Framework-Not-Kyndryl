@@ -2284,6 +2284,9 @@ export const documentAnalysisJobs = pgTable("document_analysis_jobs", {
   payload: jsonb("payload").notNull(),
   checkpoints: jsonb("checkpoints").notNull().default(sql`'{}'::jsonb`),
   result: jsonb("result"),
+  // Keep the historical column in the ORM schema until retained responses
+  // have been deliberately reconciled; development databases still hold data.
+  retainedResponse: jsonb("retained_response"),
   attempt: integer("attempt").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -2913,7 +2916,9 @@ export const mnaDeals = pgTable("mna_deals", {
   status: text("status").notNull().default("active"),
   currency: text("currency").notNull().default("USD"),
   dealValue: numeric("deal_value", { precision: 20, scale: 2 }),
-  synergyTarget: numeric("synergy_target", { precision: 20, scale: 2 }).notNull().default("0"),
+  // NULL means the source did not disclose a synergy target; do not collapse
+  // that state into a reported $0 target.
+  synergyTarget: numeric("synergy_target", { precision: 20, scale: 2 }),
   announcedAt: timestamp("announced_at"),
   closeDate: timestamp("close_date"),
   description: text("description"),
@@ -3077,4 +3082,95 @@ export const mnaAuditEvents = pgTable("mna_audit_events", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => ({
   tenantDeal: index("mna_audit_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
+}));
+
+// Versioned, tenant-scoped M&A agent rules. Rule versions are immutable;
+// activating a revision only changes which version is active for its ruleKey.
+export const mnaAgentRules = pgTable("mna_agent_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  ruleKey: text("rule_key").notNull(),
+  version: integer("version").notNull(),
+  name: text("name").notNull(),
+  instructions: text("instructions").notNull(),
+  autonomyMode: text("autonomy_mode").notNull().default("hitl"),
+  status: text("status").notNull().default("draft"),
+  changeNote: text("change_note"),
+  createdBy: text("created_by"),
+  activatedAt: timestamp("activated_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  ruleVersion: uniqueIndex("mna_agent_rules_tenant_key_version_idx").on(table.configId, table.ruleKey, table.version),
+  activeRules: index("mna_agent_rules_tenant_status_idx").on(table.configId, table.status),
+}));
+
+export const mnaAgentRuns = pgTable("mna_agent_runs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  triggerType: text("trigger_type").notNull(),
+  triggerEntityType: text("trigger_entity_type"),
+  triggerEntityId: varchar("trigger_entity_id"),
+  triggeredBy: text("triggered_by"),
+  status: text("status").notNull().default("queued"),
+  summary: text("summary"),
+  error: text("error"),
+  ruleSnapshot: jsonb("rule_snapshot").notNull().default(sql`'[]'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, (table) => ({
+  tenantDealRuns: index("mna_agent_runs_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
+}));
+
+export const mnaAgentInsights = pgTable("mna_agent_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  runId: varchar("run_id").notNull(),
+  kind: text("kind").notNull(),
+  severity: text("severity").notNull().default("info"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  evidence: jsonb("evidence").notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default("open"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDealInsights: index("mna_agent_insights_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
+}));
+
+export const mnaAgentInbox = pgTable("mna_agent_inbox", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  runId: varchar("run_id").notNull(),
+  insightId: varchar("insight_id"),
+  ruleId: varchar("rule_id"),
+  actionType: text("action_type").notNull(),
+  title: text("title").notNull(),
+  rationale: text("rationale").notNull(),
+  payload: jsonb("payload").notNull().default(sql`'{}'::jsonb`),
+  executionMode: text("execution_mode").notNull().default("hitl"),
+  status: text("status").notNull().default("pending"),
+  beforeState: jsonb("before_state"),
+  afterState: jsonb("after_state"),
+  decisionNote: text("decision_note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  resolvedBy: text("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
+}, (table) => ({
+  tenantInbox: index("mna_agent_inbox_tenant_status_idx").on(table.configId, table.status, table.createdAt),
+  tenantDealInbox: index("mna_agent_inbox_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
+}));
+
+export const mnaAgentQuestions = pgTable("mna_agent_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  dealId: varchar("deal_id").notNull(),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  evidence: jsonb("evidence").notNull().default(sql`'[]'::jsonb`),
+  askedBy: text("asked_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  tenantDealQuestions: index("mna_agent_questions_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
 }));

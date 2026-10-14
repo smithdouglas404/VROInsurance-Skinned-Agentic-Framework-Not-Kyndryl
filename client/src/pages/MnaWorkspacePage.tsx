@@ -4,9 +4,10 @@ import { ArrowDownToLine, ArrowLeft, Briefcase, FileUp, Plus, RefreshCw, ShieldC
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
+import { MnaAgentConsole } from "./MnaAgentConsole";
 
 type DealMetrics = {
-  targetRunRate: number;
+  targetRunRate: number | null;
   forecastRunRate: number;
   approvedRealizedSavings: number;
   approvedIntegrationCosts: number;
@@ -28,10 +29,12 @@ type MnaDeal = {
   status: string;
   currency: string;
   dealValue: string | null;
-  synergyTarget: string;
+  synergyTarget: string | null;
+  announcedAt: string | null;
   closeDate: string | null;
   description: string | null;
   dataClassification: string;
+  modeledOpportunityCount?: number;
   metrics: DealMetrics;
 };
 
@@ -66,6 +69,10 @@ function money(value: string | number | null | undefined, currency: string) {
   }).format(Number.isFinite(amount) ? amount : 0);
 }
 
+function optionalMoney(value: string | number | null | undefined, currency: string) {
+  return value == null || value === "" ? "Not disclosed" : money(value, currency);
+}
+
 function shortDate(value: string | null | undefined) {
   if (!value) return "—";
   const date = new Date(value);
@@ -96,8 +103,10 @@ export default function MnaWorkspacePage() {
     currency: companyConfig?.currency || "USD",
     dealValue: "",
     synergyTarget: "",
+    announcedAt: "",
     closeDate: "",
     description: "",
+    dataClassification: "owner_entered",
   });
 
   const dealsQuery = useQuery({
@@ -107,6 +116,14 @@ export default function MnaWorkspacePage() {
   const deals = dealsQuery.data ?? [];
 
   useEffect(() => {
+    const requestedDealId = new URLSearchParams(window.location.search).get("dealId");
+    if (requestedDealId && deals.some((deal) => deal.id === requestedDealId)) {
+      setSelectedDealId(requestedDealId);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("dealId");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      return;
+    }
     if (!selectedDealId && deals.length > 0) setSelectedDealId(deals[0].id);
     if (selectedDealId && !deals.some((deal) => deal.id === selectedDealId)) setSelectedDealId(deals[0]?.id ?? null);
   }, [deals, selectedDealId]);
@@ -122,7 +139,8 @@ export default function MnaWorkspacePage() {
       setCreateError("");
       setDealForm({
         name: "", acquirer: companyConfig?.companyName || "", target: "", stage: "integration",
-        currency: companyConfig?.currency || "USD", dealValue: "", synergyTarget: "", closeDate: "", description: "",
+        currency: companyConfig?.currency || "USD", dealValue: "", synergyTarget: "", announcedAt: "",
+        closeDate: "", description: "", dataClassification: "owner_entered",
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/mna/deals", tenantId] });
     },
@@ -135,7 +153,8 @@ export default function MnaWorkspacePage() {
     createDeal.mutate({
       ...dealForm,
       dealValue: dealForm.dealValue === "" ? null : Number(dealForm.dealValue),
-      synergyTarget: dealForm.synergyTarget === "" ? 0 : Number(dealForm.synergyTarget),
+      synergyTarget: dealForm.synergyTarget === "" ? null : Number(dealForm.synergyTarget),
+      announcedAt: dealForm.announcedAt || null,
     });
   }
 
@@ -183,8 +202,8 @@ export default function MnaWorkspacePage() {
           </div>
         )}
 
-        <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-          <aside className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="grid min-w-0 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+          <aside className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between px-2 py-2">
               <h2 className="text-sm font-bold text-slate-900">Deals</h2>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{deals.length}</span>
@@ -205,19 +224,19 @@ export default function MnaWorkspacePage() {
                   <button
                     key={deal.id}
                     onClick={() => setSelectedDealId(deal.id)}
-                    className={`w-full rounded-lg border px-3 py-3 text-left transition-colors ${
+                    className={`w-full min-w-0 rounded-lg border px-3 py-3 text-left transition-colors ${
                       selectedDealId === deal.id ? "border-blue-200 bg-blue-50" : "border-transparent hover:bg-slate-50"
                     }`}
                     data-testid={`mna-deal-${deal.id}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="line-clamp-2 text-sm font-semibold text-slate-900">{deal.name}</span>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{titleCase(deal.stage)}</span>
+                    <div className="flex min-w-0 items-start justify-between gap-2">
+                      <span className="min-w-0 line-clamp-2 text-sm font-semibold text-slate-900">{deal.name}</span>
+                      <span className="max-w-[45%] shrink-0 truncate rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{titleCase(deal.stage)}</span>
                     </div>
-                    <p className="mt-1 truncate text-xs text-slate-500">{deal.acquirer} + {deal.target}</p>
-                    <div className="mt-3 flex justify-between gap-2 text-xs">
-                      <span className="text-slate-500">Forecast run-rate</span>
-                      <span className="font-semibold text-slate-800">{money(deal.metrics.forecastRunRate, deal.currency)}</span>
+                    <p className="mt-1 min-w-0 truncate text-xs text-slate-500">{deal.acquirer} + {deal.target}</p>
+                    <div className="mt-3 flex min-w-0 justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate text-slate-500">{deal.modeledOpportunityCount || ["modeled_demo", "synthetic_demo"].includes(deal.dataClassification) ? "Illustrative forecast" : "Forecast run-rate"}</span>
+                      <span className="shrink-0 font-semibold text-slate-800">{deal.metrics.opportunityCount ? money(deal.metrics.forecastRunRate, deal.currency) : "Not modeled"}</span>
                     </div>
                   </button>
                 ))}
@@ -266,13 +285,15 @@ export default function MnaWorkspacePage() {
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Deal name<input className={inputClass} required minLength={2} value={dealForm.name} onChange={(e) => setDealForm({ ...dealForm, name: e.target.value })} placeholder="Integration program" /></label>
-              <label className={labelClass}>Stage<select className={inputClass} value={dealForm.stage} onChange={(e) => setDealForm({ ...dealForm, stage: e.target.value })}>{["diligence", "signing", "day_1", "integration", "optimization", "complete"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
+              <label className={labelClass}>Stage<select className={inputClass} value={dealForm.stage} onChange={(e) => setDealForm({ ...dealForm, stage: e.target.value })}>{["diligence", "signing", "regulatory_review", "day_1", "integration", "optimization", "complete"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={labelClass}>Acquirer<input className={inputClass} required value={dealForm.acquirer} onChange={(e) => setDealForm({ ...dealForm, acquirer: e.target.value })} /></label>
               <label className={labelClass}>Target<input className={inputClass} required value={dealForm.target} onChange={(e) => setDealForm({ ...dealForm, target: e.target.value })} /></label>
               <label className={labelClass}>Currency<select className={inputClass} value={dealForm.currency} onChange={(e) => setDealForm({ ...dealForm, currency: e.target.value })}>{["USD", "CAD", "EUR", "GBP", "AUD"].map((value) => <option key={value}>{value}</option>)}</select></label>
               <label className={labelClass}>Deal value<input className={inputClass} type="number" min="0" step="0.01" value={dealForm.dealValue} onChange={(e) => setDealForm({ ...dealForm, dealValue: e.target.value })} placeholder="Optional" /></label>
-              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealForm.synergyTarget} onChange={(e) => setDealForm({ ...dealForm, synergyTarget: e.target.value })} placeholder="0" /></label>
+              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealForm.synergyTarget} onChange={(e) => setDealForm({ ...dealForm, synergyTarget: e.target.value })} placeholder="Not disclosed" /></label>
+              <label className={labelClass}>Announced date<input className={inputClass} type="date" value={dealForm.announcedAt} onChange={(e) => setDealForm({ ...dealForm, announcedAt: e.target.value })} /></label>
               <label className={labelClass}>Close date<input className={inputClass} type="date" value={dealForm.closeDate} onChange={(e) => setDealForm({ ...dealForm, closeDate: e.target.value })} /></label>
+              <label className={labelClass}>Record source<select className={inputClass} value={dealForm.dataClassification} onChange={(e) => setDealForm({ ...dealForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={`${labelClass} sm:col-span-2`}>Deal context<textarea className={inputClass} rows={3} value={dealForm.description} onChange={(e) => setDealForm({ ...dealForm, description: e.target.value })} placeholder="Thesis, boundaries, and source notes" /></label>
             </div>
             {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
@@ -295,20 +316,22 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
   const [tab, setTab] = useState("overview");
   const [formError, setFormError] = useState("");
   const [editingDeal, setEditingDeal] = useState(false);
-  const [dealEditForm, setDealEditForm] = useState({ name: "", acquirer: "", target: "", stage: "integration", status: "active", currency: "USD", dealValue: "", synergyTarget: "", closeDate: "", description: "" });
+  const [dealEditForm, setDealEditForm] = useState({ name: "", acquirer: "", target: "", stage: "integration", status: "active", currency: "USD", dealValue: "", synergyTarget: "", announcedAt: "", closeDate: "", description: "", dataClassification: "owner_entered" });
   const [sourceSide, setSourceSide] = useState("acquirer");
+  const [sourceClassification, setSourceClassification] = useState("owner_entered");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [workstreamForm, setWorkstreamForm] = useState({ name: "", owner: "", dueDate: "", description: "" });
   const [milestoneForm, setMilestoneForm] = useState({ name: "", workstreamId: "", dueDate: "", description: "" });
   const [opportunityForm, setOpportunityForm] = useState({
     title: "", synergyType: "cost", workstreamId: "", targetRunRate: "", forecastRunRate: "",
     confidencePct: "50", oneTimeCost: "", firstBenefitDate: "", evidenceSummary: "", evidenceSourceId: "",
+    dataClassification: "owner_entered",
   });
   const [valueForm, setValueForm] = useState({
     opportunityId: "", entryType: "realized_savings", amount: "", periodStart: "", periodEnd: "",
     evidenceSourceId: "", ledgerReference: "", evidenceNote: "",
   });
-  const [riskForm, setRiskForm] = useState({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "" });
+  const [riskForm, setRiskForm] = useState({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "", dataClassification: "owner_entered" });
 
   const detailQuery = useQuery({
     queryKey: ["/api/mna/deals", tenantId, dealId],
@@ -331,6 +354,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
       if (!sourceFile) throw new Error("Choose a PDF or CSV file.");
       const formData = new FormData();
       formData.append("sourceSide", sourceSide);
+       formData.append("dataClassification", sourceClassification);
       formData.append("file", sourceFile);
       const response = await tenantFetch(`/api/mna/deals/${encodeURIComponent(dealId)}/sources`, { method: "POST", body: formData });
       const body = await response.json().catch(() => ({}));
@@ -349,8 +373,10 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
   if (detailQuery.isLoading) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading deal…</div>;
   if (!detail) return <div className="rounded-xl border border-red-200 bg-white p-6 text-sm text-red-700">{(detailQuery.error as Error)?.message || "Deal not found."}</div>;
   const { deal, metrics } = detail;
-  const modeled = deal.dataClassification === "synthetic_demo";
-  const tabs = ["overview", "opportunities", "workstreams", "value ledger", "evidence", "risks", "audit"];
+  const modeled = deal.dataClassification === "modeled_demo" || deal.dataClassification === "synthetic_demo";
+  const hasModeledForecast = detail.opportunities.some((opportunity) => opportunity.dataClassification === "modeled_demo");
+  const hasModeledRisk = detail.risks.some((risk) => risk.dataClassification === "modeled_demo");
+  const tabs = ["overview", "opportunities", "workstreams", "value ledger", "evidence", "risks", "ai insights", "agent inbox", "agent rules", "audit"];
 
   function submit(event: FormEvent<HTMLFormElement>, endpoint: string, payload: unknown) {
     event.preventDefault();
@@ -379,7 +405,13 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
       {modeled && (
         <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <p><strong>Synthetic demonstration data.</strong> These amounts and entities are illustrative only, not reported Nextera results or verified financial actuals.</p>
+          <p><strong>Synthetic demonstration data.</strong> These amounts and entities are illustrative only, not company-reported results or verified financial actuals.</p>
+        </div>
+      )}
+      {deal.dataClassification === "public_source" && (
+        <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <p><strong>Public-source transaction.</strong> Disclosed deal terms and status are source-backed. Any forecast, opportunity, workstream progress, risk exposure, or integration-cost values labeled as modeled are illustrative—not company-reported or approved. Realized value counts only after finance-approved evidence.</p>
         </div>
       )}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -390,8 +422,9 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
               <h2 className="text-xl font-bold text-slate-950">{deal.name}</h2>
               <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">{titleCase(deal.stage)}</span>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{titleCase(deal.status)}</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{titleCase(deal.dataClassification)}</span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">{deal.acquirer} acquiring {deal.target}{deal.closeDate ? ` · Close ${shortDate(deal.closeDate)}` : ""}</p>
+            <p className="mt-1 text-sm text-slate-600">{deal.acquirer} acquiring {deal.target}{deal.announcedAt ? ` · Announced ${shortDate(deal.announcedAt)}` : ""}{deal.closeDate ? ` · Close ${shortDate(deal.closeDate)}` : ""}</p>
             {deal.description && <p className="mt-3 max-w-4xl whitespace-pre-wrap text-sm leading-6 text-slate-600">{deal.description}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -404,9 +437,11 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
                 status: deal.status,
                 currency: deal.currency,
                 dealValue: deal.dealValue ?? "",
-                synergyTarget: deal.synergyTarget,
+                synergyTarget: deal.synergyTarget ?? "",
+                announcedAt: deal.announcedAt ? new Date(deal.announcedAt).toISOString().slice(0, 10) : "",
                 closeDate: deal.closeDate ? new Date(deal.closeDate).toISOString().slice(0, 10) : "",
                 description: deal.description ?? "",
+                dataClassification: deal.dataClassification,
               });
               setEditingDeal(true);
             }}>Edit deal</button>
@@ -414,12 +449,13 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             <button className={secondaryButton} onClick={() => setTab("audit")}>Activity log</button>
           </div>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Metric label="Synergy target / year" value={money(metrics.targetRunRate, deal.currency)} />
-          <Metric label="Forecast run-rate" value={money(metrics.forecastRunRate, deal.currency)} />
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <Metric label="Disclosed deal value" value={optionalMoney(deal.dealValue, deal.currency)} />
+          <Metric label="Synergy target / year" value={optionalMoney(metrics.targetRunRate, deal.currency)} />
+          <Metric label={hasModeledForecast ? "Illustrative forecast run-rate" : "Forecast run-rate"} value={metrics.opportunityCount ? money(metrics.forecastRunRate, deal.currency) : "Not modeled"} />
           <Metric label="Finance-approved savings" value={money(metrics.approvedRealizedSavings, deal.currency)} />
           <Metric label="Approved integration costs" value={money(metrics.approvedIntegrationCosts, deal.currency)} />
-          <Metric label="Open value at risk" value={money(metrics.openValueAtRisk, deal.currency)} tone={metrics.openValueAtRisk ? "amber" : undefined} />
+          <Metric label={hasModeledRisk ? "Illustrative open value at risk" : "Open value at risk"} value={money(metrics.openValueAtRisk, deal.currency)} tone={metrics.openValueAtRisk ? "amber" : undefined} />
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
           <span>Net verified value: <strong className="text-slate-800">{money(metrics.netRealizedValue, deal.currency)}</strong></span>
@@ -484,7 +520,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
                 {detail.opportunities.map((item) => (
                   <div key={item.id} className="rounded-lg border border-slate-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><h3 className="font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(item.synergyType)} synergy · {titleCase(item.status)} · {item.confidencePct}% confidence</p></div>
+                      <div><h3 className="font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(item.synergyType)} synergy · {titleCase(item.status)} · {item.confidencePct}% confidence</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{titleCase(item.dataClassification || "owner_entered")}</span></div>
                       {["identified", "under_review"].includes(item.status) && <div className="flex gap-2"><button className="text-xs font-semibold text-emerald-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/opportunities/${item.id}/decision`, body: { decision: "approve" } })}>Approve</button><button className="text-xs font-semibold text-red-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/opportunities/${item.id}/decision`, body: { decision: "reject" } })}>Reject</button></div>}
                     </div>
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-600">{item.description}</p>}
@@ -517,6 +553,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             }}>
               <label className={labelClass}>Opportunity title<input required className={inputClass} value={opportunityForm.title} onChange={(e) => setOpportunityForm({ ...opportunityForm, title: e.target.value })} /></label>
               <label className={labelClass}>Type<select className={inputClass} value={opportunityForm.synergyType} onChange={(e) => setOpportunityForm({ ...opportunityForm, synergyType: e.target.value })}><option value="cost">Cost savings</option><option value="revenue">Revenue growth</option></select></label>
+              <label className={labelClass}>Record classification<select className={inputClass} value={opportunityForm.dataClassification} onChange={(e) => setOpportunityForm({ ...opportunityForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={labelClass}>Workstream<select className={inputClass} value={opportunityForm.workstreamId} onChange={(e) => setOpportunityForm({ ...opportunityForm, workstreamId: e.target.value })}><option value="">Unassigned</option>{detail.workstreams.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3">
                 <label className={labelClass}>Target annual run-rate<input className={inputClass} type="number" min="0" step="0.01" value={opportunityForm.targetRunRate} onChange={(e) => setOpportunityForm({ ...opportunityForm, targetRunRate: e.target.value })} /></label>
@@ -664,7 +701,8 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <SectionTitle title="Upload evidence" detail="PDF text is extracted. Vendor CSVs can be compared across buyer and target; all matches require human review." />
               <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); sourceMutation.mutate(); }}>
-                <label className={labelClass}>Source side<select className={inputClass} value={sourceSide} onChange={(e) => setSourceSide(e.target.value)}><option value="acquirer">Acquirer</option><option value="target">Target</option><option value="shared">Shared</option><option value="finance">Finance</option></select></label>
+               <label className={labelClass}>Source side<select className={inputClass} value={sourceSide} onChange={(e) => setSourceSide(e.target.value)}><option value="acquirer">Acquirer</option><option value="target">Target</option><option value="shared">Shared</option><option value="finance">Finance</option></select></label>
+               <label className={labelClass}>Record classification<select className={inputClass} value={sourceClassification} onChange={(e) => setSourceClassification(e.target.value)}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
                 <label className={labelClass}>PDF or CSV file<input className={inputClass} type="file" accept=".pdf,.csv,application/pdf,text/csv" onChange={(e) => setSourceFile(e.target.files?.[0] ?? null)} /></label>
                 <p className="text-[11px] leading-4 text-slate-500">{sourceSide === "finance" ? "Finance CSV columns: entry_type and amount; optionally period_start, period_end, currency, ledger_reference, and evidence_note. Imported rows remain pending until a reviewer approves them." : "Vendor CSV columns: vendor or supplier name; optionally annual spend, category, and currency. Maximum 5,000 rows and 10 MB."}</p>
                 <button className={`${primaryButton} w-full`} disabled={sourceMutation.isPending || !sourceFile}><FileUp className="h-4 w-4" /> {sourceMutation.isPending ? "Processing…" : "Upload and extract"}</button>
@@ -685,7 +723,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <SectionTitle title="Risks and value at risk" detail="Value at risk is an owner-entered estimate; overdue milestones are separately counted from dates." />
             {detail.risks.length === 0 ? <EmptyHint text="Add an integration risk and mitigation owner or action." /> : <div className="mt-4 space-y-3">{detail.risks.map((risk) => <div key={risk.id} className="rounded-lg border border-slate-200 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{risk.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(risk.severity)} · {shortDate(risk.dueDate)}</p></div><select aria-label={`Update ${risk.title} status`} className="rounded border border-slate-300 px-2 py-1 text-xs" value={risk.status} onChange={(e) => mutation.mutate({ path: `/api/mna/deals/${dealId}/risks/${risk.id}`, method: "PATCH", body: { status: e.target.value } })}>{["open", "mitigating", "accepted", "closed"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-slate-900">{risk.title}</h3><p className="mt-1 text-xs text-slate-500">{titleCase(risk.severity)} · {shortDate(risk.dueDate)}</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{titleCase(risk.dataClassification || "owner_entered")}</span></div><select aria-label={`Update ${risk.title} status`} className="rounded border border-slate-300 px-2 py-1 text-xs" value={risk.status} onChange={(e) => mutation.mutate({ path: `/api/mna/deals/${dealId}/risks/${risk.id}`, method: "PATCH", body: { status: e.target.value } })}>{["open", "mitigating", "accepted", "closed"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></div>
               <p className="mt-2 text-sm font-semibold text-amber-800">{money(risk.valueAtRisk, risk.currency)} at risk</p>
               {risk.description && <p className="mt-2 text-sm text-slate-600">{risk.description}</p>}{risk.mitigation && <p className="mt-2 text-xs text-slate-600"><strong>Mitigation:</strong> {risk.mitigation}</p>}
             </div>)}</div>}
@@ -694,9 +732,10 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             <SectionTitle title="Add risk" detail="Record impact and mitigation so risk totals have a traceable source." />
             <form className="mt-4 space-y-3" onSubmit={(event) => {
               submit(event, `/api/mna/deals/${dealId}/risks`, { ...riskForm, valueAtRisk: Number(riskForm.valueAtRisk || 0), workstreamId: riskForm.workstreamId || null, currency: deal.currency });
-              setRiskForm({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "" });
+              setRiskForm({ title: "", workstreamId: "", severity: "medium", valueAtRisk: "", dueDate: "", mitigation: "", description: "", dataClassification: "owner_entered" });
             }}>
               <label className={labelClass}>Risk title<input className={inputClass} required value={riskForm.title} onChange={(e) => setRiskForm({ ...riskForm, title: e.target.value })} /></label>
+              <label className={labelClass}>Record classification<select className={inputClass} value={riskForm.dataClassification} onChange={(e) => setRiskForm({ ...riskForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={labelClass}>Linked workstream<select className={inputClass} value={riskForm.workstreamId} onChange={(e) => setRiskForm({ ...riskForm, workstreamId: e.target.value })}><option value="">Unassigned</option>{detail.workstreams.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
               <div className="grid grid-cols-2 gap-3"><label className={labelClass}>Severity<select className={inputClass} value={riskForm.severity} onChange={(e) => setRiskForm({ ...riskForm, severity: e.target.value })}>{["low", "medium", "high", "critical"].map((s) => <option key={s}>{s}</option>)}</select></label><label className={labelClass}>Value at risk<input className={inputClass} type="number" min="0" step="0.01" value={riskForm.valueAtRisk} onChange={(e) => setRiskForm({ ...riskForm, valueAtRisk: e.target.value })} /></label></div>
               <label className={labelClass}>Review date<input className={inputClass} type="date" value={riskForm.dueDate} onChange={(e) => setRiskForm({ ...riskForm, dueDate: e.target.value })} /></label>
@@ -714,6 +753,9 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
           {detail.auditEvents.length === 0 ? <EmptyHint text="No recorded actions yet." /> : <div className="mt-3 divide-y divide-slate-100">{detail.auditEvents.map((event) => <AuditRow key={event.id} event={event} />)}</div>}
         </section>
       )}
+      {["ai insights", "agent inbox", "agent rules"].includes(tab) && (
+        <MnaAgentConsole tenantId={tenantId} dealId={dealId} view={tab as "ai insights" | "agent inbox" | "agent rules"} />
+      )}
       {editingDeal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/45 p-4">
           <form className="my-8 w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl" onSubmit={async (event) => {
@@ -725,7 +767,8 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
                 body: {
                   ...dealEditForm,
                   dealValue: dealEditForm.dealValue === "" ? null : Number(dealEditForm.dealValue),
-                  synergyTarget: Number(dealEditForm.synergyTarget || 0),
+                  synergyTarget: dealEditForm.synergyTarget === "" ? null : Number(dealEditForm.synergyTarget),
+                  announcedAt: dealEditForm.announcedAt || null,
                 },
               });
               setEditingDeal(false);
@@ -734,14 +777,16 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
             <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold text-slate-950">Edit deal</h2><p className="mt-1 text-sm text-slate-600">Changes are saved to this tenant’s deal record and audit history.</p></div><button type="button" className="text-sm text-slate-500 hover:text-slate-900" onClick={() => setEditingDeal(false)}>Close</button></div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className={labelClass}>Deal name<input className={inputClass} required value={dealEditForm.name} onChange={(e) => setDealEditForm({ ...dealEditForm, name: e.target.value })} /></label>
-              <label className={labelClass}>Stage<select className={inputClass} value={dealEditForm.stage} onChange={(e) => setDealEditForm({ ...dealEditForm, stage: e.target.value })}>{["diligence", "signing", "day_1", "integration", "optimization", "complete"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></label>
+              <label className={labelClass}>Stage<select className={inputClass} value={dealEditForm.stage} onChange={(e) => setDealEditForm({ ...dealEditForm, stage: e.target.value })}>{["diligence", "signing", "regulatory_review", "day_1", "integration", "optimization", "complete"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></label>
               <label className={labelClass}>Acquirer<input className={inputClass} required value={dealEditForm.acquirer} onChange={(e) => setDealEditForm({ ...dealEditForm, acquirer: e.target.value })} /></label>
               <label className={labelClass}>Target<input className={inputClass} required value={dealEditForm.target} onChange={(e) => setDealEditForm({ ...dealEditForm, target: e.target.value })} /></label>
               <label className={labelClass}>Status<select className={inputClass} value={dealEditForm.status} onChange={(e) => setDealEditForm({ ...dealEditForm, status: e.target.value })}>{["active", "paused", "complete"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></label>
               <label className={labelClass}>Currency<input className={inputClass} maxLength={3} value={dealEditForm.currency} onChange={(e) => setDealEditForm({ ...dealEditForm, currency: e.target.value.toUpperCase() })} /></label>
               <label className={labelClass}>Deal value<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.dealValue} onChange={(e) => setDealEditForm({ ...dealEditForm, dealValue: e.target.value })} /></label>
-              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.synergyTarget} onChange={(e) => setDealEditForm({ ...dealEditForm, synergyTarget: e.target.value })} /></label>
+              <label className={labelClass}>Annual synergy target<input className={inputClass} type="number" min="0" step="0.01" value={dealEditForm.synergyTarget} onChange={(e) => setDealEditForm({ ...dealEditForm, synergyTarget: e.target.value })} placeholder="Not disclosed" /></label>
+              <label className={labelClass}>Announced date<input className={inputClass} type="date" value={dealEditForm.announcedAt} onChange={(e) => setDealEditForm({ ...dealEditForm, announcedAt: e.target.value })} /></label>
               <label className={labelClass}>Close date<input className={inputClass} type="date" value={dealEditForm.closeDate} onChange={(e) => setDealEditForm({ ...dealEditForm, closeDate: e.target.value })} /></label>
+              <label className={labelClass}>Record source<select className={inputClass} value={dealEditForm.dataClassification} onChange={(e) => setDealEditForm({ ...dealEditForm, dataClassification: e.target.value })}>{["owner_entered", "public_source", "modeled_demo"].map((value) => <option key={value} value={value}>{titleCase(value)}</option>)}</select></label>
               <label className={`${labelClass} sm:col-span-2`}>Deal context<textarea className={inputClass} rows={3} value={dealEditForm.description} onChange={(e) => setDealEditForm({ ...dealEditForm, description: e.target.value })} /></label>
             </div>
             <div className="mt-5 flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={() => setEditingDeal(false)}>Cancel</button><button className={primaryButton} disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save changes"}</button></div>
@@ -768,7 +813,18 @@ function EmptyHint({ text }: { text: string }) {
   return <p className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{text}</p>;
 }
 
-function ProgressRow({ label, value, total, currency }: { label: string; value: number; total: number; currency: string }) {
+function ProgressRow({ label, value, total, currency }: { label: string; value: number; total: number | null; currency: string }) {
+  if (total == null) {
+    return (
+      <div>
+        <div className="flex justify-between gap-3 text-xs">
+          <span className="font-medium text-slate-700">{label}</span>
+          <span className="text-slate-500">Target not disclosed</span>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Add an owner-approved target and supporting evidence before measuring against a target.</p>
+      </div>
+    );
+  }
   const pct = total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
   return <div><div className="flex justify-between gap-3 text-xs"><span className="font-medium text-slate-700">{label}</span><span className="text-slate-500">{money(value, currency)} / {money(total, currency)}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-700 transition-all" style={{ width: `${pct}%` }} /></div><p className="mt-1 text-right text-[10px] text-slate-400">{Math.round(pct)}%</p></div>;
 }
