@@ -91,6 +91,7 @@ export function FitText({
     const fit = () => {
       const available = container.clientWidth;
       if (!available) return;
+      const renderedFontSize = span.style.fontSize;
       span.style.fontSize = `${maxFontSize}px`;
       const natural = span.scrollWidth;
       let next = maxFontSize;
@@ -104,15 +105,34 @@ export function FitText({
         span.style.fontSize = `${next}px`;
         guard += 1;
       }
+      // Measuring must not replace the group's rendered size. React applies
+      // the calculated size after all members have reported their measurements.
+      span.style.fontSize = renderedFontSize;
       setOwnSize(next);
       groupRef.current?.report(id, next);
     };
 
     fit();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(fit);
+    let lastWidth = container.clientWidth;
+    let frame: number | null = null;
+    const ro = new ResizeObserver(() => {
+      const width = container.clientWidth;
+      // Font changes alter height, not available width. Refitting for those
+      // notifications causes a ResizeObserver feedback loop.
+      if (width === lastWidth) return;
+      lastWidth = width;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        fit();
+      });
+    });
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
   }, [children, maxFontSize, minFontSize, id]);
 
   // Drop our reported size when unmounted so the group's min recomputes.
