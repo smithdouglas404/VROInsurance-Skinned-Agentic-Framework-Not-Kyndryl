@@ -1,0 +1,410 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer as createNetServer } from "node:net";
+import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+import express, { type Express } from "express";
+import session from "express-session";
+import passport from "passport";
+import { Router } from "express";
+import { createServer as createViteServer, type ViteDevServer } from "vite";
+import WebSocket from "ws";
+import { and, eq } from "drizzle-orm";
+import { db, pool } from "../server/db";
+import { mnaRouter } from "../server/mnaRoutes";
+import { registerMnaFinanceApprovalRoutes } from "../server/mnaFinanceApprovalRoutes";
+import {
+  users, tenantUserRoles, whiteLabelConfigs, mnaDeals, mnaWorkstreams, mnaValueEntries,
+  mnaEvidenceSources, mnaFinancePolicies, mnaFinanceReviewers, mnaValueDecisions,
+  mnaAuditEvents,
+} from "../shared/schema";
+
+const canUseDatabase = Boolean(process.env.DATABASE_URL);
+const chromiumPath = "/repl/tools/bin/chromium";
+
+type RuleFixture = {
+  id: string; ruleKey: string; version: number; name: string; instructions: string;
+  autonomyMode: "hitl" | "hootl"; status: "draft" | "active" | "superseded";
+  changeNote: string | null; activatedAt: string | null; createdAt: string;
+};
+type InboxFixture = {
+  id: string; dealId: string; dealName: string; actionType: string; status: string;
+  executionMode: "hitl" | "hootl"; title: string; rationale: string; createdAt: string;
+  payload: Record<string, unknown>;
+};
+
+async function startFixtureApp(configId: string, dealId: string, userIds: { admin: string; submitter: string; reviewer: string }) {
+  const app: Express = express();
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+  const vite = await createViteServer({
+    configFile: new URL("../vite.config.ts", import.meta.url).pathname,
+    server: { middlewareMode: true, hmr: { server }, allowedHosts: true },
+    appType: "custom",
+  });
+  const rules: RuleFixture[] = [];
+  const inbox: InboxFixture[] = [
+    { id: "hitl-approve", dealId, dealName: "Browser review fixture", actionType: "update_workstream_status",
+      status: "pending", executionMode: "hitl", title: "Approve fixture status update",
+      rationale: "Human review should apply the proposed status.", createdAt: "2026-10-14T12:00:00Z",
+      payload: { targetId: "ws-hitl-approve", proposedStatus: "blocked" } },
+    { id: "hitl-reject", dealId, dealName: "Browser review fixture", actionType: "update_workstream_status",
+      status: "pending", executionMode: "hitl", title: "Reject fixture status update",
+      rationale: "Human review should reject the proposed status.", createdAt: "2026-10-14T12:01:00Z",
+      payload: { targetId: "ws-hitl-reject", proposedStatus: "blocked" } },
+    { id: "hootl-undo", dealId, dealName: "Browser review fixture", actionType: "update_workstream_status",
+      status: "auto_applied_pending_review", executionMode: "hootl", title: "Undo unchanged HOOTL status",
+      rationale: "The target still has the state written by the agent.", createdAt: "2026-10-14T12:02:00Z",
+      payload: { targetId: "ws-unchanged", proposedStatus: "blocked" } },
+    { id: "hootl-stale", dealId, dealName: "Browser review fixture", actionType: "update_workstream_status",
+      status: "auto_applied_pending_review", executionMode: "hootl", title: "Undo stale HOOTL status",
+      rationale: "The target changed after the agent action.", createdAt: "2026-10-14T12:03:00Z",
+      payload: { targetId: "ws-changed", proposedStatus: "blocked" } },
+  ];
+  const response = (res: express.Response, status: number, body: unknown) => res.status(status).json(body);
+
+  app.use(express.json());
+  app.set("trust proxy", 1);
+  app.use(session({
+    secret: randomUUID(),
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, secure: false, sameSite: "lax" },
+  }));
+  passport.serializeUser((user: Express.User, done) => done(null, user));
+  passport.deserializeUser((user: Express.User, done) => done(null, user));
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  // This route only exists in this isolated test server. It maps named fixture
+  // roles to server-owned accounts and uses Passport to issue a normal session;
+  // the browser cannot submit an arbitrary reviewer ID or display name.
+  const roleActors = {
+    admin: { claims: { sub: userIds.admin }, expires_at: Date.now() / 1000 + 3600 },
+    submitter: { claims: { sub: userIds.submitter }, expires_at: Date.now() / 1000 + 3600 },
+    reviewer: { claims: { sub: userIds.reviewer }, expires_at: Date.now() / 1000 + 3600 },
+  };
+  app.post("/__test/session/:role", (req, res, next) => {
+    const actor = roleActors[req.params.role as keyof typeof roleActors];
+    if (!actor) return response(res, 404, { error: "Unknown fixture role." });
+    req.logIn(actor as Express.User, (error) => {
+      if (error) return next(error);
+      req.session.save((saveError) => saveError ? next(saveError) : response(res, 200, { authenticated: true }));
+    });
+  });
+
+  app.get("/api/white-label/config/:id", (req, res) => {
+    if (req.params.id !== configId) return response(res, 404, { error: "Fixture tenant not found." });
+    response(res, 200, { id: configId, companyName: "M&A Browser Fixture", currency: "USD", status: "active", appliedAt: new Date().toISOString() });
+  });
+  app.get("/api/auth/user", (_req, res) => response(res, 200, null));
+
+  // Explicit non-billable test boundary: agent rules/inbox are deterministic
+  // API fixtures. The browser journey tests the shipped React request wiring,
+  // while database review semantics are covered by the M&A database tests.
+  app.get("/api/mna/agent/rules", (_req, res) => response(res, 200, rules));
+  app.post("/api/mna/agent/rules", (req, res) => {
+    const body = req.body ?? {};
+    const previous = rules.filter((rule) => rule.ruleKey === body.ruleKey).sort((a, b) => b.version - a.version)[0];
+    const rule: RuleFixture = {
+      id: randomUUID(), ruleKey: body.ruleKey, version: (previous?.version ?? 0) + 1,
+      name: body.name, instructions: body.instructions, autonomyMode: body.autonomyMode,
+      status: body.activate ? "active" : "draft", changeNote: body.changeNote || null,
+      activatedAt: body.activate ? new Date().toISOString() : null, createdAt: new Date().toISOString(),
+    };
+    if (rule.status === "active") rules.filter((item) => item.ruleKey === rule.ruleKey && item.status === "active")
+      .forEach((item) => { item.status = "superseded"; });
+    rules.unshift(rule);
+    response(res, 201, rule);
+  });
+  app.post("/api/mna/agent/rules/:ruleId/activate", (req, res) => {
+    const rule = rules.find((item) => item.id === req.params.ruleId);
+    if (!rule) return response(res, 404, { error: "M&A agent rule version not found." });
+    rules.filter((item) => item.ruleKey === rule.ruleKey && item.status === "active")
+      .forEach((item) => { item.status = "superseded"; });
+    rule.status = "active"; rule.activatedAt = new Date().toISOString();
+    response(res, 200, rule);
+  });
+  app.get("/api/mna/agent/inbox", (_req, res) => response(res, 200, inbox));
+  app.post("/api/mna/agent/inbox/:itemId/decision", (req, res) => {
+    const item = inbox.find((entry) => entry.id === req.params.itemId);
+    if (!item) return response(res, 404, { error: "Inbox item not found." });
+    if (item.id === "hootl-stale" && req.body?.decision === "undo") {
+      return response(res, 409, { error: "This workstream changed after the agent action; it cannot be safely undone." });
+    }
+    const decisions: Record<string, string> = { approve: "approved", reject: "rejected", undo: "reverted", acknowledge: "acknowledged" };
+    const next = decisions[req.body?.decision];
+    if (!next) return response(res, 400, { error: "Invalid fixture decision." });
+    item.status = next;
+    response(res, 200, item);
+  });
+
+  app.use(mnaRouter);
+  const financeRouter = Router();
+  registerMnaFinanceApprovalRoutes(financeRouter, async () => undefined);
+  app.use(financeRouter);
+  app.use("/api", (_req, res) => response(res, 200, []));
+  app.get("/mna-review-browser.html", async (req, res, next) => {
+    try {
+      const html = await readFile(new URL("../client/mna-review-browser.html", import.meta.url), "utf8");
+      res.type("html").send(await vite.transformIndexHtml(req.originalUrl, html));
+    } catch (error) { next(error); }
+  });
+  app.use(vite.middlewares);
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Could not start M&A browser fixture server.");
+  return {
+    base: `http://127.0.0.1:${address.port}`,
+    server,
+    vite,
+    rules,
+    inbox,
+  };
+}
+
+test("M&A review journeys work in Chromium with real finance sessions", { skip: !canUseDatabase, timeout: 180_000 }, async (t) => {
+  const configId = randomUUID(), dealId = randomUUID(), workstreamId = randomUUID();
+  const valueId = randomUUID(), sourceId = randomUUID();
+  const ids = { admin: randomUUID(), submitter: randomUUID(), reviewer: randomUUID() };
+  const fixture = await startFixtureApp(configId, dealId, ids);
+  const profile = `/tmp/mna-review-browser-${randomUUID()}`;
+  const portProbe = createNetServer();
+  portProbe.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => portProbe.once("listening", () => resolve()));
+  const debuggerPort = (portProbe.address() as import("node:net").AddressInfo).port;
+  await new Promise<void>((resolve) => portProbe.close(() => resolve()));
+  const chrome: ChildProcess = spawn(chromiumPath, [
+    "--headless", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+    `--remote-debugging-port=${debuggerPort}`, `--user-data-dir=${profile}`, "about:blank",
+  ], { stdio: "ignore" });
+  let ws: WebSocket | undefined;
+  const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
+  const browserErrors: string[] = [];
+  const apiFailures: string[] = [];
+  let sequence = 0;
+
+  async function call(method: string, params: Record<string, unknown> = {}) {
+    return new Promise<any>((resolve, reject) => {
+      const id = ++sequence;
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Chromium timed out: ${method}`)); }, 20_000);
+      pending.set(id, { resolve, reject, timer });
+      ws!.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression: string) {
+    const result = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async function waitFor(expression: string, timeout = 25_000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      if (await evaluate(expression)) return;
+      await delay(200);
+    }
+    const snapshot = await evaluate("({url:location.href, text:document.body?.innerText?.slice(0,1200)})");
+    throw new Error(`Browser condition timed out: ${expression}; page=${JSON.stringify(snapshot)}; errors=${JSON.stringify(browserErrors)}; api=${JSON.stringify(apiFailures)}`);
+  }
+  async function clickText(selector: string, text: string, within?: string) {
+    const rect = await evaluate(`(() => {
+      const root = ${within ? `Array.from(document.querySelectorAll("article")).find(e=>e.innerText.includes(${JSON.stringify(within)}))` : "document"};
+      const e = Array.from((root || document).querySelectorAll(${JSON.stringify(selector)})).find(x=>x.textContent?.includes(${JSON.stringify(text)}));
+      if (!e) return null;
+      e.scrollIntoView({block:"center",behavior:"instant"});
+      const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};
+    })()`);
+    assert.ok(rect, `Missing clickable "${text}" on ${await evaluate("location.href")}`);
+    await call("Input.dispatchMouseEvent", { type: "mousePressed", ...rect, button: "left", clickCount: 1 });
+    await call("Input.dispatchMouseEvent", { type: "mouseReleased", ...rect, button: "left", clickCount: 1 });
+  }
+  async function fillLabel(label: string, value: string) {
+    const result = await evaluate(`(() => {
+      const e = Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)}));
+      const input = e?.querySelector("input,textarea");
+      if (!input) return false;
+      input.focus(); input.select?.(); return true;
+    })()`);
+    assert.ok(result, `Could not focus field "${label}"`);
+    await call("Input.dispatchKeyEvent", { type: "keyDown", key: "CTRL", code: "ControlLeft", modifiers: 2 });
+    await call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2 });
+    await call("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2 });
+    await call("Input.dispatchKeyEvent", { type: "keyUp", key: "CTRL", code: "ControlLeft", modifiers: 0 });
+    await call("Input.insertText", { text: value });
+  }
+  async function setSelect(label: string, value: string) {
+    const ok = await evaluate(`(() => {
+      const e=Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)}));
+      const s=e?.querySelector("select"); if(!s) return false;
+      s.focus(); return true;
+    })()`);
+    assert.ok(ok, `Could not focus select "${label}"`);
+    await call("Runtime.evaluate", { expression: `(() => { const e=Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)})); const s=e.querySelector("select"); s.value=${JSON.stringify(value)}; s.dispatchEvent(new Event("change",{bubbles:true})); })()` });
+  }
+
+  try {
+    await db.insert(whiteLabelConfigs).values({ id: configId, companyName: "M&A Browser Fixture", status: "active", appliedAt: new Date() });
+    await db.insert(users).values([
+      { id: ids.admin, firstName: "Fixture", lastName: "Admin", email: "fixture-admin@example.test" },
+      { id: ids.submitter, firstName: "Fixture", lastName: "Submitter", email: "fixture-submitter@example.test" },
+      { id: ids.reviewer, firstName: "Fixture", lastName: "Reviewer", email: "fixture-reviewer@example.test" },
+    ]);
+    await db.insert(tenantUserRoles).values([
+      { configId, userId: ids.admin, role: "admin" },
+      { configId, userId: ids.submitter, role: "editor" },
+      { configId, userId: ids.reviewer, role: "viewer" },
+    ]);
+    await db.insert(mnaDeals).values({
+      id: dealId, configId, name: "Browser review fixture", acquirer: "Fixture Buyer", target: "Fixture Seller",
+      stage: "integration", status: "active", currency: "USD", dealValue: "1000000", synergyTarget: "100000",
+      dataClassification: "modeled_demo",
+    });
+    await db.insert(mnaWorkstreams).values({
+      id: workstreamId, configId, dealId, name: "Finance integration", owner: "Fixture Owner", status: "in_progress", progress: 25,
+    });
+    await db.insert(mnaEvidenceSources).values({
+      id: sourceId, configId, dealId, filename: "fixture-finance.csv", mimeType: "text/csv",
+      extractedText: "ledger_reference,amount\nFIXTURE-GL-1,125.00", dataClassification: "modeled_demo",
+    });
+    await db.insert(mnaValueEntries).values({
+      id: valueId, configId, dealId, entryType: "realized_savings", amount: "125.00", currency: "USD",
+      verificationStatus: "pending", evidenceSourceId: sourceId, evidenceNote: "Controlled browser test evidence.",
+      ledgerReference: "FIXTURE-GL-1", submittedBy: ids.submitter,
+    });
+
+    // Wait for the controlled browser process, not the app workflow or a user session.
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Chromium DevTools endpoint did not start.")), 20_000);
+      const probe = async () => {
+        try {
+          const response = await fetch(`http://127.0.0.1:${debuggerPort}/json/version`);
+          if (response.ok) {
+            clearTimeout(timeout); resolve();
+          } else setTimeout(probe, 100);
+        } catch { setTimeout(probe, 100); }
+      };
+      probe();
+    });
+    const targets = await (await fetch(`http://127.0.0.1:${debuggerPort}/json/list`)).json() as Array<{ type: string; url: string; webSocketDebuggerUrl?: string }>;
+    const target = targets.find((item) => item.type === "page");
+    assert.ok(target?.webSocketDebuggerUrl, "Chromium page target exists.");
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise<void>((resolve, reject) => { ws!.once("open", resolve); ws!.once("error", reject); });
+    ws.on("message", (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.id) {
+        const item = pending.get(message.id);
+        if (item) {
+          clearTimeout(item.timer); pending.delete(message.id);
+          message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result);
+        }
+      } else if (message.method === "Runtime.exceptionThrown") {
+        browserErrors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
+      } else if (message.method === "Network.responseReceived") {
+        const r = message.params.response;
+        if (r.status >= 500 && r.url.startsWith(fixture.base)) apiFailures.push(`${r.status} ${new URL(r.url).pathname}`);
+      }
+    });
+    await Promise.all([call("Page.enable"), call("Runtime.enable"), call("Network.enable")]);
+    await call("Page.navigate", { url: `${fixture.base}/mna-review-browser.html?tenant=${configId}&deal=${dealId}` });
+    await waitFor("document.readyState === 'complete' && !!document.querySelector('#root')?.textContent?.trim()");
+    await evaluate(`fetch('/__test/session/admin',{method:'POST',credentials:'include'}).then(r=>{if(!r.ok)throw Error('admin fixture login failed')})`);
+    await waitFor("document.body.innerText.includes('Browser review fixture')");
+
+    await clickText("button", "agent rules");
+    await waitFor("document.body.innerText.includes('M&A agent policy rules')");
+    await fillLabel("Stable rule key", "browser-policy");
+    await fillLabel("Rule name", "Browser policy v1");
+    await fillLabel("Agent instructions", "Retain reviewable integration status recommendations and evidence.");
+    await clickText("button", "Save version");
+    await waitFor("document.body.innerText.includes('browser-policy · v1') && document.body.innerText.includes('active')");
+
+    await fillLabel("Stable rule key", "browser-policy");
+    await fillLabel("Rule name", "Browser policy v2");
+    await fillLabel("Agent instructions", "Escalate integration blockers and cite the affected workstream record.");
+    await clickText("label", "Activate immediately. Otherwise save as a draft for review.");
+    await clickText("button", "Save version");
+    await waitFor("document.body.innerText.includes('browser-policy · v2') && document.body.innerText.includes('draft')");
+    await clickText("button", "Activate this version");
+    await waitFor("document.body.innerText.includes('browser-policy · v2') && document.body.innerText.includes('active')");
+    assert.equal(fixture.rules.find((rule) => rule.version === 1)?.status, "superseded", "Activating the new revision supersedes v1.");
+    assert.equal(fixture.rules.find((rule) => rule.version === 2)?.status, "active", "The UI activation request activates v2.");
+    await t.test("rule save and activate controls use the rule-version requests", () => {
+      assert.equal(fixture.rules.length, 2);
+      assert.equal(fixture.rules[1].version, 1);
+      assert.equal(fixture.rules[0].version, 2);
+    });
+
+    await clickText("button", "agent inbox");
+    await waitFor("document.body.innerText.includes('Human review inbox') && document.body.innerText.includes('Approve fixture status update')");
+    await clickText("button", "Approve and apply", "Approve fixture status update");
+    await waitFor("!document.body.innerText.includes('Approve fixture status update')");
+    await clickText("label", "Show resolved");
+    await waitFor("document.body.innerText.includes('Approve fixture status update') && document.body.innerText.includes('approved')");
+    await clickText("button", "Reject", "Reject fixture status update");
+    await waitFor("document.body.innerText.includes('Rejected')");
+
+    await clickText("button", "Undo if unchanged", "Undo unchanged HOOTL status");
+    await waitFor("document.body.innerText.includes('Reverted')");
+    await clickText("button", "Undo if unchanged", "Undo stale HOOTL status");
+    await waitFor("Array.from(document.querySelectorAll('[role=alert]')).some(e=>e.innerText.includes('changed after the agent action'))");
+    assert.equal(fixture.inbox.find((item) => item.id === "hitl-approve")?.status, "approved");
+    assert.equal(fixture.inbox.find((item) => item.id === "hitl-reject")?.status, "rejected");
+    assert.equal(fixture.inbox.find((item) => item.id === "hootl-undo")?.status, "reverted");
+    assert.equal(fixture.inbox.find((item) => item.id === "hootl-stale")?.status, "auto_applied_pending_review");
+    await t.test("HITL decisions, unchanged HOOTL undo and stale-undo feedback reach the UI", () => {
+      assert.deepEqual(fixture.inbox.map((item) => item.status), ["approved", "rejected", "reverted", "auto_applied_pending_review"]);
+    });
+
+    await clickText("button", "value ledger");
+    await waitFor("document.body.innerText.includes('Finance sign-off policy') && document.body.innerText.includes('Assigned reviewers')");
+    await setSelect("Add tenant reviewer", ids.reviewer);
+    await clickText("button", "Add reviewer");
+    await clickText("button", "Save policy changes");
+    await waitFor("document.body.innerText.includes('Approval policy saved and roster version updated.')");
+    const [storedPolicy] = await db.select().from(mnaFinancePolicies).where(and(eq(mnaFinancePolicies.configId, configId), eq(mnaFinancePolicies.dealId, dealId)));
+    const [storedReviewer] = await db.select().from(mnaFinanceReviewers).where(and(eq(mnaFinanceReviewers.configId, configId), eq(mnaFinanceReviewers.dealId, dealId), eq(mnaFinanceReviewers.userId, ids.reviewer)));
+    assert.equal(storedPolicy?.version, 1, "The roster Save request persisted a policy version.");
+    assert.equal(storedReviewer?.userId, ids.reviewer, "The roster is keyed to a registered reviewer account.");
+
+    await evaluate(`fetch('/__test/session/reviewer',{method:'POST',credentials:'include'}).then(r=>{if(!r.ok)throw Error('reviewer fixture login failed')})`);
+    await call("Page.reload", { ignoreCache: true });
+    await waitFor("document.readyState === 'complete' && !!document.querySelector('#root')?.textContent?.trim()");
+    await waitFor("document.body.innerText.includes('Browser review fixture')");
+    await clickText("button", "value ledger");
+    await waitFor("document.body.innerText.includes('Decision note (required)')");
+    await fillLabel("Decision note (required)", "Independent reviewer confirmed the evidence.");
+    await clickText("button", "Approve");
+    await waitFor("document.body.innerText.includes('Fixture Reviewer') && document.body.innerText.includes('finance reviewer')");
+    const [decision] = await db.select().from(mnaValueDecisions).where(and(eq(mnaValueDecisions.configId, configId), eq(mnaValueDecisions.dealId, dealId), eq(mnaValueDecisions.entryId, valueId)));
+    assert.equal(decision?.reviewerUserId, ids.reviewer, "Sign-off identity came from the authenticated server session.");
+    assert.equal(decision?.reviewerName, "Fixture Reviewer");
+    assert.equal(decision?.outcome, "approve");
+    await t.test("finance roster Save and independent reviewer sign-off use authenticated sessions", () => {
+      assert.equal(storedReviewer.userId, ids.reviewer);
+      assert.equal(decision.reviewerUserId, ids.reviewer);
+      assert.equal(decision.reviewerName, "Fixture Reviewer");
+    });
+
+    assert.deepEqual(browserErrors, [], "The browser should not report uncaught exceptions.");
+    assert.deepEqual(apiFailures, [], "The fixture app should not return server errors.");
+  } finally {
+    ws?.close();
+    for (const entry of pending.values()) clearTimeout(entry.timer);
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+    await delay(500);
+    await fixture.vite.close();
+    await new Promise<void>((resolve) => fixture.server.close(() => resolve()));
+    const { rm } = await import("node:fs/promises");
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    const cleanupTables: any[] = [
+      mnaValueDecisions, mnaFinanceReviewers, mnaFinancePolicies, mnaAuditEvents, mnaValueEntries,
+      mnaEvidenceSources, mnaWorkstreams, mnaDeals, tenantUserRoles,
+    ];
+    for (const table of cleanupTables) await db.delete(table).where(eq(table.configId, configId)).catch(() => undefined);
+    await db.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+    for (const id of Object.values(ids)) await db.delete(users).where(eq(users.id, id));
+    await pool.end();
+  }
+});
