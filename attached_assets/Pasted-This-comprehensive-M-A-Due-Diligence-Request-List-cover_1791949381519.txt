@@ -1,0 +1,69 @@
+This comprehensive M&A Due Diligence Request List covers the essential document and information requests across 8 key functional departments.
+
+1. Corporate & Legal
+Governance: Certificate of Incorporation, Bylaws, organizational charts, and corporate minutes for all board/shareholder meetings (last 3–5 years).
+
+Capitalization: Cap table listing all share classes, ownership percentages, options, warrants, convertibles, and option plans.
+
+Litigation: Details of all pending, threatened, or settled litigation, arbitration, administrative proceedings, or regulatory inquiries.
+
+Material Contracts: Top vendor/supplier agreements, customer contracts, partnerships, joint ventures, real estate leases, and change-of-control provisions.
+
+Regulatory & Compliance: Permits, licenses, environmental compliance, data privacy certifications (GDPR/CCPA), and export/import compliance records.
+
+2. Financial & Accounting
+Financial Statements: Audited financial statements (last 3–5 years) and latest interim month-end financials (P&L, Balance Sheet, Cash Flow).
+
+Quality of Earnings (QofE): Breakdown of revenue recognition policies, non-recurring expenses, owner adjustments, and management add-backs.
+
+Debt & Working Capital: Schedule of all outstanding debt, credit facilities, guarantees, liens, historical working capital analysis, and target PEG/NWC metrics.
+
+Budgets & Forecasts: Annual budgets, 3–5 year financial projections, financial models, and variance analysis vs. actual performance.
+
+Tax: Federal, state, local, and international tax returns (last 3–5 years), open tax audits, tax sharing agreements, and transfer pricing docs.
+
+3. Commercial & Sales
+Customer Concentration: Top 10–20 customers by revenue for the last 3 years, contract expiration dates, and churn metrics.
+
+Pipeline & Strategy: Sales pipeline report, win/loss ratios, average deal cycle, and sales commission structures.
+
+Market & Competition: Market share data, key competitors, pricing models, and copies of recent win-loss analysis or industry research.
+
+4. Technology & Intellectual Property (IP)
+IP Assets: List of patents, trademarks, copyrights, domain names, trade secrets, and proof of chain-of-title assignments.
+
+Software Architecture: Tech stack documentation, system architecture diagrams, database schemas, and scalability benchmarks.
+
+Open Source & Code Quality: Inventory of all open-source software (OSS) components, licenses, and third-party commercial software/SaaS dependencies.
+
+Cybersecurity & Infrastructure: Penetration test reports, SOC 2 / ISO 27001 audit reports, disaster recovery plans, and history of data breaches or incidents.
+
+5. Human Resources & Talent
+Census Data: Complete employee census (title, hire date, salary, bonus target, location, exempt/non-exempt status, visa status).
+
+Key Executive Agreements: Employment contracts, non-compete/non-solicit agreements, key person insurance policies, and severance packages.
+
+Benefits & Equity: Health/welfare benefit plans, 401(k)/pension plans, incentive compensation plans, and stock option agreement templates.
+
+HR Compliance: Employee handbook, EEOC/DOL complaints, worker classification history (employee vs. 1099 contractor), and OSHA compliance files.
+
+6. Operations & Supply Chain
+Vendor Management: List of key suppliers/vendors, key terms, concentration risks, and sole-source dependency risk assessments.
+
+Logistics & Inventory: Inventory valuation methodology, physical inventory counts, warehouse distribution networks, and supply chain SLA metrics.
+
+Quality & Manufacturing: Manufacturing processes, scrap/defect rates, safety records, and quality control procedures (e.g., ISO certifications).
+
+7. Real Estate & Facilities
+Leased Properties: Real estate leases, amendments, sub-leases, renewal options, and landlord estoppel certificates for all operating sites.
+
+Owned Properties: Deeds, titles, mortgages, property tax records, and recent physical property condition assessments.
+
+Equipment & Assets: Schedule of fixed assets, equipment leases, deferred maintenance assessments, and vehicle fleet agreements.
+
+8. Environmental, Health & Safety (EHS) & ESG
+Environmental: Phase I/II environmental site assessments, hazardous material storage permits, and spill control plans.
+
+Health & Safety: Injury/illness logs (OSHA logs), safety policies, and worker's compensation claim history.
+
+ESG Reporting: Diversity, equity, and inclusion (DEI) metrics, sustainability initiatives, and carbon footprint tracking (if applicable).

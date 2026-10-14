@@ -1,0 +1,139 @@
+Here is an expanded, execution-ready **100-Day Post-Merger Integration (PMI) Plan Template** with granular milestones, key performance indicators (KPIs), and clear workstream ownership across the integration lifecycle.
+
+---
+
+## 1. Governance Structure & Decision Cadence
+
+To avoid organizational friction and maintain deal momentum, establish a dedicated **Integration Management Office (IMO)** operating on a strict steering cadence.
+
+```
+                  ┌─────────────────────────────────────────┐
+                  │          Steering Committee             │
+                  │   (CEO, CFO, Sponsor/Board Lead, IMO)   │
+                  └────────────────────┬────────────────────┘
+                                       │ Meets Weekly
+                                       ▼
+                  ┌─────────────────────────────────────────┐
+                  │   Integration Management Office (IMO)   │
+                  │   (VP M&A / Integration Lead / PMO)     │
+                  └────────────────────┬────────────────────┘
+                                       │ Meets Daily / Bi-Weekly
+         ┌─────────────────────────────┼─────────────────────────────┐
+         ▼                             ▼                             ▼
+┌──────────────────┐          ┌──────────────────┐          ┌──────────────────┐
+│ Finance & Legal  │          │ GTM & Commercial │          │ Tech, HR & Ops   │
+└──────────────────┘          └──────────────────┘          └──────────────────┘
+
+```
+
+* **Steering Committee:** Weekly review of macro status, critical risk escalations, and budget adjustments for Cost to Achieve (CTA).
+* **IMO Cadence:** Daily standups during Days 1–30; shifting to bi-weekly workstream synchronization from Day 31 onward.
+
+---
+
+## 2. Integrated Workstream Matrix (100-Day Roadmap)
+
+| Workstream | Lead Responsible | Phase 1: Pre-Close to Day 1 (Readiness) | Phase 2: Days 2–30 (Stabilization) | Phase 3: Days 31–60 (Synergy Execution) | Phase 4: Days 61–100 (Optimization & BAU) |
+| --- | --- | --- | --- | --- | --- |
+| **IMO & Governance** | VP Integration / Chief of Staff | Finalize IMO charter, risk register, and baseline dashboard metrics. | Establish weekly Steering Committee reports and issue tracking. | Conduct mid-point synergy audits against underwriting thesis. | Transition long-term synergy tracking to BAU owners; sunset IMO. |
+| **People & HR** | Chief People Officer | Secure key employee retention agreements; finalize Day 1 communication kits. | Execute 1-on-1 key talent check-ins; complete culture baseline survey. | Map title structures, compensation bands, and combined health benefits. | Launch unified performance management and integrated HRIS platform. |
+| **Go-To-Market (GTM)** | Chief Revenue Officer | Prepare joint customer/partner announcements; finalize Day 1 sales messaging. | Conduct joint outreach to Top 20 accounts; align enterprise territory boundaries. | Launch cross-sell training for sales reps; align pricing structures. | Roll out unified branding/marketing and joint sales incentive plans. |
+| **Finance & Accounting** | CFO / VP Finance | Establish interim signing authorities and immediate cash approval controls. | Reconcile bank accounts; align month-end close schedules and chart of accounts. | Integrate expense software and finalize tax consolidation strategies. | Produce first fully consolidated monthly financial and board reports. |
+| **IT & Cybersecurity** | CIO / CISO | Issue Day 1 email aliases; secure network endpoints; implement SSO. | Complete infrastructure security audit and technical debt inventory. | Consolidate duplicate SaaS platforms (Slack/Teams, Zoom, Jira). | Complete cloud environment migration or network domain consolidation. |
+| **Operations & Supply Chain** | Head of Operations | Map immediate joint vendor contacts and critical supply chain dependencies. | Identify immediate procurement quick wins and duplicate vendor contracts. | Re-negotiate top vendor rates leveraging combined purchasing power. | Rationalize distribution centers, logistics channels, and manufacturing footprint. |
+
+---
+
+## 3. Detailed Step-By-Step Phasing
+
+1. **Phase 1: Pre-Close to Day 1 (Readiness & Day 1 Execution):** Goal: Complete operational readiness and public rollout without business interruption..
+### Critical Path Milestones
+
+1. **Execution of Communication Strategy:**
+* **Employees:** Simultaneous town halls at acquiring and target company sites; distribute FAQ documents and welcome kits.
+* **Customers & Partners:** Direct outreach by account managers to Tier 1 accounts before public press release.
+* **Market:** Issue formal PR announcement and regulatory filings.
+
+
+2. **Day 1 Operational Continuity:**
+* Ensure target company staff have functional credentials, communication channels, and clarity on day-one reporting structures.
+* Confirm interim signature authorities for purchasing, payroll, and wire transfers.
+
+
+
+
+2. **Phase 2: Days 2–30 (Stabilization & Alignment):** Goal: Secure talent, protect top-line revenue, and harmonize core policies..
+### Critical Path Milestones
+
+1. **Customer & Revenue Retention:**
+* Execute joint account reviews for cross-sell targets and customer risk mitigation.
+* Establish "No Loss" client strategy with dedicated escalation paths for key contract renewals.
+
+
+2. **Talent & Culture Alignment:**
+* Conduct stay-interview sessions with key personnel identified during due diligence.
+* Distribute baseline organizational health and culture alignment survey.
+
+
+3. **Financial & Operational Control:**
+* Implement unified procurement approval limits ($10k+, $50k+, $100k+ thresholds).
+* Map target company chart of accounts to parent company general ledger system.
+
+
+
+
+3. **Phase 3: Days 31–60 (Synergy Capture & Systems Integration):** Goal: Capture immediate value, streamline tools, and align operating models..
+### Critical Path Milestones
+
+1. **Procurement & Cost Synergy Realization:**
+* Issue RFP/re-negotiation demands for combined vendor footprint (cloud hosting, software licenses, legal, benefits).
+* Eliminate duplicate corporate software subscriptions.
+
+
+2. **Commercial & GTM Alignment:**
+* Deliver cross-training for the sales organization on complementary product lines.
+* Harmonize discount policies and commission schedules across revenue teams.
+
+
+3. **Systems & Data Mapping:**
+* Finalize target-state architecture for CRM (Salesforce/HubSpot) and ERP migrations.
+* Draft target organizational charts for functional departments.
+
+
+
+
+4. **Phase 4: Days 61–100 (Optimization & Transition):** Goal: Full business-as-usual (BAU) transition and formal handoff..
+### Critical Path Milestones
+
+1. **System & Operational Consolidation:**
+* Begin phase 1 data migration to primary CRM and financial systems.
+* Transition customer support queues into a unified ticketing system.
+
+
+2. **Synergy Audit & Governance Handoff:**
+* Compare 100-day cost and revenue synergy realization against original deal underwriting metrics.
+* Formalize handoff of ongoing integration initiatives from IMO leads to functional department heads.
+
+
+3. **Post-Mortem & Closeout:**
+* Conduct integration retrospectives with executive leadership.
+* Formally sunset the IMO project structure.
+
+
+
+
+---
+
+## 4. Key 100-Day Scorecard & Risk Metrics
+
+To evaluate integration success at Day 100, track the following quantitative targets:
+
+| Success Metric | Target Milestone | Measurement Frequency |
+| --- | --- | --- |
+| **Key Talent Retention** | $> 90\%$ retention of critical talent identified in deal thesis | Bi-weekly |
+| **Customer Retention** | $> 95\%$ net revenue retention (NRR) across combined account base | Monthly |
+| **Cost Synergy Realization** | $\ge 40\%$ of Year 1 run-rate cost synergies achieved | Monthly |
+| **Revenue Synergy Pipeline** | $100\%$ of identified cross-sell accounts engaged by sales | Bi-weekly |
+| **IT Endpoint Security** | $100\%$ target endpoints covered by acquirer security stack | Day 15 target |
+
+---
