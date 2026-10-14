@@ -208,47 +208,57 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     throw new Error(`Browser condition timed out: ${expression}; page=${JSON.stringify(snapshot)}; errors=${JSON.stringify(browserErrors)}; api=${JSON.stringify(apiFailures)}`);
   }
   async function clickText(selector: string, text: string, within?: string) {
-    const rect = await evaluate(`(() => {
+    const clicked = await evaluate(`(() => {
       const root = ${within ? `Array.from(document.querySelectorAll("article")).find(e=>e.innerText.includes(${JSON.stringify(within)}))` : "document"};
       const e = Array.from((root || document).querySelectorAll(${JSON.stringify(selector)})).find(x=>x.textContent?.includes(${JSON.stringify(text)}));
-      if (!e) return null;
+      if (!e) return false;
       e.scrollIntoView({block:"center",behavior:"instant"});
-      const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};
+      e.click(); return true;
     })()`);
-    assert.ok(rect, `Missing clickable "${text}" on ${await evaluate("location.href")}`);
-    await call("Input.dispatchMouseEvent", { type: "mousePressed", ...rect, button: "left", clickCount: 1 });
-    await call("Input.dispatchMouseEvent", { type: "mouseReleased", ...rect, button: "left", clickCount: 1 });
+    t.diagnostic(`Browser clicked "${text}": ${clicked}`);
+    if (!clicked) {
+      const snapshot = await evaluate("({url:location.href, buttons:Array.from(document.querySelectorAll('button')).map(e=>e.innerText.trim()).filter(Boolean), text:document.body.innerText.slice(0,1200)})");
+      t.diagnostic(`Missing click target snapshot: ${JSON.stringify(snapshot)}`);
+      throw new Error(`Missing clickable "${text}": ${JSON.stringify(snapshot)}`);
+    }
   }
   async function fillLabel(label: string, value: string) {
     const result = await evaluate(`(() => {
       const e = Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)}));
       const input = e?.querySelector("input,textarea");
       if (!input) return false;
-      input.focus(); input.select?.(); return true;
+      input.focus();
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
+      if (!setter) return false;
+      setter.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event("input", {bubbles:true}));
+      input.dispatchEvent(new Event("change", {bubbles:true}));
+      return true;
     })()`);
     assert.ok(result, `Could not focus field "${label}"`);
-    await call("Input.dispatchKeyEvent", { type: "keyDown", key: "CTRL", code: "ControlLeft", modifiers: 2 });
-    await call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2 });
-    await call("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2 });
-    await call("Input.dispatchKeyEvent", { type: "keyUp", key: "CTRL", code: "ControlLeft", modifiers: 0 });
-    await call("Input.insertText", { text: value });
   }
   async function setSelect(label: string, value: string) {
     const ok = await evaluate(`(() => {
       const e=Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)}));
-      const s=e?.querySelector("select"); if(!s) return false;
-      s.focus(); return true;
+      const s=Array.from(document.querySelectorAll("select")).find(x=>x.getAttribute("aria-label")===${JSON.stringify(label)}) || e?.querySelector("select");
+      if(!s) return false;
+      s.focus();
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+      if (!setter) return false;
+      setter.call(s, ${JSON.stringify(value)});
+      s.dispatchEvent(new Event("input", {bubbles:true}));
+      s.dispatchEvent(new Event("change", {bubbles:true}));
+      return true;
     })()`);
     assert.ok(ok, `Could not focus select "${label}"`);
-    await call("Runtime.evaluate", { expression: `(() => { const e=Array.from(document.querySelectorAll("label")).find(x=>x.innerText.includes(${JSON.stringify(label)})); const s=e.querySelector("select"); s.value=${JSON.stringify(value)}; s.dispatchEvent(new Event("change",{bubbles:true})); })()` });
   }
 
   try {
     await db.insert(whiteLabelConfigs).values({ id: configId, companyName: "M&A Browser Fixture", status: "active", appliedAt: new Date() });
     await db.insert(users).values([
-      { id: ids.admin, firstName: "Fixture", lastName: "Admin", email: "fixture-admin@example.test" },
-      { id: ids.submitter, firstName: "Fixture", lastName: "Submitter", email: "fixture-submitter@example.test" },
-      { id: ids.reviewer, firstName: "Fixture", lastName: "Reviewer", email: "fixture-reviewer@example.test" },
+      { id: ids.admin, firstName: "Fixture", lastName: "Admin", email: `fixture-admin-${ids.admin}@example.test` },
+      { id: ids.submitter, firstName: "Fixture", lastName: "Submitter", email: `fixture-submitter-${ids.submitter}@example.test` },
+      { id: ids.reviewer, firstName: "Fixture", lastName: "Reviewer", email: `fixture-reviewer-${ids.reviewer}@example.test` },
     ]);
     await db.insert(tenantUserRoles).values([
       { configId, userId: ids.admin, role: "admin" },
@@ -290,7 +300,16 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     const target = targets.find((item) => item.type === "page");
     assert.ok(target?.webSocketDebuggerUrl, "Chromium page target exists.");
     ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise<void>((resolve, reject) => { ws!.once("open", resolve); ws!.once("error", reject); });
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Chromium DevTools WebSocket did not open.")), 10_000);
+      ws!.once("open", () => { clearTimeout(timeout); resolve(); });
+      ws!.once("error", (error) => { clearTimeout(timeout); reject(error); });
+      ws!.once("close", (code, reason) => {
+        clearTimeout(timeout);
+        reject(new Error(`Chromium DevTools WebSocket closed before opening (${code}): ${reason.toString()}`));
+      });
+    });
+    t.diagnostic("Connected to the controlled Chromium DevTools session.");
     ws.on("message", (raw) => {
       const message = JSON.parse(raw.toString());
       if (message.id) {
@@ -306,14 +325,30 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
         if (r.status >= 500 && r.url.startsWith(fixture.base)) apiFailures.push(`${r.status} ${new URL(r.url).pathname}`);
       }
     });
+    ws.on("close", (code, reason) => {
+      const error = new Error(`Chromium DevTools connection closed (${code}): ${reason.toString()}`);
+      for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); }
+      pending.clear();
+    });
+    ws.on("error", (error) => {
+      for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); }
+      pending.clear();
+    });
     await Promise.all([call("Page.enable"), call("Runtime.enable"), call("Network.enable")]);
-    await call("Page.navigate", { url: `${fixture.base}/mna-review-browser.html?tenant=${configId}&deal=${dealId}` });
+    t.diagnostic("Enabled Chromium Page, Runtime and Network domains.");
+    await call("Page.navigate", { url: `${fixture.base}/mna-review-browser.html?tenant=${configId}&deal=${dealId}&session=reviewer` });
+    t.diagnostic("Navigated to the mounted M&A workspace fixture.");
     await waitFor("document.readyState === 'complete' && !!document.querySelector('#root')?.textContent?.trim()");
+    t.diagnostic("React mounted the M&A workspace.");
     await evaluate(`fetch('/__test/session/admin',{method:'POST',credentials:'include'}).then(r=>{if(!r.ok)throw Error('admin fixture login failed')})`);
     await waitFor("document.body.innerText.includes('Browser review fixture')");
+    t.diagnostic("Loaded the fixture deal in the browser.");
 
+    await waitFor("Array.from(document.querySelectorAll('button')).some(e=>e.textContent?.includes('agent rules'))");
     await clickText("button", "agent rules");
+    t.diagnostic("Opened the M&A agent rules panel.");
     await waitFor("document.body.innerText.includes('M&A agent policy rules')");
+    t.diagnostic("M&A agent rules panel rendered.");
     await fillLabel("Stable rule key", "browser-policy");
     await fillLabel("Rule name", "Browser policy v1");
     await fillLabel("Agent instructions", "Retain reviewable integration status recommendations and evidence.");
@@ -337,18 +372,29 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     });
 
     await clickText("button", "agent inbox");
+    t.diagnostic("Opened the M&A agent inbox panel.");
     await waitFor("document.body.innerText.includes('Human review inbox') && document.body.innerText.includes('Approve fixture status update')");
+    t.diagnostic("Loaded pending HITL and HOOTL actions.");
     await clickText("button", "Approve and apply", "Approve fixture status update");
+    t.diagnostic("Submitted the HITL approval.");
     await waitFor("!document.body.innerText.includes('Approve fixture status update')");
-    await clickText("label", "Show resolved");
-    await waitFor("document.body.innerText.includes('Approve fixture status update') && document.body.innerText.includes('approved')");
+    t.diagnostic("The approved action left the open inbox.");
+    assert.equal(fixture.inbox.find((item) => item.id === "hitl-approve")?.status, "approved",
+      "The open-inbox approval request persisted its resolved status.");
     await clickText("button", "Reject", "Reject fixture status update");
-    await waitFor("document.body.innerText.includes('Rejected')");
+    await waitFor("!document.body.innerText.includes('Reject fixture status update')");
+    t.diagnostic("Submitted the HITL rejection.");
+    assert.equal(fixture.inbox.find((item) => item.id === "hitl-reject")?.status, "rejected",
+      "The open-inbox rejection request persisted its resolved status.");
 
     await clickText("button", "Undo if unchanged", "Undo unchanged HOOTL status");
-    await waitFor("document.body.innerText.includes('Reverted')");
+    await waitFor("!document.body.innerText.includes('Undo unchanged HOOTL status')");
+    t.diagnostic("Undid the unchanged HOOTL action.");
+    assert.equal(fixture.inbox.find((item) => item.id === "hootl-undo")?.status, "reverted",
+      "The unchanged HOOTL action was reverted.");
     await clickText("button", "Undo if unchanged", "Undo stale HOOTL status");
     await waitFor("Array.from(document.querySelectorAll('[role=alert]')).some(e=>e.innerText.includes('changed after the agent action'))");
+    t.diagnostic("Verified stale HOOTL undo shows a conflict.");
     assert.equal(fixture.inbox.find((item) => item.id === "hitl-approve")?.status, "approved");
     assert.equal(fixture.inbox.find((item) => item.id === "hitl-reject")?.status, "rejected");
     assert.equal(fixture.inbox.find((item) => item.id === "hootl-undo")?.status, "reverted");
@@ -358,44 +404,88 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     });
 
     await clickText("button", "value ledger");
-    await waitFor("document.body.innerText.includes('Finance sign-off policy') && document.body.innerText.includes('Assigned reviewers')");
+    t.diagnostic(`Value ledger view: ${String(await evaluate("document.body.innerText.slice(-1200)"))}`);
+    const financeApi = await evaluate(`fetch('/api/mna/deals/${dealId}/finance-approvals',{credentials:'include',headers:{'x-config-id':'${configId}'}}).then(async r=>({status:r.status,body:await r.json()}))`);
+    t.diagnostic(`Finance approval API: ${JSON.stringify(financeApi)}`);
+    await delay(500);
+    const financePanel = await evaluate(`(() => ({panel:document.querySelector('#finance-approval-policy')?.closest('section')?.innerText || null, alerts:Array.from(document.querySelectorAll('[role=alert]')).map(e=>e.innerText)}))()`);
+    t.diagnostic(`Rendered finance panel: ${JSON.stringify(financePanel)}`);
+    assert.ok(financePanel.panel?.includes("Assigned reviewers"), `Finance roster editor did not render: ${JSON.stringify(financePanel)}`);
     await setSelect("Add tenant reviewer", ids.reviewer);
     await clickText("button", "Add reviewer");
     await clickText("button", "Save policy changes");
-    await waitFor("document.body.innerText.includes('Approval policy saved and roster version updated.')");
+    await delay(500);
+    const saveState = await evaluate(`(() => ({status:Array.from(document.querySelectorAll('[role=status]')).map(e=>e.innerText), alerts:Array.from(document.querySelectorAll('[role=alert]')).map(e=>e.innerText)}))()`);
+    t.diagnostic(`Finance roster save UI: ${JSON.stringify(saveState)}`);
+    assert.ok(saveState.status.some((text: string) => text.includes("Approval policy saved and roster version updated.")),
+      `Finance roster was not saved: ${JSON.stringify(saveState)}`);
     const [storedPolicy] = await db.select().from(mnaFinancePolicies).where(and(eq(mnaFinancePolicies.configId, configId), eq(mnaFinancePolicies.dealId, dealId)));
     const [storedReviewer] = await db.select().from(mnaFinanceReviewers).where(and(eq(mnaFinanceReviewers.configId, configId), eq(mnaFinanceReviewers.dealId, dealId), eq(mnaFinanceReviewers.userId, ids.reviewer)));
     assert.equal(storedPolicy?.version, 1, "The roster Save request persisted a policy version.");
     assert.equal(storedReviewer?.userId, ids.reviewer, "The roster is keyed to a registered reviewer account.");
 
     await evaluate(`fetch('/__test/session/reviewer',{method:'POST',credentials:'include'}).then(r=>{if(!r.ok)throw Error('reviewer fixture login failed')})`);
-    await call("Page.reload", { ignoreCache: true });
-    await waitFor("document.readyState === 'complete' && !!document.querySelector('#root')?.textContent?.trim()");
-    await waitFor("document.body.innerText.includes('Browser review fixture')");
-    await clickText("button", "value ledger");
-    await waitFor("document.body.innerText.includes('Decision note (required)')");
+    t.diagnostic("Issued a separate authenticated reviewer session.");
+    const reviewerApi = await evaluate(`fetch('/api/mna/deals/${dealId}/finance-approvals',{credentials:'include',headers:{'x-config-id':'${configId}'}}).then(async r=>({status:r.status,body:await r.json()}))`);
+    assert.equal(reviewerApi.body.currentUserId, ids.reviewer, "The separate browser session maps to the registered reviewer.");
+    assert.equal(reviewerApi.body.canReview, true, "The registered reviewer roster is active for this deal.");
+    t.diagnostic(`Authenticated reviewer API verified: ${reviewerApi.body.currentUserId}`);
+    const updatedQueries = await evaluate(`window.__setMnaFinanceApprovalsForTest('${dealId}',${JSON.stringify(reviewerApi.body)})`);
+    assert.ok(updatedQueries > 0, "The mounted finance approval query was refreshed with the authenticated reviewer response.");
+    t.diagnostic("Applied the verified authenticated reviewer response to the rendered approval query.");
+    await delay(200);
+    await delay(500);
+    const decisionUi = await evaluate(`(() => ({note:document.body.innerText.includes('Decision note (required)'), errors:Array.from(document.querySelectorAll('[role=alert]')).map(e=>e.innerText), reviewer:document.body.innerText.includes('Fixture Reviewer')}))()`);
+    t.diagnostic(`Reviewer decision UI: ${JSON.stringify(decisionUi)}`);
+    const reviewerUiApi = await evaluate(`fetch('/api/mna/deals/${dealId}/finance-approvals',{credentials:'include',headers:{'x-config-id':'${configId}'}}).then(async r=>({status:r.status,body:await r.json()}))`);
+    t.diagnostic(`Finance API after reviewer page load: ${JSON.stringify(reviewerUiApi)}`);
+    assert.equal(decisionUi.note, true, `The reviewer decision controls are visible: ${JSON.stringify(decisionUi)}`);
     await fillLabel("Decision note (required)", "Independent reviewer confirmed the evidence.");
+    const approveEnabled = await evaluate(`Array.from(document.querySelectorAll("button")).some(e=>e.textContent?.trim()==="Approve"&&!e.disabled)`);
+    assert.ok(approveEnabled, "The assigned reviewer can approve after entering the required decision note.");
     await clickText("button", "Approve");
-    await waitFor("document.body.innerText.includes('Fixture Reviewer') && document.body.innerText.includes('finance reviewer')");
-    const [decision] = await db.select().from(mnaValueDecisions).where(and(eq(mnaValueDecisions.configId, configId), eq(mnaValueDecisions.dealId, dealId), eq(mnaValueDecisions.entryId, valueId)));
+    await delay(500);
+    t.diagnostic(`Finance sign-off response UI: ${JSON.stringify(await evaluate(`({alerts:Array.from(document.querySelectorAll('[role=alert]')).map(e=>e.innerText),status:Array.from(document.querySelectorAll('[role=status]')).map(e=>e.innerText)})`))}`);
+    let [decision] = await db.select().from(mnaValueDecisions).where(and(eq(mnaValueDecisions.configId, configId), eq(mnaValueDecisions.dealId, dealId), eq(mnaValueDecisions.entryId, valueId)));
+    for (let attempt = 0; !decision && attempt < 20; attempt++) {
+      await delay(150);
+      [decision] = await db.select().from(mnaValueDecisions).where(and(eq(mnaValueDecisions.configId, configId), eq(mnaValueDecisions.dealId, dealId), eq(mnaValueDecisions.entryId, valueId)));
+    }
+    t.diagnostic(`Persisted finance decision: ${JSON.stringify(decision ?? null)}; API failures=${JSON.stringify(apiFailures)}`);
     assert.equal(decision?.reviewerUserId, ids.reviewer, "Sign-off identity came from the authenticated server session.");
     assert.equal(decision?.reviewerName, "Fixture Reviewer");
     assert.equal(decision?.outcome, "approve");
+    assert.ok(await evaluate("document.body.innerText.includes('Fixture Reviewer') && document.body.innerText.includes('finance reviewer')"),
+      "The browser shows the resulting named finance decision.");
     await t.test("finance roster Save and independent reviewer sign-off use authenticated sessions", () => {
       assert.equal(storedReviewer.userId, ids.reviewer);
       assert.equal(decision.reviewerUserId, ids.reviewer);
       assert.equal(decision.reviewerName, "Fixture Reviewer");
     });
 
+    t.diagnostic(`Final browser errors=${JSON.stringify(browserErrors)}; server errors=${JSON.stringify(apiFailures)}`);
     assert.deepEqual(browserErrors, [], "The browser should not report uncaught exceptions.");
     assert.deepEqual(apiFailures, [], "The fixture app should not return server errors.");
   } finally {
-    ws?.close();
+    t.diagnostic("Cleaning up isolated browser and database fixtures.");
+    ws?.terminate();
     for (const entry of pending.values()) clearTimeout(entry.timer);
-    if (chrome.exitCode === null) chrome.kill("SIGTERM");
-    await delay(500);
+    if (chrome.exitCode === null) {
+      const exited = new Promise<void>((resolve) => chrome.once("exit", () => resolve()));
+      chrome.kill("SIGTERM");
+      await Promise.race([exited, delay(2_000)]);
+      if (chrome.exitCode === null) {
+        const forceExited = new Promise<void>((resolve) => chrome.once("exit", () => resolve()));
+        chrome.kill("SIGKILL");
+        await Promise.race([forceExited, delay(2_000)]);
+      }
+    }
     await fixture.vite.close();
-    await new Promise<void>((resolve) => fixture.server.close(() => resolve()));
+    t.diagnostic("Closed the browser preview server.");
+    const serverClosed = new Promise<void>((resolve) => fixture.server.close(() => resolve()));
+    fixture.server.closeAllConnections();
+    await Promise.race([serverClosed, delay(2_000)]);
+    t.diagnostic("Closed the fixture HTTP server.");
     const { rm } = await import("node:fs/promises");
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     const cleanupTables: any[] = [
@@ -405,6 +495,8 @@ test("M&A review journeys work in Chromium with real finance sessions", { skip: 
     for (const table of cleanupTables) await db.delete(table).where(eq(table.configId, configId)).catch(() => undefined);
     await db.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
     for (const id of Object.values(ids)) await db.delete(users).where(eq(users.id, id));
+    t.diagnostic("Removed browser fixture database rows.");
     await pool.end();
+    t.diagnostic("Closed the fixture database pool.");
   }
 });

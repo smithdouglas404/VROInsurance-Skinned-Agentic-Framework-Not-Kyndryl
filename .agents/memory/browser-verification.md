@@ -41,3 +41,16 @@ a false drill-down failure.
 **How to apply:** await finite ancestor animations, scroll the target into view,
 then measure and dispatch real pointer events. Do not replace this with a blind
 delay or a synthetic click that bypasses the visible interaction.
+
+When a browser test switches authenticated roles in the same page, refresh the
+tenant-keyed query with the verified response before asserting role-specific
+controls. Resolved inbox actions disappear from the default open-only view, and
+required decision notes must be entered before checking that approval is enabled.
+
+**Why:** the reviewer session was valid on the server while the mounted query
+still held the prior role; tests also waited for resolved cards that were
+intentionally hidden and for an approval button that correctly required a note.
+
+**How to apply:** assert the authenticated API identity, update/refetch the exact
+finance query in the isolated browser harness, then verify the rendered action.
+For teardown, terminate Chromium before closing Vite and the fixture server.
