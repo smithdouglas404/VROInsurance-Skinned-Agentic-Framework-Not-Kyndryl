@@ -3000,6 +3000,39 @@ export const mnaOpportunities = pgTable("mna_opportunities", {
   workstream: index("mna_opportunities_workstream_idx").on(table.configId, table.workstreamId),
 }));
 
+export const mnaFinancePolicies = pgTable("mna_finance_policies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(), dealId: varchar("deal_id").notNull(),
+  version: integer("version").notNull().default(1),
+  requireSeparation: boolean("require_separation").notNull().default(true),
+  leadThreshold: numeric("lead_threshold", { precision: 20, scale: 2 }).notNull().default("1000000"),
+  updatedBy: text("updated_by").notNull(), updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, table => ({ scope: uniqueIndex("mna_finance_policy_scope_idx").on(table.configId, table.dealId) }));
+
+export const mnaFinanceReviewers = pgTable("mna_finance_reviewers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(), dealId: varchar("deal_id").notNull(),
+  userId: text("user_id").notNull(), role: text("role").notNull(),
+  maxApprovalAmount: numeric("max_approval_amount", { precision: 20, scale: 2 }),
+  active: boolean("active").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, table => ({ scope: uniqueIndex("mna_finance_reviewer_scope_idx").on(table.configId, table.dealId, table.userId) }));
+
+export const mnaValueDecisions = pgTable("mna_value_decisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(), dealId: varchar("deal_id").notNull(),
+  entryId: varchar("entry_id").notNull(), outcome: text("outcome").notNull(),
+  reviewerUserId: text("reviewer_user_id").notNull(), reviewerName: text("reviewer_name").notNull(),
+  reviewerRole: text("reviewer_role").notNull(), decidedAt: timestamp("decided_at").notNull().defaultNow(),
+  note: text("note").notNull(), amount: numeric("amount", { precision: 20, scale: 2 }).notNull(),
+  currency: text("currency").notNull(),
+  evidenceSnapshot: jsonb("evidence_snapshot").$type<Record<string, unknown>>().notNull(),
+  policySnapshot: jsonb("policy_snapshot").$type<Record<string, unknown>>().notNull(),
+}, table => ({
+  entry: uniqueIndex("mna_value_decision_entry_idx").on(table.configId, table.dealId, table.entryId),
+  scope: index("mna_value_decision_scope_idx").on(table.configId, table.dealId),
+}));
+
 export const mnaValueEntries = pgTable("mna_value_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   configId: text("config_id").notNull(),

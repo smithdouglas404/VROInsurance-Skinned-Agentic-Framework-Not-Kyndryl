@@ -8,6 +8,7 @@ import { MnaAgentConsole } from "./MnaAgentConsole";
 import { DueDiligenceImo, SynergyTracker, ValuationWorkbench } from "./MnaExecutionSurfaces";
 import { MnaCandidateReview } from "./MnaCandidateReview";
 import { MnaFinanceReconciliation } from "./MnaFinanceReconciliation";
+import { MnaFinanceApprovals, MnaFinanceDecision } from "./MnaFinanceApprovals";
 
 type DealMetrics = {
   targetRunRate: number | null;
@@ -654,6 +655,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
 
       {tab === "value ledger" && (
         <>
+        <MnaFinanceApprovals dealId={dealId} tenantId={tenantId} />
         <MnaFinanceReconciliation dealId={dealId} tenantId={tenantId} />
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -678,8 +680,7 @@ function MnaDealWorkspace({ dealId, tenantId, onBack }: { dealId: string; tenant
                       </label>}
                     </td>
                     <td className="py-3">
-                      {entry.verificationStatus === "pending" ? <div className="flex gap-2"><button className="text-xs font-bold text-emerald-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/value-entries/${entry.id}/decision`, body: { decision: "approve" } })}>Approve</button><button className="text-xs font-bold text-red-700 hover:underline" onClick={() => mutation.mutate({ path: `/api/mna/deals/${dealId}/value-entries/${entry.id}/decision`, body: { decision: "reject" } })}>Reject</button></div> : <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${entry.verificationStatus === "approved" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{titleCase(entry.verificationStatus)}</span>}
-                      {entry.approvedBy && <p className="mt-1 text-[10px] text-slate-400">Reviewed by {entry.approvedBy}</p>}
+                      <MnaFinanceDecision dealId={dealId} tenantId={tenantId} entryId={entry.id} status={entry.verificationStatus} amount={String(entry.amount ?? "")} currency={entry.currency || deal.currency} />
                     </td>
                   </tr>)}</tbody>
                 </table>

@@ -27,6 +27,8 @@ import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
 import { registerMnaCandidateRoutes } from "./mnaCandidateRoutes";
 import { registerMnaReconciliationRoutes } from "./mnaReconciliationRoutes";
+import { registerMnaFinanceApprovalRoutes } from "./mnaFinanceApprovalRoutes";
+import { accessPolicy } from "./roleMiddleware";
 import { parseMnaCsv as parseCsv } from "@shared/mnaCsv";
 import { mapMnaCsvRecords } from "@shared/mnaCandidateExtraction";
 import { authenticatedUserId, requireRole } from "./roleMiddleware";
@@ -491,6 +493,7 @@ router.post("/api/mna/deals", requireRole("admin", "editor"), async (req, res) =
 
 router.get("/api/mna/deals/:dealId", async (req, res) => {
   try {
+    res.set("Cache-Control", "private, no-store");
     const configId = await getRequestConfigId(req);
     const deal = await findDeal(configId, req.params.dealId);
     if (!deal) return res.status(404).json({ error: "Deal not found." });
@@ -505,6 +508,11 @@ router.get("/api/mna/deals/:dealId", async (req, res) => {
       db.select().from(mnaAuditEvents).where(and(eq(mnaAuditEvents.configId, configId), eq(mnaAuditEvents.dealId, deal.id))).orderBy(desc(mnaAuditEvents.createdAt)).limit(100),
     ]);
     const metrics = calculateMnaDealMetrics({ synergyTarget: deal.synergyTarget, opportunities, valueEntries: values, risks });
+    // Public demo browsing does not authorize disclosure of named finance audit
+    // snapshots through this older, general-purpose deal-detail endpoint.
+    const capabilities = await accessPolicy.capabilities(req);
+    const canReadFinanceHistory = capabilities.configId === configId &&
+      capabilities.isAuthenticated && (!!capabilities.role || capabilities.canManagePlatform);
     const overdueMilestones = milestones.filter((item) =>
       item.status !== "complete" && item.dueDate && item.dueDate.getTime() < Date.now(),
     );
@@ -514,10 +522,13 @@ router.get("/api/mna/deals/:dealId", async (req, res) => {
       workstreams,
       milestones,
       opportunities,
-      valueEntries: values,
-      evidenceSources: sources.map(({ extractedText, ...source }) => ({ ...source, preview: extractedText.slice(0, 1800) })),
+      valueEntries: canReadFinanceHistory ? values : values.map(value => ({ ...value, submittedBy: null, approvedBy: null })),
+      evidenceSources: sources.map(({ extractedText, ...source }) => ({ ...source, createdBy: canReadFinanceHistory ? source.createdBy : null, preview: extractedText.slice(0, 1800) })),
       risks,
-      auditEvents,
+      auditEvents: canReadFinanceHistory ? auditEvents : auditEvents.map(event =>
+        ["finance_policy", "value_entry", "reconciliation"].includes(event.entityType)
+          ? { ...event, actorId: null, details: { restricted: true, message: "Sign in as a tenant member to view finance audit evidence." } }
+          : event),
     });
   } catch (error) {
     console.error("[M&A] Get deal failed:", error);
@@ -867,48 +878,6 @@ router.patch("/api/mna/deals/:dealId/value-entries/:entryId", requireRole("admin
   } catch (error) {
     console.error("[M&A] Value entry link update failed:", error);
     res.status(500).json({ error: "Could not update the value-entry opportunity link." });
-  }
-});
-
-router.post("/api/mna/deals/:dealId/value-entries/:entryId/decision", requireRole("admin", "editor"), async (req, res) => {
-  try {
-    const body = z.object({
-      decision: z.enum(["approve", "reject"]),
-      note: z.string().trim().max(4000).nullable().optional(),
-    }).safeParse(req.body);
-    if (!body.success) return res.status(400).json({ error: "Choose approve or reject." });
-    const configId = await getRequestConfigId(req);
-    const [current] = await db.select().from(mnaValueEntries).where(and(
-      eq(mnaValueEntries.configId, configId),
-      eq(mnaValueEntries.dealId, req.params.dealId),
-      eq(mnaValueEntries.id, req.params.entryId),
-    )).limit(1);
-    if (!current) return res.status(404).json({ error: "Value entry not found." });
-    if (current.verificationStatus !== "pending") {
-      return res.status(409).json({ error: "This value entry has already been decided." });
-    }
-    if (body.data.decision === "approve" && !current.evidenceSourceId && !current.evidenceNote && !current.ledgerReference) {
-      return res.status(400).json({ error: "An entry without evidence cannot be approved." });
-    }
-    const reviewer = actorId(req);
-    const approved = body.data.decision === "approve";
-    const [updated] = await db.update(mnaValueEntries).set({
-      verificationStatus: approved ? "approved" : "rejected",
-      approvedBy: approved ? reviewer : null,
-      approvedAt: approved ? new Date() : null,
-      evidenceNote: body.data.note ? [current.evidenceNote, body.data.note].filter(Boolean).join("\n\n") : current.evidenceNote,
-    }).where(and(
-      eq(mnaValueEntries.configId, configId),
-      eq(mnaValueEntries.dealId, req.params.dealId),
-      eq(mnaValueEntries.id, current.id),
-      eq(mnaValueEntries.verificationStatus, "pending"),
-    )).returning();
-    if (!updated) return res.status(409).json({ error: "This value entry was decided by another reviewer." });
-    await recordAudit(req, configId, req.params.dealId, "value_entry", updated.id, approved ? "approved" : "rejected", { note: body.data.note ?? null, actorId: reviewer });
-    res.json(updated);
-  } catch (error) {
-    console.error("[M&A] Value entry decision failed:", error);
-    res.status(500).json({ error: "Could not save the value decision." });
   }
 });
 
@@ -1314,6 +1283,7 @@ router.post("/api/mna/deals/:dealId/valuation", requireRole("admin", "editor"), 
 export function registerMnaRoutes(app: Express) {
   registerMnaCandidateRoutes(router, recordAudit, parseCsv, queueMnaAgentRun);
   registerMnaReconciliationRoutes(router, parseCsv, queueMnaAgentRun);
+  registerMnaFinanceApprovalRoutes(router, queueMnaAgentRun);
   app.use(router);
   void resumeQueuedMnaAgentRuns().catch((error) => {
     console.error("[M&A Agent] Could not resume queued analysis runs:", error instanceof Error ? error.message : error);
