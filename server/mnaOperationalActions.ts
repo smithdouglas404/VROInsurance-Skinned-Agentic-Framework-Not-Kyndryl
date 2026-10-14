@@ -21,18 +21,18 @@ export async function eligibleMnaOwners(configId: string, dealId: string, store:
 export async function prepareMnaOperationalAction(input: {
   configId: string; dealId: string; actionType: string; targetId: string;
   proposedOwner: string; requestText: string; evidenceIds: string[];
-}) {
+}, store: Store = db) {
   if (input.actionType === "assign_workstream_owner") {
-    const [target] = await db.select().from(mnaWorkstreams).where(and(
+    const [target] = await store.select().from(mnaWorkstreams).where(and(
       eq(mnaWorkstreams.configId, input.configId), eq(mnaWorkstreams.dealId, input.dealId), eq(mnaWorkstreams.id, input.targetId),
     )).limit(1);
-    if (!target || target.owner === input.proposedOwner || !(await eligibleMnaOwners(input.configId, input.dealId)).includes(input.proposedOwner)) {
+    if (!target || target.owner === input.proposedOwner || !(await eligibleMnaOwners(input.configId, input.dealId, store)).includes(input.proposedOwner)) {
       throw new MnaOperationalProposalError("Choose a different owner already identified in this deal.");
     }
     return ownerPayload.parse({ targetId: target.id, proposedOwner: input.proposedOwner, expectedOwner: target.owner, evidenceIds: input.evidenceIds });
   }
   if (input.actionType === "request_checklist_evidence") {
-    const [target] = await db.select().from(mnaChecklistItems).where(and(
+    const [target] = await store.select().from(mnaChecklistItems).where(and(
       eq(mnaChecklistItems.configId, input.configId), eq(mnaChecklistItems.dealId, input.dealId), eq(mnaChecklistItems.id, input.targetId),
     )).limit(1);
     if (!target || ["complete", "waived"].includes(target.status) || target.templateKey.startsWith("agent-evidence-")) {

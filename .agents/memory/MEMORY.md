@@ -48,3 +48,4 @@
 - [M&A finance reconciliation](mna-finance-reconciliation.md) — matching is not approval; preserve original amounts and require explicit FX provenance before comparing or submitting actuals.
 - [Named finance sign-off](mna-named-finance-approvals.md) — verified roster authority, immutable decision snapshots, explicit adoption and no reconstruction of missing historical approvers.
 - [Operational agent boundaries](mna-agent-operational-boundaries.md) — owner assignments and evidence requests stay human-only; requests are follow-ups, not diligence proof or finance authority.
+- [M&A analysis recovery](mna-analysis-recovery.md) — expire abandoned work by claim time; fail visibly without automatic paid replay and publish outputs atomically.

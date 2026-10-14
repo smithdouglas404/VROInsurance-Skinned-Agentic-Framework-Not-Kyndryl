@@ -3261,6 +3261,7 @@ export const mnaAgentRuns = pgTable("mna_agent_runs", {
   error: text("error"),
   ruleSnapshot: jsonb("rule_snapshot").notNull().default(sql`'[]'::jsonb`),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
 }, (table) => ({
   tenantDealRuns: index("mna_agent_runs_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),

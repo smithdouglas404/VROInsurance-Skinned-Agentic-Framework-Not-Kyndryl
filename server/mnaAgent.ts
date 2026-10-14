@@ -1,5 +1,6 @@
 import { generateObject } from "ai";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, gt } from "drizzle-orm";
+import { MNA_INTERRUPTED_MESSAGE, MNA_RUN_TIMEOUT_MS, startMnaRunRecovery } from "./mnaRunRecovery";
 import { z } from "zod";
 import {
   mnaAgentInbox,
@@ -250,8 +251,8 @@ ACTIVE TENANT RULES:
 ${activeRuleText}`;
 }
 
-async function createNotification(configId: string, dealId: string, title: string, message: string, severity: string, sourceId: string) {
-  await db.insert(notifications).values({
+async function createNotification(configId: string, dealId: string, title: string, message: string, severity: string, sourceId: string, store: Pick<typeof db, "insert"> = db) {
+  await store.insert(notifications).values({
     configId,
     userId: null,
     type: "mna_agent",
@@ -337,6 +338,7 @@ export async function writeRecommendationAction(
   rule: ActiveRule | undefined,
   recommendation: z.infer<typeof agentOutputSchema>["recommendations"][number],
   allowedEvidenceIds: Set<string>,
+  store: MnaAgentMutationStore = db,
 ) {
   if (!(MNA_AGENT_ACTION_TYPES as readonly string[]).includes(recommendation.actionType)) return;
   if (recommendation.actionType === "none" || !recommendation.targetId
@@ -347,7 +349,7 @@ export async function writeRecommendationAction(
   const executionMode = !humanOnly && rule?.autonomyMode === "hootl" ? "hootl" : "hitl";
   const targetTable = actionType === "request_checklist_evidence" ? mnaChecklistItems :
     actionType === "update_milestone_status" ? mnaMilestones : mnaWorkstreams;
-  const [target] = await db.select({ id: targetTable.id }).from(targetTable).where(and(
+  const [target] = await store.select({ id: targetTable.id }).from(targetTable).where(and(
     eq(targetTable.configId, configId),
     eq(targetTable.dealId, dealId),
     eq(targetTable.id, recommendation.targetId),
@@ -357,12 +359,12 @@ export async function writeRecommendationAction(
     configId, dealId, actionType, targetId: recommendation.targetId,
     proposedOwner: recommendation.proposedOwner, requestText: recommendation.requestText,
     evidenceIds: evidenceRefs(recommendation.evidenceIds, allowedEvidenceIds).map(ref => ref.recordId),
-  }) : {
+  }, store) : {
     targetId: recommendation.targetId,
     proposedStatus: recommendation.proposedStatus,
     evidenceIds: recommendation.evidenceIds,
   };
-  const [item] = await db.insert(mnaAgentInbox).values({
+  const [item] = await store.insert(mnaAgentInbox).values({
     configId,
     dealId,
     runId,
@@ -379,7 +381,7 @@ export async function writeRecommendationAction(
   let applied: Awaited<ReturnType<typeof applySafeStatusAction>> | null = null;
   if (executionMode === "hootl") {
     try {
-      applied = await db.transaction(async (tx) => {
+      const apply = async (tx: MnaAgentMutationStore) => {
         const result = await applySafeStatusAction({
           configId, dealId, actionType, targetId: recommendation.targetId, proposedStatus: recommendation.proposedStatus,
         }, tx);
@@ -404,16 +406,18 @@ export async function writeRecommendationAction(
           details: { inboxId: item.id, name: result.entityName, before: result.beforeState, after: result.afterState },
         });
         return result;
-      });
+      };
+      applied = store === db ? await db.transaction(apply) : await apply(store);
     } catch (error) {
+      if (store !== db) throw error;
       console.error("[M&A Agent] HOOTL action stayed in human review:", error instanceof Error ? error.message : error);
     }
   }
   if (applied) {
-    await createNotification(configId, dealId, "M&A agent action applied", `${recommendation.title} was applied and is awaiting human review.`, "warning", item.id)
+    await createNotification(configId, dealId, "M&A agent action applied", `${recommendation.title} was applied and is awaiting human review.`, "warning", item.id, store)
       .catch((error) => console.error("[M&A Agent] Could not notify reviewers:", error));
   } else {
-    await createNotification(configId, dealId, "M&A agent action needs review", `${recommendation.title} is waiting for a human decision.`, "info", item.id)
+    await createNotification(configId, dealId, "M&A agent action needs review", `${recommendation.title} is waiting for a human decision.`, "info", item.id, store)
       .catch((error) => console.error("[M&A Agent] Could not notify reviewers:", error));
   }
   return item;
@@ -421,22 +425,22 @@ export async function writeRecommendationAction(
 
 export async function processAgentRun(runId: string, configId: string, dealId: string,
   generation?: (request: { system: string; prompt: string }) => Promise<unknown>) {
+  let claimed = false;
   try {
-    const [run] = await db.select().from(mnaAgentRuns).where(and(
+    const [run] = await db.update(mnaAgentRuns).set({ status: "running", startedAt: new Date(), error: null }).where(and(
       eq(mnaAgentRuns.configId, configId),
       eq(mnaAgentRuns.id, runId),
       eq(mnaAgentRuns.dealId, dealId),
-    )).limit(1);
-    if (!run || run.status !== "queued") return;
-    await db.update(mnaAgentRuns).set({ status: "running", error: null }).where(and(
-      eq(mnaAgentRuns.configId, configId),
-      eq(mnaAgentRuns.id, runId),
-    ));
+      eq(mnaAgentRuns.status, "queued"),
+    )).returning();
+    if (!run) return;
+    claimed = true;
     const [snapshot, rules] = await Promise.all([loadDealContext(configId, dealId), activeRulesForTenant(configId)]);
     if (!snapshot) throw new Error("Deal not found in the selected company.");
-    await db.update(mnaAgentRuns).set({
+    const owned = await db.update(mnaAgentRuns).set({
       ruleSnapshot: rules.map(({ id, ruleKey, version, name, autonomyMode }) => ({ id, ruleKey, version, name, autonomyMode })),
-    }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId)));
+    }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId), eq(mnaAgentRuns.status, "running"))).returning();
+    if (!owned.length) return;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 90_000);
@@ -465,6 +469,12 @@ ${JSON.stringify(snapshot.context)}`,
     } finally {
       clearTimeout(timeout);
     }
+    await db.transaction(async tx => {
+    const [live] = await tx.select({ id: mnaAgentRuns.id }).from(mnaAgentRuns).where(and(
+      eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId), eq(mnaAgentRuns.status, "running"),
+      gt(mnaAgentRuns.startedAt, new Date(Date.now() - MNA_RUN_TIMEOUT_MS)),
+    )).limit(1).for("update");
+    if (!live) throw new Error(MNA_INTERRUPTED_MESSAGE);
     const groundingContext = {
       dealContext: snapshot.context,
       activeRules: rules.map(({ ruleKey, version, instructions }) => ({ ruleKey, version, instructions })),
@@ -485,7 +495,7 @@ ${JSON.stringify(snapshot.context)}`,
       : "Analysis completed. Some numeric or timing claims were withheld because they did not match this deal's saved records.";
 
     for (const insight of groundedInsights) {
-      const [saved] = await db.insert(mnaAgentInsights).values({
+      const [saved] = await tx.insert(mnaAgentInsights).values({
         configId,
         dealId,
         runId,
@@ -496,13 +506,13 @@ ${JSON.stringify(snapshot.context)}`,
         evidence: evidenceRefs(insight.evidenceIds, snapshot.evidenceIds),
       }).returning();
       if (insight.kind === "alert" && ["high", "critical"].includes(insight.severity)) {
-        await createNotification(configId, dealId, insight.title, insight.body, insight.severity, saved.id);
+        await createNotification(configId, dealId, insight.title, insight.body, insight.severity, saved.id, tx);
       }
     }
 
     let withheldActions = 0;
     for (const recommendation of groundedRecommendations) {
-      const [saved] = await db.insert(mnaAgentInsights).values({
+      const [saved] = await tx.insert(mnaAgentInsights).values({
         configId,
         dealId,
         runId,
@@ -514,13 +524,13 @@ ${JSON.stringify(snapshot.context)}`,
       }).returning();
       const matchedRule = rules.find((rule) => rule.ruleKey === recommendation.ruleKey);
       try {
-        await writeRecommendationAction(configId, dealId, runId, saved.id, matchedRule, recommendation, snapshot.evidenceIds);
+        await writeRecommendationAction(configId, dealId, runId, saved.id, matchedRule, recommendation, snapshot.evidenceIds, tx);
       } catch (error) {
         // Invalid individual model proposals do not invalidate paid, grounded
         // findings. Infrastructure failures still fail the run explicitly.
         if (!(error instanceof MnaOperationalProposalError) && !(error instanceof z.ZodError)) throw error;
         withheldActions++;
-        await db.insert(mnaAgentInsights).values({
+        await tx.insert(mnaAgentInsights).values({
           configId, dealId, runId, kind: "alert", severity: "low", title: "Action proposal needs revision",
           body: `No executable action was queued for "${recommendation.title}". ${error instanceof MnaOperationalProposalError
             ? error.message : "Its operational fields were invalid."} Other grounded findings have been retained.`,
@@ -530,7 +540,7 @@ ${JSON.stringify(snapshot.context)}`,
     }
 
     if (withheldCount > 0) {
-      await db.insert(mnaAgentInsights).values({
+      await tx.insert(mnaAgentInsights).values({
         configId,
         dealId,
         runId,
@@ -542,21 +552,26 @@ ${JSON.stringify(snapshot.context)}`,
       });
     }
 
-    await db.update(mnaAgentRuns).set({
+    await tx.update(mnaAgentRuns).set({
       status: "completed",
       summary: withheldActions ? `${summary}\nSome operational proposals were withheld because their targets or fields were invalid. Other findings were retained.` : summary,
       completedAt: new Date(),
     }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId)));
+    });
   } catch (error) {
+    if (!claimed) {
+      console.error("[M&A Agent] Could not claim run:", error);
+      return;
+    }
     const message = error instanceof Error ? error.message : "The M&A agent run failed.";
     const cause = error instanceof Error && "cause" in error ? (error as Error & { cause?: unknown }).cause : undefined;
     console.error(`[M&A Agent] run ${runId} failed:`, message, cause instanceof Error ? cause.message : "");
-    await db.update(mnaAgentRuns).set({
+    const failed = await db.update(mnaAgentRuns).set({
       status: "failed",
       error: message.slice(0, 1000),
       completedAt: new Date(),
-    }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId))).catch(() => undefined);
-    await createNotification(configId, dealId, "M&A agent could not refresh", message.slice(0, 500), "error", runId).catch(() => undefined);
+    }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId), eq(mnaAgentRuns.status, "running"))).returning().catch(() => []);
+    if (failed.length) await createNotification(configId, dealId, "M&A agent could not refresh", message.slice(0, 500), "error", runId).catch(() => undefined);
   }
 }
 
@@ -577,7 +592,7 @@ export async function queueMnaAgentRun(input: {
   triggerEntityType?: string | null;
   triggerEntityId?: string | null;
   triggeredBy?: string | null;
-}) {
+}, schedule: typeof scheduleRun = scheduleRun) {
   const [run] = await db.insert(mnaAgentRuns).values({
     configId: input.configId,
     dealId: input.dealId,
@@ -587,11 +602,12 @@ export async function queueMnaAgentRun(input: {
     triggeredBy: input.triggeredBy ?? null,
     status: "queued",
   }).returning();
-  scheduleRun(run.id, input.configId, input.dealId);
+  schedule(run.id, input.configId, input.dealId);
   return run;
 }
 
 export async function resumeQueuedMnaAgentRuns() {
+  await startMnaRunRecovery();
   const queued = await db.select().from(mnaAgentRuns).where(eq(mnaAgentRuns.status, "queued")).orderBy(asc(mnaAgentRuns.createdAt)).limit(100);
   for (const run of queued) scheduleRun(run.id, run.configId, run.dealId);
 }
@@ -667,7 +683,7 @@ export async function listMnaAgentInbox(configId: string) {
   return items.map((item) => ({ ...item, dealName: dealNames.get(item.dealId) ?? "Unavailable deal" }));
 }
 
-type MnaAgentMutationStore = Pick<typeof db, "select" | "update">;
+type MnaAgentMutationStore = Pick<typeof db, "select" | "update" | "insert">;
 
 async function applyManualStatusAction(input: {
   configId: string;

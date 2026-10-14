@@ -16,6 +16,7 @@ vite.config.ts.*
 !migrations/0005_mna_synergy_candidates.sql
 !migrations/0006_mna_finance_reconciliation.sql
 !migrations/0007_mna_named_finance_approvals.sql
+!migrations/0008_mna_run_recovery.sql
 !migrations/0002_project_return_scenarios.sql
 !migrations/0003_business_outcome_records.sql
 attached_assets/*.sql
