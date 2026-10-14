@@ -35,3 +35,12 @@ cycle time or throughput on the executive view.
 **How to apply:** use the same compact summary-and-drilldown format for new
 business cards. Keep operational metrics accessible in detail/customization,
 and preserve explicitly saved personal layouts rather than silently resetting them.
+
+Prioritize M&A, KPIs, VRO Framework, and Portfolios in navigation. Other tools
+should remain available as secondary navigation, not be removed.
+
+**Why:** The owner explicitly asked to de-emphasize everything except these four
+areas, rather than delete features or tenant data.
+
+**How to apply:** Preserve this hierarchy when adding navigation destinations;
+keep secondary navigation user-expandable without automatically reopening it.

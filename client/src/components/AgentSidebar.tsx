@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { 
   Repeat, Calculator, Target, 
   Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot, Activity,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
-  LayoutGrid, Pin, Plus, ChartNoAxesCombined
+  LayoutGrid, Pin, Plus, ChartNoAxesCombined, ChevronDown, MoreHorizontal
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,18 @@ export function visibleNavItems(companySlug: string): NavItem[] {
   return items;
 }
 
+const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios"];
+
+export function splitNavigation(items: NavItem[]) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return {
+    primary: primaryNavOrder.flatMap((id) => {
+      const item = byId.get(id);
+      return item ? [item] : [];
+    }),
+    more: items.filter((item) => !primaryNavOrder.includes(item.id)),
+  };
+}
 
 interface Agent {
   id: AgentType | 'policy' | 'risk';
@@ -150,10 +163,12 @@ export function MobileMenuButton() {
 
 export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }: AgentSidebarProps) {
   const [location, setLocation] = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
   const agentSummary = useAllAgentsSummary();
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
   const { companySlug } = useCompanyConfig();
   const navItems = visibleNavItems(companySlug);
+  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
   
   const isOnDashboard = location === '/dashboard' || location === '/';
 
@@ -280,20 +295,57 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           </div>
         )}
         <div className="px-2 space-y-0.5">
-          {navItems.map((item) => renderNavButton(item))}
+          {primaryNavItems.map((item) => renderNavButton(item))}
         </div>
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />
+
+        <button
+          type="button"
+          onClick={() => setMoreOpen((open) => !open)}
+          className={cn(
+            "mx-2 mb-1 w-[calc(100%-1rem)] px-3 py-2 rounded-lg transition-colors text-left flex items-center gap-3",
+            moreOpen || moreNavItems.some((item) => {
+              const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
+              return routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+            }) || agents.some((agent) => isActive(agent.href))
+              ? "bg-gray-50 text-gray-700"
+              : "text-gray-500 hover:bg-gray-100 hover:text-gray-700",
+            collapsed && "justify-center px-2",
+          )}
+          data-testid="button-sidebar-more"
+          aria-label="More navigation"
+          title={collapsed ? "More navigation" : undefined}
+          aria-expanded={moreOpen}
+          aria-controls="sidebar-more-content"
+        >
+          {collapsed ? <MoreHorizontal className="h-4 w-4" /> : <span className="text-sm font-medium">More</span>}
+          {!collapsed && <ChevronDown className={cn("ml-auto h-4 w-4 transition-transform", moreOpen && "rotate-180")} />}
+        </button>
+
+        {moreOpen && (
+          <div id="sidebar-more-content" data-testid="sidebar-more-content">
+            <div className="px-3 mb-0.5">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                Views
+              </span>
+            </div>
+            <div className="px-2 space-y-0.5">
+              {moreNavItems.map((item) => renderNavButton(item))}
+            </div>
+
+            <div className="mx-3 my-1.5 border-t border-gray-200" />
         
-        {!collapsed && (
-          <div className="px-3 mb-0.5">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              Agent Dashboards
-            </span>
-          </div>
-        )}
-        {agents.map((agent) => {
+            {!collapsed && (
+              <div className="px-3 mb-0.5">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  Agent Dashboards
+                </span>
+              </div>
+            )}
+            {agents.map((agent) => {
           const Icon = agent.icon;
           const active = isActive(agent.href);
           const metrics = getAgentMetrics(agent.id);
@@ -357,9 +409,10 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
             );
           }
           return agentLink;
-        })}
+            })}
 
-        <div className="mx-3 my-1.5 border-t border-gray-200" />
+          </div>
+        )}
 
         {!collapsed && (
           <div className="px-3 mb-0.5 flex items-center justify-between">
@@ -530,10 +583,16 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
 function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeTab: string; onTabChange: (tab: string) => void; closeMobile: () => void }) {
   const [location, setLocation] = useLocation();
-  const agentSummary = useAllAgentsSummary();
+  const [moreOpen, setMoreOpen] = useState(false);
   const { companySlug } = useCompanyConfig();
   const navItems = visibleNavItems(companySlug);
+  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
   const isOnDashboard = location === '/dashboard' || location === '/';
+  const { data: layoutsData } = useQuery<{ layouts: DashboardLayout[] }>({
+    queryKey: ['/api/layouts'],
+    staleTime: 30_000,
+  });
+  const pinnedLayouts = (layoutsData?.layouts ?? []).filter((layout) => layout.pinned).slice(0, 6);
 
   const isActive = (href: string) => {
     if (href === '/dashboard' && location === '/dashboard') return true;
@@ -562,6 +621,11 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       closeMobile();
       return;
     }
+    if (itemId === 'delivery-executive') {
+      setLocation('/delivery-executive');
+      closeMobile();
+      return;
+    }
     if (itemId === 'vro-framework') {
       setLocation('/vro-framework');
       closeMobile();
@@ -581,17 +645,17 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
 
   return (
     <>
-      <nav className="flex-1 overflow-y-auto py-1.5">
+      <nav className="flex-1 overflow-y-auto py-1.5" aria-label="Dashboard navigation">
         <div className="px-3 mb-0.5">
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
-            Views
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-brand-primary)]"></span>
+            Focus
           </span>
         </div>
         <div className="px-2 space-y-0.5">
-          {navItems.map((item) => {
+          {primaryNavItems.map((item) => {
             const Icon = item.icon;
-            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'vro-framework': '/vro-framework', 'mna': '/mna' };
+            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'mna': '/mna' };
             const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
             return (
               <button
@@ -602,6 +666,8 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
                   isItemActive ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700"
                 )}
                 data-testid={`nav-mobile-${item.id}`}
+                aria-label={`Navigate to ${item.label}`}
+                aria-current={isItemActive ? "page" : undefined}
               >
                 <Icon className={cn("h-4 w-4 flex-shrink-0", isItemActive ? "text-white" : "text-gray-500")} />
                 <span className="text-sm font-medium">{item.label}</span>
@@ -612,23 +678,76 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />
 
-        <div className="px-3 mb-0.5">
-          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Agent Dashboards
-          </span>
-        </div>
-        {agents.map((agent) => {
+        <button
+          type="button"
+          onClick={() => setMoreOpen((open) => !open)}
+          className={cn(
+            "mx-2 mb-1 w-[calc(100%-1rem)] px-3 py-2 rounded-lg transition-colors text-left flex items-center gap-3",
+            moreOpen || moreNavItems.some((item) => {
+              const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
+              return routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+            }) || agents.some((agent) => isActive(agent.href))
+              ? "bg-gray-50 text-gray-700"
+              : "text-gray-500 hover:bg-gray-100 hover:text-gray-700",
+          )}
+          data-testid="button-mobile-sidebar-more"
+          aria-expanded={moreOpen}
+          aria-controls="mobile-sidebar-more-content"
+        >
+          <span className="text-sm font-medium">More</span>
+          <ChevronDown className={cn("ml-auto h-4 w-4 transition-transform", moreOpen && "rotate-180")} />
+        </button>
+
+        {moreOpen && <div id="mobile-sidebar-more-content" data-testid="mobile-sidebar-more-content">
+          <div className="px-3 mb-0.5">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+              Other views
+            </span>
+          </div>
+          <div className="px-2 space-y-0.5">
+            {moreNavItems.map((item) => {
+              const Icon = item.icon;
+              const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
+              const active = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  className={cn(
+                    "w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3",
+                    active ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700",
+                  )}
+                  data-testid={`nav-mobile-${item.id}`}
+                  aria-label={`Navigate to ${item.label}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon className={cn("h-4 w-4 flex-shrink-0", active ? "text-white" : "text-gray-500")} />
+                  <span className="text-sm font-medium">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mx-3 my-1.5 border-t border-gray-200" />
+          <div className="px-3 mb-0.5">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Agent Dashboards
+            </span>
+          </div>
+          {agents.map((agent) => {
           const Icon = agent.icon;
           const active = isActive(agent.href);
           return (
-            <Link key={agent.id} href={agent.href} onClick={closeMobile}>
+            <Link key={agent.id} href={agent.href} onClick={closeMobile} aria-label={`Navigate to ${agent.name} agent dashboard`}>
               <div
                 className={cn(
                   "mx-2 mb-1 px-3 py-2.5 rounded-lg cursor-pointer transition-all group relative",
                   active ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700"
                 )}
                 data-testid={`sidebar-mobile-agent-${agent.id}`}
+                aria-current={active ? "page" : undefined}
               >
                 <div className="flex items-center gap-3">
                   <div className={cn(
@@ -655,7 +774,44 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
               </div>
             </Link>
           );
-        })}
+          })}
+        </div>}
+
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
+        <div className="px-3 mb-0.5 flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">My Dashboards</span>
+          <Link href="/dashboard/composed/new" onClick={closeMobile} aria-label="Compose a new dashboard">
+            <span className="p-1 rounded hover:bg-gray-100 text-gray-500" data-testid="button-mobile-sidebar-compose">
+              <Plus className="h-3.5 w-3.5" />
+            </span>
+          </Link>
+        </div>
+        <div className="px-2 space-y-0.5">
+          {pinnedLayouts.length === 0 && (
+            <Link href="/dashboard/composed/new" onClick={closeMobile} aria-label="Compose a dashboard with the agent">
+              <div className="mx-1 px-3 py-2 rounded-lg text-xs text-gray-500 hover:bg-gray-50 border border-dashed border-gray-200">
+                <Sparkles className="inline h-3.5 w-3.5 mr-2 text-[var(--color-brand-primary)]" />
+                Compose with the agent
+              </div>
+            </Link>
+          )}
+          {pinnedLayouts.map((layout) => {
+            const href = `/dashboard/composed/${layout.id}`;
+            const active = location === href;
+            return (
+              <Link key={layout.id} href={href} onClick={closeMobile} aria-label={`Open ${layout.name}`}>
+                <div
+                  className={cn("mx-1 px-3 py-1.5 rounded-md flex items-center gap-2 text-sm", active ? "bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] font-medium" : "hover:bg-gray-100 text-gray-700")}
+                  data-testid={`link-mobile-pinned-layout-${layout.id}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Pin className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="truncate">{layout.name}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />
 
