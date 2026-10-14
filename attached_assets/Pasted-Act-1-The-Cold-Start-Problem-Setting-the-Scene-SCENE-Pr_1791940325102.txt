@@ -1,0 +1,122 @@
+Act 1: The Cold Start Problem (Setting the Scene)
+[SCENE: Presenter shares screen showing a realistic dashboard representing Day 30 post-acquisition of a $500M energy service provider.]
+
+Presenter (Voiceover):
+
+"Typically, at Day 30 post-close, your integration team is drowning in hundreds of vendor contracts, scattered ERP expense files, and outdated Excel deal models. Your deal team promised $15M in supply chain and operational synergies, but your workstream leads haven't even finished reading the acquired company's vendor master list.
+
+Here is how our platform replaces weeks of manual spreadsheet hunting with an autonomous agentic workflow."
+
+Act 2: Autonomous Discovery & Entity Resolution
+[SCENE: Presenter navigates to "Agent Workbench" or "Value Discovery Drive". Shows multi-format file uploads: PDF contracts, CSV spend exports, procurement logs.]
+
+Presenter:
+
+"Watch what happens when we feed the agentic engine the newly acquired entity’s raw spend logs and vendor agreements alongside our existing enterprise contracts."
+
+[ACTION: Presenter clicks 'Run Autonomous Synergy Discovery' or highlights an active background agent run.]
+
+Presenter:
+
+"In real time, our specialized Procurement & Contract Agent does three things:
+
+Entity Resolution: It parses supplier names across both systems, mapping variations like 'GE Grid Solutions LLC' and 'General Electric Power' into single vendor profiles.
+
+Rate Card Comparison: It reads unstructured PDF contracts to compare line-item pricing, payment terms, and volume rebates.
+
+Leakage & Duplicate Detection: It cross-references active software licenses and operational service agreements."
+
+[SCENE: Screen populates an actionable card: 'Uncovered Synergy Opportunity #412: Field Equipment Operations & Software Duplication']
+
+Presenter:
+
+"Notice the output. The agent didn't just dump raw data; it framed a concrete business case:
+
+Identified Savings: $1.8M Run-Rate Reduction.
+
+Source: Overlapping field management software subscriptions and un-negotiated volume pricing across shared suppliers.
+
+Confidence Score: 94% based on audited line-item cross-referencing."
+
+Act 3: Agentic Execution & Human-in-the-Loop Control
+[SCENE: Presenter clicks directly into Synergy Opportunity #412 to expand the 'Action & Workflow' tab.]
+
+Presenter:
+
+"This is where we move from a traditional System of Record—which just reports data—to an Agentic System of Action.
+
+Rather than assigning a human project manager to spend 20 hours drafting emails and building alignment slides, the agent prepares the entire execution package automatically."
+
+[ACTION: Presenter scrolls through the automatically generated deliverables inside the workspace.]
+
+Presenter:
+
+"Look at what the agent has pre-assembled:
+
+Financial Baseline Impact: A auto-updated draft of the P&L run-rate impact model.
+
+Draft Vendor Communications: An optimized contract termination / renegotiation letter citing the specific master agreement clause to leverage our combined scale.
+
+Workstream Tasking: A auto-assigned milestone plan routed directly to the Vice President of Procurement."
+
+Presenter (Emphasizing Governance):
+
+"Crucially, the agent never acts unilaterally on financial or external matters. It acts as an elite chief of staff. It executes 90% of the heavy lifting, presenting the human workstream lead with a simple single-click action: Approve, Modify, or Reject."
+
+[ACTION: Presenter clicks 'Approve Action Plan'.]
+
+Act 4: Predictive Risk & Cross-Functional Alignment
+[SCENE: Screen transitions to the high-level 'Synergy Portfolio Map'. One of the workstreams turns amber/yellow.]
+
+Presenter:
+
+"Now let's jump ahead to Day 75 post-close. A common M&A failure mode is silent delay: a key IT migration stalls, sliding the expected financial run-rate by six months without leadership knowing until the quarter ends.
+
+Here, our Milestone Monitoring Agent is continuously evaluating workstream velocity against the original deal model."
+
+[ACTION: Presenter clicks on an alert box titled: 'Predictive Run-Rate Delay Warning: Customer Billing System Consolidation']
+
+Presenter:
+
+"Notice what the agent does here:
+
+Detects the Bottleneck: It identifies that regulatory compliance reviews are taking 14 days longer than benchmark estimates.
+
+Quantifies the Value At Risk: It calculates that a 30-day delay results in a $420,000 synergy run-rate slippage for Q3.
+
+Generates a Mitigation Strategy: The agent proposes a resource re-allocation path from an ahead-of-schedule workstream to bridge the delay."
+
+Act 5: Realized Ledger Reconciliation & Board Reporting
+[SCENE: Presenter transitions to the 'Value Realization Ledger' and 'C-Suite Executive Dashboard'.]
+
+Presenter:
+
+"Finally, let's look at how CFOs and Corporate Development leaders prove that these synergies actually hit the bottom line.
+
+Our Reconciliation Agent connects directly to your ERP (SAP, Oracle, or Workday). As cost reductions take effect, the agent cross-checks actual General Ledger expense entries against the planned baseline."
+
+[ACTION: Presenter clicks 'Export Board Update'.]
+
+Presenter:
+
+"In one click, the agent compiles an audit-ready executive update:
+
+Net Synergies Realized to Date: Reconciled directly against GL entries.
+
+Gross Savings vs. One-Time Integration Costs (EIT): Tracked in real time.
+
+Forecasted Run-Rate Realization: Updated with AI-driven probability scoring.
+
+No manual deck building, no static spreadsheets, and no phantom savings."
+
+Act 6: Summary Close
+Presenter:
+
+"To summarize: Instead of treating synergy tracking as a passive, retrospective checklist, our agentic platform turns integration into an active, automated driver of deal value—cutting discovery time by 80% and ensuring that promised deal value actually reaches your bottom line."
+
+Presenter Cheat Sheet: Key Demo Tips
+Mouse Movement: Move intentionally. Pause for 2–3 seconds whenever showing agent-generated text or calculated savings so the audience can absorb the numbers.
+
+Tackle Conservative Buyers: If pitching to risk-averse utility or energy executives, explicitly highlight the Human-in-the-Loop step during Act 3 to reassure them that AI does not execute vendor actions without explicit approval.
+
+Keep Data Realistic: Ensure the numbers used in your demo environment reflect the multi-million dollar scale typical for enterprise transactions.
