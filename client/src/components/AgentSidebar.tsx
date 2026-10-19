@@ -15,6 +15,7 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import type { DashboardLayout } from '@shared/schema';
+import { ALLIANZ_VRO_CONFIG_ID } from '@shared/vroAgent';
 
 interface NavItem {
   id: string;
@@ -41,19 +42,22 @@ const TENANT_HIDDEN_NAV: Array<{ slugIncludes: string; hiddenIds: string[] }> = 
   { slugIncludes: "guidewell", hiddenIds: ["operational-health", "aiops-observability"] },
 ];
 
-export function visibleNavItems(companySlug: string): NavItem[] {
+export function visibleNavItems(companySlug: string, configId?: string): NavItem[] {
   const slug = (companySlug || "").toLowerCase();
   const hidden = new Set(
     TENANT_HIDDEN_NAV.filter((r) => slug.includes(r.slugIncludes)).flatMap((r) => r.hiddenIds),
   );
   const items = coreNavItems.filter((item) => !hidden.has(item.id));
+  if (configId === ALLIANZ_VRO_CONFIG_ID) {
+    items.push({ id: "vro-agent", label: "VRO Agent", icon: Activity });
+  }
   if (slug.includes("intact")) {
     items.splice(1, 0, { id: "delivery-executive", label: "Delivery Executive", icon: ChartNoAxesCombined });
   }
   return items;
 }
 
-const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios"];
+const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios", "vro-agent"];
 
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -166,8 +170,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const [moreOpen, setMoreOpen] = useState(false);
   const agentSummary = useAllAgentsSummary();
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
-  const { companySlug } = useCompanyConfig();
-  const navItems = visibleNavItems(companySlug);
+  const { companySlug, id: companyConfigId } = useCompanyConfig();
+  const navItems = visibleNavItems(companySlug, companyConfigId);
   const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
   
   const isOnDashboard = location === '/dashboard' || location === '/';
@@ -222,6 +226,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       closeMobile();
       return;
     }
+    if (itemId === 'vro-agent') {
+      setLocation('/dashboard/vro');
+      closeMobile();
+      return;
+    }
     if (itemId === 'mna') {
       setLocation('/mna');
       closeMobile();
@@ -236,7 +245,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
-    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'mna': '/mna' };
+    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'vro-agent': '/dashboard/vro', 'mna': '/mna' };
     const isItemActive = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard);
     const activeClass = "bg-[var(--color-brand-primary)] text-white";
     
@@ -584,8 +593,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeTab: string; onTabChange: (tab: string) => void; closeMobile: () => void }) {
   const [location, setLocation] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
-  const { companySlug } = useCompanyConfig();
-  const navItems = visibleNavItems(companySlug);
+  const { companySlug, id: companyConfigId } = useCompanyConfig();
+  const navItems = visibleNavItems(companySlug, companyConfigId);
   const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
   const isOnDashboard = location === '/dashboard' || location === '/';
   const { data: layoutsData } = useQuery<{ layouts: DashboardLayout[] }>({
@@ -631,6 +640,11 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       closeMobile();
       return;
     }
+    if (itemId === 'vro-agent') {
+      setLocation('/dashboard/vro');
+      closeMobile();
+      return;
+    }
     if (itemId === 'mna') {
       setLocation('/mna');
       closeMobile();
@@ -655,7 +669,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
         <div className="px-2 space-y-0.5">
           {primaryNavItems.map((item) => {
             const Icon = item.icon;
-            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'mna': '/mna' };
+            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'vro-agent': '/dashboard/vro', 'mna': '/mna' };
             const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
             return (
               <button

@@ -3329,3 +3329,9 @@ export const mnaAgentQuestions = pgTable("mna_agent_questions", {
 }, (table) => ({
   tenantDealQuestions: index("mna_agent_questions_tenant_deal_idx").on(table.configId, table.dealId, table.createdAt),
 }));
+
+export const vroAgentWorkspaces = pgTable("vro_agent_workspaces", {
+  configId: text("config_id").primaryKey().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  state: jsonb("state").$type<import("./vroAgent").VroWorkspace>().notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

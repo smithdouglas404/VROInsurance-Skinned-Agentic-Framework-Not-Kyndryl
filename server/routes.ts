@@ -39,6 +39,8 @@ import { databaseBusinessOutcomeRecordRepository } from "./businessOutcomeRecord
 import { listOutcomeRecordsForOverlay } from "./businessOutcomeRecordService";
 import { registerPacificLifeReturnScenarioRoutes } from "./pacificLifeReturnScenarioRoutes";
 import { registerMnaRoutes } from "./mnaRoutes";
+import { registerVroAgentRoutes } from "./vroAgentRoutes";
+import { ensureVroAgentSchema } from "./vroAgentStore";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -373,6 +375,8 @@ export async function registerRoutes(
   registerPlanningAssumptionsRoutes(app);
   await registerPacificLifeReturnScenarioRoutes(app);
   registerMnaRoutes(app);
+  await ensureVroAgentSchema();
+  registerVroAgentRoutes(app);
 
   // Existing source-backed brief, read independently without generating AI insights.
   app.get("/api/insights/reinsurance-strategy", async (req, res) => {
