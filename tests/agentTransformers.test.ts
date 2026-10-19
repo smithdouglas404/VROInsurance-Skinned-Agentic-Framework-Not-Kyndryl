@@ -342,3 +342,55 @@ test('getEnterpriseOkrs: non-QBR owners (person names / missing) yield null them
     assert.equal(o.isNorthStar, false);
   }
 });
+
+test('getEnterpriseOkrs: measured progress is authoritative and never receives VRO simulation boosts', () => {
+  const data = makeData({
+    okrs: [{
+      id: 'allianz-fy26',
+      name: 'Grow resilient portfolios',
+      description: 'Annual-report-linked objective',
+      usesMeasuredResults: true,
+      fiscalYear: 'FY2026',
+      keyResults: [
+        { id: 'reported', name: 'Reported result', currentValue: 25, targetValue: 100, unit: 'EUR bn', status: 'on-track', progress: 37, lastMeasuredDate: '2026-03-31' },
+        { id: 'actual-only', name: 'Supporting actual', currentValue: 18, targetValue: null, unit: 'EUR bn', status: 'on-track', progress: 82, lastMeasuredDate: '2026-03-31' },
+        { id: 'future-target', name: 'FY2026 target', currentValue: null, targetValue: 50, unit: 'EUR bn', status: 'at-risk', progress: 0, lastMeasuredDate: null },
+      ],
+    }],
+  });
+
+  const [okr] = getEnterpriseOkrs('VRO', data);
+  assert.equal(okr.keyResults[0].progress, 37, 'stored attainment must beat the 25% actual/target ratio and VRO boost');
+  assert.equal(okr.overallProgress, 37, 'only KRs with an actual and positive target contribute to overall progress');
+  assert.equal(okr.hasMeasuredProgress, true);
+  assert.equal(okr.fiscalYear, 'FY2026');
+  assert.equal(okr.keyResults[1].currentValue, 18);
+  assert.equal(okr.keyResults[1].targetValue, null);
+  assert.equal(okr.keyResults[1].hasMeasuredProgress, false);
+  assert.equal(okr.keyResults[2].currentValue, null, 'a target-only goal must retain a null actual');
+  assert.equal(okr.keyResults[2].progress, 0);
+  assert.equal(okr.keyResults[2].hasMeasuredProgress, false);
+});
+
+test('getEnterpriseOkrs: target-only measured OKRs have no fabricated objective progress or status', () => {
+  const data = makeData({
+    okrs: [{
+      id: 'future-only',
+      name: 'Future-year target',
+      description: '',
+      usesMeasuredResults: true,
+      fiscalYear: 'FY2026',
+      keyResults: [
+        { id: 'target', name: 'Target', currentValue: null, targetValue: 50, unit: 'EUR bn', status: 'at-risk', progress: 0, lastMeasuredDate: null },
+      ],
+    }],
+  });
+
+  const [okr] = getEnterpriseOkrs('VRO', data);
+  assert.equal(okr.overallProgress, 0);
+  assert.equal(okr.hasMeasuredProgress, false);
+  assert.equal(okr.status, null);
+  assert.equal(okr.keyResults[0].currentValue, null);
+  assert.equal(okr.keyResults[0].hasMeasuredProgress, false);
+  assert.equal(okr.fiscalYear, 'FY2026');
+});

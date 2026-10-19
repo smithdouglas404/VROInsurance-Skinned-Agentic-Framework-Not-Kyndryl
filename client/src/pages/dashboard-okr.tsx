@@ -7,7 +7,7 @@ import {
   ChevronRight, ChevronDown, Bot, DollarSign,
   Building2, Repeat, Brain, AlertCircle, RefreshCw,
 } from 'lucide-react';
-import { formatValueInMillions } from '@/lib/formatters';
+import { formatValueInMillions, formatValueWithUnit } from '@/lib/formatters';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -240,12 +240,12 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-sm ${
+            {okr.hasMeasuredProgress && <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-sm ${
               okr.status === 'ahead' ? 'bg-green-500' :
               okr.status === 'on-track' ? 'bg-blue-500' : 'bg-amber-500'
             }`}>
               {okr.overallProgress}%
-            </div>
+            </div>}
             <div>
               {okr.theme && (
                 <Badge
@@ -260,20 +260,25 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
               )}
               <h3 className="font-semibold text-base">{okr.name}</h3>
               <p className="text-xs text-gray-500 mt-0.5">{okr.description}</p>
+              {okr.fiscalYear && (
+                <p className="text-xs font-medium text-gray-600 mt-1" data-testid={`okr-period-${okr.id}`}>
+                  Measurement period · {okr.fiscalYear}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Badge variant={
+            {okr.status && <Badge variant={
               okr.status === 'ahead' ? 'default' :
               okr.status === 'on-track' ? 'secondary' : 'destructive'
             } className="text-xs capitalize">
               {okr.status.replace('-', ' ')}
-            </Badge>
+            </Badge>}
             <Badge variant="outline" className="text-xs">{okr.keyResults.length} KRs</Badge>
             {expanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
           </div>
         </div>
-        <Progress value={okr.overallProgress} className="h-1.5 mt-3" />
+        {okr.hasMeasuredProgress && <Progress value={okr.overallProgress} className="h-1.5 mt-3" />}
       </div>
 
       <AnimatePresence>
@@ -290,13 +295,26 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
                 <div key={kr.id} className="p-3 bg-gray-50 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium text-sm">{kr.name}</span>
-                    <span className="text-sm font-bold text-orange-600">{kr.progress}%</span>
+                    {kr.hasMeasuredProgress && <span className="text-sm font-bold text-orange-600">{kr.progress}%</span>}
                   </div>
-                  <Progress value={kr.progress} className="h-1.5 mb-2" />
-                  <div className="flex items-center gap-4 text-xs text-gray-500">
-                    <span>Current: {kr.currentValue} {kr.unit}</span>
-                    <span>Target: {kr.targetValue} {kr.unit}</span>
-                    <Badge variant="outline" className="text-[10px] capitalize">{kr.status}</Badge>
+                  {kr.hasMeasuredProgress && <Progress value={kr.progress} className="h-1.5 mb-2" />}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                    {kr.currentValue != null && (
+                      <span>
+                        Current: {okr.usesMeasuredResults ? formatValueWithUnit(kr.currentValue, kr.unit) : `${kr.currentValue} ${kr.unit}`}
+                      </span>
+                    )}
+                    {kr.targetValue != null && (
+                      <span>
+                        Target: {okr.usesMeasuredResults ? formatValueWithUnit(kr.targetValue, kr.unit) : `${kr.targetValue} ${kr.unit}`}
+                      </span>
+                    )}
+                    {kr.hasMeasuredProgress && kr.status && (
+                      <Badge variant="outline" className="text-[10px] capitalize">{kr.status}</Badge>
+                    )}
+                    {okr.usesMeasuredResults && kr.lastMeasuredDate && (
+                      <span>Measured {new Date(kr.lastMeasuredDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -430,7 +448,7 @@ export default function OKRDashboard() {
 
   const allOkrCount = enterpriseOkrs.length + objectives.length;
   const allProgressItems = [
-    ...enterpriseOkrs.map(o => o.overallProgress),
+    ...enterpriseOkrs.filter(o => !o.usesMeasuredResults || o.hasMeasuredProgress).map(o => o.overallProgress),
     ...objectives.map(o => o.progress)
   ];
   const avgProgress = allOkrCount > 0 ? Math.round(allProgressItems.reduce((a, b) => a + b, 0) / allOkrCount) : 0;

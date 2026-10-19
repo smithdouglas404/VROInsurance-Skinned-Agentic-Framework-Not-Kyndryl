@@ -1,0 +1,117 @@
+export const ALLIANZ_REPORT_CONFIG_ID = "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de";
+export const ALLIANZ_REPORT_OKR_SOURCE = "Allianz Group Annual Report 2025 — report-linked OKR";
+export const ALLIANZ_REPORT_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results-reports/annual-report/ar-2025/en-allianz-group-annual-report-2025.pdf";
+const KEY_FIGURES_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results/2025-fy/fy-2025-keyfigures-allianz.pdf";
+
+type Metric = {
+  key: string; description: string; metric: string;
+  current: number | null; target: number | null; baseline?: number;
+  unit: string; direction?: "lower" | "higher"; basis: string; sourceUrl?: string;
+};
+type Objective = {
+  key: string; objective: string; fiscalYear: string; division?: string; metrics: Metric[];
+};
+
+// These are application OKR groupings of published measures. Prior-year
+// comparison levels are explicitly named as benchmarks, not company guidance.
+export const allianzReportObjectives: Objective[] = [
+  {
+    key: "profitable-growth", objective: "Profitable growth — improve earnings and returns", fiscalYear: "2025",
+    metrics: [
+      { key: "operating-profit", metric: "Operating profit", description: "Grow operating profit above the FY2024 benchmark of €16B — FY2025 result",
+        current: 17.4, target: 16, baseline: 16, unit: "EUR bn", basis: "FY2025 operating profit €17.4B; rounded FY2024 comparison €16B. The comparator is the application benchmark, not a new company forecast.", sourceUrl: KEY_FIGURES_URL },
+      { key: "core-income", metric: "Shareholders' core net income", description: "Grow shareholders’ core net income above the FY2024 benchmark of €10B — FY2025 result",
+        current: 11.1, target: 10, baseline: 10, unit: "EUR bn", basis: "FY2025 shareholders' core net income €11.1B; rounded FY2024 comparison €10B.", sourceUrl: KEY_FIGURES_URL },
+      { key: "core-roe", metric: "Core return on equity", description: "Improve core return on equity against the FY2024 benchmark of 16.9% — FY2025 result",
+        current: 18.1, target: 16.9, baseline: 16.9, unit: "%", basis: "FY2025 core return on equity 18.1%; FY2024 comparator 16.9%.", sourceUrl: KEY_FIGURES_URL },
+      { key: "core-eps", metric: "Core earnings per share", description: "Grow core earnings per share above the FY2024 benchmark of €25.42 — FY2025 result",
+        current: 28.61, target: 25.42, baseline: 25.42, unit: "EUR", basis: "FY2025 core EPS €28.61; FY2024 comparator €25.42.", sourceUrl: KEY_FIGURES_URL },
+    ],
+  },
+  {
+    key: "customer-loyalty", objective: "Customer loyalty — strengthen customer advocacy", fiscalYear: "2025",
+    metrics: [
+      { key: "loyalty-leaders", metric: "dNPS Loyalty Leader share", description: "Achieve at least 50% Loyalty Leader share across measured retail segments — FY2025 target",
+        current: 70, target: 50, baseline: 57, unit: "%", basis: "Annual Report 2025, Customer Loyalty remuneration target: 50%; achievement: 70%. S4-5 reports 2024 Loyalty Leader share of 57%." },
+      { key: "nps-outperformance", metric: "Segments outperforming local markets on NPS", description: "Track business segments outperforming local markets on NPS — FY2025 result",
+        current: 79, target: null, unit: "%", basis: "Annual Report 2025, Letter to Investors and Executive Summary: 79% of business segments outperformed local markets on NPS." },
+    ],
+  },
+  {
+    key: "underwriting", objective: "Underwriting performance — improve on FY2024 ratios", fiscalYear: "2025", division: "DIV-PC",
+    metrics: [
+      { key: "combined-ratio", metric: "Combined ratio", description: "Reduce the combined ratio below the FY2024 benchmark of 93.4% — FY2025 result",
+        current: 92.2, target: 93.4, baseline: 93.4, unit: "%", direction: "lower", basis: "P/C FY2025 combined ratio 92.2%; FY2024 comparator 93.4%.", sourceUrl: KEY_FIGURES_URL },
+      { key: "loss-ratio", metric: "Loss ratio", description: "Reduce the loss ratio below the FY2024 benchmark of 69.3% — FY2025 result",
+        current: 68.3, target: 69.3, baseline: 69.3, unit: "%", direction: "lower", basis: "Annual Report 2025, Property-Casualty Insurance Operations: FY2025 loss ratio 68.3%; FY2024 comparator 69.3%." },
+      { key: "expense-ratio", metric: "Expense ratio", description: "Reduce the expense ratio below the FY2024 benchmark of 24.2% — FY2025 result",
+        current: 23.9, target: 24.2, baseline: 24.2, unit: "%", direction: "lower", basis: "Annual Report 2025, Property-Casualty Insurance Operations: FY2025 expense ratio 23.9%; FY2024 comparator 24.2%." },
+    ],
+  },
+  {
+    key: "asset-management", objective: "Asset-management efficiency — deliver profit and client growth", fiscalYear: "2025", division: "DIV-AM",
+    metrics: [
+      { key: "operating-profit", metric: "Asset Management operating profit", description: "Deliver Asset Management operating profit of €3.3B — FY2025 target",
+        current: 3.345, target: 3.3, baseline: 3.239, unit: "EUR bn", basis: "Annual Report 2025, FY2025 operating-profit target €3.3B; FY2025 actual €3.345B; FY2024 actual €3.239B." },
+      { key: "cost-income", metric: "Asset Management cost-income ratio", description: "Improve the cost-income ratio against the FY2024 benchmark of 61.1% — FY2025 result",
+        current: 60.7, target: 61.1, baseline: 61.1, unit: "%", direction: "lower", basis: "FY2025 Asset Management cost-income ratio 60.7%; FY2024 comparator 61.1%.", sourceUrl: KEY_FIGURES_URL },
+      { key: "net-inflows", metric: "Third-party net inflows", description: "Track third-party net inflows into investment solutions — FY2025 result",
+        current: 139.3, target: null, unit: "EUR bn", basis: "Annual Report 2025, Letter to Investors and Executive Summary: third-party net inflows €139.3B." },
+    ],
+  },
+  {
+    key: "capital-resilience", objective: "Capital resilience — maintain strong solvency", fiscalYear: "2025",
+    metrics: [
+      { key: "solvency", metric: "Solvency II ratio", description: "Maintain the Solvency II ratio at or above 180% — FY2025 result",
+        current: 218, target: 180, unit: "%", basis: "FY2025 Solvency II ratio 218%; group capital-management target at least 180%.", sourceUrl: "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results/2025-fy/fy-2025-analyst-presentation-allianz.pdf" },
+    ],
+  },
+  {
+    key: "growth-outlook-2026", objective: "Profitable growth — deliver the FY2026 operating-profit outlook", fiscalYear: "2026",
+    metrics: [
+      { key: "operating-profit", metric: "FY2026 operating profit", description: "Deliver FY2026 operating profit of €17.4B ± €1B; FY2025 reference result €17.4B",
+        current: null, target: 17.4, baseline: 17.4, unit: "EUR bn", basis: "Annual Report 2025, Outlook: FY2026 operating-profit target €17.4B ± €1B (€16.4B–€18.4B). FY2025 is a baseline, not a FY2026 measurement." },
+    ],
+  },
+];
+
+export function metricAttainment(metric: Pick<Metric, "current" | "target" | "direction">): number | null {
+  if (metric.current == null || metric.target == null || metric.target <= 0) return null;
+  const ratio = metric.direction === "lower"
+    ? (metric.current === 0 ? 1 : metric.target / metric.current)
+    : metric.current / metric.target;
+  return Math.round(Math.max(0, Math.min(100, ratio * 100)));
+}
+
+export function buildAllianzReportOkrRows() {
+  const configId = ALLIANZ_REPORT_CONFIG_ID;
+  return allianzReportObjectives.map(spec => {
+    const id = `${configId}-annual-report-okr-${spec.key}`;
+    const results = spec.metrics.map(metric => ({
+      id: `${id}-${metric.key}`, okrId: id, configId,
+      description: metric.description, metricName: metric.metric,
+      currentValue: metric.current == null ? null : String(metric.current),
+      targetValue: metric.target == null ? null : String(metric.target),
+      baselineValue: metric.baseline == null ? null : String(metric.baseline),
+      unit: metric.unit, progress: String(metricAttainment(metric) ?? 0),
+      trend: metric.current != null && metric.baseline != null && metric.current !== metric.baseline
+        ? metric.direction === "lower" ? "down" : "up" : "stable",
+      dataSource: `${ALLIANZ_REPORT_OKR_SOURCE}. ${metric.basis}`,
+      dataSourceUrl: metric.sourceUrl ?? ALLIANZ_REPORT_URL,
+      lastMeasuredDate: metric.current == null ? null : "2025-12-31",
+    }));
+    const measured = spec.metrics.map(metricAttainment).filter((value): value is number => value !== null);
+    const progress = measured.length ? Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length) : 0;
+    return {
+      objective: {
+        id, configId, objective: spec.objective,
+        businessUnitId: spec.division ? `${configId}-${spec.division}` : null,
+        strategicPriority: "high", owner: null, fiscalYear: spec.fiscalYear,
+        overallProgress: String(progress), status: spec.fiscalYear === "2025" && progress === 100 ? "completed" : "active",
+        dataSource: `${ALLIANZ_REPORT_OKR_SOURCE}. Application objective grouping; individual key results retain published measurement periods and explicit comparator benchmarks.`,
+        dataSourceUrl: ALLIANZ_REPORT_URL, dataSourceDate: "2026-03-13",
+      },
+      results,
+    };
+  });
+}

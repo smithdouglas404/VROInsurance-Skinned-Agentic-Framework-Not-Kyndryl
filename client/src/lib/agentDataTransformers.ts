@@ -1,6 +1,6 @@
 import { getActiveCurrencySymbol } from './utils';
 import { DataMode, SimulationMultipliers } from '../contexts/SimulationContext';
-import { formatValueInMillions } from './formatters';
+import { formatValueInMillions, formatValueWithUnit } from './formatters';
 import { aggregateProjectBudgets, formatBudgetAggregate } from '@shared/projectBudget';
 import type { PlanningScenario } from '@shared/planningAssumptions';
 
@@ -116,7 +116,18 @@ export interface AgentOkr {
   name: string;
   description: string;
   owner?: string;
-  keyResults: { id: string; name: string; currentValue: number; targetValue: number; unit: string; status: string }[];
+  usesMeasuredResults?: boolean;
+  fiscalYear?: string;
+  keyResults: {
+    id: string;
+    name: string;
+    currentValue: number | null;
+    targetValue: number | null;
+    unit: string;
+    status: string;
+    progress?: number;
+    lastMeasuredDate?: string | null;
+  }[];
 }
 
 const VRO_MULTIPLIERS: SimulationMultipliers = {
@@ -931,35 +942,54 @@ export interface TransformedEnterpriseOkr {
   theme: string | null;
   /** True when this is the North Star operating-model OKR (slide 8). */
   isNorthStar: boolean;
+  usesMeasuredResults?: boolean;
+  fiscalYear?: string;
   keyResults: {
     id: string;
     name: string;
-    currentValue: number;
-    targetValue: number;
+    currentValue: number | null;
+    targetValue: number | null;
     unit: string;
     status: string;
     progress: number;
+    hasMeasuredProgress: boolean;
+    lastMeasuredDate?: string | null;
   }[];
   overallProgress: number;
-  status: 'on-track' | 'at-risk' | 'ahead';
+  hasMeasuredProgress: boolean;
+  status: 'on-track' | 'at-risk' | 'ahead' | null;
 }
 
 export function getEnterpriseOkrs(mode: DataMode, data: AgentDashboardData): TransformedEnterpriseOkr[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
 
   return data.okrs.map(okr => {
+    const usesMeasuredResults = okr.usesMeasuredResults === true;
     const krs = okr.keyResults.map(kr => {
-      const rawProgress = kr.targetValue > 0
-        ? Math.round((kr.currentValue / kr.targetValue) * 100 + mult.progressBoost)
-        : Math.round(mult.progressBoost);
+      const hasMeasuredProgress = kr.currentValue != null && kr.targetValue != null && kr.targetValue > 0;
+      const rawProgress = usesMeasuredResults
+        ? (kr.progress ?? 0)
+        : kr.targetValue != null && kr.targetValue > 0 && kr.currentValue != null
+          ? Math.round((kr.currentValue / kr.targetValue) * 100 + mult.progressBoost)
+          : Math.round(mult.progressBoost);
       const progress = Math.min(100, Math.max(0, rawProgress));
-      return { ...kr, progress };
+      const status = usesMeasuredResults && !hasMeasuredProgress
+        ? ''
+        : kr.status || (progress > 85 ? 'ahead' : progress > 50 ? 'on-track' : 'at-risk');
+      return { ...kr, status, progress, hasMeasuredProgress };
     });
-    const avgProgress = krs.length > 0
-      ? Math.round(krs.reduce((sum, kr) => sum + kr.progress, 0) / krs.length)
+    const progressKrs = usesMeasuredResults ? krs.filter(kr => kr.hasMeasuredProgress) : krs;
+    const avgProgress = progressKrs.length > 0
+      ? Math.round(progressKrs.reduce((sum, kr) => sum + kr.progress, 0) / progressKrs.length)
       : 0;
-    const status: 'on-track' | 'at-risk' | 'ahead' =
-      avgProgress > 85 ? 'ahead' : avgProgress > 50 ? 'on-track' : 'at-risk';
+    const hasMeasuredProgress = usesMeasuredResults
+      ? progressKrs.length > 0
+      : krs.length > 0;
+    const status: 'on-track' | 'at-risk' | 'ahead' | null = usesMeasuredResults
+      ? hasMeasuredProgress
+        ? avgProgress > 85 ? 'ahead' : avgProgress > 50 ? 'on-track' : 'at-risk'
+        : null
+      : avgProgress > 85 ? 'ahead' : avgProgress > 50 ? 'on-track' : 'at-risk';
     const theme = okr.owner && (QBR_STRATEGY_THEMES as readonly string[]).includes(okr.owner)
       ? okr.owner
       : null;
@@ -969,8 +999,11 @@ export function getEnterpriseOkrs(mode: DataMode, data: AgentDashboardData): Tra
       description: okr.description,
       theme,
       isNorthStar: theme === 'North Star',
+      usesMeasuredResults,
+      fiscalYear: okr.fiscalYear,
       keyResults: krs,
       overallProgress: avgProgress,
+      hasMeasuredProgress,
       status,
     };
   });

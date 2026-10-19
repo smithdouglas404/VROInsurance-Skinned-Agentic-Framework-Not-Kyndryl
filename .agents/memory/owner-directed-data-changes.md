@@ -17,6 +17,17 @@ Also omit provenance disclaimers such as “(illustrative; not company-reported)
 
 **How to apply:** Keep this presentation-only: preserve stored progress, targets and tenant data.
 
+**Report-linked OKR rule:** Application objectives may organize published company
+measures, but prior-year benchmarks must remain distinguishable from published
+forward targets. Keep future guidance separate from measured results.
+
+**Why:** The owner requested Allianz OKRs built from its annual-report goals and
+metrics, including FY2026 guidance alongside FY2025 results.
+
+**How to apply:** Retain reporting periods and source links, preserve existing
+planning objectives, and do not apply demo progress boosts to report-linked
+results or turn an absent future actual into zero.
+
 **Tenant isolation rule:** Making repair logic reusable across tenants is not permission to run repairs across all tenants. Keep another company's demo data read-only unless the owner explicitly authorizes changes to that tenant.
 
 **Why:** The owner emphasized that Prudential must not be cross-contaminated while preparing a demo. Shared behavior must never imply shared company facts or an automatic bulk data rewrite.
