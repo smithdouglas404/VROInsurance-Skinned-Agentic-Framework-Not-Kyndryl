@@ -52,3 +52,4 @@
 - [M&A rule provenance](mna-rule-provenance.md) — attribute recommendations only through immutable originating rule IDs and saved run snapshots; never relabel old items.
 - [Currency display](currency-display.md) — display large monetary amounts compactly across the app, such as $18M, while preserving stored amounts and input precision.
 - [Development error logging](dev-server-logging.md) — browser runtime reports through Vite logging must not terminate the application/API server.
+- [VRO Framework scope](vro-framework-scope.md) — keep the pitch/presentation page separate from operational VRO workflows and calculators.
