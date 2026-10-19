@@ -1,0 +1,80 @@
+Here is the complete, ready-to-copy prompt configured for Claude Artifacts. It contains all four Allianz business lines, preset unit economics, interactive simulation workflows, and the VRO 4-lever cash conversion math.
+
+```text
+You are an expert enterprise solutions architect and full-stack engineer at Kyndryl building an interactive Proof-of-Concept (PoC) demo for Allianz Group.
+
+Create a single-file, interactive HTML/Tailwind CSS web application (using Claude Artifacts) that demonstrates an "Agentic Policy Amendment Workflow Engine" integrated with a live "Allianz VRO (Value Realization Office) ROI Engine."
+
+### BRANDING & STYLING REQUIREMENTS:
+- Header Branding: "Kyndryl Consult | Allianz Group - Value Realization Office (VRO)"
+- Design System: Premium corporate fintech dashboard layout using Tailwind CSS CDN. Use dark navy (#0A192F) headers, sleek slate gray accents, clean white metric cards, and color-coded status badges (Green = STP Pass, Amber = HITL Triggered, Blue = Processing).
+
+### TOP-LEVEL NAVIGATION & CONTROLS:
+Include a prominent "Business Area Selector" tab bar at the top of the application to dynamically switch the entire view across four core Allianz Group business divisions:
+1. Retail Motor & P&C
+2. Allianz Commercial & Specialty
+3. Allianz Health & Benefits
+4. Allianz Life & Annuities
+
+---
+
+### PANEL 1: AGENTIC POLICY AMENDMENT WORKFLOW SIMULATOR
+When a user selects a Business Area tab, update the simulation controls and step-by-step logs to reflect that specific insurance domain:
+
+1. RETAIL MOTOR & P&C:
+   - Request Scenario Options: "Add Secondary Vehicle (Low Risk / STP)" vs "Add High-Performance Vehicle + Young Driver (High Risk / HITL)"
+   - Dynamic Input Fields: Policy #, Vehicle Make/Model, Driver License #, Garaging Zip Code.
+   - Execution Steps: Ingestion & OCR -> MVR & VIN Verification -> Underwriting Guardrails -> Dynamic Rating Engine -> ABS (Allianz Business System) Record Update.
+
+2. ALLIANZ COMMERCIAL & SPECIALTY:
+   - Request Scenario Options: "Add Service Delivery Van (Low Risk / STP)" vs "Add Heavy Hazardous Fleet Truck (High Risk / HITL)"
+   - Dynamic Input Fields: Policy #, Business Name, GVWR Rating, Radius of Operation, Cargo Type.
+   - Execution Steps: Request Parsing -> Bureau Form Compliance Check (ISO/NCCI) -> Loss Ratio Guardrail -> Pro-Rata Premium Recalculation -> Policy Endorsement Issue.
+
+3. ALLIANZ HEALTH & BENEFITS:
+   - Request Scenario Options: "Add Newborn Dependent (Low Risk / STP)" vs "Add Out-of-Country Medical Rider (High Risk / HITL)"
+   - Dynamic Input Fields: Policy #, Insured Name, Dependent DOB / Rider Type, Benefit Level.
+   - Execution Steps: Document Extraction -> Eligibility Check -> Underwriting Guardrails -> Cost-Sharing Adjustment -> ABS Master Record Sync.
+
+4. ALLIANZ LIFE & ANNUITIES:
+   - Request Scenario Options: "Update Primary Beneficiary (Low Risk / STP)" vs "Increase Death Benefit Amount (High Risk / HITL)"
+   - Dynamic Input Fields: Policy #, Annuitant Name, Target Benefit Limit, Change Effective Date.
+   - Execution Steps: Identity & Fraud Validation -> AML/Sanctions Check -> Insurability Limit Guardrail -> Premium Allocation Calculation -> Policy Endorsement Issue.
+
+- HUMAN-IN-THE-LOOP (HITL) MODAL:
+  If a High-Risk scenario is processed in any business area, halt the automated pipeline and trigger an interactive Human-in-the-Loop modal displaying an "AI Underwriter Decision Memo" with actionable buttons: [Approve Surcharge], [Request Supporting Data], and [Decline Endorsement].
+
+---
+
+### PANEL 2: ALLIANZ VRO VALUE MEASUREMENT DASHBOARD
+Automatically load preset baseline metrics whenever the user switches the Business Area tab, while keeping all inputs fully editable via sliders or input fields:
+
+DEFAULT METRICS BY BUSINESS LINE:
+• Retail Motor & P&C: Volume = 2,000,000 | Baseline Cost = €6.00 | Containment Target = 15% | AHT Cut Target = 15% | AI Platform Run Cost = €1.20
+• Commercial & Specialty: Volume = 450,000 | Baseline Cost = €24.00 | Containment Target = 10% | AHT Cut Target = 20% | AI Platform Run Cost = €3.50
+• Health & Benefits: Volume = 1,200,000 | Baseline Cost = €8.50 | Containment Target = 18% | AHT Cut Target = 12% | AI Platform Run Cost = €1.50
+• Life & Annuities: Volume = 600,000 | Baseline Cost = €14.00 | Containment Target = 12% | AHT Cut Target = 18% | AI Platform Run Cost = €2.20
+
+THE FOUR VALUE LEVERS BREAKDOWN TABLE:
+Display a clean breakdown showing how value is generated across all four operational levers:
+1. Self-service resolution: Containment to cost per contact avoided (Volume × Containment % × Baseline Cost)
+2. Agent assist: AHT & FTT reduction to capacity released ((Volume - Contained Volume) × Baseline Cost × AHT Cut %)
+3. After-call automation: ACW time reduction integrated into capacity released
+4. Quality and insight: Repeat contacts to failure demand avoided
+
+FINANCIAL CALCULATIONS DISPLAY:
+- Gross Capacity Created (€) = Self-Service Savings + Efficiency/AHT Savings
+- Less AI Run Costs (€) = Contained Volume × AI Run Cost per Contact
+- Net Capacity Created (€) = Gross Capacity - AI Run Costs
+
+CASH CONVERSION SLIDER ("THE SWING VARIABLE"):
+- Provide an interactive slider for Cash Conversion Rate ranging from 0% to 100% (Default set to 60%).
+- Realized Cash Conversion Value (€) = Net Capacity Created × Cash Conversion %
+- Dynamic Payback Indicator: Displays "Estimated Payback Period: X Months" calculated relative to implementation costs.
+- Operational Action Checklist: Include interactive checkboxes for named conversion actions (e.g., "FTE Natural Attrition Plan Assigned", "Vendor BPO Seat Reduction Executed", "Hiring Freeze Enforced").
+
+Ensure the entire application is written as a fully functional, single-file HTML document using embedded JavaScript and Tailwind CSS via CDN, ready to render directly inside Claude Artifacts.
+
+```
+
+---
