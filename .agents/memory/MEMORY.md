@@ -55,3 +55,4 @@
 - [Development error logging](dev-server-logging.md) — browser runtime reports through Vite logging must not terminate the application/API server.
 - [VRO Framework scope](vro-framework-scope.md) — keep the pitch/presentation page separate from operational VRO workflows and calculators.
 - [Review fingerprints](json-review-fingerprints.md) — canonicalize JSON keys before hashing saved previews; JSONB round trips can reorder equivalent content.
+- [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live queue state with the acceptance checklist; “merged” alone never proves completion.
