@@ -37,6 +37,7 @@ interface StreamProject {
   budgetTotal?: unknown;
   budgetSpent?: unknown;
   budgetUnit?: unknown;
+  aiRelated?: boolean;
 }
 
 type Grouping = "division" | "theme";
@@ -168,6 +169,7 @@ function StreamProjectList({ streamId, projects, emptyText = "No projects in thi
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
+            {p.aiRelated && <span className="shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0 text-[9px] font-semibold text-blue-800" data-testid={`vs-project-ai-related-${p.id}`}>AI-related</span>}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge

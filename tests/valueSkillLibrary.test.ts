@@ -16,6 +16,7 @@ test("removing or retiring the discovery skill does not strand a case after appl
   for (const retire of [false, true]) {
     let library = createValueOperations(configId);
     const intake = caseRecord(library).intake;
+    intake.projectTemplateId = "standard-delivery";
     if (retire) library = run(library, { type: "retire-skill", versionId: "opportunity-discovery:1", note: "Retire optional discovery expertise" }, admin).state;
     intake.skillBundle = activeSkillPins(library.skills, library.activeSkills, ["benefit-assurance"]);
     validateValueSkillBundle(library, intake);

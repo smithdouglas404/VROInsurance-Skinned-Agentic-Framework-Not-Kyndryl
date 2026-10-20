@@ -8,6 +8,7 @@ import { companyIdentityFact } from "@shared/companyIdentityFact";
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 import { averageProjectPredictability } from "@shared/projectPredictability";
 import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
+import { isAiRelatedProject } from "@shared/aiRelatedProject";
 import { createServer, type Server } from "http";
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
@@ -7108,6 +7109,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const evidenceStatus = classifyProjectEvidence(p);
         return {
           id: p.id, name: p.name, status: p.status || 'unknown',
+          aiRelated: isAiRelatedProject({ name: p.name, description: p.description }),
           divisionId: p.divisionId,
           divisionName: p.divisionId ? divisionNames.get(p.divisionId) ?? null : null,
           budgetTotal: p.budgetTotal,
