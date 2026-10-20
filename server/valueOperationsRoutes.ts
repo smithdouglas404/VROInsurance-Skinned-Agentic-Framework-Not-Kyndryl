@@ -1,4 +1,6 @@
 import type { Express, Request } from "express";
+import { canDecideValueReview, valueReviewHref } from "@shared/valueReviewInbox";
+import { lifecycleCaseSummary } from "@shared/businessCaseLifecycle";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { generateText } from "ai";
@@ -56,10 +58,15 @@ export async function synchronizeValueCaseTx(tx: Tx, record: BusinessCaseLifecyc
   synchronizeValueCase(state, record, new Date().toISOString());
   if (JSON.stringify(state) !== before) { state.version++; await saveWorkspace(tx, state); }
 }
-export async function assertValueGateReviewerTx(tx: Tx, record: BusinessCaseLifecycle, gate: string, actorId: string) {
+export async function assertValueGateReviewerTx(tx: Tx, record: BusinessCaseLifecycle, gate: string, actorId: string, role: string) {
   const state = await lockWorkspace(tx, record.configId);
+  const before = JSON.stringify(state);
+  synchronizeValueCase(state, record, new Date().toISOString());
   const review = state.reviews.find(r => r.caseId === record.caseId && r.kind === gate && r.caseVersion === record.version && r.status === "pending");
-  if (review?.recipient && review.recipient !== actorId) throw new ValueOperationError(403, "This decision packet is assigned to another reviewer.");
+  if (!review) throw new ValueOperationError(409, "This decision gate is no longer pending. Refresh the case.");
+  if (!canDecideValueReview(review, record, { actorId, role })) throw new ValueOperationError(403, "Only the eligible assigned reviewer may decide this case packet.");
+  if (JSON.stringify(state) !== before) { state.version++; await saveWorkspace(tx, state); }
+  return review.id;
 }
 export async function valueCaseSkills(configId: string, record: BusinessCaseLifecycle) {
   const [row] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId)).limit(1);
@@ -265,7 +272,9 @@ export function registerValueOperationsRoutes(app: Express) {
       caseRows(identity.configId), storage.getProjects(identity.configId), identity.actorId ? roster(identity.configId) : Promise.resolve([]),
       db.select({ id: kpis.id, dataSource: kpis.dataSource }).from(kpis).where(eq(kpis.configId, identity.configId)),
     ]);
-    return { state: rows[0] ? parseState(rows[0].state, identity.configId) : createValueOperations(identity.configId), cases,
+    const state = rows[0] ? parseState(rows[0].state, identity.configId) : createValueOperations(identity.configId);
+    state.notifications = state.notifications.map(n => ({ ...n, href: valueReviewHref(n.caseId, n.reviewId) }));
+    return { state, cases,
       projects: projectRows.map(p => ({ id: p.id, name: p.name, status: p.status || "planning", divisionId: p.divisionId || null })),
       reviewers: people.map(p => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") || p.id, role: p.role })),
       actorId: identity.actorId, role: identity.role, canEdit: !!identity.actorId && ["admin", "editor"].includes(identity.role),
@@ -309,6 +318,8 @@ export function registerValueOperationsRoutes(app: Express) {
         if (result.record && record && JSON.stringify(result.record) !== JSON.stringify(record)) {
           await tx.update(businessCaseLifecycles).set({ state: result.record, updatedAt: new Date() })
             .where(and(eq(businessCaseLifecycles.configId, identity.configId), eq(businessCaseLifecycles.businessCaseId, result.record.caseId)));
+          if (result.record.stage !== record.stage) await tx.update(businessCases).set(lifecycleCaseSummary(result.record))
+            .where(and(eq(businessCases.configId, identity.configId), eq(businessCases.id, result.record.caseId)));
         }
         const approvedAmendment = c.type === "decide" && c.decision === "approve" && state.reviews.find(r => r.id === c.reviewId)?.kind === "amendment";
         if (result.record && (c.type === "actual" || approvedAmendment)) {

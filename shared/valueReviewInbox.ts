@@ -1,0 +1,33 @@
+import type { BusinessCaseLifecycle } from "./businessCaseLifecycle";
+import type { ValueReview } from "./valueOperations";
+
+export const valueReviewHref = (caseId: string, reviewId?: string | null) =>
+  `/value-operations?tab=inbox&case=${encodeURIComponent(caseId)}${reviewId ? `&review=${encodeURIComponent(reviewId)}` : ""}`;
+type Reviewer = { actorId: string | null; role: string };
+export function canDecideValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
+  if (!record || record.caseId !== review.caseId || !actor.actorId || !["admin", "editor"].includes(actor.role) ||
+    review.status !== "pending" || (review.recipient && review.recipient !== actor.actorId)) return false;
+  if (["sponsor", "investment"].includes(review.kind) && review.caseVersion !== record.version) return false;
+  if (review.kind === "sponsor") return actor.actorId === record.ownerActorId;
+  if (review.kind === "investment") return actor.role === "admin" && actor.actorId !== record.ownerActorId;
+  if (review.recipientRole === "admin") return actor.role === "admin" && actor.actorId !== review.sender;
+  if (review.recipientRole === "owner") return actor.actorId === record.ownerActorId || actor.role === "admin";
+  return true;
+}
+export function canAssignValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
+  return !!record && !!actor.actorId && ["admin", "editor"].includes(actor.role) &&
+    (actor.actorId === record.ownerActorId || actor.role === "admin") &&
+    ["sponsor", "investment"].includes(review.kind) && review.status === "pending" && review.caseVersion === record.version;
+}
+export function canResumeValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
+  return !!record && !!actor.actorId && ["admin", "editor"].includes(actor.role) &&
+    (actor.actorId === record.ownerActorId || actor.role === "admin") &&
+    ["returned", "deferred"].includes(review.status) &&
+    (!["sponsor", "investment"].includes(review.kind) || (record.revision === review.revision && ["returned", "deferred"].includes(record.stage)));
+}
+export function eligibleValueGateReviewers(review: ValueReview, record: BusinessCaseLifecycle | undefined,
+  people: { id: string; role: string; name: string }[]) {
+  if (!record) return [];
+  return people.filter(p => review.kind === "sponsor" ? p.id === record.ownerActorId && ["admin", "editor"].includes(p.role) :
+    review.kind === "investment" ? p.role === "admin" && p.id !== record.ownerActorId : false);
+}

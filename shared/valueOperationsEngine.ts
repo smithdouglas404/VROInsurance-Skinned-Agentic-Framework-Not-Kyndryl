@@ -21,7 +21,7 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
   }
   for (const review of state.reviews.filter(r => r.caseId === record.caseId && ["sponsor", "investment"].includes(r.kind))) {
     if (["returned", "deferred"].includes(review.status) && (record.revision > review.revision || record.stage === "converted")) review.status = "superseded";
-    const decision = record.decisions.find(d => d.id === review.id);
+    const decision = record.decisions.find(d => d.id === review.id || d.reviewId === review.id);
     if (decision && !review.decisions.some(d => d.id === decision.id)) {
       review.status = decision.decision.startsWith("approve") ? "approved" : decision.decision === "reject" ? "rejected" : decision.decision === "return" ? "returned" : "deferred";
       review.decisions.push({ id: decision.id, actor: decision.actorId, role: decision.actorRole, decision: decision.decision, reason: decision.notes, at: decision.at });
@@ -123,7 +123,9 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
       fail(403, "Sponsor assessment belongs to the named owner; investment approval requires an independent company administrator.");
     const review = state.reviews.find(x => x.caseId === r.caseId && x.kind === c.gate && x.status === "pending" && x.caseVersion === r.version)
       || fail(409, "The requested decision gate is not open.");
-    review.recipient = reviewer.id; review.dueAt = c.dueAt; review.notes = c.note;
+    state.notifications.filter(n => n.reviewId === review.id && n.status === "waiting").forEach(n => { n.status = "completed"; });
+    review.recipient = reviewer.id; review.dueAt = c.dueAt;
+    (review.assignments ??= []).push({ id: envelope.id, sender: actor.id, recipient: reviewer.id, at: now, dueAt: c.dueAt, note: c.note });
     addValueNotice(state, { id: envelope.id, caseId: r.caseId, reviewId: review.id, eventId: null, sender: actor.id,
       recipient: reviewer.id, at: now, title: review.title, message: c.note, status: "waiting", readBy: [],
       href: `/value-operations?tab=inbox&case=${r.caseId}` });

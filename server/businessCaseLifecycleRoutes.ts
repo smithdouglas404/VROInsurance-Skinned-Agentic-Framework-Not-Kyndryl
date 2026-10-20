@@ -14,7 +14,7 @@ import {
 import { getModel } from "./aiModels";
 import {
   businessCaseFinancialsSchema, businessCaseIntakeSchema, canPrepareInvestment, calculateCaseFinancials, newBusinessCaseLifecycle,
-  snapshotInvestmentDecision, type BusinessCaseLifecycle,
+  snapshotInvestmentDecision, lifecycleCaseSummary, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
 import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills } from "./valueOperationsRoutes";
@@ -115,9 +115,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (!row) throw new LifecycleHttpError(404, "Strategic business case not found.");
       const current = validateState(row.state, caseId, configId);
       const output = await update(current, tx);
-      if (output.state !== current) await tx.update(businessCaseLifecycles)
-        .set({ state: output.state, updatedAt: new Date() })
-        .where(and(eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, caseId)));
+      if (output.state !== current) {
+        await tx.update(businessCaseLifecycles).set({ state: output.state, updatedAt: new Date() })
+          .where(and(eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, caseId)));
+        await tx.update(businessCases).set(lifecycleCaseSummary(output.state))
+          .where(and(eq(businessCases.configId, configId), eq(businessCases.id, caseId)));
+      }
       await synchronizeValueCaseTx(tx, output.state);
       return { ...output, current };
     });
@@ -318,14 +321,14 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           return { state: current, result: { duplicate: true } };
         }
         if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh the decision packet.");
-        await assertValueGateReviewerTx(tx, current, body.gate, who.userId);
+        const gateReviewId = await assertValueGateReviewerTx(tx, current, body.gate, who.userId, who.role);
         const next = structuredClone(current), now = new Date().toISOString();
         if (body.gate === "sponsor") {
           if (body.decision === "approve") throw new VroInputError("Use approve-for-assessment for the sponsor gate.");
           if (who.userId !== current.ownerActorId) throw new LifecycleHttpError(403, "Only the named opportunity sponsor may approve it for assessment.");
           if (current.stage !== "draft" && current.stage !== "returned") throw new VroInputError("The sponsor gate is not open.");
           const decision = body.decision === "approve-for-assessment" ? "approve-for-assessment" : body.decision;
-          next.decisions.unshift({ id: body.decisionId, gate: "sponsor", decision, actorId: who.userId, actorRole: who.role,
+          next.decisions.unshift({ id: body.decisionId, reviewId: gateReviewId, gate: "sponsor", decision, actorId: who.userId, actorRole: who.role,
             notes: body.notes, at: now, revision: current.revision, snapshot: structuredClone(current.intake) });
           next.stage = decision === "approve-for-assessment" ? "assessment-approved" : decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected";
         } else {
@@ -337,11 +340,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             if (issues.length) throw new VroInputError(issues.join(" "));
             const signed = snapshotInvestmentDecision({ state: current, actorId: who.userId, actorRole: who.role, notes: body.notes, now });
             signed.decisions[0].id = body.decisionId;
+            signed.decisions[0].reviewId = gateReviewId;
             signed.events[0].id = body.decisionId;
             next.decisions = signed.decisions; next.events = signed.events; next.stage = "approved"; next.version = signed.version;
           } else {
             const decision = body.decision === "reject" ? "reject" : body.decision;
-            next.decisions.unshift({ id: body.decisionId, gate: "investment", decision, actorId: who.userId, actorRole: who.role,
+            next.decisions.unshift({ id: body.decisionId, reviewId: gateReviewId, gate: "investment", decision, actorId: who.userId, actorRole: who.role,
               notes: body.notes, at: now, revision: current.revision, snapshot: structuredClone(current.intake) });
             next.stage = decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected";
           }
@@ -471,8 +475,8 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             summary: "Approved decision linked to an existing project and VRO value case.", snapshot: structuredClone(current.intake) });
         } else {
           next.version++;
-          next.events.unshift({ id: body.decisionId, type: `investment_${body.decision}`, actorId: who.userId, at: now,
-            revision: current.revision, summary: `Investment decision: ${body.decision}.`, snapshot: structuredClone(current.intake) });
+          next.events.unshift({ id: body.decisionId, type: `${body.gate}_${body.decision}`, actorId: who.userId, at: now,
+            revision: current.revision, summary: `${body.gate === "sponsor" ? "Sponsor assessment" : "Investment"} decision: ${body.decision}.`, snapshot: structuredClone(current.intake) });
         }
         return { state: next, result: { duplicate: false } };
       });

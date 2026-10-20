@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { businessCaseFinancialsSchema, businessCaseMeasureSchema, type BusinessCaseIntake, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
+import { valueReviewHref } from "./valueReviewInbox";
 
 export const valueRuleSchema = z.object({
   materialChangePct: z.number().finite().min(1).max(100),
@@ -43,6 +44,7 @@ export type ValueReview = {
   caseVersion: number; revision: number; sender: string; recipient: string | null; recipientRole: string;
   at: string; dueAt: string | null; title: string; notes: string; snapshot: BusinessCaseIntake;
   sourceEventId: string | null; payload?: unknown;
+  assignments?: { id: string; sender: string; recipient: string; at: string; dueAt: string; note: string }[];
   decisions: { id: string; actor: string; role: string; decision: string; reason: string; at: string }[];
 };
 export type ValueNotice = {
@@ -132,7 +134,9 @@ export function selectedValueSkills(state: ValueOperationsState, record: Busines
   return ids.map(id => state.skills.find(s => s.id === id)).filter((s): s is ValueSkill => !!s);
 }
 export function addValueNotice(state: ValueOperationsState, notice: ValueNotice) {
-  if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift(notice);
+  if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift({
+    ...notice, href: valueReviewHref(notice.caseId, notice.reviewId),
+  });
 }
 export function recordValueObservation(state: ValueOperationsState, record: BusinessCaseLifecycle, observation: ValueObservation) {
   if (state.observations.some(o => o.id === observation.id)) return;

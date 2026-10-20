@@ -96,7 +96,7 @@ export type BusinessCaseLifecycle = {
   stage: "draft" | "assessment-approved" | "investment-ready" | "approved" | "returned" | "deferred" | "rejected" | "converted";
   intake: BusinessCaseIntake;
   questions: { id: string; question: string; required: boolean; suggestedBy: string; answered: string; answeredBy: string; answeredAt: string }[];
-  decisions: { id: string; gate: "sponsor" | "investment"; decision: string; actorId: string; actorRole: string; notes: string; at: string; revision: number; snapshot: BusinessCaseIntake }[];
+  decisions: { id: string; reviewId?: string; gate: "sponsor" | "investment"; decision: string; actorId: string; actorRole: string; notes: string; at: string; revision: number; snapshot: BusinessCaseIntake }[];
   skillRuns: { id: string; skillId: string; skillVersion: string; inputRevision: number; status: "completed" | "failed"; at: string; actorId: string; summary: string; findings: string[]; questionIds: string[] }[];
   scenarios: { id: string; name: string; at: string; actorId: string; inputs: BusinessCaseFinancials; result: ReturnType<typeof calculateCaseFinancials> }[];
   projectId: string | null;
@@ -144,6 +144,21 @@ export function canPrepareInvestment(state: BusinessCaseLifecycle) {
   if (state.intake.criteria.some(c => c.score === null || !c.evidence.trim())) issues.push("Evaluate each investment criterion and attach its rationale.");
   if (!state.intake.measures.length) issues.push("Add at least one owned outcome and KPI.");
   return issues;
+}
+
+// The existing business-case list and the decision packet share one lifecycle.
+export function lifecycleCaseSummary(state: Pick<BusinessCaseLifecycle, "stage">) {
+  const stage = {
+    draft: ["draft", "Approve for assessment"],
+    "assessment-approved": ["review", "Discovery"],
+    "investment-ready": ["review", "Investment Committee"],
+    approved: ["approved", "Execution"],
+    converted: ["approved", "Execution"],
+    returned: ["review", "Clarification requested"],
+    deferred: ["deferred", "Deferred"],
+    rejected: ["rejected", "Declined"],
+  }[state.stage];
+  return { status: stage[0], governanceStage: stage[1] };
 }
 
 export function snapshotInvestmentDecision(input: {
