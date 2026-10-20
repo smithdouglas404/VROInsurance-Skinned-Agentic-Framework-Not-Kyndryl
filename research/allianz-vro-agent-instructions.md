@@ -12,7 +12,7 @@ The companion `allianz-vro-owner-verbatim.md` contains the available VRO owner w
 
 - Preserve spelling, punctuation, repetition and wording inside source quotations. Do not silently clean up the owner's words.
 - Source IDs identify captured sections, not a certified one-message-per-section platform export.
-- All 17 available VRO screenshots and four original call/deck/prompt documents must remain in the bundle unchanged.
+- All 18 available VRO screenshots and four original call/deck/prompt documents must remain in the bundle unchanged.
 - The original call DOCX and presentation PPTX remain authoritative; extracted text is a reading aid and cannot preserve every visual element.
 - No unavailable chat, canvas-chat wording or spoken material may be reconstructed and labeled verbatim.
 - Ask the owner for any missing source/export before claiming the historical conversation is 100% captured. Do not convert “available record” into “complete export.”
@@ -311,11 +311,14 @@ Do not check these tasks as complete until the implemented behavior and the owne
 Sources: V45–V62.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
-- Show overall value measures and return outlook from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
-- Provide project risk/delivery analysis linked to the same projects, with accessible alternatives and explicit treatment of missing dimensions. Complexity and time remain separate possible lenses; do not relabel delivery predictability as either.
+- Keep that compact summary above Value Streams. The stream card remains the business value proposition with its actual linked opportunities, cases and projects; title-click expands/collapses those records, while record links and the separate Explore action navigate without changing the accordion.
+- Show planning value, benefits realization, investment return and Finance-validated value from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
+- Make the formula, inputs and period available from the compact summary using the existing outcome-detail experience; do not require an executive to infer the basis from a headline card or invent a new formula.
+- Put portfolio-level delivery, project-risk and DORA/AIOps analysis in the PMO Agent, not as a competing right-hand delivery dashboard on Value Home. Keep stream-level project drivers only when they are genuinely tied to the linked work. Provide accessible alternatives and explicit treatment of missing dimensions; complexity and time remain separate possible lenses, and delivery predictability must not be relabeled as either.
 - Clicking a stream title must expand and collapse its contributing projects; its separate Explore action opens stream detail. The section is Value Streams, not “Business context → case → project.”
-- Preserve the original screens' business behavior as well as their visual treatment. Inspect existing source and verify record identity, not just similarly named entities.
+- Preserve the original square Business Case widgets, colors, typography, tabs and business behavior. Inspect existing source and verify record identity, not just similarly named entities.
 - Keep the selected preview accessible. Restore a ready frame to Live, focus that existing frame and do not create replacements or move its geometry.
+- Wait for active-company resolution before rendering tenant-specific counts or “no streams” states; show a loading state while company and portfolio requests are unresolved.
 - Prototype metric formulas currently include investment-weighted linked-case ROI and mean normalized KPI target progress. These are demonstrated calculations, not approval of their use as production aggregate accounting definitions; ask the owner about basis, periods and approved agent-write fields.
 
 ## Mandatory build contract — event-driven agents are functional scope, not decorative screens

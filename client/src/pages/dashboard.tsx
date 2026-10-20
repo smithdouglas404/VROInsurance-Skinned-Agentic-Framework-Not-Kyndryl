@@ -56,7 +56,7 @@ import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MAActivityPanel } from "@/components/CompanyProfilePanel";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -170,6 +170,7 @@ function DashboardContent() {
   const search = useSearch();
   const { setPageContext } = usePageContext();
   const { isDefault, companyName, id: configId } = useCompanyConfig();
+  const companyConfigResolved = useCompanyConfigResolved();
   const isAllianz = configId === ALLIANZ_VRO_CONFIG_ID;
   const scenarios = isDefault ? defaultScenarios : [];
   const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
@@ -328,7 +329,17 @@ function DashboardContent() {
         }} className="mt-8">
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
-            {isAllianz ? <AllianzValueHome /> : <>
+            {!companyConfigResolved ? (
+              <section
+                aria-busy="true"
+                aria-label="Loading company workspace"
+                className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground"
+                data-testid="company-workspace-loading"
+                role="status"
+              >
+                Loading company workspace…
+              </section>
+            ) : isAllianz ? <AllianzValueHome /> : <>
             <ValueCommandCenter />
             <CollapsibleSection
               storageKey="overview-executive-insights"

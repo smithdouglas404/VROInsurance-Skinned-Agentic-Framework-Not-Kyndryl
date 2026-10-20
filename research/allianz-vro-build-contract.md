@@ -14,6 +14,10 @@ Date: 2026-10-20.
 
 **Logical integration/readability — V47:** The owner requires passed data and retained dynamic functionality, not screens alone. The agent instructions now include a stage-by-stage logical data contract and a baseline/reuse/bind/connect/regression/acceptance sequence. Some prototype typography was genuinely smaller than the source; inspect rendered sizes and canvas scaling separately. T17 is explicit acceptance scope.
 
+## Current task-record state — 2026-10-20
+
+The latest project-task lookup reports #167, #170, #171, #172 and #173 as Merged, and #174 as In Progress. The #174 dependencies (#171 and #172) are Merged; #174 remains open for its own remaining implementation and acceptance checks. The verbatim V21 queue excerpt below records an earlier snapshot where #172 was waiting. Preserve it as historical source wording, not current queue state. The expanded checklist separately records which live-session requirements still lack evidence.
+
 ## 1. The product being designed
 
 Connect an investment proposal to measurable operating improvements, the business actions that convert them into value, and Finance's traceable validation.
@@ -259,9 +263,12 @@ This inspection establishes what must not be lost. It does not establish that ev
 - The expanded journey check passed through intake HOLD, GO, distinct case creation, executive review, CFO funding, exactly one linked project, segment/PMO/stream navigation and the source-derived Business Case widget/detail. Its later inbox assertion initially used the wrong button label and then confused an Opportunity with an independently pending Business Case sharing its name; these were verification-selector issues, not evidence that the application lost the record.
 - The corrected dedicated inbox pointer check passed: explicit human NO-GO removes the pending Opportunity item, preserves resulting Oversight state, records a separate notification and causes no browser exception.
 - Existing original Business Case card/detail presentation is extracted into the sandbox rather than approximated by a replacement table. Readable source typography is restored with scoped minimum label sizes.
-- The value overview now adds annual benefit-plan value, investment-weighted case ROI, normalized outcome-target progress and a linked project risk/predictability plot over existing sandbox records. These are not Finance-validated realized-value claims.
+- The prototype value overview adds annual benefit-plan value, investment-weighted case ROI and normalized outcome-target progress over sandbox records. It also currently shows a linked project risk/predictability plot; the later owner direction is to place portfolio-level delivery/risk analysis in PMO Agent, leaving Value Home focused on value measures and stream-level drivers.
 - A missing KPI-navigation callback in the new summary was caught by typecheck and connected to the existing KPI workspace. Sandbox typecheck subsequently passed.
-- This work does not establish production persistence, native Claude Skill compatibility, independent agent execution, seeded replay/source-system-isolated production simulation, authorized shared approvals or completion of project task #172.
+- On the main dashboard's initial load, active-company resolution now precedes company-specific empty states. The public preview showed a loading message and stream spinner rather than false zero counts; the subsequent `vro-main-app-verification.mjs` run loaded Allianz data and passed the stream/case/project journey.
+- The compact Value summary is backed by the tenant-scoped business-outcomes and VRO portfolio APIs, and its four headline measures are separate. The metric cards do not yet expose the available formula/input/period detail from the outcome-detail experience; checklist J10 remains open.
+- PMO Agent currently has Delivery & DORA, Project planning and AIOps tabs. The main-app verification exercised the AIOps tab, not the complete aggregate DORA/project-statistics drill-down; checklist J11 remains open.
+- These checks do not establish production persistence, native Claude Skill compatibility, independent agent execution, seeded replay/source-system-isolated production simulation or authorized shared approvals. Project task #172 is currently Merged, but these prototype checks are not evidence for the separate live-session acceptance rows.
 
 ## 9. V51 audit — prototype checks versus remaining build requirements
 
@@ -300,7 +307,7 @@ The latest owner request is preserved verbatim as V51 in the same source record.
 - [ ] Confirmed simulation isolation, reset/adoption/replay semantics and production acceptance tests.
 - [ ] Production integration and regression against the existing agentic framework and business workflows.
 
-The local materiality threshold, random-step bounds and rationale length are demonstration mechanics, not owner-approved operational policy. Do not convert this prototype checklist into production completion or mark task #172 complete from it.
+The local materiality threshold, random-step bounds and rationale length are demonstration mechanics, not owner-approved operational policy. The prototype checks do not change the #172 task record and do not replace its separate live-session acceptance evidence.
 
 ## 10. V52 original-image inventory and screen correspondence
 
