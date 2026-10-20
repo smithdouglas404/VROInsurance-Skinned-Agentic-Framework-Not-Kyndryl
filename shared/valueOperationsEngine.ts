@@ -62,7 +62,11 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
   const state = structuredClone(raw), now = context.now || new Date().toISOString();
   let record = context.record ? structuredClone(context.record) : undefined;
   if (record && record.configId !== state.configId) fail(403, "The case belongs to another company.");
-  const needCase = () => record || fail(404, "The related value case was not found.");
+   const needCase = () => {
+     if (!record) return fail(404, "The related value case was not found.");
+     if ("caseId" in c && c.caseId !== record.caseId) fail(403, "The command does not belong to this value case.");
+     return record;
+   };
   const owner = () => { if (needCase().ownerActorId !== actor.id && actor.role !== "admin") fail(403, "Only the opportunity owner or company administrator may change this record."); };
   const live = () => { if (!["approved", "converted"].includes(needCase().stage)) fail(400, "Approve the investment before recording ongoing value."); };
   const event = (type: string, summary: string, snapshot: unknown, material = false) => {
@@ -132,7 +136,9 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
       fail(403, "An independent company administrator must review this request.");
     if (review.recipientRole === "owner") owner();
     const r = needCase();
-    if (review.kind === "amendment" && r.version !== review.caseVersion) fail(409, "The case changed. Return this request and submit a fresh amendment.");
+     if (review.caseId !== r.caseId) fail(403, "The review does not belong to this value case.");
+     if (review.kind === "amendment" && c.decision === "approve" && r.version !== review.caseVersion)
+       fail(409, "The case changed. Return this request and submit a fresh amendment.");
     review.status = c.decision === "approve" ? "approved" : c.decision === "reject" ? "rejected" : c.decision === "return" ? "returned" : "deferred";
     review.decisions.push({ id: envelope.id, actor: actor.id, role: actor.role, decision: c.decision, reason: c.note, at: now });
     if (c.decision === "approve" && review.kind === "amendment") {

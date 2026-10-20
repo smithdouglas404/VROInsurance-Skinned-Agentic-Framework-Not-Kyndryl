@@ -78,17 +78,27 @@ function ownerManaged(source: string | null) {
 }
 export async function reconcileValueOperations(configId: string) {
   if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
-  const [records, sourceMetrics, projectRows] = await Promise.all([
-    caseRows(configId), db.select().from(kpis).where(eq(kpis.configId, configId)), storage.getProjects(configId),
-  ]);
-  const measuredCases = new Set<string>();
-  await db.transaction(async tx => {
+  const records = await caseRows(configId);
+  for (const record of records) await db.transaction(tx => reconcileValueCaseTx(tx, configId, record.caseId));
+}
+export async function reconcileValueCaseTx(tx: Tx, configId: string, caseId: string) {
+    if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
+    // Match command lock order and read committed inputs inside the transaction:
+    // a scan cannot replay a stale KPI over a newer owner save.
+    const [row] = await tx.select().from(businessCaseLifecycles).where(and(
+      eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, caseId))).for("update");
+    if (!row) return;
+    const record = row.state as BusinessCaseLifecycle;
+    if (record.configId !== configId || record.caseId !== caseId) throw new ValueOperationError(500, "Invalid value case scope.");
     const state = await lockWorkspace(tx, configId), before = JSON.stringify(state), now = new Date().toISOString();
-    for (const record of records) {
       synchronizeValueCase(state, record, now);
-      if (!record.projectId || !["converted", "approved"].includes(record.stage) || state.closedCases[record.caseId]) continue;
-      // Do not observe an older read over a case amendment committed while this scan was gathering inputs.
-      if ((state.caseVersions[record.caseId] || 0) > record.version) continue;
+      if (!record.projectId || !["converted", "approved"].includes(record.stage) || state.closedCases[record.caseId]) {
+        if (JSON.stringify(state) !== before) { state.version++; await saveWorkspace(tx, state); }
+        return;
+      }
+      const sourceMetrics = await tx.select().from(kpis).where(and(eq(kpis.configId, configId),
+        eq(kpis.projectId, record.projectId))).for("update");
+      let measured = false;
       for (const [i, measure] of record.intake.measures.entries()) {
         const metric = sourceMetrics.find(m => m.id === `business-case:${record.caseId}:kpi:${i + 1}` && m.projectId === record.projectId);
         if (!metric || metric.currentValue === null) continue;
@@ -96,9 +106,8 @@ export async function reconcileValueOperations(configId: string) {
         if (!Number.isFinite(value)) continue;
         const fingerprint = digest({ current: metric.currentValue, date: metric.lastMeasuredDate, source: metric.dataSource });
         const key = metric.id, previous = state.observations.find(o => o.caseId === record.caseId && o.measureId === measure.id)?.value ?? measure.current;
-        if (state.sourceFingerprints[key] === fingerprint) continue;
-        state.sourceFingerprints[key] = fingerprint;
-        if (value === previous) continue;
+        const priorFingerprint = state.sourceFingerprints[key];
+        if (priorFingerprint === fingerprint) continue;
         const sourceDate = metric.lastMeasuredDate?.slice(0, 10);
         if (sourceDate && sourceDate > now.slice(0, 10)) continue;
         const observedAt = sourceDate && /^\d{4}-\d{2}-\d{2}$/.test(sourceDate) && sourceDate !== now.slice(0, 10)
@@ -106,13 +115,15 @@ export async function reconcileValueOperations(configId: string) {
         const latest = state.observations.find(o => o.caseId === record.caseId && o.measureId === measure.id);
         // A dated source import must not replace a newer owner observation.
         if (latest && Date.parse(observedAt) < Date.parse(latest.observedAt)) continue;
+        state.sourceFingerprints[key] = fingerprint;
+        if (value === previous && priorFingerprint === undefined) continue;
         recordValueObservation(state, record, { id: `${key}:${fingerprint}`, caseId: record.caseId, measureId: measure.id,
           value, previous, observedAt, savedAt: now, actor: "Source measurement adapter", source: "source",
           evidence: metric.dataSourceUrl || "", note: `${metric.dataSource || "Stored KPI"} committed an updated value.` });
-        measuredCases.add(record.caseId);
+        measured = true;
       }
-      const project = projectRows.find(p => p.id === record.projectId);
-      if (!project) continue;
+      const [project] = await tx.select().from(projects).where(and(eq(projects.configId, configId), eq(projects.id, record.projectId)));
+      if (project) {
       const key = `delivery:${project.id}`, status = project.status || "planning", old = state.sourceFingerprints[key];
       state.sourceFingerprints[key] = status;
       if (old !== undefined && old !== status) {
@@ -134,16 +145,10 @@ export async function reconcileValueOperations(configId: string) {
             href: `/value-operations?tab=inbox&case=${record.caseId}` });
         }
       }
-    }
+      }
+    // Fingerprints, event/inbox records and every derived view either all commit or all roll back.
+    if (measured) await updateMeasuredViews(tx, record, state);
     if (JSON.stringify(state) !== before) { state.version++; await saveWorkspace(tx, state); }
-  });
-  for (const caseId of measuredCases) await db.transaction(async tx => {
-    const [row] = await tx.select().from(businessCaseLifecycles).where(and(eq(businessCaseLifecycles.configId, configId),
-      eq(businessCaseLifecycles.businessCaseId, caseId))).for("update");
-    if (!row) return;
-    const state = await lockWorkspace(tx, configId);
-    await updateMeasuredViews(tx, row.state as BusinessCaseLifecycle, state);
-  });
 }
 export async function updateMeasuredViews(tx: Tx, record: BusinessCaseLifecycle, state: ValueOperationsState, amend = false, writeMeasureId?: string) {
   const objectiveProgress = new Map<string, number[]>();

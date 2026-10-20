@@ -7,8 +7,8 @@ import { ALLIANZ_VRO_CONFIG_ID, getVroArea } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio } from "../shared/vroPortfolio";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
-import { synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
-import { businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces, vroPortfolioWorkspaces } from "../shared/schema";
+import { reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
+import { businessCaseLifecycles, businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces, vroPortfolioWorkspaces } from "../shared/schema";
 
 test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO atomically without persistent fixture data",
   { skip: process.env.RUN_DB_INTEGRATION !== "1" }, async () => {
@@ -81,6 +81,38 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
         assert.equal(benefit.current, 50); assert.equal(benefit.target, -20); assert.equal(benefit.version, 2);
         assert.ok(updated.state.reviews.some(r => r.benefitId === marker && r.benefitVersion === 2 && r.kind === "baseline"));
         assert.equal(approved.state.baselines.find(b => b.caseId === record.caseId)!.intake.measures[0].target, 0);
+         await tx.insert(businessCaseLifecycles).values({ configId, businessCaseId: record.caseId, state: approved.record! });
+         await tx.update(valueOperationsWorkspaces).set({ state: approved.state }).where(eq(valueOperationsWorkspaces.configId, configId));
+         // Establish fingerprints, then simulate a committed source import after delivery has completed.
+         await reconcileValueCaseTx(tx, configId, record.caseId);
+         await tx.update(kpis).set({ currentValue: "90", dataSource: "Finance warehouse", dataSourceUrl: "https://example.test/finance",
+           lastMeasuredDate: new Date().toISOString().slice(0, 10) }).where(eq(kpis.id, metric.id));
+         await tx.execute("SAVEPOINT source_observation");
+         await reconcileValueCaseTx(tx, configId, record.caseId);
+         const [observed] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+         const observation = observed.state.observations.find(o => o.caseId === record.caseId)!;
+         assert.equal(observation.value, 90); assert.equal(observation.source, "source");
+         assert.equal(observed.state.closedCases[record.caseId], undefined);
+         assert.ok(observed.state.reviews.some(r => r.caseId === record.caseId && r.status === "pending" && r.sourceEventId === observation.id));
+         const [sourceKr] = await tx.select().from(keyResults).where(eq(keyResults.id, kr.id));
+         assert.equal(Number(sourceKr.currentValue), 90);
+         const [sourceVro] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+         assert.equal(sourceVro.state.benefits.find(b => b.id === marker)!.current, 90);
+         // Rollback removes both the fingerprint/event and dependent view updates.
+         await tx.execute("ROLLBACK TO SAVEPOINT source_observation");
+         const [rolledKr] = await tx.select().from(keyResults).where(eq(keyResults.id, kr.id));
+         assert.equal(Number(rolledKr.currentValue), 50);
+         const [rolledWorkspace] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+         assert.ok(!rolledWorkspace.state.observations.some(o => o.id === observation.id));
+         await reconcileValueCaseTx(tx, configId, record.caseId);
+         const [once] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+         await reconcileValueCaseTx(tx, configId, record.caseId);
+         const [twice] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+         assert.deepEqual(twice.state, once.state);
+         // A mismatched tenant must not update either measurement or its fingerprint.
+         await reconcileValueCaseTx(tx, "another-tenant", record.caseId);
+         const [scoped] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+         assert.deepEqual(scoped.state, twice.state);
         throw rollback;
       });
     } catch (error) { if (error !== rollback) throw error; }

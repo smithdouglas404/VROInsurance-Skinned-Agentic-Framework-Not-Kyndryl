@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
-import { createValueOperations, evaluateValueRule, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
+import { createValueOperations, evaluateValueRule, latestValueObservations, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 
 const now = "2026-10-20T12:00:00.000Z";
@@ -234,4 +234,42 @@ test("notification read receipts are per actor and do not resolve a waiting deci
   const read = run(state, { type: "read", notificationId }, { id: "viewer", role: "viewer" }).state;
   assert.deepEqual(read.notifications[0].readBy, ["viewer"]);
   assert.equal(read.notifications[0].status, "waiting");
+});
+test("monitoring cards show the newest actual, not the oldest entry in reverse-chronological history", () => {
+  const first = run(workspace(), actual(50)).state;
+  const second = run(first, { ...actual(40), observedAt: "2026-10-20T12:00:30.000Z" } as ValueOperationsCommand).state;
+  assert.equal(latestValueObservations(second.observations, "case-1").get("effort")?.value, 40);
+  assert.equal(latestValueObservations([...second.observations].reverse(), "case-1").get("effort")?.value, 40);
+  assert.equal(latestValueObservations(second.observations, "other-case").size, 0);
+});
+test("returned and rejected amendments preserve their proposals and decisions without changing the baseline", () => {
+  for (const decision of ["return", "reject"] as const) {
+    const r = record(), original = workspace();
+    const pending = run(original, { type: "amendment", caseId: r.caseId, investment: 120000, financials: r.intake.financials,
+      measures: [{ ...r.intake.measures[0], target: -10 }], note: "Propose a revised target" }).state;
+    const frozen = structuredClone(pending.reviews[0]);
+    const result = run(pending, { type: "decide", reviewId: frozen.id, decision, note: "Independent finance decision" }, finance);
+    assert.deepEqual(result.state.baselines, original.baselines);
+    assert.deepEqual(result.record, r);
+    assert.deepEqual(result.state.reviews[0].snapshot, frozen.snapshot);
+    assert.deepEqual(result.state.reviews[0].payload, frozen.payload);
+    assert.equal(result.state.reviews[0].decisions[0].decision, decision);
+    assert.equal(result.state.reviews[0].decisions[0].actor, finance.id);
+  }
+});
+test("a stale amendment cannot be approved but can still be returned for a fresh submission", () => {
+  const r = record();
+  const pending = run(workspace(), { type: "amendment", caseId: r.caseId, investment: 120000, financials: r.intake.financials,
+    measures: [{ ...r.intake.measures[0], target: -10 }], note: "Propose a revised target" }).state;
+  const changed = { ...r, version: r.version + 1 }, reviewId = pending.reviews[0].id;
+  assert.throws(() => run(pending, { type: "decide", reviewId, decision: "approve", note: "Approve stale context" }, finance, changed), /case changed/);
+  const returned = run(pending, { type: "decide", reviewId, decision: "return", note: "Please submit a fresh amendment" }, finance, changed);
+  assert.equal(returned.state.reviews[0].status, "returned");
+  assert.equal(returned.state.baselines.length, 1);
+});
+test("commands and review decisions cannot be applied to a different case in the same tenant", () => {
+  assert.throws(() => run(workspace(), { ...actual(), caseId: "other-case" } as ValueOperationsCommand), /does not belong/);
+  const pending = run(workspace(), actual()).state;
+  assert.throws(() => run(pending, { type: "decide", reviewId: pending.reviews[0].id, decision: "approve",
+    note: "Attempt a different case decision" }, owner, { ...record(), caseId: "other-case" }), /does not belong/);
 });

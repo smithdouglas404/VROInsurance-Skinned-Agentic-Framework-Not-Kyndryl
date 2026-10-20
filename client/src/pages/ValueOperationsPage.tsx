@@ -6,10 +6,12 @@ import { Activity, AlertCircle, ArrowRight, Bell, BookOpen, Check, ChevronRight,
 import type { BusinessCaseFinancials, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { ValueOperationsCommand, ValueOperationsReply, ValueReview, ValueSkill } from "@shared/valueOperations";
+import { latestValueObservations } from "@shared/valueOperations";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { ValueMonitoringHistory } from "@/components/ValueMonitoringHistory";
 
 type Tab = "monitoring" | "inbox" | "notifications" | "skills";
 const tabs: { id: Tab; label: string; icon: typeof Activity }[] = [
@@ -165,10 +167,8 @@ export default function ValueOperationsPage() {
     setLocation(`/value-operations?${params.toString()}`);
   };
   const setTab = (next: Tab) => navigate(next);
-  const newestActual = useMemo(() => {
-    const actuals = state?.observations.filter(item => item.caseId === selectedId) ?? [];
-    return new Map(actuals.map(item => [item.measureId, item]));
-  }, [state?.observations, selectedId]);
+  const newestActual = useMemo(() => latestValueObservations(state?.observations ?? [], selectedId),
+    [state?.observations, selectedId]);
   const submitCommand = (command: ValueOperationsCommand) => {
     if (!editor) { setLocalError("Shared changes require an authenticated tenant editor or administrator."); return; }
     setLocalError("");
@@ -218,6 +218,7 @@ export default function ValueOperationsPage() {
           <Panel className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><Label>Case / {selected.caseId}</Label><h2 className="text-xl font-semibold tracking-tight text-[#2a4238]">{selected.intake.name}</h2><p className="mt-1 text-xs text-[#79877f]">{selected.intake.intendedOutcome}</p></div><div className="flex gap-2"><Tag tone={statusTone(selected.stage)}>{selected.stage.replaceAll("-", " ")}</Tag><Tag>Revision {selected.revision}</Tag></div></div>
             <div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Accountable owner</Label><div className="text-sm font-semibold text-[#354c41]">{selected.intake.businessOwner}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Investment / baseline</Label><div className="font-mono text-sm font-semibold text-[#354c41]">{selected.intake.currency} {selected.intake.investment.toLocaleString()}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Review state</Label><div className="text-sm font-semibold text-[#354c41]">{state.closedCases[selected.caseId] ? "Value review closed" : "Open for value review"}</div></div></div>
             {selectedBaseline && <div className="mt-4 rounded-lg border border-[#dce7dc] px-3 py-2.5 text-xs text-[#64766b]"><b>Preserved baseline snapshot</b> · captured {dateText(selectedBaseline.at)} by {selectedBaseline.actor}; decision {selectedBaseline.decisionId}. Amendments propose changes and do not overwrite this snapshot.</div>}
+            <ValueMonitoringHistory state={state} caseId={selected.caseId} />
              <div className="mt-5"><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold text-[#354c41]">Owned outcomes</h3><span className="text-[10px] text-[#839088]">Progress derives from approved baseline → target</span></div><div className="space-y-3">{selected.intake.measures.map(measure => { const observation = newestActual.get(measure.id); const current = observation?.value ?? measure.current; const progress = progressOf(measure, current); const isManaged = sourceManagedIds.has(measure.id); return <div key={measure.id} className="rounded-lg border border-[#e4eae3] p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#344c42]">{measure.kpi}{isManaged && <Tag tone="amber">Source-managed</Tag>}</div><div className="mt-0.5 text-[11px] text-[#7e8c83]">{measure.owner} · {measure.period} · target {measure.targetDate}</div></div><Tag tone={progress >= 70 ? "green" : "amber"}>{progress.toFixed(0)}% progress</Tag></div><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e8eee7]"><div className="h-full rounded-full bg-[#578275] transition-[width]" style={{ width: `${progress}%` }} /></div><div className="mt-2 flex justify-between font-mono text-[10px] text-[#748278]"><span>Baseline {measure.baseline}{measure.unit}</span><span>Actual {current}{measure.unit}</span><span>Target {measure.target}{measure.unit}</span></div>{isManaged && <p className="mt-2 text-[10px] leading-4 text-[#8b6c31]">Actuals arrive from the connected source. Use source correction only to record a verified correction; direct owner actual entry is disabled.</p>}{observation && <p className="mt-2 text-[10px] text-[#89958d]">Latest saved {dateText(observation.observedAt)} · {observation.actor} · {observation.source} source</p>}</div>; })}</div></div>
             <div className="mt-5 flex flex-wrap gap-2 border-t border-[#e6ebe5] pt-4">{editor && !state.closedCases[selected.caseId] ? <button className={secondaryClass} onClick={() => { if (reason.trim().length < 5) { setLocalError("Add a reason of at least five characters before closing value review."); return; } submitCommand({ type: "close", caseId: selected.caseId, note: reason }); }}>Close value review</button> : null}{editor && state.closedCases[selected.caseId] && <button className={secondaryClass} onClick={() => { if (reason.trim().length < 5) { setLocalError("Add a reason of at least five characters before reopening value review."); return; } submitCommand({ type: "reopen", caseId: selected.caseId, note: reason }); }}>Reopen value review</button>}<input aria-label="Close or reopen reason" className={`${inputClass} max-w-md`} placeholder="Reason for close / reopen (5+ characters)" value={reason} onChange={event => setReason(event.target.value)} /></div>
           </Panel>

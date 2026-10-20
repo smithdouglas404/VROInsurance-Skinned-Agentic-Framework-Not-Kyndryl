@@ -21,6 +21,17 @@ export type ValueObservation = {
   id: string; caseId: string; measureId: string; value: number; previous: number; observedAt: string;
   savedAt: string; actor: string; source: "owner" | "source"; evidence: string; note: string;
 };
+export function latestValueObservations(observations: ValueObservation[], caseId: string | null) {
+  const latest = new Map<string, ValueObservation>();
+  for (const observation of observations) {
+    if (observation.caseId !== caseId) continue;
+    const previous = latest.get(observation.measureId);
+    if (!previous || Date.parse(observation.observedAt) > Date.parse(previous.observedAt) ||
+      (observation.observedAt === previous.observedAt && Date.parse(observation.savedAt) > Date.parse(previous.savedAt)))
+      latest.set(observation.measureId, observation);
+  }
+  return latest;
+}
 export type ValueEvent = {
   id: string; caseId: string; projectId: string | null; at: string; type: string; actor: string;
   summary: string; material: boolean; snapshot: unknown; skillVersionIds: string[];
