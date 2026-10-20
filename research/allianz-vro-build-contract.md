@@ -4,6 +4,16 @@ Date: 2026-10-20.
 
 **This is an implementation interpretation, not a verbatim transcript.** The source record is [allianz-vro-owner-verbatim.md](allianz-vro-owner-verbatim.md), with original images and uploaded documents. Later owner clarifications take precedence.
 
+**Owner correction — V43:** Independent agents, generated data/project changes, changes to approved opportunities, consequential simulation and a visible actionable HITL inbox are mandatory scope. The empty activity-history view does not satisfy that requirement. Read [allianz-vro-agent-instructions.md](allianz-vro-agent-instructions.md) for work packages T01–T15 and decision register Q01–Q11. No unresolved business, automation or design choice may be silently assumed.
+
+**Confirmed answers — V44:** Main screen: Value Streams with a compact value summary. Human review: one Action Inbox with approval and oversight tabs. Agent changes: no radio selection supplied; exact comment “agree fileds and proposed changes.” Specific writable fields, limits and proposal/approval boundaries remain unresolved.
+
+**Further correction — V45:** Keep the Opportunities, Business Cases and Linked Projects summary above the streams. Name the section Value Streams, preserve click-to-expand stream accordions and retain actual linked-record logic during the production build. The prototype is a functional source, not only a screenshot reference.
+
+**Visual/framework preservation — V46:** Keep original square Business Case widgets, colors, tabs and detail layout. The main-page direction is acceptable; do not impose another palette. Preserve the existing application's agentic framework and dynamic data behavior while changing flows. Update the same handoff with the exact later wording. This is work package T16, not permission to rebuild the app from scratch.
+
+**Logical integration/readability — V47:** The owner requires passed data and retained dynamic functionality, not screens alone. The agent instructions now include a stage-by-stage logical data contract and a baseline/reuse/bind/connect/regression/acceptance sequence. Some prototype typography was genuinely smaller than the source; inspect rendered sizes and canvas scaling separately. T17 is explicit acceptance scope.
+
 ## 1. The product being designed
 
 Connect an investment proposal to measurable operating improvements, the business actions that convert them into value, and Finance's traceable validation.
@@ -229,3 +239,26 @@ Additional integrated pointer checks passed for a multi-associated Segment KPI s
 ## 6. Instructions for the implementation agent
 
 Read the verbatim source and inspect the original images before changing the build. Use this checklist to trace UI, logic, data and tests separately. Close integration gaps against the whole journey, not by adding another standalone screen. Do not mark production requirements complete on the strength of design-only behavior.
+
+## 7. Existing application behavior to retain — source inventory, not runtime certification
+
+The following existing production sources were inspected during the preservation review and were not modified by this sandbox work:
+
+| Existing source | Observed integration | Required regression evidence |
+|---|---|---|
+| `client/src/components/BusinessCaseAssessment.tsx` | Company-scoped queries to `/api/business-cases` and `/api/business-cases/aiops/summary`; original widget inventory and detail tabs. | Tenant-selected records and contextual AIOps still populate the source-style widgets and detail correctly. |
+| `client/src/components/BusinessCaseLifecycle.tsx` | Existing lifecycle component uses tenant-aware requests. | New navigation retains the actual lifecycle actions, persistence and decision state rather than replacing them with sandbox callbacks. |
+| `client/src/lib/agentOrchestrator.ts` | Existing task queue, delegation, memory/pattern requests, start/stop and metric-simulation entry points. | Existing permitted activity, state updates, subscriptions and error handling still function after integration; field permissions are confirmed first. |
+| `client/src/lib/agentCascade.ts` | Existing cascade listeners, dispatch, intent parsing and scenario-building entry points. | Existing cascades remain connected to the correct records/events and do not become disconnected visual activity. |
+
+This inspection establishes what must not be lost. It does not establish that every existing dynamic feature is correctly running, that template scenarios are genuinely random, or that native Claude Skills are already compatible. Those need runtime tests against the actual application.
+
+## 8. Latest Design evidence and boundaries
+
+- Direct pointer inspection confirmed the Value Streams heading, absence of the old “Business context → case → project” heading, and Climate & Resilience Risk Platform title clicks expanding seven contributing projects then collapsing again.
+- The expanded journey check passed through intake HOLD, GO, distinct case creation, executive review, CFO funding, exactly one linked project, segment/PMO/stream navigation and the source-derived Business Case widget/detail. Its later inbox assertion initially used the wrong button label and then confused an Opportunity with an independently pending Business Case sharing its name; these were verification-selector issues, not evidence that the application lost the record.
+- The corrected dedicated inbox pointer check passed: explicit human NO-GO removes the pending Opportunity item, preserves resulting Oversight state, records a separate notification and causes no browser exception.
+- Existing original Business Case card/detail presentation is extracted into the sandbox rather than approximated by a replacement table. Readable source typography is restored with scoped minimum label sizes.
+- The value overview now adds annual benefit-plan value, investment-weighted case ROI, normalized outcome-target progress and a linked project risk/predictability plot over existing sandbox records. These are not Finance-validated realized-value claims.
+- A missing KPI-navigation callback in the new summary was caught by typecheck and connected to the existing KPI workspace. Sandbox typecheck subsequently passed.
+- This work does not establish production persistence, native Claude Skill compatibility, independent agent execution, random simulation, authorized shared approvals or completion of project task #172.

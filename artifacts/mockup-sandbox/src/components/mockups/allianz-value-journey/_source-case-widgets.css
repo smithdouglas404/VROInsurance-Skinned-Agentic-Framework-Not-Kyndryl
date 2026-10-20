@@ -1,0 +1,30 @@
+/* Scoped original application tokens and Card/Tabs geometry; no global changes. */
+.source-case-surface {
+  --color-brand-primary: #183a56;
+  --color-brand-secondary: #2e7d32;
+  --color-brand-accent: #c8102e;
+  --color-semantic-warning-amber: #f59e0b;
+  --muted-foreground: 0 0% 46%;
+  --foreground: 0 0% 0%;
+  --background: 0 0% 96%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --border: 0 0% 88%;
+  color: #000;
+  font-family: "Helvetica Neue", Arial, system-ui, sans-serif;
+}
+.source-case-widget { min-width: 0; }
+.source-case-widget-button {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  border-radius: 4px; background: #fff; color: #000;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+}
+.source-case-widget-button:hover { border-color: #e0e0e0; }
+.source-case-widget-button:focus-visible { outline: 2px solid #183a56; outline-offset: 3px; }
+.source-case-badge { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 4px; padding: 2px 8px; font-weight: 600; line-height: 1.2; }
+.source-case-outline { border-color: #424242; color: #000; }
+.source-case-widget-links { padding: 7px 12px; border-top: 1px solid #e0e0e0; background: #fff; }
+.source-case-panel { border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.source-case-panel-header { padding: 20px 20px 8px; }
+.source-case-panel-content { padding: 0 20px 20px; }
+.source-case-close { padding: 4px 9px; font-size: 12px; background: transparent; border: 0; cursor: pointer; }

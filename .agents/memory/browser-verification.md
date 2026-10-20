@@ -60,3 +60,13 @@ intentionally hidden and for an approval button that correctly required a note.
 **How to apply:** assert the authenticated API identity, update/refetch the exact
 finance query in the isolated browser harness, then verify the rendered action.
 For teardown, terminate Chromium before closing Vite and the fixture server.
+
+Assert review identity using record type and stable identifier, not a display
+name alone.
+
+**Why:** an Opportunity and its Business Case can legitimately share a name.
+Removing the Opportunity's pending review must not imply that the independently
+pending Business Case disappeared too.
+
+**How to apply:** scope assertions to the actual gate and record type/ID, then
+check the resulting state and notification separately.

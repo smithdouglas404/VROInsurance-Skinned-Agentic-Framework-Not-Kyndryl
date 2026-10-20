@@ -65,6 +65,30 @@ Design the value-facing experience around that connected lifecycle, not around f
 
 The company-wide home leads with value streams and their associated business cases and projects, not a single worked example. Business Cases supports capital and expense cases as well as strategic and technology classifications.
 
+The owner requires implementation questions instead of unapproved assumptions. The owner confirmed Value Streams with a compact value summary for the main screen and one Action Inbox with approval and oversight tabs. Independent agents, generated changes and consequential simulation are required scope; empty notification history is not a substitute.
+
+**Why:** The owner explicitly repeated that these were part of the original flow and that missing them undermines trust in implementation completeness.
+
+**How to apply:** Preserve those confirmed home/inbox choices. Resolve agent write-authority details before implementing them. Track autonomous event → actual data change → analysis → human decision → updated record → follow-up insight/notification as its own acceptance path.
+
+Keep the Opportunities, Business Cases and Linked Projects summary above the Value Streams. Stream headers expand their contributing project accordions; the stream grouping is not a lifecycle stage.
+
+**Why:** The owner explicitly retained that summary and corrected the misleading business-context/case/project heading above the stream cards.
+
+**How to apply:** Label the section Value Streams and preserve its established accordion behavior and linked-record calculations through implementation, not just the visual appearance.
+
+This is a flow redesign, not permission to replace the existing application, agentic framework or Business Case visual identity. Preserve the original square Business Case widgets, colors and familiar detail tabs; use the actual components and supplied screenshots.
+
+**Why:** The owner repeatedly corrected the replacement table/restyling and explicitly asked not to lose existing dynamically generated behavior while liking the current main-page direction.
+
+**How to apply:** Reuse source presentation, keep existing orchestration and runtime logic intact, and verify regressions when integrating. Keep the same handoff document updated with later owner wording verbatim.
+
+Keep the redesign readable and context-rich; do not trade explanatory investment/value information for sparse tables or microtext.
+
+**Why:** The owner explicitly reiterated that logical data handoffs and retained dynamic functionality are the deliverable, and that prototype text was too small, not merely a canvas-ratio issue.
+
+**How to apply:** Compare rendered type sizes with the source application, preserve established visual identity, document data passed between stages, and test the existing agent framework before accepting integration.
+
 **Why:** On October 20, 2026, the owner clarified that all projects have value, not all need opportunity intake, and policy amendment is just one possible case/project. This supersedes treating the entire Business Cases area as a strategic-only subset.
 
 **How to apply:** Make strategic focus a relevant filter rather than hiding other business cases. Keep CapEx/OpEx separate from investment purpose, apply multiple Skills by project type and business segment, and preserve source records and historical approvals.
