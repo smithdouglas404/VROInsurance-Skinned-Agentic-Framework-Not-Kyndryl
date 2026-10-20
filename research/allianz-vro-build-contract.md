@@ -1,0 +1,231 @@
+# Allianz VRO — integrated experience and implementation coverage
+
+Date: 2026-10-20.
+
+**This is an implementation interpretation, not a verbatim transcript.** The source record is [allianz-vro-owner-verbatim.md](allianz-vro-owner-verbatim.md), with original images and uploaded documents. Later owner clarifications take precedence.
+
+## 1. The product being designed
+
+Connect an investment proposal to measurable operating improvements, the business actions that convert them into value, and Finance's traceable validation.
+
+This is one investment journey, not a collection of independent dashboards:
+
+```text
+Opportunity (optional starting point)
+  → contextual assessment by agents using applicable Skills
+  → intake HITL: GO / HOLD with information request / NO-GO
+  → Business Case
+  → executive participation and decision
+  → distinct CFO / funding decision
+  → one linked Project
+  → existing Segment project view
+  → PMO portfolio contribution
+  → Value Stream and its overarching value proposition
+  → operating measures / outcomes / value monitoring and Finance review
+```
+
+A Business Case may also be created directly. It does not skip the executive and CFO gates. Policy servicing is one investment example, not the enterprise's entire navigation or home screen.
+
+## 2. Where implementation currently exists
+
+| Layer | Current evidence / limitation |
+|---|---|
+| Design prototype | `artifacts/mockup-sandbox/src/components/mockups/allianz-value-journey/ConnectedJourney.tsx` and its local helper modules. React state and local interactions, not a rebuilt production application. |
+| Connected journey | Pointer/browser check completed for a newly created opportunity through HOLD/resume, GO, Business Case, executive approval, CFO approval, project, segment, PMO and Value Stream. |
+| Shared KPI register | Mounted with parent-owned state and current opportunity/case/project association choices. Prototype changes survive screen navigation in that session. Not production persistence. |
+| Skills catalog | Mounted with the same Skill identifiers used by assessment matching and usage derived from the local investment records. Catalog revisions are advisory guidance and do not silently change enforced controls or existing assessment versions. |
+| Existing production app | Not rebuilt or certified against this contract during this Design-mode work. Existing modules or task-status messages are not proof of integration. |
+| Native Claude Skills | Not executed by this prototype. The previously reported gateway HTTP 405 remains a production runtime acceptance item, not something a catalog or prompt editor resolves. |
+| Authentication / Finance authority | Local reviewer names and perspective selectors are not authenticated authority. Production must enforce permissions and approver eligibility server-side. |
+| Persistence / notifications | Prototype state and notification history are device/session-local; there are no external notifications or emails from the prototype. |
+
+## 3. Source-to-requirement checklist
+
+### A. Enterprise home and navigation — V07, V09, V16–17, V28–34, V40–42
+
+- [x] Prototype home uses company-wide Value Streams rather than one policy example.
+- [x] Familiar source-card structure retained: stream header, summary, key drivers, expandable project list.
+- [x] Stream cards compute counts, budget totals and drivers from their linked local project inputs.
+- [x] Overarching value proposition appears on each card and stream detail.
+- [x] Stream/project/case links navigate to actual local records.
+- [x] PMO Agent is a separate left-menu destination.
+- [x] Aggregate delivery, DevOps DORA and AIOps are in PMO rather than the Value home's former right-hand delivery panel.
+- [x] A shared current-investment context links the opportunity, case, project, segment, PMO and Value Stream.
+- [x] Main home checked at desktop width and for horizontal overflow at 390px.
+- [ ] Complete owner visual acceptance of the entire connected experience.
+- [ ] Apply the approved integrated design to the production application.
+- [ ] Verify production navigation, routing, shared state and tenant isolation end to end.
+
+### B. Opportunity intake and agent assessment — V12, V14, V33–34, V41–42
+
+- [x] Prototype intake captures name, problem, sponsor, business owner, segment, investment category, accounting treatment, value stream, investment and cost breakdown, alignment, dependencies, regulatory context, technology and personal-data scope.
+- [x] Context changes select relevant assessment packages and questions.
+- [x] HOLD retains a reason/request and creates no project.
+- [x] Resume assessment is available after HOLD.
+- [x] GO creates a distinct linked Business Case and no project.
+- [ ] Production intake persists all collected facts, evidence and their source lineage.
+- [ ] Agent findings explain the specific unmet requirement, supporting input, Skill/rule version and recommended corrective action.
+- [ ] Missing information can be requested, supplied, reviewed and reassessed through the same record.
+- [ ] Assessment runs are saved with exact input snapshots, outputs and applicable versions.
+- [ ] Agent/native runtime behavior is verified rather than represented by a questionnaire or canned text.
+- [ ] NO-GO, HOLD and repeat-GO paths are covered by durable application tests, including idempotency.
+
+### C. Business Case depth and familiar detail — V12–14, V28–29, V33–38
+
+- [x] Business Case remains a distinct inventory and detail view.
+- [x] Existing familiar tabs retained: Investment, Go / No-Go, Stakeholders, Pipeline, AI Insights, AIOps.
+- [x] Deeper assessment and separate executive/funding review remain associated with the case.
+- [x] Prototype preserves originating opportunity links where applicable and permits direct Business Cases.
+- [x] Supplied rejected DORA and pending human-led AI examples are present as reference records, not invented authenticated decisions.
+- [ ] Verify production preservation of the complete existing Business Case schema, not a reduced form.
+- [ ] Ensure investment, ROI/NPV/IRR/payback, risk, alignment, sponsor, owners, evidence, dependencies, governance stage and benefit categories remain consistent across list and detail.
+- [ ] Preserve criterion weights, scores, evidence and decision basis, not only a single GO badge.
+- [ ] Preserve stakeholder contributions, comments, timestamps and executive participation independently of funding authorization.
+- [ ] Rejected cases show relevant assessment findings and actual recorded reasons; do not fabricate historical Skill runs.
+- [ ] Pipeline phases, milestones, dependencies, resource constraints and linked projects use one authoritative record set.
+- [ ] Recommendations respond to current governance state; a rejected case must not be described as approved delivery.
+- [ ] Case AIOps evidence is contextual to that investment; global PMO AIOps is a separate portfolio scope.
+
+### D. Approval gates and project creation — V12, V33–34
+
+- [x] Intake GO does not create a project.
+- [x] Executive approval does not create a project; it advances to CFO review.
+- [x] CFO approval creates a linked project with the entered funding amount and indicative pipeline date.
+- [x] Created project appears in the assigned segment, PMO and Value Stream.
+- [ ] Verify all executive approve / approve-with-comments / reject / reject-with-comments paths in the integrated production workflow.
+- [ ] Verify CFO approve / return-with-comments / reject paths and required-field validation.
+- [ ] Persist reviewer identities, roles, comments, timestamps, case versions and immutable decision snapshots.
+- [ ] Enforce authenticated eligible approvers; perspective selectors must never grant permission.
+- [ ] Make funding approval and project creation atomic and idempotent.
+- [ ] Direct Business Cases use the same executive/CFO sequence.
+- [ ] Material changes invalidate applicable prior approval and request re-review without erasing history.
+- [ ] Completed intake reviews are not left as permanently waiting inbox items.
+
+### E. Project, Segment, PMO and Value Stream integration — V13, V17, V33–34, V40–42
+
+- [x] One newly funded prototype project was followed across all four views.
+- [x] Existing segment presentation is retained rather than replaced by a new invented business hierarchy.
+- [x] PMO exposes Execution, DevOps DORA and AIOps views.
+- [x] Local delivery inputs and operational-service observations are associated with project records.
+- [ ] Production project metrics drill into the contributing portfolio/project records and preserve filter/period context.
+- [ ] Editing a permitted operating input recalculates its PMO and Value Stream aggregates consistently.
+- [ ] Associate project outcomes, OKRs, key results, KPIs and project-level measures with the approved investment.
+- [ ] Keep segment targets independently governed; a project edit does not silently redefine a segment KPI target.
+- [ ] Separate classification (strategic / technology / capital etc.) from CapEx / OpEx accounting treatment.
+- [ ] Maintain both ordinary and strategic projects; do not show disconnected cases merely to fill the screen.
+- [ ] Approved project changes flow into value monitoring with an attributable change event.
+- [ ] Distinguish DevOps DORA delivery metrics from the EU DORA regulatory Business Case.
+
+### F. KPI registry — V12–14, V17, V39
+
+- [x] Prototype KPI registry is mounted inside the shared navigation rather than a second standalone application shell.
+- [x] Registry choices are derived from current local segments, projects, cases and opportunities.
+- [x] Parent owns save/delete state and produces local notification-history entries.
+- [x] Reporting ownership level is distinct from associations to Enterprise, Segment, Project, Business Case and Opportunity.
+- [x] Pointer check: create a Segment-level KPI with Project, Business Case and Opportunity associations; retain it across navigation; produce a shared notification.
+- [ ] Verify integrated edit/delete, association navigation and target-direction rejection paths.
+- [ ] Persist reusable definitions and their associations in production.
+- [ ] Define ownership, baseline, current value, target, direction, unit, measurement period and source for each measure.
+- [ ] Reconcile project-local measures with shared KPI definitions to avoid disconnected duplicate metrics.
+- [ ] Verify objective → key result → KPI lineage and period-aware rollups.
+
+### G. Skills catalog and assessment trace — V10, V12, V14, V23, V33, V41–42
+
+- [x] Requested SkillsMP catalog and technical-detail page reviewed as design references.
+- [x] Business-facing catalog is mounted with actual local opportunity/case/project usage records.
+- [x] Business and technical detail panes are separate.
+- [x] Catalog includes narrative, value, agent roles, applicability, owner role, strengths, limitations, instructions, rules, inputs, outputs and revision history.
+- [x] Publishing a local guidance revision updates parent-owned catalog state and adds a local notification.
+- [x] Pointer check: publish a catalog revision, retain version/history across navigation and produce a shared notification in the integrated frame.
+- [ ] Verify record-usage navigation and the complete instruction-edit/reassessment/adoption sequence.
+- [ ] Persist immutable Skill versions and explicit adoption decisions in production.
+- [ ] Define the boundary between editable natural-language guidance and enforced typed controls.
+- [ ] Show which exact Skill/version and rule evaluated which input, the resulting finding and its evidence.
+- [ ] Keep agent recommendations and human rejection/approval decisions distinct.
+- [ ] Run native Claude Skills only through a capability-tested compatible runtime; do not relabel prompt-only execution as native.
+- [ ] A published revision must not silently rewrite prior assessments or historical decisions.
+- [ ] Test a requirement gap → request information / hold → resubmission → new assessment → review sequence.
+- [ ] Provide accountable skill ownership/contact and where-used links without inventing personal contact details.
+
+### H. Meaningful real time, simulation, questions and notifications — V12, V16
+
+- [x] Prototype context and local record views reflect the same shared React state during navigation.
+- [x] Notifications link back to local investment records; email is not sent.
+- [ ] Define material-change events and recompute numerical metrics when inputs change.
+- [ ] Trigger agent analysis for meaningful committed changes, not every keystroke.
+- [ ] Store event, input snapshot, matched Skill versions, findings, recommendations and resulting review requests together.
+- [ ] Deduplicate and recover interrupted analysis without silently replaying paid work.
+- [ ] Ask project-specific questions using the current case, project, measures, evidence and approvals.
+- [ ] Simulation supports genuinely generated changes with a retained scenario/event log, not a prewritten narrative.
+- [ ] Simulated changes produce measurable recalculation and agent/review consequences in the scenario.
+- [ ] Human adoption, rejection and notification outcomes are tracked; scenario assumptions do not silently overwrite approved inputs.
+- [ ] Notification Center distinguishes sent, waiting and acted-on items with their originating records.
+- [ ] HITL approvals/rejections and ensuing project/metric/notification changes are verified end to end.
+
+### I. Data boundaries and completion evidence — V16, V22, V25, V28–34, V41–42
+
+- [x] Work remains scoped to Allianz's isolated design prototype; no tenant/database rewrite was performed.
+- [x] Available owner requirement wording is preserved separately from implementation interpretation.
+- [x] Original screenshots and source documents are retained in the handoff bundle.
+- [ ] Resolve any missing earlier conversation/canvas wording before describing the record as a complete platform export.
+- [ ] Define which ingested values are source-owned and which local planning assumptions, proposed overrides, comments and decisions users can change.
+- [ ] Production permission checks, tenant scoping, transactional writes, source lineage and historical snapshots are tested.
+- [ ] Verify responsive behavior and coherent interaction patterns across all screens, not just the home page.
+- [ ] Owner accepts the entire flow and visual hierarchy, not isolated module screenshots.
+- [ ] Production end-to-end tests, runtime capability checks and release verification pass before any “100% complete” statement.
+
+## 4. Implementation semantics to preserve
+
+### Linked records, not duplicate inventories
+
+- Opportunities, Business Cases and Projects are distinct entities with stable upstream/downstream links.
+- A direct Business Case has no fabricated originating opportunity.
+- Funding a case produces one project, not a second case-shaped project list.
+- Segment, PMO, Portfolio and Value Stream views query that same project and the same investment lineage.
+- A Value Stream has a business value proposition and contributing opportunities, cases and projects; it is not only a delivery-health scorecard.
+
+### Evidence and decisions
+
+An assessment finding should include the Skill/version, check or rule, input snapshot/field, evidence, status, explanation and recommended next action. A human decision should separately include the authorized reviewer, role, decision, comment, timestamp, reviewed version and any funding/date conditions.
+
+Do not reconstruct missing historical approval evidence or claim that a current validation result was a historical native Skill run.
+
+### Guidance versus enforcement
+
+The catalog can describe and version the guidance available to agents. Production must explicitly decide which controls are enforced, how a revised version is adopted and when reassessment is required. Editing instructions alone must not bypass an approval gate, change an authorized budget or rewrite a prior decision.
+
+### Financial meaning
+
+Operating improvement, released capacity, planned benefit, converted cash and Finance-validated value are different states of a benefit model. They can be navigated naturally without intrusive per-card provenance labels, but should not be conflated in calculations.
+
+The supplied policy example remains one worked investment: €1.80M containment + €1.53M assisted handling − €0.36M run cost = €2.97M released capacity; 60% conversion is €1.782M. The arithmetic correction belongs in the model/assumptions, not in a rewritten owner quotation.
+
+### Source-owned fields — implementation recommendation
+
+Keep ingested evidence and source values intact. Permit local assumptions, proposed overrides, assignments, questions and decisions in appropriate views with ownership and revision history. A confirmed override should not erase the original source. This is a recommended implementation policy, not a claim that the owner specified every field's permission.
+
+## 5. Verification evidence
+
+The pointer-driven prototype test recorded 13 passing checks:
+
+1. Familiar home cards and value propositions.
+2. HOLD/request retains information and creates no project.
+3. Intake GO creates a Business Case, not a project.
+4. Six familiar Business Case tabs remain available.
+5. Executive approval advances to CFO review and creates no project.
+6. CFO approval creates a project carrying funding and pipeline date.
+7. The same project appears in its segment.
+8. The same project appears in PMO Execution, DevOps DORA and AIOps.
+9. Value Stream detail contains its case/project and overarching proposition.
+10. Expanded home stream lists the newly funded project.
+11. Mounted catalog shares assessment-package identifiers.
+12. Home has no horizontal overflow at 390px.
+13. No browser runtime exceptions during that journey.
+
+These checks verify that local prototype path only. They do not certify production, all negative approval branches, persistence, authenticated roles, live agent execution, randomized simulation or every requested feature.
+
+Additional integrated pointer checks passed for a multi-associated Segment KPI surviving navigation and creating a shared notification, and a catalog revision/history surviving navigation and creating a shared notification. A stylesheet collision that blocked the catalog's technical tab was found during composition testing and corrected before those checks passed.
+
+## 6. Instructions for the implementation agent
+
+Read the verbatim source and inspect the original images before changing the build. Use this checklist to trace UI, logic, data and tests separately. Close integration gaps against the whole journey, not by adding another standalone screen. Do not mark production requirements complete on the strength of design-only behavior.

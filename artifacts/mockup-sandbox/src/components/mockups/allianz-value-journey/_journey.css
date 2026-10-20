@@ -537,3 +537,236 @@
   .aj-topbar { align-items:flex-start; }
   .aj-crumb { padding-top:8px; }
 }
+
+/* Gate review additions use the existing case cards and tab language. */
+.aj-narrative-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:14px; }
+.aj-narrative-grid article { padding:11px; border:1px solid var(--aj-line); border-radius:6px; background:#f8f9f3; }
+.aj-narrative-grid article span { color:var(--aj-green-dark); font-size:9px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+.aj-narrative-grid article p { margin:6px 0 0; color:var(--aj-muted); font-size:10px; line-height:1.55; }
+.aj-value-headline { margin-top:7px; font-size:19px; line-height:1.35; }
+.aj-gng-summary { display:flex; align-items:baseline; gap:10px; padding:10px 12px; border-radius:6px; color:var(--aj-green-dark); background:#eff5ec; }
+.aj-gng-summary strong { font:700 18px var(--aj-display); }
+.aj-gng-summary span { color:var(--aj-muted); font-size:9px; }
+.aj-history-list { display:grid; gap:8px; margin-top:14px; }
+.aj-history-item { padding:11px; border:1px solid var(--aj-line); border-radius:6px; background:#fbfcf8; }
+.aj-history-item > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 10px; }
+.aj-history-item b { font-size:10px; }
+.aj-history-item span,.aj-history-item small { color:var(--aj-muted); font-size:9px; }
+.aj-history-item p { margin:7px 0; color:var(--aj-ink); font-size:10px; line-height:1.55; white-space:pre-wrap; }
+.aj-review-inputs { margin-top:14px; }
+.aj-baseline-note { margin-top:12px; }
+.aj-funding-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:13px 0; }
+.aj-project-funding { display:flex; flex-wrap:wrap; gap:10px 24px; margin:10px 0 13px; padding:10px 12px; border:1px solid var(--aj-line); border-radius:6px; background:#fffefa; }
+.aj-project-funding span { display:flex; flex-direction:column; gap:4px; }
+.aj-project-funding small { color:var(--aj-muted); font-size:8px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.aj-project-funding b { font-size:10px; }
+.aj-pipeline-list { display:grid; gap:0; padding:0; margin:0 0 13px; list-style:none; }
+.aj-pipeline-list li { display:grid; grid-template-columns:30px minmax(0,1fr); gap:4px 9px; padding:11px 0; border-bottom:1px solid var(--aj-line); }
+.aj-pipeline-list li > span { grid-row:span 2; color:var(--aj-green); font:10px var(--aj-mono); }
+.aj-pipeline-list li b { font-size:10px; }
+.aj-pipeline-list li small { color:var(--aj-muted); font-size:9px; }
+.aj-case-snapshot { margin-top:8px; border-top:1px solid var(--aj-line); }
+.aj-case-snapshot summary { padding:8px 0 2px; color:var(--aj-green-dark); font-size:9px; font-weight:700; cursor:pointer; }
+.aj-snapshot-content { padding:8px 0 2px; color:var(--aj-muted); font-size:9px; line-height:1.5; }
+.aj-snapshot-content > p { margin:6px 0; }
+.aj-snapshot-content b,.aj-snapshot-section > b { color:var(--aj-ink); }
+
+/* Allianz brand colours from the existing demo: marine blue, green, amber and AI violet. */
+.allianz-journey {
+  --aj-ink:#18354f;
+  --aj-muted:#617588;
+  --aj-soft:#8596a8;
+  --aj-line:#d7e1eb;
+  --aj-paper:#f3f6fa;
+  --aj-card:#fffefa;
+  --aj-wash:#edf3f8;
+  --aj-blue:#1269c7;
+  --aj-blue-deep:#084d98;
+  --aj-blue-soft:#e7f0fc;
+  --aj-violet:#7044bc;
+  --aj-green:#13825c;
+  --aj-green-dark:#096548;
+  --aj-gold:#ca8712;
+  --aj-gold-soft:#fff3d5;
+  --aj-rose:#c83e50;
+  background:
+    radial-gradient(ellipse at 84% -18%,rgba(200,221,245,.48),transparent 43%),
+    var(--aj-paper);
+}
+
+.aj-side { background:#e9eff6; }
+.aj-topbar { background:rgba(247,249,252,.94); }
+.aj-nav button { color:#536a80; }
+.aj-nav button:hover { color:var(--aj-blue-deep); }
+.aj-nav button[aria-current="page"] { color:var(--aj-blue-deep); background:#fdfefe; box-shadow:inset 3px 0 var(--aj-blue),0 2px 9px rgba(26,65,111,.07); }
+.aj-kicker { color:var(--aj-blue); }
+.aj-btn-primary { border-color:var(--aj-blue); background:var(--aj-blue); }
+.aj-btn-primary:hover:not(:disabled) { border-color:var(--aj-blue-deep); background:var(--aj-blue-deep); }
+.aj-btn:hover:not(:disabled) { border-color:#9bbbe1; background:#f5f9ff; }
+.aj-link { color:var(--aj-blue-deep); }
+.aj-tabs button[aria-selected="true"] { border-bottom-color:var(--aj-blue); color:var(--aj-blue-deep); }
+.aj-tabs button { padding:11px 14px; font-size:11px; }
+.aj-filter-row button.active { border-color:var(--aj-blue); color:var(--aj-blue-deep); background:var(--aj-blue-soft); }
+.aj-field input:focus,.aj-field textarea:focus,.aj-field select:focus,.aj-textarea:focus { border-color:var(--aj-blue); box-shadow:0 0 0 3px rgba(18,105,199,.12); }
+.aj-skill-version { color:var(--aj-violet); background:#f0eafe; }
+.aj-control-row svg { color:var(--aj-blue); }
+.aj-control-box { background:#f0f5fa; }
+.aj-lineage svg { color:var(--aj-blue); }
+.aj-stat-ribbon > * { min-height:108px; padding:17px 19px; }
+.aj-stat-ribbon > :nth-child(1) { border-bottom:3px solid var(--aj-blue); background:#edf4ff; }
+.aj-stat-ribbon > :nth-child(2) { border-bottom:3px solid var(--aj-green); background:#eaf6f0; }
+.aj-stat-ribbon > :nth-child(3) { border-bottom:3px solid #3894b5; background:#eaf5f8; }
+.aj-stat-ribbon > :nth-child(4) { border-bottom:3px solid var(--aj-violet); background:#f2eefc; }
+.aj-stat-ribbon > :nth-child(5) { border-bottom:3px solid #bd8418; background:#fbf4e4; }
+.aj-stat-ribbon span { font-size:10px; }
+.aj-stat-ribbon strong { font-size:26px; }
+.aj-stat-ribbon small { color:#536b82; font-size:10px; line-height:1.5; }
+.aj-stream-grid { gap:14px; }
+.aj-stream-card { min-height:174px; padding:19px; }
+.aj-stream-card:nth-child(5n+1) { border-left:4px solid var(--aj-blue); background:linear-gradient(110deg,#f0f6ff 0,#fffefa 55%); }
+.aj-stream-card:nth-child(5n+2) { border-left:4px solid #348ba0; background:linear-gradient(110deg,#edf7f8 0,#fffefa 55%); }
+.aj-stream-card:nth-child(5n+3) { border-left:4px solid var(--aj-green); background:linear-gradient(110deg,#eef7f1 0,#fffefa 55%); }
+.aj-stream-card:nth-child(5n+4) { border-left:4px solid var(--aj-violet); background:linear-gradient(110deg,#f4f0fb 0,#fffefa 55%); }
+.aj-stream-card:nth-child(5n+5) { border-left:4px solid #c28b22; background:linear-gradient(110deg,#fbf5e8 0,#fffefa 55%); }
+.aj-stream-card:hover { border-color:#8eaed4; box-shadow:0 8px 22px rgba(32,68,111,.08); }
+.aj-stream-card h3 { font-size:16px; }
+.aj-stream-metrics { font-size:10px; }
+.aj-label { font-size:10px; }
+.aj-title { font-size:clamp(27px,3vw,37px); }
+.aj-field { font-size:10px; }
+.aj-field input,.aj-field textarea,.aj-field select { font-size:12px; }
+.aj-case-table-head { background:#edf3fb; font-size:9px; }
+.aj-case-table-row { padding:16px 16px; }
+.aj-case-table-row > span { font-size:10px; }
+.aj-case-table-row b { font-size:11px; }
+.aj-case-table-row small { font-size:9px; }
+.aj-question-row b { font-size:11px; }
+.aj-question-row small { font-size:10px; }
+.aj-textarea { font-size:11px; }
+.aj-review-callout { border-left-width:3px; background:#fff5df; }
+.aj-notice { border-left-color:var(--aj-gold); }
+.aj-history-item { padding:15px; border-radius:8px; background:#f8fafd; }
+.aj-history-item b { font-size:12px; }
+.aj-history-item span,.aj-history-item small { font-size:10px; }
+.aj-history-item p { font-size:11px; line-height:1.65; }
+
+/* Distinct reviewer choices mirror the existing case-review colour language. */
+.aj-stakeholder-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin:14px 0 18px;
+}
+.aj-stakeholder-tile {
+  display:flex;
+  min-height:82px;
+  flex-direction:column;
+  justify-content:center;
+  gap:6px;
+  padding:14px 16px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:#f0f3f7;
+}
+.aj-stakeholder-tile strong { font:700 24px var(--aj-display); line-height:1; }
+.aj-stakeholder-tile span { font-size:12px; font-weight:600; }
+.aj-stakeholder-tile[data-outcome="approve"] { border-color:#c9ead5; color:#16804e; background:#eaf8ef; }
+.aj-stakeholder-tile[data-outcome="defer"] { border-color:#f0dfad; color:#a4660c; background:#fff6dc; }
+.aj-stakeholder-tile[data-outcome="reject"] { border-color:#f0c9d0; color:#bd3449; background:#fff0f1; }
+.aj-stakeholder-tile[data-outcome="pending"] { border-color:#dce3ec; color:#53657b; background:#eff3f8; }
+.aj-reviewer-card {
+  display:grid;
+  grid-template-columns:38px minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px;
+  margin-top:10px;
+  padding:14px 16px;
+  border:1px solid #dce3eb;
+  border-radius:8px;
+  background:#fbfcfe;
+}
+.aj-reviewer-avatar {
+  display:grid;
+  width:36px;
+  height:36px;
+  place-items:center;
+  border-radius:50%;
+  color:#fff;
+  background:#173e62;
+  font-size:11px;
+  font-weight:700;
+}
+.aj-reviewer-card strong { font-size:12px; }
+.aj-reviewer-card p { margin:4px 0 0; color:var(--aj-muted); font-size:11px; line-height:1.5; }
+.aj-reviewer-meta { color:var(--aj-muted); font-size:10px; text-align:right; }
+.aj-reviewer-status { display:inline-flex; align-items:center; padding:4px 8px; border:1px solid #d7e0e9; border-radius:99px; color:#50647b; background:#f0f3f7; font-size:9px; font-weight:700; }
+.aj-reviewer-status[data-status="approved"] { border-color:#c9ead5; color:#16804e; background:#eaf8ef; }
+.aj-reviewer-status[data-status="deferred"] { border-color:#f0dfad; color:#a4660c; background:#fff6dc; }
+.aj-reviewer-status[data-status="rejected"] { border-color:#f0c9d0; color:#bd3449; background:#fff0f1; }
+.aj-reviewer-status[data-status="pending"] { border-color:#dce3ec; color:#53657b; background:#eff3f8; }
+.aj-reviewer-status[data-status="ai-review"] { border-color:#ddd0f4; color:#6e3bb8; background:#f2ecfc; }
+.aj-stakeholder-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; }
+.aj-stakeholder-count { display:grid; min-height:78px; align-content:center; gap:5px; padding:12px; border-radius:7px; text-align:center; }
+.aj-stakeholder-count strong { font:700 22px var(--aj-display); }
+.aj-stakeholder-count span { font-size:11px; font-weight:600; }
+.aj-stakeholder-count[data-outcome="approve"] { color:#16804e; background:#eaf8ef; }
+.aj-stakeholder-count[data-outcome="defer"] { color:#a4660c; background:#fff6dc; }
+.aj-stakeholder-count[data-outcome="reject"] { color:#bd3449; background:#fff0f1; }
+.aj-stakeholder-count[data-outcome="pending"] { color:#53657b; background:#eff3f8; }
+.aj-stakeholder-count[data-outcome="approve"] strong { color:#16804e; }
+.aj-stakeholder-count[data-outcome="defer"] strong { color:#a4660c; }
+.aj-stakeholder-count[data-outcome="reject"] strong { color:#bd3449; }
+.aj-stakeholder-count[data-outcome="pending"] strong { color:#53657b; }
+
+@media (min-width:621px) {
+  .aj-page { padding-top:32px; padding-bottom:68px; }
+  .aj-headrow { gap:26px; margin-bottom:28px; }
+  .aj-grid { gap:18px; }
+  .aj-card { padding:23px; border-radius:11px; }
+  .aj-columns,.aj-home-columns { gap:18px; }
+  .aj-stat-ribbon { margin-top:18px; margin-bottom:34px; }
+}
+@media (max-width:620px) {
+  .aj-side { background:#e9eff6; }
+  .aj-nav button[aria-current="page"] { box-shadow:inset 0 2px var(--aj-blue); }
+  .aj-stream-card { min-height:164px; }
+  .aj-stat-ribbon strong { font-size:24px; }
+  .aj-stat-ribbon > :last-child:nth-child(odd) { grid-column:1/-1; }
+  .aj-stakeholder-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .aj-stakeholder-tile { min-height:76px; padding:12px; }
+  .aj-stakeholder-tile strong { font-size:22px; }
+  .aj-stakeholder-counts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .aj-stakeholder-count { min-height:68px; }
+  .aj-reviewer-card { grid-template-columns:34px minmax(0,1fr); gap:10px; padding:12px; }
+  .aj-reviewer-avatar { width:32px; height:32px; }
+  .aj-reviewer-meta { grid-column:2; text-align:left; }
+}
+.aj-snapshot-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.aj-snapshot-grid p { margin:0; padding:7px; border-radius:5px; background:#f3f6f0; }
+.aj-snapshot-grid p b { display:block; margin-bottom:3px; }
+.aj-snapshot-section { margin-top:8px; padding-top:6px; border-top:1px solid var(--aj-line); }
+.aj-snapshot-section p { margin:4px 0; }
+.aj-investment-context { padding:15px 18px; margin-bottom:22px; background:#eef5fb; border:1px solid #c8dceb; border-radius:10px; }
+.aj-investment-context > div:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+.aj-investment-context strong { color:#173b59; font-size:14px; }
+.aj-context-path { display:flex; flex-wrap:wrap; align-items:center; gap:10px 15px; margin-top:12px; font-size:12px; }
+.aj-context-path > span { color:#687b8b; }
+.aj-context-measures { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; padding-top:10px; border-top:1px solid #d1e2ef; font-size:12px; color:#486175; }
+.aj-source-stream { padding:19px; }
+.aj-stream-grid { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:20px; }
+.aj-source-stream h4 { font-size:16px; line-height:1.4; }
+.aj-source-stream [class*="text-[9px]"], .aj-source-stream [class*="text-[10px]"] { font-size:11px; line-height:1.5; }
+.aj-source-stream [class*="text-[11px]"] { font-size:12px; line-height:1.5; }
+.aj-stream-value-proposition { margin:10px 0 14px; font-size:12px; color:#496277; line-height:1.6; }
+.aj-stream-value-proposition strong { display:block; color:#1b4d74; font-size:10px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
+.aj-embedded-kpis .ak-app { display:block; min-height:0; background:transparent; font-family:inherit; }
+.aj-embedded-kpis .ak-sidebar, .aj-embedded-kpis .ak-topbar { display:none; }
+.aj-embedded-kpis .ak-main { min-width:0; width:100%; margin:0; }
+.aj-embedded-kpis .ak-page { padding:0; }
+@media (min-width:1850px) { .aj-stream-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:900px) { .aj-stream-grid { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:620px) {
+  .aj-narrative-grid,.aj-funding-fields,.aj-snapshot-grid { grid-template-columns:1fr; }
+  .aj-project-funding { gap:9px 14px; }
+  .aj-history-item > div { flex-direction:column; }
+}

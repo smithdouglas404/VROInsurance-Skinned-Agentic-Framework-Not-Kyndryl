@@ -168,3 +168,45 @@ mtime_ms = 1792471788156
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/e176bf8f-1961-4d3f-ae57-fcb02c49f6d3/511c1a78-2159-42b4-856b-be4240bd0810"
 storage_version_token = "1792471805990229"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "3azggLdHH8Qh4DfGdUCdg"
+uri = "file://generated-artifacts/allianz-vro-handoff/allianz-vro-owner-verbatim.md"
+type = "text"
+title = "Allianz VRO — verbatim requirements"
+description = "Available VRO wording preserved in 42 sections, with original-image references and explicit capture limits."
+logical_id = "99987107-c6cd-40ab-bd87-0af1ce2cef0d"
+content_hash = "sha256:b036d306de8c8fb0590ed1ae9ca21142919f8fdd92ba99cb3be2da28f2184956"
+size = 29526
+mtime_ms = 1792481228997
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/99987107-c6cd-40ab-bd87-0af1ce2cef0d/47a05376-5f73-4024-b44c-43cc0204a1b0"
+storage_version_token = "1792481322721236"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "4xw9o9M9l9pS9eA5yRAhM"
+uri = "file://generated-artifacts/allianz-vro-handoff/allianz-vro-build-contract.md"
+type = "text"
+title = "Allianz VRO — flow and coverage checklist"
+description = "Integrated workflow, business logic, verified prototype coverage and unchecked production requirements."
+logical_id = "aef0e635-56b5-4fa7-9f3a-b2e5398cc249"
+content_hash = "sha256:b4ee90adebb7e4af47a855b901475e873525b3790734917ffd78a92bccb3a8a1"
+size = 18889
+mtime_ms = 1792481228999
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/aef0e635-56b5-4fa7-9f3a-b2e5398cc249/0b76f45b-6fcd-47bd-8e09-425180dd1be8"
+storage_version_token = "1792481323339181"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "xxJyRB46NOAk8CMeC5i1e"
+uri = "file://generated-artifacts/allianz-vro-handoff.zip"
+type = "unspecified"
+title = "Complete VRO reference bundle"
+description = "Both Markdown files, all 17 VRO screenshots, original call/deck/prompt files, text companions and a verified source-file hash manifest."
+logical_id = "a2cce2f7-dc97-44ba-87bf-eff1b7bbea9c"
+content_hash = "sha256:ddd76898bb85d5a20cbbf0a97201eba8a1bda1428197a2ccaaa65f3819b5a3c5"
+size = 8889171
+mtime_ms = 1792481229332
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/a2cce2f7-dc97-44ba-87bf-eff1b7bbea9c/cd5476aa-8ee3-4cad-b072-60599886b7b8"
+storage_version_token = "1792481324452469"
+content_type = "application/octet-stream"

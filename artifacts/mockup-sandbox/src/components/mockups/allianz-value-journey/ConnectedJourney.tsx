@@ -4,23 +4,46 @@ import {
   ChevronRight, FileQuestion, GitBranch, Layers3,
   ListChecks, Plus, RotateCcw, Scale, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
+import { SourceStreamCard, valuePropositionFor, type SourceStreamData } from "./_SourceStreamCard";
+import { PmoWorkspace, type PmoProject } from "./_PmoWorkspace";
+import { KpiWorkspace, type KpiAssociation, type KpiAssociationRecord, type KpiMeasure } from "./KpiWorkspace";
+import { SkillCatalog, type SkillUsageRecord } from "./_SkillCatalog";
+import { createJourneyKpis, initialJourneyCatalog } from "./_JourneyRegisters";
 import "./_journey.css";
 
-type View = "home" | "opportunities" | "business-cases" | "case" | "projects" | "project" | "stream" | "segment" | "skills" | "portfolio" | "ma" | "kpis" | "framework" | "inbox";
+type View = "home" | "opportunities" | "business-cases" | "case" | "projects" | "project" | "stream" | "segment" | "skills" | "pmo" | "portfolio" | "ma" | "kpis" | "framework" | "inbox";
 type Role = "Enterprise" | "Function / OE" | "Finance";
 type Category = "Technology" | "Strategic growth" | "Segment operations" | "Capital improvement" | "Regulatory";
-type Accounting = "CapEx" | "OpEx" | "Mixed";
-type CaseStatus = "Draft" | "Investment review" | "Approved" | "Returned";
+type Accounting = "CapEx" | "OpEx" | "Mixed" | "Not classified";
+type CaseStatus = "Draft" | "Executive review" | "Funding review" | "Funding returned" | "Funding rejected" | "Rejected" | "Approved";
+type CaseTab = "Overview" | "Investment" | "Go / No-Go" | "Stakeholders" | "Pipeline" | "AI Insights" | "AIOps" | "Skills & controls" | "Executive review" | "CFO funding review";
 type Question = { id: string; text: string; control: string };
 type SkillStage = "Opportunity assessment" | "Business Case review" | "Project delivery";
-type Criterion = { label: string; score: number | null; evidence: string };
+type Criterion = { label: string; score: number | null; evidence: string; weight?: number };
+type PipelinePhase = { id: string; phase: string; plannedStart: string; plannedEnd: string; confidence: number | null; milestoneDetail: string; dependencies: string[]; resourceConflicts: string[]; riskFactors: string[] };
+type CaseRecommendation = { id: string; type: "improvement" | "risk" | "opportunity"; text: string; rationale: string; impact: string };
+type AIOpsCitation = { id: string; label: string; detail: string };
+type DORAAIOps = {
+  operationalRiskScore: number; verdict: "proceed" | "re-evaluate" | "redesign"; sev1: number; sev2: number;
+  blockedGateRate: number; sloBreaches: number; drivers: string[]; selectionCitations: AIOpsCitation[];
+  tightestHeadroom: number; feasibility: "feasible" | "tight" | "infeasible"; headroomRationale: string;
+  predictedCapacity: number; affectedServices: { id: string; name: string; tier: string; status: string | null; headroom: number; detail: string }[];
+};
+type CaseSnapshot = {
+  name: string; category: Category; segment: string; stream: string; accounting: Accounting; investment: number; capex: number; opex: number; investmentLabel?: string; costBreakdownLabel?: string;
+  roi: number | null; npv: number | null; irr: number | null; payback: number | null; risk: string; focalValue: string;
+  whyNow: string; targetOutcome: string; operatingMeasure: string; measureToBenefit: string; alternatives: string; assumptions: string;
+  strategicAlignment: string; evidence: string; dependencies: string; regulatoryImpact: string; goNoGoCriteria: Criterion[];
+  skillAnswers: Record<string, string>; skills: { id: string; name: string; version: string }[]; pipelineSchedule?: PipelinePhase[];
+};
+type CaseHistoryEvent = { id: number; timestamp: string; stage: "Stakeholder" | "Executive" | "CFO"; action: string; reviewerName: string; reviewerRole: string; comment: string; caseVersion: number; snapshot?: CaseSnapshot; source?: "Reference screenshot" | "Local prototype input"; fundingAmount?: number; pipelineDate?: string };
 type Opportunity = {
   id: string; name: string; description: string; category: Category; segment: string; stream: string;
   technology: boolean; personalData: boolean; accounting: Accounting; risk: string; investment: number;
   sponsor: string; owner: string; strategicAlignment: string; governanceStage: string;
   benefitCategories: string[]; capex: number; opex: number; goNoGoCriteria: Criterion[];
   evidence: string; stakeholderFeedback: string; milestones: string[]; recommendations: string[];
-  regulatoryImpact: string; dependencies: string; status: "Assessment" | "GO" | "NO-GO";
+  regulatoryImpact: string; dependencies: string; status: "Assessment" | "HOLD" | "GO" | "NO-GO";
   note: string; answers: Record<string, string>; skillRunFingerprint: string; revision: number; businessCaseId?: string;
 };
 type BusinessCase = {
@@ -33,19 +56,33 @@ type BusinessCase = {
   recommendations: string[]; regulatoryImpact: string; dependencies: string; annualCash: number | null;
   benefitType: string; approvalNote: string; projectId?: string; version: number;
   skillAnswers?: Record<string, string>; skillRunFingerprint?: string;
+  focalValue?: string; whyNow?: string; targetOutcome?: string; operatingMeasure?: string;
+  measureToBenefit?: string; alternatives?: string; assumptions?: string;
+  caseHistory?: CaseHistoryEvent[]; approvedFunding?: number; indicativePipelineDate?: string;
+  investmentLabel?: string; costBreakdownLabel?: string; pipelineSchedule?: PipelinePhase[]; aiRecommendations?: CaseRecommendation[];
+  rescopeOf?: string;
 };
+const snapshotFor = (c: BusinessCase): CaseSnapshot => ({
+  name: c.name, category: c.category, segment: c.segment, stream: c.stream, accounting: c.accounting, investment: c.investment, capex: c.capex, opex: c.opex, investmentLabel: c.investmentLabel, costBreakdownLabel: c.costBreakdownLabel,
+  roi: c.roi, npv: c.npv, irr: c.irr, payback: c.payback, risk: c.risk, focalValue: c.focalValue ?? "", whyNow: c.whyNow ?? "",
+  targetOutcome: c.targetOutcome ?? "", operatingMeasure: c.operatingMeasure ?? "", measureToBenefit: c.measureToBenefit ?? "",
+  alternatives: c.alternatives ?? "", assumptions: c.assumptions ?? "", strategicAlignment: c.strategicAlignment, evidence: c.evidence,
+  dependencies: c.dependencies, regulatoryImpact: c.regulatoryImpact, goNoGoCriteria: c.goNoGoCriteria.map(criteria => ({ ...criteria })),
+  skillAnswers: { ...(c.skillAnswers ?? {}) }, skills: matchingSkills(c, "Business Case review").map(skill => ({ id: skill.id, name: skill.name, version: skill.version })),
+  pipelineSchedule: c.pipelineSchedule?.map(phase => ({ ...phase, dependencies: [...phase.dependencies], resourceConflicts: [...phase.resourceConflicts], riskFactors: [...phase.riskFactors] })),
+});
 type ProjectMeasure = { id: string; objective: string; keyResult: string; kpi: string; baseline: number; target: number; current: number; unit: string; owner: string };
 type ProjectAction = { id: string; name: string; owner: string; due: string; state: string };
-type Project = { id: string; caseId: string; name: string; segment: string; stream: string; owner: string; delivery: string; completion: string; measures: ProjectMeasure[]; actions: ProjectAction[] };
-type Notice = { id: number; title: string; recordId: string; recordType: "Opportunity" | "Business case" | "Project"; status: "Sent" | "Waiting" | "Completed"; detail: string };
+type Project = PmoProject & { caseId: string; measures: ProjectMeasure[]; actions: ProjectAction[]; approvedBudget?: number; pipelineDate?: string };
+type Notice = { id: number; title: string; recordId: string; recordType: "Opportunity" | "Business case" | "Project" | "Skill" | "KPI"; status: "Sent" | "Waiting" | "Completed"; detail: string };
 type Intake = Pick<Opportunity, "name" | "description" | "category" | "segment" | "stream" | "technology" | "personalData" | "accounting" | "risk" | "investment" | "sponsor" | "owner" | "strategicAlignment" | "capex" | "opex" | "regulatoryImpact" | "dependencies">;
 
 const POLICY_ID = "bc-policy";
 const POLICY_PROJECT = "pr-policy";
 const initialCriteria = (): Criterion[] => [
-  { label: "Strategic alignment", score: 82, evidence: "Supports the customer service simplification objective." },
-  { label: "Value and affordability", score: 76, evidence: "Investment and capacity bridge reviewed against annual operating volume." },
-  { label: "Delivery and control readiness", score: 71, evidence: "Underwriting escalation and human review remain in scope." },
+  { label: "Strategic alignment", score: 82, weight: 40, evidence: "Supports the customer service simplification objective." },
+  { label: "Value and affordability", score: 76, weight: 35, evidence: "Investment and capacity bridge reviewed against annual operating volume." },
+  { label: "Delivery and control readiness", score: 71, weight: 25, evidence: "Underwriting escalation and human review remain in scope." },
 ];
 const questionsFor = (record: Pick<Intake, "category" | "segment" | "technology" | "personalData" | "accounting">, stage: SkillStage = "Opportunity assessment"): Question[] => {
   const questions: Question[] = [
@@ -62,12 +99,13 @@ const questionsFor = (record: Pick<Intake, "category" | "segment" | "technology"
   if (stage === "Business Case review") questions.push({ id: "financial-review", text: "Which ROI, NPV, IRR or payback measures are supportable, and which outcomes remain non-cash?", control: "Finance review of stated measures and assumptions" });
   return questions;
 };
-const skillFingerprint = (r: { name: string; description: string; category: Category; segment: string; stream: string; technology: boolean; personalData: boolean; accounting: Accounting; risk?: string; investment?: number; strategicAlignment?: string; dependencies?: string; regulatoryImpact?: string; answers?: Record<string, string>; evidence?: string; stakeholderFeedback?: string; goNoGoCriteria?: Criterion[]; benefitCategories?: string[]; capex?: number; opex?: number; roi?: number | null; npv?: number | null; irr?: number | null; payback?: number | null; annualCash?: number | null; benefitType?: string; milestones?: string[]; recommendations?: string[] }, stage: SkillStage = "Opportunity assessment") => JSON.stringify([
+const skillFingerprint = (r: { name: string; description: string; category: Category; segment: string; stream: string; technology: boolean; personalData: boolean; accounting: Accounting; risk?: string; investment?: number; strategicAlignment?: string; dependencies?: string; regulatoryImpact?: string; answers?: Record<string, string>; evidence?: string; stakeholderFeedback?: string; goNoGoCriteria?: Criterion[]; benefitCategories?: string[]; capex?: number; opex?: number; roi?: number | null; npv?: number | null; irr?: number | null; payback?: number | null; annualCash?: number | null; benefitType?: string; milestones?: string[]; recommendations?: string[]; focalValue?: string; whyNow?: string; targetOutcome?: string; operatingMeasure?: string; measureToBenefit?: string; alternatives?: string; assumptions?: string; pipelineSchedule?: PipelinePhase[]; aiRecommendations?: CaseRecommendation[] }, stage: SkillStage = "Opportunity assessment") => JSON.stringify([
   stage,
   r.name, r.description, r.category, r.segment, r.stream, r.technology, r.personalData, r.accounting,
   r.risk, r.investment, r.strategicAlignment, r.dependencies, r.regulatoryImpact, r.evidence,
   r.stakeholderFeedback, r.goNoGoCriteria, r.benefitCategories, r.capex, r.opex, r.roi, r.npv,
-  r.irr, r.payback, r.annualCash, r.benefitType, r.milestones, r.recommendations, r.answers ?? {},
+  r.irr, r.payback, r.annualCash, r.benefitType, r.milestones, r.recommendations,
+  r.focalValue, r.whyNow, r.targetOutcome, r.operatingMeasure, r.measureToBenefit, r.alternatives, r.assumptions, r.pipelineSchedule, r.aiRecommendations, r.answers ?? {},
 ]);
 const caseSkillFingerprint = (c: BusinessCase) => skillFingerprint({ ...c, answers: c.skillAnswers ?? {} }, "Business Case review");
 const matchingSkills = (r: Pick<Intake, "category" | "segment" | "technology" | "personalData">, stage: SkillStage = "Opportunity assessment") => [
@@ -81,7 +119,18 @@ const matchingSkills = (r: Pick<Intake, "category" | "segment" | "technology" | 
   { id: "investment-governance", name: "Investment Governance Review", version: "1.1", applies: stage === "Business Case review", reason: "Business Case approval stage" },
   { id: "value-realization", name: "Value Realization Contract", version: "1.0", applies: stage === "Project delivery", reason: "Approved project delivery and benefit stage" },
 ].filter(skill => skill.applies);
+const goNoGoSummary = (criteria: Criterion[]) => {
+  const scored = criteria.filter(c => c.score !== null);
+  const totalWeight = scored.reduce((sum, c) => sum + (c.weight ?? 1), 0);
+  return {
+    met: scored.filter(c => (c.score ?? 0) >= 70).length,
+    total: criteria.length,
+    weighted: scored.length ? Math.round(scored.reduce((sum, c) => sum + (c.score ?? 0) * (c.weight ?? 1), 0) / totalWeight) : null,
+  };
+};
+const localTimestamp = () => new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const money = (value: number | null) => value === null ? "—" : value >= 1_000_000 ? `€${(value / 1_000_000).toFixed(2).replace(/0$/, "").replace(/\.$/, "")}M` : `€${Math.round(value / 1000)}K`;
+const investmentText = (c: BusinessCase) => c.investmentLabel || money(c.investment);
 const valueModel = (c: BusinessCase, adoption = 100, conversion = 60) => {
   if (c.id !== POLICY_ID) return null;
   const self = 1_800_000 * adoption / 100, assist = 1_530_000 * adoption / 100, run = 360_000 * adoption / 100;
@@ -89,7 +138,7 @@ const valueModel = (c: BusinessCase, adoption = 100, conversion = 60) => {
   return { self, assist, run, capacity, cash: capacity * conversion / 100, payback: capacity * conversion > 0 ? c.investment / (capacity * conversion / 100) * 12 : 0 };
 };
 const blankIntake = (): Intake => ({
-  name: "", description: "", category: "Segment operations", segment: "Commercial & Specialty", stream: "Policy servicing",
+  name: "", description: "", category: "Segment operations", segment: "Property & Casualty", stream: "Property-Casualty Claims-to-Settlement",
   technology: false, personalData: false, accounting: "OpEx", risk: "Medium", investment: 300000, sponsor: "", owner: "",
   strategicAlignment: "", capex: 0, opex: 300000, regulatoryImpact: "", dependencies: "",
 });
@@ -98,18 +147,93 @@ const policyCase: BusinessCase = {
   category: "Segment operations", segment: "Commercial & Specialty", stream: "Policy servicing", technology: true, personalData: true,
   accounting: "Mixed", status: "Approved", risk: "Medium", investment: 640000, roi: 178, npv: 4_260_000, irr: 38, payback: 4.3,
   sponsor: "Elena Fischer", owner: "Marcus Weber", strategicAlignment: "Simplify customer servicing with controlled human review.",
-  governanceStage: "Approved baseline · v3", benefitCategories: ["Capacity released", "Customer turnaround"], capex: 420000, opex: 220000,
+  governanceStage: "Previously accepted baseline · v3", benefitCategories: ["Capacity released", "Customer turnaround"], capex: 420000, opex: 220000,
   goNoGoCriteria: initialCriteria(), evidence: "Annual contact and handling assumptions · operating model review", stakeholderFeedback: "Underwriting retains escalation authority for material changes.",
   milestones: ["Define scope", "Baseline operating measures", "Plan conversion actions", "Track capacity", "Realize and validate"],
   recommendations: ["Keep workforce roster reset linked to the capacity plan.", "Review privacy controls for personal-data processing."],
   regulatoryImpact: "Personal-data assessment applies to in-scope policy records.", dependencies: "Works-council consultation; workforce and vendor capacity actions.",
-  annualCash: 1_782_000, benefitType: "Capacity converted to cash", approvalNote: "Existing linked case snapshot · review packet retained in the prototype.", projectId: POLICY_PROJECT, version: 3,
+  annualCash: 1_782_000, benefitType: "Capacity converted to cash", approvalNote: "Previously accepted baseline; named reviewer and prior decision history not carried into this prototype.", projectId: POLICY_PROJECT, version: 3,
 };
+type DeliverySeed = {
+  id: string; name: string; stream: string; divisionName: string; status: string; budget: number; budgetConsumedPct: number; predictability: number;
+  okrAchievementPct: number; wipItems: number; portfolioVelocity: number; cycleTimeDays: number;
+  flowEfficiencyPct: number; throughputPerWeek: number; strategicRoiPct: number; deliverySuccessPct: number;
+  owner: string; leadTimeHours: number; deploymentsPerWeek: number; changeFailureRatePct: number; restoreTimeHours: number;
+  category: Category;
+};
+const deliverySeeds: DeliverySeed[] = [
+  { id: "climate-esg", name: "Western & Southern ESG & Compliance Modernization", stream: "Climate & Resilience Risk Platform", divisionName: "Western & Southern Europe", status: "Planning", budget: 50_000_000, budgetConsumedPct: 0, predictability: 68, okrAchievementPct: 30, wipItems: 45, portfolioVelocity: 150, cycleTimeDays: 22, flowEfficiencyPct: 42, throughputPerWeek: 10, strategicRoiPct: 16, deliverySuccessPct: 42, owner: "ESG & Compliance Office", leadTimeHours: 72, deploymentsPerWeek: 1, changeFailureRatePct: 12, restoreTimeHours: 8, category: "Regulatory" },
+  { id: "climate-ai-ops", name: "Western & Southern AI-Powered Operations", stream: "Climate & Resilience Risk Platform", divisionName: "Western & Southern Europe", status: "On Track", budget: 35_000_000, budgetConsumedPct: 37, predictability: 73, okrAchievementPct: 44, wipItems: 50, portfolioVelocity: 190, cycleTimeDays: 18, flowEfficiencyPct: 48, throughputPerWeek: 14, strategicRoiPct: 22, deliverySuccessPct: 54, owner: "Operations Transformation", leadTimeHours: 48, deploymentsPerWeek: 3, changeFailureRatePct: 8, restoreTimeHours: 4, category: "Technology" },
+  { id: "climate-cloud", name: "Western & Southern Cloud Modernization", stream: "Climate & Resilience Risk Platform", divisionName: "Western & Southern Europe", status: "On Track", budget: 28_000_000, budgetConsumedPct: 37, predictability: 77, okrAchievementPct: 50, wipItems: 40, portfolioVelocity: 180, cycleTimeDays: 16, flowEfficiencyPct: 52, throughputPerWeek: 16, strategicRoiPct: 20, deliverySuccessPct: 60, owner: "Cloud Platform Office", leadTimeHours: 36, deploymentsPerWeek: 4, changeFailureRatePct: 6, restoreTimeHours: 3, category: "Technology" },
+  { id: "climate-alerts", name: "Climate adaptation customer prevention alerts", stream: "Climate & Resilience Risk Platform", divisionName: "Allianz Direct", status: "On Track", budget: 15_000_000, budgetConsumedPct: 37, predictability: 82, okrAchievementPct: 62, wipItems: 35, portfolioVelocity: 170, cycleTimeDays: 14, flowEfficiencyPct: 55, throughputPerWeek: 18, strategicRoiPct: 25, deliverySuccessPct: 68, owner: "Customer Risk Prevention", leadTimeHours: 32, deploymentsPerWeek: 3, changeFailureRatePct: 5, restoreTimeHours: 2, category: "Strategic growth" },
+  { id: "climate-catastrophe", name: "Catastrophe claims surge case routing", stream: "Climate & Resilience Risk Platform", divisionName: "Property-Casualty", status: "Critical", budget: 22_000_000, budgetConsumedPct: 63, predictability: 55, okrAchievementPct: 28, wipItems: 55, portfolioVelocity: 145, cycleTimeDays: 31, flowEfficiencyPct: 34, throughputPerWeek: 9, strategicRoiPct: 14, deliverySuccessPct: 38, owner: "Catastrophe Claims Operations", leadTimeHours: 96, deploymentsPerWeek: 1, changeFailureRatePct: 18, restoreTimeHours: 16, category: "Technology" },
+  { id: "climate-partner-handoff", name: "Partner protection distribution-to-servicing handoff", stream: "Climate & Resilience Risk Platform", divisionName: "Allianz Partners", status: "Planning", budget: 18_000_000, budgetConsumedPct: 0, predictability: 70, okrAchievementPct: 48, wipItems: 28, portfolioVelocity: 170, cycleTimeDays: 20, flowEfficiencyPct: 44, throughputPerWeek: 12, strategicRoiPct: 19, deliverySuccessPct: 45, owner: "Partner Distribution & Servicing", leadTimeHours: 60, deploymentsPerWeek: 2, changeFailureRatePct: 9, restoreTimeHours: 6, category: "Segment operations" },
+  { id: "climate-direct-renewal", name: "Allianz Direct policy self-service and renewal handoff", stream: "Climate & Resilience Risk Platform", divisionName: "Allianz Direct", status: "At Risk", budget: 12_500_000, budgetConsumedPct: 48, predictability: 72.7, okrAchievementPct: 53, wipItems: 40, portfolioVelocity: 164, cycleTimeDays: 19, flowEfficiencyPct: 47, throughputPerWeek: 13, strategicRoiPct: 18, deliverySuccessPct: 52, owner: "Direct Service Operations", leadTimeHours: 54, deploymentsPerWeek: 2, changeFailureRatePct: 11, restoreTimeHours: 7, category: "Segment operations" },
+  { id: "claims-modernization", name: "P&C Claims Platform Modernization", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "On Track", budget: 42_000_000, budgetConsumedPct: 37, predictability: 70, okrAchievementPct: 40, wipItems: 38, portfolioVelocity: 155, cycleTimeDays: 12, flowEfficiencyPct: 41, throughputPerWeek: 12, strategicRoiPct: 12, deliverySuccessPct: 55, owner: "Claims Platform Office", leadTimeHours: 64, deploymentsPerWeek: 2, changeFailureRatePct: 10, restoreTimeHours: 6, category: "Technology" },
+  { id: "claims-digital-intake", name: "Digital First Notice of Loss and Intake", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "On Track", budget: 31_500_000, budgetConsumedPct: 37, predictability: 76, okrAchievementPct: 46, wipItems: 34, portfolioVelocity: 162, cycleTimeDays: 14, flowEfficiencyPct: 44, throughputPerWeek: 15, strategicRoiPct: 18, deliverySuccessPct: 40, owner: "Claims Intake Services", leadTimeHours: 40, deploymentsPerWeek: 3, changeFailureRatePct: 8, restoreTimeHours: 4, category: "Technology" },
+  { id: "claims-assignment", name: "Adjuster Assignment and Severity Routing", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "At Risk", budget: 26_000_000, budgetConsumedPct: 48, predictability: 82, okrAchievementPct: 55, wipItems: 42, portfolioVelocity: 175, cycleTimeDays: 16, flowEfficiencyPct: 53, throughputPerWeek: 14, strategicRoiPct: 25, deliverySuccessPct: 60, owner: "Claims Operations", leadTimeHours: 52, deploymentsPerWeek: 2, changeFailureRatePct: 12, restoreTimeHours: 8, category: "Segment operations" },
+  { id: "claims-settlement", name: "Settlement Journey and Payment Controls", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "Planning", budget: 22_100_000, budgetConsumedPct: 0, predictability: 68, okrAchievementPct: 38, wipItems: 37, portfolioVelocity: 148, cycleTimeDays: 18, flowEfficiencyPct: 38, throughputPerWeek: 16, strategicRoiPct: 16, deliverySuccessPct: 38, owner: "Claims Settlement Office", leadTimeHours: 72, deploymentsPerWeek: 1, changeFailureRatePct: 14, restoreTimeHours: 10, category: "Capital improvement" },
+  { id: "claims-provider", name: "Repair Network and Provider Handoff", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "Critical", budget: 18_000_000, budgetConsumedPct: 63, predictability: 74, okrAchievementPct: 49, wipItems: 45, portfolioVelocity: 160, cycleTimeDays: 20, flowEfficiencyPct: 51, throughputPerWeek: 13, strategicRoiPct: 20, deliverySuccessPct: 44, owner: "Claims Partner Network", leadTimeHours: 38, deploymentsPerWeek: 2, changeFailureRatePct: 16, restoreTimeHours: 12, category: "Segment operations" },
+  { id: "claims-analytics", name: "Claims Outcomes and Recovery Analytics", stream: "Property-Casualty Claims-to-Settlement", divisionName: "Property-Casualty", status: "On Track", budget: 21_000_000, budgetConsumedPct: 37, predictability: 75.8, okrAchievementPct: 47, wipItems: 47, portfolioVelocity: 158, cycleTimeDays: 16, flowEfficiencyPct: 49, throughputPerWeek: 15, strategicRoiPct: 23, deliverySuccessPct: 39, owner: "Claims Analytics Office", leadTimeHours: 84, deploymentsPerWeek: 1, changeFailureRatePct: 9, restoreTimeHours: 5, category: "Technology" },
+];
+const deliveryCases: BusinessCase[] = deliverySeeds.map(seed => {
+  const id = `bc-${seed.id}`;
+  const opportunityId = seed.id === "climate-alerts" ? "opp-climate-alerts" : undefined;
+  return {
+    id, opportunityId, name: seed.name, description: `Local portfolio baseline for ${seed.name}; detailed historical approvals are not represented in this prototype.`,
+    category: seed.category, segment: "Property & Casualty", stream: seed.stream, technology: seed.category === "Technology", personalData: false,
+    accounting: "Not classified", status: "Approved", risk: seed.status === "Critical" || seed.status === "At Risk" ? "High" : "Medium",
+    investment: seed.budget, roi: null, npv: null, irr: null, payback: null, sponsor: "Property-Casualty portfolio sponsor", owner: seed.owner,
+    strategicAlignment: "Portfolio reference baseline · not revalidated", governanceStage: "Previously accepted baseline · history not carried forward",
+    benefitCategories: ["Service outcome", "Operational resilience"], capex: 0, opex: 0, goNoGoCriteria: [], evidence: "Local project record; detailed investment evidence not supplied.",
+    stakeholderFeedback: "", milestones: ["Plan", "Deliver", "Measure"], recommendations: [], regulatoryImpact: "", dependencies: "",
+    annualCash: null, benefitType: "Service and operational outcomes", approvalNote: "Existing local baseline only. No named historical sign-off, funding decision or realized benefit is fabricated.",
+    projectId: `pr-${seed.id}`, version: 1, focalValue: `Improve ${seed.stream === "Climate & Resilience Risk Platform" ? "climate resilience and customer protection" : "claims handling and settlement outcomes"}.`,
+    targetOutcome: "Outcome measures require local project validation.", operatingMeasure: "Project-level measures are recorded as explicit local sample inputs.",
+  };
+});
+const deliveryProjects: Project[] = deliverySeeds.map(seed => ({
+  id: `pr-${seed.id}`, caseId: `bc-${seed.id}`, name: seed.name, segment: "Property & Casualty", stream: seed.stream, owner: seed.owner,
+  delivery: seed.status, completion: "Planning baseline · date not supplied", divisionName: seed.divisionName,
+  budget: seed.budget, budgetConsumedPct: seed.budgetConsumedPct,
+  predictability: seed.predictability, okrAchievementPct: seed.okrAchievementPct, wipItems: seed.wipItems, portfolioVelocity: seed.portfolioVelocity,
+  cycleTimeDays: seed.cycleTimeDays, flowEfficiencyPct: seed.flowEfficiencyPct, throughputPerWeek: seed.throughputPerWeek,
+  strategicRoiPct: seed.strategicRoiPct, deliverySuccessPct: seed.deliverySuccessPct,
+  dora: { deploymentsPerWeek: seed.deploymentsPerWeek, leadTimeHours: seed.leadTimeHours, changeFailureRatePct: seed.changeFailureRatePct, restoreTimeHours: seed.restoreTimeHours },
+  measures: [], actions: [],
+}));
+const deliveryOpportunities: Opportunity[] = [{
+  id: "opp-climate-alerts", name: "Climate adaptation customer prevention alerts", description: "Historical linked intake baseline; named GO reviewer or decision history was not supplied.",
+  category: "Strategic growth", segment: "Property & Casualty", stream: "Climate & Resilience Risk Platform", technology: true, personalData: false,
+  accounting: "Not classified", risk: "Medium", investment: 15_000_000, sponsor: "Property-Casualty portfolio sponsor", owner: "Customer Risk Prevention",
+  strategicAlignment: "Portfolio reference baseline · not revalidated", governanceStage: "GO baseline · reviewer identity not carried forward",
+  benefitCategories: ["Prevention", "Climate resilience"], capex: 0, opex: 0, goNoGoCriteria: [], evidence: "No historical intake evidence supplied.",
+  stakeholderFeedback: "", milestones: [], recommendations: [], regulatoryImpact: "", dependencies: "", status: "GO",
+  note: "Existing lineage only; named historical sign-off and rationale were not supplied.", answers: {}, skillRunFingerprint: "", revision: 1,
+  businessCaseId: "bc-climate-alerts",
+}];
 const initialCases: BusinessCase[] = [
   policyCase,
-  { id: "bc-claims", name: "Claims intake triage", description: "Route property claims to the right adjuster sooner without changing settlement authority.", category: "Technology", segment: "Property & Casualty", stream: "Claims cycle", technology: true, personalData: true, accounting: "OpEx", status: "Investment review", risk: "Medium", investment: 420000, roi: 64, npv: 860000, irr: 19, payback: 13.2, sponsor: "Nora Klein", owner: "Claims Operations", strategicAlignment: "Improve first-touch service and adjuster utilization.", governanceStage: "Investment review", benefitCategories: ["Cycle time", "Service quality"], capex: 80000, opex: 340000, goNoGoCriteria: initialCriteria(), evidence: "Claims queue baseline and adjuster feedback", stakeholderFeedback: "Liability claims excluded from the first release.", milestones: ["Baseline", "Pilot", "Review"], recommendations: ["Complete severity-routing test set."], regulatoryImpact: "Claims personal data; privacy review required.", dependencies: "Claims taxonomy alignment.", annualCash: null, benefitType: "Service quality and capacity", approvalNote: "", version: 2 },
-  { id: "bc-broker", name: "Broker onboarding platform", description: "Improve broker onboarding completion and reduce avoidable handoffs.", category: "Technology", segment: "Commercial & Specialty", stream: "Digital distribution", technology: true, personalData: true, accounting: "CapEx", status: "Approved", risk: "Low", investment: 1_250_000, roi: 91, npv: 2_100_000, irr: 24, payback: 20, sponsor: "Jonas Richter", owner: "Distribution Platforms", strategicAlignment: "Grow digital partner distribution with a simpler onboarding path.", governanceStage: "Approved baseline · v2", benefitCategories: ["Digital adoption", "Operating efficiency"], capex: 1_100_000, opex: 150000, goNoGoCriteria: initialCriteria(), evidence: "Broker journey research and channel forecast", stakeholderFeedback: "Regional onboarding teams requested phased migration.", milestones: ["Design", "Build", "Regional launch"], recommendations: ["Sequence rollout by broker cohort."], regulatoryImpact: "Personal-data assessment for broker and contact records.", dependencies: "Identity service and broker master data.", annualCash: 620000, benefitType: "Operating efficiency estimate", approvalNote: "Approved in this local preview record.", projectId: "pr-broker", version: 2 },
+  { id: "bc-claims", name: "Claims intake triage", description: "Route property claims to the right adjuster sooner without changing settlement authority.", category: "Technology", segment: "Property & Casualty", stream: "Property-Casualty Claims-to-Settlement", technology: true, personalData: true, accounting: "OpEx", status: "Executive review", risk: "Medium", investment: 420000, roi: 64, npv: 860000, irr: 19, payback: 13.2, sponsor: "Nora Klein", owner: "Claims Operations", strategicAlignment: "Improve first-touch service and adjuster utilization.", governanceStage: "Executive review", benefitCategories: ["Cycle time", "Service quality"], capex: 80000, opex: 340000, goNoGoCriteria: initialCriteria(), evidence: "Claims queue baseline and adjuster feedback", stakeholderFeedback: "Liability claims excluded from the first release.", milestones: ["Baseline", "Pilot", "Review"], recommendations: ["Complete severity-routing test set."], regulatoryImpact: "Claims personal data; privacy review required.", dependencies: "Claims taxonomy alignment.", annualCash: null, benefitType: "Service quality and capacity", approvalNote: "", version: 2, focalValue: "Shorten claim assignment time while keeping adjuster authority unchanged.", whyNow: "Queue variability and manual handoffs are limiting first-touch service.", targetOutcome: "More claims routed to the right adjuster on first touch.", operatingMeasure: "Median assignment time by claim severity.", measureToBenefit: "Faster assignment improves service capacity; cash benefit remains unquantified until Finance validates.", alternatives: "Maintain current queue rules; add adjuster capacity; or pilot severity-based routing.", assumptions: "Existing claim taxonomy and queue integration remain available.", skillAnswers: { baseline: "Median assignment time by severity and channel; report monthly.", sponsor: "Claims service design lead owns queue policy.", economics: "€420K annualized plan; compare to current manual queue and added adjuster capacity.", architecture: "Integrate with current claims queue and identity controls.", privacy: "Claimant contact and incident details require privacy review.", underwriting: "Liability and high-severity cases remain human-assigned.", governance: "Business Case approval precedes CFO funding decision.", "financial-review": "ROI and NPV are planning estimates; cash benefit remains unquantified pending Finance." } },
+  { id: "bc-broker", name: "Broker onboarding platform", description: "Improve broker onboarding completion and reduce avoidable handoffs.", category: "Technology", segment: "Commercial & Specialty", stream: "Digital distribution", technology: true, personalData: true, accounting: "CapEx", status: "Approved", risk: "Low", investment: 1_250_000, roi: 91, npv: 2_100_000, irr: 24, payback: 20, sponsor: "Jonas Richter", owner: "Distribution Platforms", strategicAlignment: "Grow digital partner distribution with a simpler onboarding path.", governanceStage: "Previously accepted baseline · v2", benefitCategories: ["Digital adoption", "Operating efficiency"], capex: 1_100_000, opex: 150000, goNoGoCriteria: initialCriteria(), evidence: "Broker journey research and channel forecast", stakeholderFeedback: "Regional onboarding teams requested phased migration.", milestones: ["Design", "Build", "Regional launch"], recommendations: ["Sequence rollout by broker cohort."], regulatoryImpact: "Personal-data assessment for broker and contact records.", dependencies: "Identity service and broker master data.", annualCash: 620000, benefitType: "Operating efficiency estimate", approvalNote: "Previously accepted baseline; named reviewer and prior decision history not carried into this prototype.", projectId: "pr-broker", version: 2 },
   { id: "bc-resilience", name: "Commercial property resilience", description: "Strengthen property risk engineering and resilience outcomes in exposed commercial portfolios.", category: "Strategic growth", segment: "Commercial & Specialty", stream: "Resilient underwriting", technology: false, personalData: false, accounting: "CapEx", status: "Draft", risk: "High", investment: 2_400_000, roi: null, npv: null, irr: null, payback: null, sponsor: "Marta Vogel", owner: "Property Risk Engineering", strategicAlignment: "Improve resilience and customer risk quality in priority markets.", governanceStage: "Define outcomes", benefitCategories: ["Risk resilience", "Customer protection"], capex: 2_400_000, opex: 0, goNoGoCriteria: [{ label: "Strategic alignment", score: 88, evidence: "Priority market risk strategy." }, { label: "Resilience outcome", score: 75, evidence: "Target measures in definition." }, { label: "Delivery readiness", score: null, evidence: "" }], evidence: "Exposure segmentation and engineering standards", stakeholderFeedback: "Regional teams requested outcome measures by market.", milestones: ["Define resilience outcome", "Baseline exposure", "Plan deployment"], recommendations: ["Set nonfinancial outcome measures before review."], regulatoryImpact: "No personal-data processing selected.", dependencies: "Regional underwriting participation.", annualCash: null, benefitType: "Nonfinancial resilience outcome", approvalNote: "", version: 1 },
+  { id: "bc-ai-controls", name: "Human-led AI controls and role-based reskilling", description: "Propose controls, human accountability and role-based learning for the AI use cases described by Allianz; separate model evaluation from observed business outcomes.", category: "Technology", segment: "Corporate and Other", stream: "AI governance", technology: true, personalData: false, accounting: "Not classified", status: "Draft", risk: "Not assessed", investment: 0, investmentLabel: "Not specified in reference", roi: null, npv: null, irr: null, payback: null, sponsor: "Transformation delivery sponsor", owner: "Enterprise transformation", strategicAlignment: "90% planning signal · validate source and criteria", governanceStage: "Draft · outcome and investment detail pending", benefitCategories: ["Human accountability", "Role-based learning"], capex: 0, opex: 0, costBreakdownLabel: "Not provided in reference", goNoGoCriteria: [{ label: "Strategic alignment", score: 90, weight: 40, evidence: "90% signal shown in the supplied reference; underlying evidence needs review." }, { label: "Value and affordability", score: null, weight: 35, evidence: "" }, { label: "Delivery and control readiness", score: null, weight: 25, evidence: "" }], evidence: "", stakeholderFeedback: "", milestones: ["Define human accountability", "Baseline role-based learning needs", "Separate model evaluation from outcomes"], recommendations: [], regulatoryImpact: "", dependencies: "", annualCash: null, benefitType: "Human accountability and role-based learning", approvalNote: "", focalValue: "Keep people accountable for AI-assisted decisions while reskilling affected roles.", whyNow: "The supplied reference calls for human accountability and role-based learning across Allianz AI use cases.", targetOutcome: "Controls and role-based learning plans defined by use case.", operatingMeasure: "Model evaluation and observed business outcomes reported separately.", measureToBenefit: "Controls and capability outcomes; cash realization not stated.", alternatives: "Define use-case guardrails first; stage role-based learning by affected teams.", assumptions: "Applicable AI use cases and role populations require sponsor confirmation.", version: 1 },
+  { id: "bc-dora", name: "Digital Operational Resilience Act (DORA) Implementation", description: "Implementation of EU DORA requirements including focused review of third-party provider risks and digital resilience.", category: "Regulatory", segment: "Corporate and Other", stream: "Digital resilience", technology: true, personalData: false, accounting: "Not classified", status: "Rejected", risk: "High", investment: 0, investmentLabel: "Not specified in supplied reference", roi: null, npv: null, irr: null, payback: 22, sponsor: "Business Segment Leader", owner: "Corporate and Other", strategicAlignment: "43% planning signal", governanceStage: "Rejected · Investment Committee", benefitCategories: ["Digital resilience", "Regulatory compliance"], capex: 0, opex: 0, costBreakdownLabel: "Not provided in supplied reference", goNoGoCriteria: [{ label: "Strategic alignment", score: 43, weight: 100, evidence: "43% signal shown in supplied reference." }], evidence: "EU DORA obligations; third-party provider risk and digital resilience review.", stakeholderFeedback: "", milestones: ["Discovery & Business Case Validation", "Design, Architecture & Vendor Selection", "Build, Integration & Testing", "Rollout, Adoption & Benefits Tracking"], recommendations: ["Committee feedback requires tighter scope, a stronger ROI case, resolved resourcing, and risk mitigation before any resubmission."], regulatoryImpact: "EU Digital Operational Resilience Act (DORA) implementation.", dependencies: "Corporate and Other delivery capacity; third-party provider risk review.", annualCash: null, benefitType: "Digital resilience and regulatory compliance", focalValue: "Strengthen digital resilience and address third-party provider risk under DORA.", whyNow: "EU DORA implementation requires focused review of third-party provider risks and digital resilience.", targetOutcome: "DORA-aligned digital operational resilience.", operatingMeasure: "Delivery readiness and resilience measures to be defined.", measureToBenefit: "Regulatory and risk outcomes; ROI/payback are planning estimates, not realized outcomes.", alternatives: "Rescope against competing Corporate and Other priorities before resubmission.", assumptions: "Funding amount and detailed cost breakdown were not present in the supplied reference.", pipelineSchedule: [
+    { id: "dora-phase-1", phase: "Discovery & Business Case Validation", plannedStart: "2024-01-01", plannedEnd: "2024-06-13", confidence: 90, milestoneDetail: "Phase title, dates and confidence are transcribed from the supplied reference; detailed milestones not included.", dependencies: [], resourceConflicts: [], riskFactors: [] },
+    { id: "dora-phase-2", phase: "Design, Architecture & Vendor Selection", plannedStart: "2024-06-13", plannedEnd: "2025-03-14", confidence: 78, milestoneDetail: "Phase title, dates and confidence are transcribed from the supplied reference; detailed milestones not included.", dependencies: [], resourceConflicts: [], riskFactors: [] },
+    { id: "dora-phase-3", phase: "Build, Integration & Testing", plannedStart: "2025-03-14", plannedEnd: "2026-05-26", confidence: 70, milestoneDetail: "Phase title, dates and confidence are transcribed from the supplied reference; detailed milestones not included.", dependencies: [], resourceConflicts: [], riskFactors: [] },
+    { id: "dora-phase-4", phase: "Rollout, Adoption & Benefits Tracking", plannedStart: "2026-05-26", plannedEnd: "2026-12-31", confidence: 65, milestoneDetail: "Phase title, dates and confidence are transcribed from the supplied reference; detailed milestones not included.", dependencies: [], resourceConflicts: [], riskFactors: [] },
+  ], aiRecommendations: [
+    { id: "dora-rescope", type: "improvement", text: "Consider parallelising design and vendor selection to compress the timeline by 6–8 weeks.", rationale: "The Investment Committee rejected the current form; this is a rescope option, not delivery approval.", impact: "Schedule reduction; faster benefits realisation." },
+    { id: "dora-capacity", type: "risk", text: "Resolve the resource conflict with other in-flight Corporate and Other initiatives before resubmission.", rationale: "A reviewer called for explicit prioritisation and named capacity resolution.", impact: "Mitigates execution risk and team burnout." },
+    { id: "dora-synergy", type: "opportunity", text: "Validate cross-leverage of DORA capabilities for adjacent Corporate and Other initiatives.", rationale: "The reference describes a potential portfolio synergy; Finance should validate it before any new decision.", impact: "Potential 1.4–1.7× portfolio ROI uplift; hypothesis, not realized." },
+  ], caseHistory: [
+    { id: 9201, timestamp: "2026-09-28", stage: "Stakeholder", action: "Reject", reviewerName: "Oliver Bäte", reviewerRole: "CEO · Enterprise", comment: "Digital Operational Resilience Act (DORA) Implementation does not make the cut against competing Corporate and Other priorities this cycle. Not approving in current form — resubmit with tighter scope and a stronger ROI case.", caseVersion: 1, source: "Reference screenshot" },
+    { id: 9202, timestamp: "2026-09-27", stage: "Stakeholder", action: "Reject", reviewerName: "Claire-Marie Coste-Lepoutre", reviewerRole: "CFO · Enterprise", comment: "Financial case does not clear the hurdle — payback of 22 months with unproven benefits. Cannot support capital allocation as presented.", caseVersion: 1, source: "Reference screenshot" },
+    { id: 9203, timestamp: "2026-09-26", stage: "Stakeholder", action: "Reject", reviewerName: "Chief Risk Officer", reviewerRole: "CRO · Enterprise", comment: "Risk exposure is outside appetite — unresolved compliance and delivery risks. Recommend rejection pending a full mitigation plan.", caseVersion: 1, source: "Reference screenshot" },
+    { id: 9204, timestamp: "2026-09-29", stage: "Stakeholder", action: "Defer", reviewerName: "Business Segment Leader", reviewerRole: "Business Segment Leader · Corporate and Other", comment: "Supportive of the intent, but Corporate and Other cannot commit delivery capacity this cycle. Defer until resourcing and scope are resolved.", caseVersion: 1, source: "Reference screenshot" },
+  ], approvalNote: "", version: 1 },
+  ...deliveryCases,
 ];
 const initialProjects: Project[] = [
   { id: POLICY_PROJECT, caseId: POLICY_ID, name: policyCase.name, segment: policyCase.segment, stream: policyCase.stream, owner: policyCase.owner, delivery: "Measure & extend", completion: "30 Nov 2026",
@@ -118,22 +242,50 @@ const initialProjects: Project[] = [
   { id: "pr-broker", caseId: "bc-broker", name: "Broker onboarding platform", segment: "Commercial & Specialty", stream: "Digital distribution", owner: "Distribution Platforms", delivery: "Regional rollout", completion: "31 Mar 2027",
     measures: [{ id: "pm-broker-1", objective: "Improve broker activation", keyResult: "Increase completed digital onboarding", kpi: "Onboarding completion", baseline: 62, target: 78, current: 69, unit: "%", owner: "Distribution Platforms" }],
     actions: [{ id: "act-broker", name: "Regional cohort readiness", owner: "J. Richter", due: "2026-10-28", state: "In progress" }] },
+  ...deliveryProjects,
 ];
 const seedOpportunities: Opportunity[] = [
-  { id: "opp-claims", name: "Claims intake triage", description: "Improve first-touch routing for property claims with adjuster oversight.", category: "Technology", segment: "Property & Casualty", stream: "Claims cycle", technology: true, personalData: true, accounting: "OpEx", risk: "Medium", investment: 420000, sponsor: "Nora Klein", owner: "Claims Operations", strategicAlignment: "Improve first-touch service and adjuster utilization.", governanceStage: "Discovery", benefitCategories: ["Cycle time", "Service quality"], capex: 80000, opex: 340000, goNoGoCriteria: initialCriteria(), evidence: "Claims queue baseline and adjuster feedback", stakeholderFeedback: "Liability claims excluded from the first release.", milestones: ["Baseline", "Pilot", "Review"], recommendations: ["Complete severity-routing test set."], regulatoryImpact: "Claims personal data; privacy review required.", dependencies: "Claims taxonomy alignment.", status: "Assessment", note: "", answers: { baseline: "Median assignment time by severity and channel.", sponsor: "Claims service design lead owns queue policy.", economics: "OpEx estimate includes classification and routing support.", architecture: "Integrate with current claims queue and identity controls.", privacy: "Claimant contact and incident details require privacy review." }, skillRunFingerprint: "", revision: 2 },
+  { id: "opp-claims", name: "Claims intake triage", description: "Improve first-touch routing for property claims with adjuster oversight.", category: "Technology", segment: "Property & Casualty", stream: "Property-Casualty Claims-to-Settlement", technology: true, personalData: true, accounting: "OpEx", risk: "Medium", investment: 420000, sponsor: "Nora Klein", owner: "Claims Operations", strategicAlignment: "Improve first-touch service and adjuster utilization.", governanceStage: "Discovery", benefitCategories: ["Cycle time", "Service quality"], capex: 80000, opex: 340000, goNoGoCriteria: initialCriteria(), evidence: "Claims queue baseline and adjuster feedback", stakeholderFeedback: "Liability claims excluded from the first release.", milestones: ["Baseline", "Pilot", "Review"], recommendations: ["Complete severity-routing test set."], regulatoryImpact: "Claims personal data; privacy review required.", dependencies: "Claims taxonomy alignment.", status: "Assessment", note: "", answers: { baseline: "Median assignment time by severity and channel.", sponsor: "Claims service design lead owns queue policy.", economics: "OpEx estimate includes classification and routing support.", architecture: "Integrate with current claims queue and identity controls.", privacy: "Claimant contact and incident details require privacy review." }, skillRunFingerprint: "", revision: 2 },
   { id: "opp-no-go", name: "Automated property coverage approval", description: "Explore automated approval of high-impact coverage increases.", category: "Technology", segment: "Property & Casualty", stream: "Policy servicing", technology: true, personalData: true, accounting: "Mixed", risk: "High", investment: 780000, sponsor: "Elena Fischer", owner: "Underwriting Operations", strategicAlignment: "Reduce service time while protecting underwriting authority.", governanceStage: "NO-GO retained", benefitCategories: ["Cycle time"], capex: 500000, opex: 280000, goNoGoCriteria: initialCriteria(), evidence: "Scope review", stakeholderFeedback: "Human underwriting authority must remain explicit.", milestones: ["Scope", "Review"], recommendations: ["Retain manual underwriting gate."], regulatoryImpact: "Personal-data review applies.", dependencies: "Underwriting controls.", status: "NO-GO", note: "Automated approval scope exceeds delegated authority.", answers: {}, skillRunFingerprint: "", revision: 1 },
+  ...deliveryOpportunities,
 ];
-const streamSeeds = ["Policy servicing", "Claims cycle", "Digital distribution", "Resilient underwriting", "Technology foundations"];
+const streamSeeds = ["Climate & Resilience Risk Platform", "Property-Casualty Claims-to-Settlement", "Policy servicing", "Claims cycle", "Digital distribution", "Resilient underwriting", "Technology foundations", "AI governance", "Digital resilience"];
+const doraAIOps: DORAAIOps = {
+  operationalRiskScore: 60, verdict: "re-evaluate", sev1: 1, sev2: 0, blockedGateRate: .5, sloBreaches: 1,
+  drivers: ["1 Sev-1 incident on linked services in last 90d", "50% deploy-gate block rate", "1 service currently breaching SLO"],
+  selectionCitations: [
+    { id: "dora-audit-incident", label: "DORA Audit Service · supplied reference", detail: "Reference panel cites a Sev-1 incident on DORA Audit Service. This local example is not connected to incident telemetry." },
+    { id: "dora-deploy-gate", label: "Deploy gate · blocked · supplied reference", detail: "Reference panel cites a 50% deploy-gate block rate. Blocked gate evidence is a review signal, not an authorization decision." },
+  ],
+  tightestHeadroom: .06, feasibility: "infeasible", headroomRationale: "DORA Audit Service (tier-2) at 6% headroom against SLO.",
+  predictedCapacity: 1.3,
+  affectedServices: [
+    { id: "dora-audit", name: "DORA Audit Service", tier: "tier-2", status: "down", headroom: .06, detail: "6% SLO headroom; supplied reference marks the service down." },
+    { id: "india-jv", name: "India JV Connector", tier: "tier-3", status: null, headroom: .35, detail: "35% SLO headroom in supplied reference; service status not stated." },
+    { id: "data-lake", name: "Data Lake Enterprise", tier: "tier-2", status: null, headroom: .45, detail: "45% SLO headroom in supplied reference; service status not stated." },
+    { id: "ml-registry", name: "ML Model Registry", tier: "tier-3", status: null, headroom: .48, detail: "48% SLO headroom in supplied reference; service status not stated." },
+    { id: "monitoring-stack", name: "Monitoring & Observability Stack", tier: "tier-3", status: null, headroom: .48, detail: "48% SLO headroom in supplied reference; service status not stated." },
+  ],
+};
 
 export function ConnectedJourney() {
   const [opportunities, setOpportunities] = useState(seedOpportunities);
   const [businessCases, setBusinessCases] = useState(initialCases);
-  const [projects, setProjects] = useState(initialProjects);
+  const [projects, setProjects] = useState<Project[]>(() => initialProjects.map(p => ({
+    ...p,
+    budget: p.budget ?? p.approvedBudget ?? initialCases.find(c => c.id === p.caseId)?.investment,
+  })));
+  const [kpiRegister, setKpiRegister] = useState<KpiMeasure[]>(() => createJourneyKpis(initialProjects, initialCases));
+  const [catalog, setCatalog] = useState(initialJourneyCatalog);
+  const [journeyAnchor, setJourneyAnchor] = useState<{ kind: "Opportunity" | "Business case" | "Project"; id: string } | null>(null);
   const [view, setView] = useState<View>("home");
   const [role, setRole] = useState<Role>("Enterprise");
-  const [selectedOpportunityId, setSelectedOpportunityId] = useState("opp-claims");
-  const [selectedCaseId, setSelectedCaseId] = useState(POLICY_ID);
-  const [selectedProjectId, setSelectedProjectId] = useState(POLICY_PROJECT);
+  const [selectedOpportunityId, selectOpportunityId] = useState("opp-claims");
+  const [selectedCaseId, selectCaseId] = useState(POLICY_ID);
+  const [selectedProjectId, selectProjectId] = useState(POLICY_PROJECT);
+  const setSelectedOpportunityId = (id: string) => { selectOpportunityId(id); setJourneyAnchor({ kind: "Opportunity", id }); };
+  const setSelectedCaseId = (id: string) => { selectCaseId(id); setJourneyAnchor({ kind: "Business case", id }); };
+  const setSelectedProjectId = (id: string) => { selectProjectId(id); setJourneyAnchor({ kind: "Project", id }); };
   const [streamFilter, setStreamFilter] = useState("Policy servicing");
   const [intakeMode, setIntakeMode] = useState<"opportunity" | "business-case" | null>(null);
   const [intake, setIntake] = useState<Intake>(blankIntake());
@@ -144,7 +296,7 @@ export function ConnectedJourney() {
   const [ask, setAsk] = useState("");
   const [askAnswer, setAskAnswer] = useState("");
   const [lens, setLens] = useState<"Value" | "Delivery">("Value");
-  const [caseTab, setCaseTab] = useState<"Overview" | "Criteria & evidence" | "Skills & controls" | "Review">("Overview");
+  const [caseTab, setCaseTab] = useState<CaseTab>("Overview");
   const [skillDraft, setSkillDraft] = useState("Ask for operating facts, alternatives, expected outcomes and accountable owners. Keep proposed assumptions editable.");
   const [skillRevision, setSkillRevision] = useState(false);
   const [skillAdoptedCase, setSkillAdoptedCase] = useState<string | null>(null);
@@ -153,7 +305,7 @@ export function ConnectedJourney() {
   const opportunity = opportunities.find(o => o.id === selectedOpportunityId) ?? opportunities[0]!;
   const businessCase = businessCases.find(c => c.id === selectedCaseId) ?? businessCases[0]!;
   const project = projects.find(p => p.id === selectedProjectId) ?? projects[0]!;
-  const streams = useMemo(() => [...new Set([...streamSeeds, ...businessCases.map(c => c.stream), ...opportunities.map(o => o.stream)])], [businessCases, opportunities]);
+  const streams = useMemo(() => [...new Set([...streamSeeds.slice(0, 2), ...businessCases.map(c => c.stream), ...opportunities.map(o => o.stream)])], [businessCases, opportunities]);
   const filteredCases = businessCases.filter(c => c.stream === streamFilter);
   const filteredProjects = projects.filter(p => p.stream === streamFilter);
   const filteredOpportunities = opportunities.filter(o => o.stream === streamFilter);
@@ -170,6 +322,34 @@ export function ConnectedJourney() {
   const skillRunFresh = opportunity.skillRunFingerprint === currentSkillFingerprint;
   const selectedProjectCase = businessCases.find(c => c.id === project.caseId);
   const selectedProjectValue = selectedProjectCase ? valueModel(selectedProjectCase, scenario?.adoption ?? 100, scenario?.conversion ?? 60) : null;
+  const anchor = view === "opportunities" ? { kind: "Opportunity", id: opportunity.id }
+    : view === "case" ? { kind: "Business case", id: businessCase.id }
+    : view === "project" ? { kind: "Project", id: project.id } : journeyAnchor;
+  const anchorOpportunity = anchor?.kind === "Opportunity" ? opportunities.find(o => o.id === anchor.id) : undefined;
+  const anchorProject = anchor?.kind === "Project" ? projects.find(p => p.id === anchor.id) : undefined;
+  const contextCase = anchor?.kind === "Business case" ? businessCases.find(c => c.id === anchor.id)
+    : anchorProject ? businessCases.find(c => c.id === anchorProject.caseId)
+      : anchorOpportunity ? businessCases.find(c => c.id === anchorOpportunity.businessCaseId || c.opportunityId === anchorOpportunity.id) : undefined;
+  const contextOpportunity = anchorOpportunity ?? opportunities.find(o => o.id === contextCase?.opportunityId);
+  const contextProject = anchorProject ?? projects.find(p => p.caseId === contextCase?.id);
+  const contextRecord = contextProject ?? contextCase ?? contextOpportunity;
+  const kpiAssociations: KpiAssociationRecord[] = [
+    ...[...new Set([...projects.map(p => p.segment), ...businessCases.map(c => c.segment), ...opportunities.map(o => o.segment)])].map(segment => ({ id: `segment:${segment}`, name: segment, kind: "Segment" as const, segment })),
+    ...projects.map(p => ({ id: p.id, name: p.name, kind: "Project" as const, segment: p.segment, stream: p.stream })),
+    ...businessCases.map(c => ({ id: c.id, name: c.name, kind: "Business Case" as const, segment: c.segment, stream: c.stream })),
+    ...opportunities.map(o => ({ id: o.id, name: o.name, kind: "Opportunity" as const, segment: o.segment, stream: o.stream })),
+  ];
+  const skillUsage: SkillUsageRecord[] = [
+    ...opportunities.map(o => ({ id: o.id, name: o.name, recordType: "Opportunity" as const, segment: o.segment, stage: "Opportunity assessment", status: o.status, skillIds: matchingSkills(o).map(s => s.id) })),
+    ...businessCases.map(c => ({ id: c.id, name: c.name, recordType: "Business case" as const, segment: c.segment, stage: "Business Case review", status: c.status, skillIds: matchingSkills(c, "Business Case review").map(s => s.id) })),
+    ...projects.flatMap(p => {
+      const c = businessCases.find(item => item.id === p.caseId);
+      return c ? [{ id: p.id, name: p.name, recordType: "Project" as const, segment: p.segment, stage: "Project delivery", status: p.delivery, skillIds: matchingSkills(c, "Project delivery").map(s => s.id) }] : [];
+    }),
+  ];
+  const contextKpis = kpiRegister.filter(k => [
+    { kind: "Project", id: contextProject?.id }, { kind: "Business Case", id: contextCase?.id }, { kind: "Opportunity", id: contextOpportunity?.id },
+  ].some(r => r.id && ((k.scope === r.kind && k.scopeId === r.id) || k.associations?.some(a => a.kind === r.kind && a.id === r.id))));
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const notify = (title: string, recordId: string, recordType: Notice["recordType"], status: Notice["status"], detail: string) =>
     setNotices(prev => [{ id: prev.length ? prev[0].id + 1 : Date.now(), title, recordId, recordType, status, detail }, ...prev]);
@@ -177,18 +357,50 @@ export function ConnectedJourney() {
     setOpportunities(prev => prev.map(o => o.id === id ? { ...o, ...change, revision: o.revision + 1 } : o));
   const patchCase = (id: string, change: Partial<BusinessCase>) => {
     const current = businessCases.find(c => c.id === id);
-    setBusinessCases(prev => prev.map(c => c.id === id ? { ...c, ...change, version: c.version + 1 } : c));
+    const materialKeys: (keyof BusinessCase)[] = [
+      "name", "description", "category", "segment", "stream", "technology", "personalData", "accounting",
+      "risk", "investment", "roi", "npv", "irr", "payback", "sponsor", "owner", "strategicAlignment",
+      "benefitCategories", "capex", "opex", "goNoGoCriteria", "evidence", "stakeholderFeedback",
+      "milestones", "recommendations", "regulatoryImpact", "dependencies", "annualCash", "benefitType", "skillAnswers",
+      "focalValue", "whyNow", "targetOutcome", "operatingMeasure", "measureToBenefit", "alternatives", "assumptions",
+      "pipelineSchedule", "aiRecommendations", "investmentLabel", "costBreakdownLabel",
+    ];
+    const materialEdit = Object.keys(change).some(key => materialKeys.includes(key as keyof BusinessCase));
+    const reopenExecutive = Boolean(materialEdit && current && (
+      current.status === "Approved" || current.caseHistory?.some(event => event.stage === "Executive" && event.action.startsWith("Approve"))
+    ));
+    setBusinessCases(prev => prev.map(c => c.id === id ? {
+      ...c,
+      ...change,
+      ...(reopenExecutive ? { status: "Executive review" as CaseStatus, governanceStage: "Executive re-review · material edit", approvedFunding: undefined, indicativePipelineDate: undefined } : {}),
+      version: c.version + 1,
+    } : c));
     if (current?.projectId) setProjects(prev => prev.map(p => p.caseId === id ? {
       ...p,
       name: change.name ?? p.name,
       segment: change.segment ?? p.segment,
       stream: change.stream ?? p.stream,
       owner: change.owner ?? p.owner,
+      ...(reopenExecutive ? { approvedBudget: undefined, pipelineDate: undefined, delivery: "Funding re-review required" } : {}),
     } : p));
   };
   const patchProject = (id: string, change: Partial<Project>) => setProjects(prev => prev.map(p => p.id === id ? { ...p, ...change } : p));
   const openOpportunity = (id: string) => { setSelectedOpportunityId(id); setView("opportunities"); setDecisionNote(""); };
-  const openBusinessCase = (id: string, tab: "Overview" | "Criteria & evidence" | "Review" = "Overview") => { setSelectedCaseId(id); setCaseTab(tab); setDecisionNote(""); setView("case"); };
+  const openBusinessCase = (id: string, tab: CaseTab = "Overview") => { setSelectedCaseId(id); setCaseTab(tab); setDecisionNote(""); setView("case"); };
+  const createRescopeDraft = (id: string) => {
+    const source = businessCases.find(c => c.id === id);
+    if (!source || source.status !== "Rejected") return;
+    const draftId = `rescope-${Date.now()}`;
+    const draft: BusinessCase = {
+      ...source, id: draftId, status: "Draft", governanceStage: "Rescope draft · source rejection retained",
+      opportunityId: undefined, projectId: undefined, rescopeOf: source.id, caseHistory: [],
+      approvedFunding: undefined, indicativePipelineDate: undefined, approvalNote: "", version: 1, skillRunFingerprint: "",
+    };
+    setBusinessCases(prev => [draft, ...prev]);
+    notify("Rescope draft created", draft.id, "Business case", "Waiting", `Source rejection remains on ${source.name}. No decision history or project was copied.`);
+    setSelectedCaseId(draft.id); setCaseTab("Overview"); setView("case");
+    showToast("A separate rescope draft is ready. The source rejection remains unchanged; assessment and all three gates must be completed again.");
+  };
   const openProject = (id: string) => { setSelectedProjectId(id); setScenario(null); setAsk(""); setAskAnswer(""); setView("project"); };
   const makeQuestions = (r: Opportunity) => questionsFor(r);
   const refreshSkillRun = () => {
@@ -198,12 +410,19 @@ export function ConnectedJourney() {
     patchOpportunity(r.id, { skillRunFingerprint: fp });
     showToast(`Applicable Skills reassessed for ${r.segment} · ${matchingSkills(r).length} packages · local controls only.`);
   };
-  const convertOpportunity = (decision: "GO" | "NO-GO") => {
+  const convertOpportunity = (decision: "GO" | "NO-GO" | "HOLD") => {
     const current = opportunities.find(o => o.id === selectedOpportunityId);
     if (!current) return;
     if (decisionNote.trim().length < 8) { showToast("Add a decision note (at least 8 characters) before recording GO / NO-GO."); return; }
     if (decision === "GO" && (!skillRunFresh || !makeQuestions(current).every(q => current.answers[q.id]?.trim()))) {
       showToast("Refresh Skills and complete every applicable question before GO.");
+      return;
+    }
+    if (decision === "HOLD") {
+      patchOpportunity(current.id, { status: "HOLD", note: decisionNote.trim(), governanceStage: "On hold · information requested" });
+      notify("Opportunity held for information", current.id, "Opportunity", "Waiting", decisionNote.trim());
+      showToast("Opportunity on hold. Requested information remains attached; no Business Case or project created.");
+      setDecisionNote("");
       return;
     }
     if (decision === "NO-GO") {
@@ -226,9 +445,9 @@ export function ConnectedJourney() {
     const nextCase: BusinessCase = {
       id, opportunityId: current.id, name: current.name, description: current.description, category: current.category,
       segment: current.segment, stream: current.stream, technology: current.technology, personalData: current.personalData,
-      accounting: current.accounting, status: "Draft", risk: current.risk, investment: current.investment,
+      accounting: current.accounting, status: "Executive review", risk: current.risk, investment: current.investment,
       roi: null, npv: null, irr: null, payback: null, sponsor: current.sponsor, owner: current.owner,
-      strategicAlignment: current.strategicAlignment, governanceStage: "Draft business case", benefitCategories: current.benefitCategories,
+      strategicAlignment: current.strategicAlignment, governanceStage: "Executive review", benefitCategories: current.benefitCategories,
       capex: current.capex, opex: current.opex, goNoGoCriteria: current.goNoGoCriteria, evidence: current.evidence,
       stakeholderFeedback: current.stakeholderFeedback, milestones: current.milestones, recommendations: current.recommendations,
       regulatoryImpact: current.regulatoryImpact, dependencies: current.dependencies, annualCash: null,
@@ -248,46 +467,91 @@ export function ConnectedJourney() {
     if (intakeMode === "opportunity") {
       const id = `opp-${Date.now()}`;
       const record: Opportunity = { ...intake, id, governanceStage: "Intake", benefitCategories: [], goNoGoCriteria: [
-        { label: "Strategic alignment", score: null, evidence: "" }, { label: "Value and affordability", score: null, evidence: "" }, { label: "Delivery and control readiness", score: null, evidence: "" },
+        { label: "Strategic alignment", score: null, weight: 40, evidence: "" }, { label: "Value and affordability", score: null, weight: 35, evidence: "" }, { label: "Delivery and control readiness", score: null, weight: 25, evidence: "" },
       ], evidence: "", stakeholderFeedback: "", milestones: ["Define", "Baseline", "Plan", "Track", "Realize and validate"], recommendations: [], status: "Assessment", note: "", answers: {}, skillRunFingerprint: "", revision: 1 };
       setOpportunities(prev => [record, ...prev]); setSelectedOpportunityId(id); setView("opportunities");
       notify("Opportunity intake saved", id, "Opportunity", "Sent", `Sponsor ${record.sponsor} · local inbox only.`);
     } else {
       const id = `bc-direct-${Date.now()}`;
-      const record: BusinessCase = { ...intake, id, description: intake.description, status: "Draft", governanceStage: "Draft business case", roi: null, npv: null, irr: null, payback: null, benefitCategories: [], goNoGoCriteria: [
-        { label: "Strategic alignment", score: null, evidence: "" }, { label: "Value and affordability", score: null, evidence: "" }, { label: "Delivery and control readiness", score: null, evidence: "" },
+       const record: BusinessCase = { ...intake, id, description: intake.description, status: "Executive review", governanceStage: "Executive review", roi: null, npv: null, irr: null, payback: null, benefitCategories: [], goNoGoCriteria: [
+        { label: "Strategic alignment", score: null, weight: 40, evidence: "" }, { label: "Value and affordability", score: null, weight: 35, evidence: "" }, { label: "Delivery and control readiness", score: null, weight: 25, evidence: "" },
       ], evidence: "", stakeholderFeedback: "", milestones: ["Define", "Baseline", "Plan", "Track", "Realize and validate"], recommendations: [], annualCash: null, benefitType: "To be defined", approvalNote: "", version: 1 };
       setBusinessCases(prev => [record, ...prev]); setSelectedCaseId(id); setCaseTab("Overview"); setView("case");
       notify("Direct Business Case created", id, "Business case", "Waiting", "Created without an originating opportunity.");
     }
     setIntakeMode(null); setIntake(blankIntake());
   };
-  const approveBusinessCase = () => {
-    if (decisionNote.trim().length < 8) { showToast("Add a decision note before approving this Business Case."); return; }
-    if (businessCase.goNoGoCriteria.some(c => c.score === null || !c.evidence.trim())) {
-      showToast("Score every go/no-go criterion and attach its evidence before investment approval.");
-      setCaseTab("Criteria & evidence");
-      return;
+  const submitExecutiveReview = () => {
+    patchCase(businessCase.id, { status: "Executive review", governanceStage: "Executive review" });
+    notify("Business Case submitted for Executive review", businessCase.id, "Business case", "Waiting", `Current case version v${businessCase.version}.`);
+    showToast("Business Case is in Executive review. Funding approval remains a separate gate.");
+  };
+  const recordExecutiveDecision = (action: "approve" | "approve-comments" | "reject" | "reject-comments", reviewerName: string, reviewerRole: string) => {
+    const current = businessCases.find(c => c.id === selectedCaseId);
+    if (!current) return;
+    if (current.status !== "Executive review") { showToast("Executive decisions are only available at the Executive review gate."); return; }
+    if (!reviewerName.trim() || !reviewerRole.trim()) { showToast("Enter the local reviewer name and role; this preview does not authenticate identity."); return; }
+    const needsComment = action === "approve-comments" || action === "reject-comments";
+    if (needsComment && !decisionNote.trim()) { showToast("This decision option requires a comment."); return; }
+    if (action.startsWith("approve")) {
+      if (current.goNoGoCriteria.some(c => c.score === null || !c.evidence.trim())) {
+        setCaseTab("Go / No-Go"); showToast("Complete all go/no-go scores and evidence before Executive approval."); return;
+      }
+      const questions = questionsFor(current, "Business Case review");
+      if (current.skillRunFingerprint !== caseSkillFingerprint(current) || !questions.every(q => current.skillAnswers?.[q.id]?.trim())) {
+        setCaseTab("Skills & controls"); showToast("Complete applicable Skills questions and reassess against the current case before Executive approval."); return;
+      }
     }
-    const questions = questionsFor(businessCase, "Business Case review");
-    if (businessCase.skillRunFingerprint !== caseSkillFingerprint(businessCase) || !questions.every(q => businessCase.skillAnswers?.[q.id]?.trim())) {
-      showToast("Complete this case’s applicable Skill questions and reassess after the latest edits before approval.");
-      setCaseTab("Skills & controls");
-      return;
-    }
-    if (businessCase.projectId) { openProject(businessCase.projectId); showToast("This Business Case already links to one project."); return; }
-    const projectId = `pr-${businessCase.id}`;
-    const projectRecord: Project = {
-      id: projectId, caseId: businessCase.id, name: businessCase.name, segment: businessCase.segment, stream: businessCase.stream,
-      owner: businessCase.owner, delivery: "Plan delivery baseline", completion: "Set by project owner",
-      measures: [], actions: [],
+    const approved = action.startsWith("approve");
+    const outcome = action === "approve" ? "Approved for CFO review" : action === "approve-comments" ? "Approved with comments for CFO review" : action === "reject" ? "Rejected" : "Rejected with comments";
+    const event: CaseHistoryEvent = { id: Date.now() + (current.caseHistory?.length ?? 0), timestamp: localTimestamp(), stage: "Executive", action: outcome, reviewerName: reviewerName.trim(), reviewerRole: reviewerRole.trim(), comment: decisionNote.trim(), caseVersion: current.version, snapshot: snapshotFor(current), source: "Local prototype input" };
+    patchCase(current.id, { status: approved ? "Funding review" : "Rejected", governanceStage: approved ? "Executive approved · CFO funding review" : "Executive rejected", caseHistory: [...(current.caseHistory ?? []), event] });
+    notify(approved ? "Executive approved · CFO funding review waiting" : "Executive rejected Business Case", current.id, "Business case", approved ? "Waiting" : "Completed", `${outcome} · v${current.version}${decisionNote.trim() ? ` · ${decisionNote.trim()}` : ""}`);
+    setDecisionNote("");
+    if (approved) setCaseTab("CFO funding review");
+    showToast(approved ? "Executive decision recorded. No project was created; CFO funding review is next." : "Executive rejection recorded. The case remains tracked and no project was created.");
+  };
+  const recordCfoDecision = (action: "approve" | "return" | "reject", reviewerName: string, reviewerRole: string) => {
+    const current = businessCases.find(c => c.id === selectedCaseId);
+    if (!current) return;
+    if (current.status !== "Funding review") { showToast("CFO decisions are only available after Executive approval of this case."); return; }
+    if (!reviewerName.trim() || !reviewerRole.trim()) { showToast("Enter the local CFO reviewer name and role; this preview does not authenticate identity."); return; }
+    if (action !== "approve" && !decisionNote.trim()) { showToast("Add a comment for a funding return or rejection."); return; }
+    const fundingAmount = current.approvedFunding ?? current.investment;
+    const pipelineDate = current.indicativePipelineDate ?? "";
+    if (action === "approve" && (!(fundingAmount > 0) || !pipelineDate)) { showToast("Confirm a positive approved funding amount and indicative pipeline date."); return; }
+    const event: CaseHistoryEvent = {
+      id: Date.now() + (current.caseHistory?.length ?? 0), timestamp: localTimestamp(), stage: "CFO",
+      action: action === "approve" ? "Funding approved" : action === "return" ? "Returned for Executive re-review" : "Funding rejected",
+      reviewerName: reviewerName.trim(), reviewerRole: reviewerRole.trim(), comment: decisionNote.trim(), caseVersion: current.version, source: "Local prototype input",
+      snapshot: snapshotFor(current),
+      ...(action === "approve" ? { fundingAmount, pipelineDate } : {}),
     };
-    setProjects(prev => prev.some(p => p.caseId === businessCase.id) ? prev : [projectRecord, ...prev]);
-    patchCase(businessCase.id, { status: "Approved", governanceStage: "Approved · project linked", approvalNote: decisionNote.trim(), projectId });
-    notify("Business Case approved · project created", businessCase.id, "Business case", "Completed", `Packet v${businessCase.version} · ${decisionNote.trim()}`);
-    notify("Project linked", projectId, "Project", "Completed", `Linked to ${businessCase.name} · ${businessCase.segment} · ${businessCase.stream}`);
+    const newHistory = [...(current.caseHistory ?? []), event];
+    if (action === "return") {
+      patchCase(current.id, { status: "Executive review", governanceStage: "CFO returned · Executive re-review required", caseHistory: newHistory });
+      notify("CFO returned Business Case", current.id, "Business case", "Waiting", decisionNote.trim());
+      setDecisionNote(""); setCaseTab("Executive review"); showToast("Returned with comments. The case is tracked for Executive re-review; no project was created."); return;
+    }
+    if (action === "reject") {
+      patchCase(current.id, { status: "Funding rejected", governanceStage: "CFO funding rejected", caseHistory: newHistory });
+      notify("CFO rejected funding", current.id, "Business case", "Completed", decisionNote.trim());
+      setDecisionNote(""); showToast("Funding rejection recorded. No project was created."); return;
+    }
+    const projectId = current.projectId ?? `pr-${current.id}`;
+    const projectRecord: Project = {
+      id: projectId, caseId: current.id, name: current.name, segment: current.segment, stream: current.stream,
+      owner: current.owner, delivery: "Plan delivery baseline", completion: "Set by project owner",
+      measures: [], actions: [], approvedBudget: fundingAmount, pipelineDate,
+    };
+    setProjects(prev => prev.some(p => p.caseId === current.id)
+      ? prev.map(p => p.caseId === current.id ? { ...p, name: current.name, segment: current.segment, stream: current.stream, owner: current.owner, approvedBudget: fundingAmount, pipelineDate } : p)
+      : [projectRecord, ...prev]);
+    patchCase(current.id, { status: "Approved", governanceStage: "CFO funding approved · project linked", caseHistory: newHistory, approvedFunding: fundingAmount, indicativePipelineDate: pipelineDate, projectId });
+    notify("CFO funding approved · project linked", current.id, "Business case", "Completed", `${money(fundingAmount)} · indicative pipeline ${pipelineDate} · v${current.version}`);
+    notify("Project linked", projectId, "Project", "Completed", `Linked to ${current.name} · ${current.segment} · ${current.stream} · ${money(fundingAmount)}`);
     setDecisionNote(""); setSelectedProjectId(projectId); setView("project");
-    showToast("Business Case approved. Exactly one project was linked under its selected segment and stream.");
+    showToast("CFO funding approved. Exactly one project is linked with its funding amount and pipeline date.");
   };
   const reassessBusinessCaseSkills = () => {
     const current = businessCases.find(c => c.id === selectedCaseId);
@@ -307,16 +571,23 @@ export function ConnectedJourney() {
       setAskAnswer(measure ? `${project.name}: ${measure.kpi} is ${measure.current}${measure.unit} against a baseline of ${measure.baseline}${measure.unit} and target ${measure.target}${measure.unit}. Accountable owner: ${measure.owner}. This answer uses the selected project's measure only; no provider was called.` : `${project.name} has no project measures attached yet. Add an outcome measure with an owner, baseline, target and unit before requesting a value assessment. This deterministic local response uses the selected project; no provider was called.`);
     }
   };
-  const nav = (next: View) => { setView(next); setAskAnswer(""); };
+  const nav = (next: View) => { setView(next); setAskAnswer(""); if (next === "home") setJourneyAnchor(null); };
+  const openAssociation = (association: KpiAssociation) => {
+    if (association.kind === "Project") openProject(association.id);
+    else if (association.kind === "Business Case") openBusinessCase(association.id);
+    else if (association.kind === "Opportunity") openOpportunity(association.id);
+    else nav(association.kind === "Segment" ? "segment" : "home");
+  };
   const navItems = [
     { id: "home" as View, label: "Value overview", icon: Activity },
     { id: "opportunities" as View, label: "Opportunities", icon: GitBranch },
     { id: "business-cases" as View, label: "Business cases", icon: FileQuestion },
     { id: "projects" as View, label: "Projects", icon: BriefcaseBusiness },
+    { id: "pmo" as View, label: "PMO Agent", icon: Activity },
     { id: "segment" as View, label: "Segments", icon: Target },
     { id: "skills" as View, label: "Skills library", icon: Layers3 },
   ];
-  const pageNames: Record<View, string> = { home: "Value overview", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Review inbox" };
+  const pageNames: Record<View, string> = { home: "Value overview", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Review inbox" };
 
   return <div className="allianz-journey">
     <div className="aj-shell">
@@ -336,20 +607,44 @@ export function ConnectedJourney() {
       <div className="aj-main">
         <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><span className="aj-proto"><i /> Prototype · device-local</span><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open review inbox" onClick={() => nav("inbox")}><Bell /><span>{notices.filter(n => n.status === "Waiting").length}</span></button></div></header>
         <main className="aj-page" key={view}>
-          {view === "home" && <HomeDashboard role={role} streams={streams} cases={businessCases} projects={projects} opportunities={opportunities} totals={totals} openStream={s => { setStreamFilter(s); setView("stream"); }} openCase={openBusinessCase} openProject={openProject} openOpportunities={() => nav("opportunities")} openBusinessCases={() => nav("business-cases")} createOpportunity={() => setIntakeMode("opportunity")} createBusinessCase={() => setIntakeMode("business-case")} notices={notices} />}
+          {contextRecord && view !== "home" && <section className="aj-investment-context" aria-label="Connected investment journey">
+            <div><span className="aj-label">Current investment</span><strong>{contextRecord.name}</strong></div>
+            <div className="aj-context-path">
+              {contextOpportunity ? <button className="aj-link" onClick={() => openOpportunity(contextOpportunity.id)}>Opportunity · {contextOpportunity.status}</button> : <span>Direct Business Case</span>}
+              <ChevronRight size={12} />
+              {contextCase ? <button className="aj-link" onClick={() => openBusinessCase(contextCase.id)}>Business Case · {contextCase.status}</button> : <span>Awaiting intake GO</span>}
+              <ChevronRight size={12} />
+              {contextProject ? <button className="aj-link" onClick={() => openProject(contextProject.id)}>Project · {contextProject.delivery}</button> : <span>Project after CFO approval</span>}
+              <button className="aj-link" onClick={() => nav("segment")}>Segment · {contextRecord.segment}</button>
+              <button className="aj-link" onClick={() => { setStreamFilter(contextRecord.stream); setView("stream"); }}>Value stream · {contextRecord.stream}</button>
+              <button className="aj-link" onClick={() => nav("pmo")}>PMO contribution</button>
+            </div>
+            {contextKpis.length > 0 && <div className="aj-context-measures"><button className="aj-link" onClick={() => nav("kpis")}>{contextKpis.length} linked KPIs</button>{contextKpis.slice(0, 3).map(k => <span key={k.id}>{k.name}: <b>{k.current ?? "—"}{k.unit}</b> / {k.target ?? "—"}{k.unit}</span>)}</div>}
+          </section>}
+          {view === "home" && <HomeDashboard role={role} streams={streams} cases={businessCases} projects={projects} opportunities={opportunities} totals={totals} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} openStream={name => { setStreamFilter(name); nav("stream"); }} openOpportunities={() => nav("opportunities")} openBusinessCases={() => nav("business-cases")} createOpportunity={() => setIntakeMode("opportunity")} createBusinessCase={() => setIntakeMode("business-case")} notices={notices} />}
           {view === "opportunities" && <OpportunityWorkspace records={opportunities} selected={opportunity} setSelected={id => { setSelectedOpportunityId(id); setDecisionNote(""); }} onCreate={() => { setIntake(blankIntake()); setIntakeMode("opportunity"); }} onChange={patch => patchOpportunity(opportunity.id, patch)} questions={selectedOpportunityQuestions} skills={selectedSkills} fresh={skillRunFresh} note={decisionNote} setNote={setDecisionNote} onRefreshSkills={refreshSkillRun} onDecision={convertOpportunity} openBusinessCase={id => openBusinessCase(id)} />}
           {view === "business-cases" && <BusinessCaseWorkspace records={businessCases} projects={projects} onCreate={() => { setIntake(blankIntake()); setIntakeMode("business-case"); }} openCase={openBusinessCase} openProject={openProject} />}
-          {view === "case" && <BusinessCaseDetail item={businessCase} setItem={patch => patchCase(businessCase.id, patch)} tab={caseTab} setTab={setCaseTab} note={decisionNote} setNote={setDecisionNote} approve={approveBusinessCase} openProject={openProject} origin={opportunities.find(o => o.id === businessCase.opportunityId)} skills={matchingSkills(businessCase, "Business Case review")} reassessSkills={reassessBusinessCaseSkills} notify={notify} />}
+          {view === "case" && <BusinessCaseDetail item={businessCase} setItem={patch => patchCase(businessCase.id, patch)} tab={caseTab} setTab={setCaseTab} note={decisionNote} setNote={setDecisionNote} executiveDecision={recordExecutiveDecision} cfoDecision={recordCfoDecision} submitExecutiveReview={submitExecutiveReview} createRescopeDraft={createRescopeDraft} openProject={openProject} openCase={openBusinessCase} openOpportunity={openOpportunity} origin={opportunities.find(o => o.id === businessCase.opportunityId)} rescopeSource={businessCases.find(c => c.id === businessCase.rescopeOf)} skills={matchingSkills(businessCase, "Business Case review")} reassessSkills={reassessBusinessCaseSkills} notify={notify} />}
           {view === "projects" && <ProjectsWorkspace projects={projects} cases={businessCases} openProject={openProject} />}
-          {view === "project" && <ProjectDetail item={project} businessCase={selectedProjectCase} lens={lens} setLens={setLens} ask={ask} setAsk={setAsk} answer={askAnswer} askVro={askVro} scenario={scenario} setScenario={setScenario} openCase={openBusinessCase} openSegment={() => nav("segment")} setProject={patch => patchProject(project.id, patch)} notify={notify} />}
+          {view === "project" && <ProjectDetail item={project} businessCase={selectedProjectCase} origin={opportunities.find(o => o.id === selectedProjectCase?.opportunityId)} openOpportunity={openOpportunity} lens={lens} setLens={setLens} ask={ask} setAsk={setAsk} answer={askAnswer} askVro={askVro} scenario={scenario} setScenario={setScenario} openCase={openBusinessCase} openSegment={() => nav("segment")} setProject={patch => patchProject(project.id, patch)} notify={notify} />}
+          {view === "pmo" && <PmoWorkspace projects={projects} cases={businessCases} opportunities={opportunities} patchProject={patchProject} openProject={openProject} openCase={openBusinessCase} openOpportunity={openOpportunity} />}
           {view === "stream" && <StreamDetail name={streamFilter} cases={filteredCases} projects={filteredProjects} opportunities={filteredOpportunities} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} />}
           {view === "segment" && <SegmentWorkspace cases={businessCases} projects={projects} openProject={openProject} />}
-          {view === "skills" && <SkillsLibrary item={opportunity} revision={skillRevision} setRevision={setSkillRevision} draft={skillDraft} setDraft={setSkillDraft} adopted={skillAdoptedCase === selectedCaseId} setAdopted={v => setSkillAdoptedCase(v ? selectedCaseId : null)} />}
+          {view === "skills" && <SkillCatalog skills={catalog} usageRecords={skillUsage} onOpenUsage={record => record.recordType === "Opportunity" ? openOpportunity(record.id) : record.recordType === "Business case" ? openBusinessCase(record.id) : openProject(record.id)} onSaveRevision={(id, revision) => {
+            setCatalog(prev => prev.map(s => s.id === id ? { ...s, version: revision.version, instructions: revision.instructions, rules: revision.rules, updatedAt: revision.publishedAt, history: [...s.history, { ...revision, author: "Local catalog editor" }] } : s));
+            notify("Skill guidance revision published", id, "Skill", "Sent", `Revision ${revision.version}: ${revision.note}. Existing assessments remain pinned; publishing guidance does not change enforced controls.`);
+          }} />}
           {view === "portfolio" && <PortfolioWorkspace projects={projects} openProject={openProject} routineRecord={routineRecord} setRoutineRecord={setRoutineRecord} />}
           {view === "ma" && <ContextView kind="M&A" goBack={() => nav("home")} />}
-          {view === "kpis" && <ContextView kind="KPIs" goBack={() => nav("segment")} />}
+          {view === "kpis" && <div className="aj-embedded-kpis"><KpiWorkspace kpis={kpiRegister} associationRecords={kpiAssociations} enterpriseAssociation={{ id: "allianz-group", name: "Allianz Group" }} onOpenAssociation={openAssociation} onSaveKpi={kpi => {
+            setKpiRegister(prev => prev.some(k => k.id === kpi.id) ? prev.map(k => k.id === kpi.id ? kpi : k) : [...prev, kpi]);
+            notify("KPI saved", kpi.id, "KPI", "Sent", `${kpi.name} · ${kpi.trackingLevel ?? kpi.scope} tracking · ${kpi.associations?.length ?? 1} associations.`);
+          }} onDeleteKpi={id => {
+            setKpiRegister(prev => prev.filter(k => k.id !== id));
+            notify("KPI removed", id, "KPI", "Sent", "The KPI definition was removed from this local register; associated projects and Business Cases remain.");
+          }} /></div>}
           {view === "framework" && <ContextView kind="VRO Framework" goBack={() => nav("home")} />}
-          {view === "inbox" && <InboxWorkspace items={notices} openRecord={n => n.recordType === "Opportunity" ? openOpportunity(n.recordId) : n.recordType === "Business case" ? openBusinessCase(n.recordId, "Review") : openProject(n.recordId)} />}
+          {view === "inbox" && <InboxWorkspace items={notices} openRecord={n => n.recordType === "Opportunity" ? openOpportunity(n.recordId) : n.recordType === "Business case" ? openBusinessCase(n.recordId, businessCases.find(c => c.id === n.recordId)?.status === "Funding review" ? "CFO funding review" : "Executive review") : n.recordType === "Skill" ? nav("skills") : n.recordType === "KPI" ? nav("kpis") : openProject(n.recordId)} />}
           <div className="aj-footer">Preview perspectives are not authorization. Local decisions stay on this device; no provider execution or external notification is represented.</div>
         </main>
       </div>
@@ -370,11 +665,71 @@ function SelectField({ label, value, options, onChange }: { label: string; value
   return <label className="aj-field"><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o}>{o}</option>)}</select></label>;
 }
 function CasePill({ children, gold = false }: { children: ReactNode; gold?: boolean }) { return <span className={`aj-pill ${gold ? "aj-pill-gold" : ""}`}>{children}</span>; }
-function HomeDashboard({ role, streams, cases, projects, opportunities, totals, openStream, openCase, openProject, openOpportunities, openBusinessCases, createOpportunity, createBusinessCase, notices }: {
+function RecordedSnapshot({ snapshot }: { snapshot?: CaseSnapshot }) {
+  if (!snapshot) return null;
+  return <details className="aj-case-snapshot"><summary>Read recorded case snapshot · current packet</summary>
+    <div className="aj-snapshot-content">
+      <div className="aj-snapshot-grid"><p><b>Focal value</b>{snapshot.focalValue || "Not stated"}</p><p><b>Why now</b>{snapshot.whyNow || "Not stated"}</p><p><b>Outcome / measure</b>{snapshot.targetOutcome || "Not stated"} · {snapshot.operatingMeasure || "Not stated"}</p><p><b>Measure → benefit</b>{snapshot.measureToBenefit || "Not stated"}</p><p><b>Alternatives</b>{snapshot.alternatives || "Not stated"}</p><p><b>Assumptions</b>{snapshot.assumptions || "Not stated"}</p></div>
+      <p><b>Case:</b> {snapshot.name} · {snapshot.category} · {snapshot.segment} / {snapshot.stream} · {snapshot.accounting} · risk {snapshot.risk}</p>
+      <p><b>Investment:</b> {snapshot.investmentLabel || money(snapshot.investment)} · CapEx {snapshot.costBreakdownLabel ? "not specified" : money(snapshot.capex)} · OpEx {snapshot.costBreakdownLabel ? "not specified" : money(snapshot.opex)} · ROI {snapshot.roi === null ? "not valued" : `${snapshot.roi}%`} · NPV {snapshot.npv === null ? "not valued" : money(snapshot.npv)} · IRR {snapshot.irr === null ? "not valued" : `${snapshot.irr}%`} · payback {snapshot.payback === null ? "not valued" : `${snapshot.payback} mo`}</p>
+      <p><b>Evidence / dependencies / regulatory:</b> {snapshot.evidence || "None"} · {snapshot.dependencies || "None"} · {snapshot.regulatoryImpact || "None"}</p>
+      <div className="aj-snapshot-section"><b>Go / No-Go evidence</b>{snapshot.goNoGoCriteria.map(c => <p key={c.label}>{c.label} · weight {c.weight ?? "—"} · score {c.score ?? "not scored"} · {c.evidence || "Evidence not supplied"}</p>)}</div>
+      <div className="aj-snapshot-section"><b>Matched Skills and versions</b><p>{snapshot.skills.map(skill => `${skill.name} v${skill.version}`).join(" · ") || "No matched packages"}</p></div>
+      <div className="aj-snapshot-section"><b>Recorded Skill answers</b>{Object.entries(snapshot.skillAnswers).map(([id, answer]) => <p key={id}><strong>{id}:</strong> {answer}</p>)}</div>
+    </div>
+  </details>;
+}
+function HomeDashboard({ role, streams, cases, projects, opportunities, totals, openCase, openProject, openOpportunity, openStream, openOpportunities, openBusinessCases, createOpportunity, createBusinessCase, notices }: {
   role: Role; streams: string[]; cases: BusinessCase[]; projects: Project[]; opportunities: Opportunity[]; totals: { forecast: number; investment: number; projectCount: number; caseCount: number; opportunityCount: number };
-  openStream: (s: string) => void; openCase: (id: string) => void; openProject: (id: string) => void; openOpportunities: () => void; openBusinessCases: () => void; createOpportunity: () => void; createBusinessCase: () => void; notices: Notice[];
+  openCase: (id: string) => void; openProject: (id: string) => void; openOpportunity: (id: string) => void; openStream: (name: string) => void; openOpportunities: () => void; openBusinessCases: () => void; createOpportunity: () => void; createBusinessCase: () => void; notices: Notice[];
 }) {
   const perspective = role === "Enterprise" ? "Portfolio exposure, investment gates and cross-stream value" : role === "Function / OE" ? "Segment measures, accountable owners and delivery actions" : "Approved investment, benefit basis and review state";
+  const streamCards = useMemo<SourceStreamData[]>(() => streams.map(stream => {
+    const streamProjects = projects.filter(project => project.stream === stream);
+    const streamCases = cases.filter(record => record.stream === stream);
+    const mean = (values: Array<number | undefined>) => {
+      const known = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+      return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
+    };
+    const sum = (values: Array<number | undefined>) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
+    const metric = (id: string, name: string, value: number | null, unit: string, role: "primary" | "supporting", domain: "VRO" | "PMO"): SourceStreamData["metrics"][number] => ({ id, name, value, target: null, unit, role, domain });
+    const metrics: SourceStreamData["metrics"] = [];
+    if (stream === "Climate & Resilience Risk Platform") {
+      metrics.push(
+        metric("climate-okr", "OKR Achievement", mean(streamProjects.map(p => p.okrAchievementPct)), "%", "primary", "VRO"),
+        metric("climate-wip", "WIP Items", sum(streamProjects.map(p => p.wipItems)), " items", "supporting", "PMO"),
+        metric("climate-predictability", "Delivery Predictability", mean(streamProjects.map(p => p.predictability)), "%", "supporting", "PMO"),
+        metric("climate-velocity", "Portfolio Velocity", mean(streamProjects.map(p => p.portfolioVelocity)), " pts/PI", "supporting", "PMO"),
+      );
+    } else if (stream === "Property-Casualty Claims-to-Settlement") {
+      metrics.push(
+        metric("claims-roi", "Strategic ROI", mean(streamProjects.map(p => p.strategicRoiPct)), "%", "primary", "VRO"),
+        metric("claims-cycle-time", "Cycle Time", mean(streamProjects.map(p => p.cycleTimeDays)), " days", "supporting", "PMO"),
+        metric("claims-success", "Delivery Success Rate", mean(streamProjects.map(p => p.deliverySuccessPct)), "%", "supporting", "PMO"),
+        metric("claims-flow", "Flow Efficiency", mean(streamProjects.map(p => p.flowEfficiencyPct)), "%", "supporting", "PMO"),
+        metric("claims-throughput", "Throughput", sum(streamProjects.map(p => p.throughputPerWeek)), " items/week", "supporting", "PMO"),
+      );
+    } else {
+      const prediction = mean(streamProjects.map(p => p.predictability));
+      const okr = mean(streamProjects.map(p => p.okrAchievementPct));
+      if (okr !== null) metrics.push(metric(`${stream}-okr`, "OKR Achievement", okr, "%", "primary", "VRO"));
+      if (prediction !== null) metrics.push(metric(`${stream}-predictability`, "Delivery Predictability", prediction, "%", "supporting", "PMO"));
+    }
+    const health = streamProjects.some(p => p.delivery === "Critical") ? "red" : streamProjects.some(p => p.delivery === "At Risk") ? "amber" : "green";
+    return {
+      id: stream.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+      name: stream, owner: stream === "Climate & Resilience Risk Platform" ? "Sirma Boshnakova" : stream === "Property-Casualty Claims-to-Settlement" ? "Christopher Townsend" : streamCases[0]?.owner, health,
+      projects: streamProjects.map(project => {
+        const linkedCase = cases.find(record => record.id === project.caseId);
+        const linkedOpportunity = linkedCase?.opportunityId ? opportunities.find(record => record.id === linkedCase.opportunityId) : undefined;
+        return { id: project.id, name: project.name, status: project.delivery, divisionName: project.divisionName,
+          budget: project.budget, predictability: project.predictability, caseId: project.caseId,
+          caseName: linkedCase?.name, opportunityId: linkedOpportunity?.id };
+      }),
+      metrics,
+      cases: streamCases.map(record => ({ id: record.id, name: record.name, status: record.status })),
+    };
+  }), [streams, projects, cases, opportunities]);
   return <>
     <PageHeader kicker="Allianz Group · Value office" title="Value, connected to the work" description="See how opportunities become investment cases, projects and outcomes across the business—not only one capability." action={<div className="aj-header-actions"><button className="aj-btn" onClick={createBusinessCase}><Plus /> Create Business Case</button><button className="aj-btn aj-btn-primary" onClick={createOpportunity}><Plus /> Create opportunity</button></div>} />
     <div className="aj-context-bar"><span className="aj-label">{role} perspective</span><span className="aj-muted" style={{ fontSize: 10 }}>{perspective}</span><span className="aj-pill">Same linked records</span></div>
@@ -385,12 +740,8 @@ function HomeDashboard({ role, streams, cases, projects, opportunities, totals, 
       <div><span>Approved modeled cash</span><strong>{money(totals.forecast)}</strong><small>Approved cases linked to projects</small></div>
       <div><span>Investment under review</span><strong>{money(totals.investment)}</strong><small>Across current Business Cases</small></div>
     </div>
-    <div className="aj-section-top aj-stream-heading"><div><div className="aj-kicker">Connected value streams</div><h2 className="aj-section-title">Business context → case → project</h2></div><span className="aj-muted" style={{ fontSize: 10 }}>Counts derive from linked local records</span></div>
-    <div className="aj-stream-grid">{streams.map((stream, i) => {
-      const cs = cases.filter(c => c.stream === stream), ps = projects.filter(p => p.stream === stream), os = opportunities.filter(o => o.stream === stream);
-      const cash = cs.filter(c => c.status === "Approved" && c.projectId).reduce((sum, c) => sum + (c.annualCash ?? 0), 0);
-      return <button className="aj-stream-card" key={stream} onClick={() => openStream(stream)}><div className="aj-stream-overline"><span>0{i + 1}</span><ChevronRight size={15} /></div><h3>{stream}</h3><div className="aj-stream-metrics"><span><b>{os.length}</b> opportunities</span><span><b>{cs.length}</b> cases</span><span><b>{ps.length}</b> projects</span></div><div className="aj-stream-footer"><span>Approved modeled cash</span><strong>{money(cash)}</strong></div></button>;
-    })}</div>
+    <div className="aj-section-top aj-stream-heading"><div><div className="aj-kicker">Connected value streams</div><h2 className="aj-section-title">Business context → case → project</h2></div><span className="aj-muted" style={{ fontSize: 10 }}>Budgets and flow drivers aggregate from linked project inputs</span></div>
+    <div className="aj-stream-grid">{streamCards.map(stream => <SourceStreamCard key={stream.id} vs={stream} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={() => openStream(stream.name)} />)}</div>
     <div className="aj-columns aj-home-columns">
       <section className="aj-card"><SectionHeading title="Connected investments" action={<button className="aj-link" onClick={openBusinessCases}>All Business Cases <ArrowRight size={12} /></button>} />
         {cases.slice(0, 4).map(c => <div className="aj-case-row" key={c.id}><div><button className="aj-row-title" onClick={() => openCase(c.id)}>{c.name}</button><div className="aj-row-meta">{c.segment} · {c.stream} · {c.sponsor}</div></div><CasePill gold={c.status !== "Approved"}>{c.status}</CasePill></div>)}
@@ -408,7 +759,7 @@ function HomeDashboard({ role, streams, cases, projects, opportunities, totals, 
 
 function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChange, questions, skills, fresh, note, setNote, onRefreshSkills, onDecision, openBusinessCase }: {
   records: Opportunity[]; selected: Opportunity; setSelected: (id: string) => void; onCreate: () => void; onChange: (patch: Partial<Opportunity>) => void;
-  questions: Question[]; skills: ReturnType<typeof matchingSkills>; fresh: boolean; note: string; setNote: (s: string) => void; onRefreshSkills: () => void; onDecision: (d: "GO" | "NO-GO") => void; openBusinessCase: (id: string) => void;
+  questions: Question[]; skills: ReturnType<typeof matchingSkills>; fresh: boolean; note: string; setNote: (s: string) => void; onRefreshSkills: () => void; onDecision: (d: "GO" | "NO-GO" | "HOLD") => void; openBusinessCase: (id: string) => void;
 }) {
   const intakeFields = (key: keyof Opportunity, v: string) => onChange({ [key]: v } as Partial<Opportunity>);
   return <>
@@ -423,10 +774,10 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
             <Field label="Opportunity name" value={selected.name} onChange={v => intakeFields("name", v)} />
             <Field label="Executive sponsor" value={selected.sponsor} onChange={v => intakeFields("sponsor", v)} />
             <Field label="Business owner" value={selected.owner} onChange={v => intakeFields("owner", v)} />
-            <SelectField label="Business segment" value={selected.segment} options={["Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => intakeFields("segment", v)} />
+            <SelectField label="Business segment" value={selected.segment} options={["Enterprise", "Corporate and Other", "Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => intakeFields("segment", v)} />
             <SelectField label="Investment category" value={selected.category} options={["Technology", "Strategic growth", "Segment operations", "Capital improvement", "Regulatory"]} onChange={v => intakeFields("category", v)} />
-            <SelectField label="Accounting treatment" value={selected.accounting} options={["CapEx", "OpEx", "Mixed"]} onChange={v => intakeFields("accounting", v)} />
-            <SelectField label="Value stream" value={selected.stream} options={[...streamSeeds, "Claims cycle", "Digital distribution"]} onChange={v => intakeFields("stream", v)} />
+            <SelectField label="Accounting treatment" value={selected.accounting} options={["CapEx", "OpEx", "Mixed", "Not classified"]} onChange={v => intakeFields("accounting", v as Accounting)} />
+            <SelectField label="Value stream" value={selected.stream} options={streamSeeds} onChange={v => intakeFields("stream", v)} />
             <SelectField label="Risk" value={selected.risk} options={["Low", "Medium", "High"]} onChange={v => intakeFields("risk", v)} />
             <Field label="Implementation investment · EUR" type="number" value={selected.investment} onChange={v => onChange({ investment: Number(v) })} />
             <Field label="Strategic alignment" value={selected.strategicAlignment} onChange={v => intakeFields("strategicAlignment", v)} />
@@ -456,6 +807,8 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
           <div className="aj-fields"><Field label="Decision note · required" area value={note} onChange={setNote} /><div className="aj-decision-summary"><div><span>Matched Skills</span><b>{skills.length}</b></div><div><span>Question readiness</span><b>{questions.filter(q => selected.answers[q.id]?.trim()).length}/{questions.length}</b></div><div><span>Readiness</span><b>{fresh && questions.every(q => selected.answers[q.id]?.trim()) ? "Ready for decision" : "Complete questions & reassess"}</b></div></div></div>
           {selected.businessCaseId && <div className="aj-review-callout"><b>GO already created one linked Business Case.</b><button className="aj-link" onClick={() => openBusinessCase(selected.businessCaseId!)}>Open linked Business Case <ArrowRight size={12} /></button></div>}
           {selected.status === "NO-GO" && <div className="aj-review-callout"><b>NO-GO retained</b><p>{selected.note}</p></div>}
+          {selected.status === "HOLD" && <div className="aj-review-callout"><b>On hold · information requested</b><p>{selected.note}</p><button className="aj-btn" onClick={() => onChange({ status: "Assessment", governanceStage: "Assessment resumed · information review", skillRunFingerprint: "" })}>Resume assessment</button></div>}
+          {selected.status === "Assessment" && <button className="aj-btn" onClick={() => onDecision("HOLD")}>Hold · request information</button>}
           <div className="aj-inline-actions"><button className="aj-btn aj-btn-danger" disabled={selected.status === "NO-GO" || selected.status === "GO"} onClick={() => onDecision("NO-GO")}>Record NO-GO</button><button className="aj-btn aj-btn-primary" disabled={Boolean(selected.businessCaseId) || selected.status === "NO-GO"} onClick={() => onDecision("GO")}><Check /> GO · create Business Case</button></div>
         </div>
       </section>
@@ -465,48 +818,115 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
 
 function BusinessCaseWorkspace({ records, projects, onCreate, openCase, openProject }: { records: BusinessCase[]; projects: Project[]; onCreate: () => void; openCase: (id: string) => void; openProject: (id: string) => void }) {
   const [filter, setFilter] = useState("All");
-  const shown = records.filter(c => filter === "All" || c.status === filter);
+  const shown = records.filter(c => filter === "All" || c.status === filter || (filter === "Rejected" && c.status === "Funding rejected") || (filter === "Returned" && (c.status === "Funding returned" || c.governanceStage.toLowerCase().includes("returned"))));
   return <>
-    <PageHeader kicker="Investment assessments" title="Business Cases" description="Discoverable decision records—whether created from an opportunity or directly. Approval is separate from opportunity GO and creates one linked project." action={<button className="aj-btn aj-btn-primary" onClick={onCreate}><Plus /> Create Business Case</button>} />
-    <div className="aj-filter-row">{["All", "Draft", "Investment review", "Approved", "Returned"].map(f => <button className={filter === f ? "active" : ""} key={f} onClick={() => setFilter(f)}>{f} <b>{f === "All" ? records.length : records.filter(c => c.status === f).length}</b></button>)}</div>
+    <PageHeader kicker="Investment assessments" title="Business Cases" description="Discoverable decision records—whether created from an opportunity or directly. Executive approval advances to a separate CFO funding gate; only funded cases enter project delivery." action={<button className="aj-btn aj-btn-primary" onClick={onCreate}><Plus /> Create Business Case</button>} />
+    <div className="aj-filter-row">{["All", "Draft", "Executive review", "Funding review", "Approved", "Returned", "Rejected"].map(f => <button className={filter === f ? "active" : ""} key={f} onClick={() => setFilter(f)}>{f} <b>{f === "All" ? records.length : shownCount(records, f)}</b></button>)}</div>
     <div className="aj-case-table">
       <div className="aj-case-table-head"><span>Business Case / sponsor</span><span>Segment / stream</span><span>Class / treatment</span><span>Investment / benefit</span><span>Decision / project</span></div>
-      {shown.map(c => <button className="aj-case-table-row" key={c.id} onClick={() => openCase(c.id)}><span><b>{c.name}</b><small>{c.sponsor} · {c.governanceStage}</small></span><span><b>{c.segment}</b><small>{c.stream}</small></span><span><b>{c.category}</b><small>{c.accounting} · {c.technology ? "Technology" : "Non-technology"}</small></span><span><b>{money(c.investment)}</b><small>{c.annualCash === null ? c.benefitType : `Benefit ${money(c.annualCash)}`}</small></span><span><CasePill gold={c.status !== "Approved"}>{c.status}</CasePill><small>{c.projectId ? <span role="button" className="aj-inline-link" onClick={e => { e.stopPropagation(); openProject(c.projectId!); }}>{projects.find(p => p.id === c.projectId)?.name ?? "Linked project"}</span> : c.opportunityId ? "Opportunity GO · no project yet" : "Direct case · no opportunity"}</small></span></button>)}
+      {shown.map(c => <button className="aj-case-table-row" key={c.id} onClick={() => openCase(c.id)}><span><b>{c.name}</b><small>{c.sponsor} · {c.governanceStage}</small></span><span><b>{c.segment}</b><small>{c.stream}</small></span><span><b>{c.category}</b><small>{c.accounting} · {c.technology ? "Technology" : "Non-technology"}</small></span><span><b>{investmentText(c)}</b><small>{c.annualCash === null ? c.benefitType : `Benefit ${money(c.annualCash)}`}</small></span><span><CasePill gold={c.status !== "Approved"}>{c.status}</CasePill><small>{c.projectId ? <span role="button" className="aj-inline-link" onClick={e => { e.stopPropagation(); openProject(c.projectId!); }}>{projects.find(p => p.id === c.projectId)?.name ?? "Linked project"}</span> : c.rescopeOf ? "Rescope draft · source decision retained" : c.opportunityId ? "Opportunity GO · no project yet" : c.status === "Rejected" ? "Rejected · no project created" : "Direct case · no opportunity"}</small></span></button>)}
     </div>
   </>;
 }
+function shownCount(records: BusinessCase[], filter: string) {
+  if (filter === "Rejected") return records.filter(c => c.status === "Rejected" || c.status === "Funding rejected").length;
+  if (filter === "Returned") return records.filter(c => c.status === "Funding returned" || c.governanceStage.toLowerCase().includes("returned")).length;
+  return records.filter(c => c.status === filter).length;
+}
 
-function BusinessCaseDetail({ item, setItem, tab, setTab, note, setNote, approve, openProject, origin, skills, reassessSkills, notify }: { item: BusinessCase; setItem: (patch: Partial<BusinessCase>) => void; tab: "Overview" | "Criteria & evidence" | "Skills & controls" | "Review"; setTab: (t: "Overview" | "Criteria & evidence" | "Skills & controls" | "Review") => void; note: string; setNote: (s: string) => void; approve: () => void; openProject: (id: string) => void; origin?: Opportunity; skills: ReturnType<typeof matchingSkills>; reassessSkills: () => void; notify: (title: string, id: string, type: Notice["recordType"], status: Notice["status"], detail: string) => void }) {
+function BusinessCaseDetail({ item, setItem, tab, setTab, note, setNote, executiveDecision, cfoDecision, submitExecutiveReview, createRescopeDraft, openProject, openCase, openOpportunity, origin, rescopeSource, skills, reassessSkills, notify }: {
+  item: BusinessCase; setItem: (patch: Partial<BusinessCase>) => void; tab: CaseTab; setTab: (t: CaseTab) => void; note: string; setNote: (s: string) => void;
+  executiveDecision: (action: "approve" | "approve-comments" | "reject" | "reject-comments", name: string, role: string) => void;
+  cfoDecision: (action: "approve" | "return" | "reject", name: string, role: string) => void; submitExecutiveReview: () => void; createRescopeDraft: (id: string) => void;
+  openProject: (id: string) => void; openCase: (id: string) => void; openOpportunity: (id: string) => void; origin?: Opportunity; rescopeSource?: BusinessCase; skills: ReturnType<typeof matchingSkills>; reassessSkills: () => void;
+  notify: (title: string, id: string, type: Notice["recordType"], status: Notice["status"], detail: string) => void;
+}) {
   const questions = questionsFor(item, "Business Case review");
   const skillsFresh = item.skillRunFingerprint === caseSkillFingerprint(item);
   const answers = item.skillAnswers ?? {};
-  const returnForRevision = () => {
-    if (note.trim().length < 8) { notify("Return not recorded", item.id, "Business case", "Waiting", "Add a decision note of at least 8 characters."); return; }
-    setItem({ status: "Returned", governanceStage: "Returned for revision", approvalNote: note.trim() });
-    notify("Business Case returned for revision", item.id, "Business case", "Sent", note.trim());
+  const history = item.caseHistory ?? [];
+  const summary = goNoGoSummary(item.goNoGoCriteria);
+  const [reviewerName, setReviewerName] = useState("");
+  const [reviewerRole, setReviewerRole] = useState("");
+  const [cfoName, setCfoName] = useState("");
+  const [cfoRole, setCfoRole] = useState("");
+  const [contributorName, setContributorName] = useState("");
+  const [contributorRole, setContributorRole] = useState("");
+  const [contributionType, setContributionType] = useState("Comment");
+  const [contributionComment, setContributionComment] = useState("");
+  const [insightVotes, setInsightVotes] = useState<Record<string, "up" | "down">>({});
+  const [aiopsEvidenceId, setAiopsEvidenceId] = useState<string | null>(null);
+  const operationalEvidence = item.id === "bc-dora" || item.rescopeOf === "bc-dora" ? doraAIOps : null;
+  const stakeholderEvents = history.filter(e => e.stage === "Stakeholder");
+  const reviewerRoles = [
+    { label: "Finance reviewer", domain: "Finance", prompt: "Review finance acceptance evidence at the next delivery checkpoint." },
+    { label: "Operations reviewer", domain: "Operations", prompt: "Review operations acceptance evidence at the next delivery checkpoint." },
+    { label: "Risk & compliance reviewer", domain: "Risk", prompt: "Review risk and compliance acceptance evidence at the next delivery checkpoint." },
+  ];
+  const pendingReviewers = ["Draft", "Executive review", "Funding review"].includes(item.status)
+    ? reviewerRoles.filter(role => !stakeholderEvents.some(event => event.reviewerRole.toLowerCase().includes(role.domain.toLowerCase())))
+    : [];
+  const stakeholderCount = (action: string) => stakeholderEvents.filter(event => event.action === action).length;
+  const selectedOpsEvidence = operationalEvidence
+    ? [...operationalEvidence.selectionCitations, ...operationalEvidence.affectedServices.map(service => ({ id: service.id, label: service.name, detail: service.detail }))].find(evidence => evidence.id === aiopsEvidenceId)
+    : undefined;
+  const insights = item.aiRecommendations ?? item.recommendations.map((text, index) => ({
+    id: `saved-${index}`, type: "improvement" as const, text,
+    rationale: item.evidence ? `Case evidence to validate: ${item.evidence}${item.assumptions ? ` · assumption: ${item.assumptions}` : ""}` : "No evidence reference is attached; validate the rationale with the accountable owner.",
+    impact: item.annualCash === null ? `${item.benefitType}; impact is not quantified in this case record.` : `Planning estimate ${money(item.annualCash)} annual cash; not yet realized.`,
+  }));
+  const pipelinePhases = item.pipelineSchedule ?? item.milestones.map((phase, index) => ({
+    id: `milestone-${item.id}-${index}`, phase, plannedStart: "", plannedEnd: "", confidence: null,
+    milestoneDetail: "Phase detail and date range not yet recorded.", dependencies: [], resourceConflicts: [], riskFactors: [],
+  }));
+  const updatePipelinePhase = (index: number, patch: Partial<PipelinePhase>) => setItem({ pipelineSchedule: pipelinePhases.map((phase, position) => position === index ? { ...phase, ...patch } : phase) });
+  const appendContribution = () => {
+    if (!contributorName.trim() || !contributorRole.trim() || !contributionComment.trim()) {
+      notify("Contribution not saved", item.id, "Business case", "Waiting", "Add a local name, role and comment before contributing."); return;
+    }
+    const event: CaseHistoryEvent = { id: Date.now() + history.length, timestamp: localTimestamp(), stage: "Stakeholder", action: contributionType, reviewerName: contributorName.trim(), reviewerRole: contributorRole.trim(), comment: contributionComment.trim(), caseVersion: item.version, source: "Local prototype input" };
+    setItem({ caseHistory: [...history, event] });
+    setContributionComment("");
+    notify("Stakeholder contribution added", item.id, "Business case", "Completed", `${contributorName.trim()} · ${contributionType}`);
   };
   return <>
     <PageHeader kicker={`Business Case · ${item.id} · v${item.version}`} title={item.name} description={`${item.segment} · ${item.stream} · ${item.accounting} · ${item.category}`} action={<CasePill gold={item.status !== "Approved"}>{item.status}</CasePill>} />
-    <div className="aj-lineage aj-lineage-record"><span>{origin ? "Opportunity · GO" : "Direct Business Case"}</span><ArrowRight /><span>Business Case · {item.name}</span><ArrowRight /><span>{item.projectId ? "Linked Project" : "Awaiting separate case approval"}</span></div>
-    <div className="aj-tabs" role="tablist" aria-label="Business Case views">{(["Overview", "Criteria & evidence", "Skills & controls", "Review"] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}{item.projectId && <button role="tab" aria-selected={false} onClick={() => openProject(item.projectId!)}>Linked project <ArrowUpRight size={12} /></button>}</div>
-    <section className="aj-card aj-case-summary"><div className="aj-case-summary-grid"><div><div className="aj-label">Sponsor</div><b>{item.sponsor}</b></div><div><div className="aj-label">Segment / stream</div><b>{item.segment} · {item.stream}</b></div><div><div className="aj-label">Investment</div><b>{money(item.investment)} · {item.accounting}</b></div><div><div className="aj-label">Risk / governance</div><b>{item.risk} · {item.governanceStage}</b></div><div><div className="aj-label">Benefit / outcome</div><b>{item.benefitType}</b></div><div><div className="aj-label">Origin</div><b>{origin ? `${origin.name} · ${origin.status}` : "Direct case"}</b></div></div></section>
+    <div className="aj-lineage aj-lineage-record">{origin ? <button className="aj-link" onClick={() => openOpportunity(origin.id)}>Opportunity · GO · {origin.name}</button> : rescopeSource ? <button className="aj-link" onClick={() => openCase(rescopeSource.id)}>Rescope from · {rescopeSource.name}</button> : <span>Direct Business Case</span>}<ArrowRight /><span>Business Case · {item.name}</span><ArrowRight />{item.projectId ? <button className="aj-link" onClick={() => openProject(item.projectId!)}>Linked Project</button> : <span>{item.status === "Funding review" ? "Executive approved · CFO review" : item.status === "Approved" ? "Previously accepted baseline" : item.status}</span>}</div>
+    <div className="aj-tabs" role="tablist" aria-label="Business Case views">{(["Overview", "Investment", "Go / No-Go", "Stakeholders", "Pipeline", "AI Insights", "AIOps", "Skills & controls", "Executive review", "CFO funding review"] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}{item.projectId && <button role="tab" aria-selected={false} onClick={() => openProject(item.projectId!)}>Linked project <ArrowUpRight size={12} /></button>}</div>
+    <section className="aj-card aj-case-summary"><div className="aj-case-summary-grid">
+      <div><div className="aj-label">Investment</div><b>{investmentText(item)} · {item.accounting}</b></div>
+      <div><div className="aj-label">ROI · NPV · Payback</div><b>{item.roi === null ? "Not valued" : `${item.roi}%`} · {item.npv === null ? "Not valued" : money(item.npv)} · {item.payback === null ? "Not valued" : `${item.payback} mo`}</b></div>
+      <div><div className="aj-label">Risk</div><b>{item.risk}</b></div>
+      <div><div className="aj-label">Go / No-Go signal</div><b>{summary.weighted === null ? "Not assessed" : `${summary.weighted}% · ${summary.met}/${summary.total} met`}</b></div>
+      <div><div className="aj-label">Stakeholder decisions</div><b>{stakeholderCount("Approve")} approve · {stakeholderCount("Defer")} defer · {stakeholderCount("Reject")} reject · {pendingReviewers.length} pending</b></div>
+      <div><div className="aj-label">Sponsor · placement</div><b>{item.sponsor} · {item.segment} / {item.stream}</b></div>
+    </div>{item.status === "Approved" && !history.length && <div className="aj-notice aj-baseline-note">Previously accepted baseline · no named reviewer or decision history is carried into this local preview.</div>}
+      {item.status === "Executive review" && item.governanceStage.includes("re-review") && <div className="aj-notice aj-baseline-note">A material edit reopened Executive review. Any earlier acceptance remains historical and does not approve the current case version.</div>}
+    </section>
     {tab === "Overview" && <div className="aj-columns">
       <section className="aj-card"><SectionHeading title="Business Case details" action={<span className="aj-label">Editable planning record</span>} /><div className="aj-fields aj-record-fields">
         <Field label="Case name" value={item.name} onChange={v => setItem({ name: v })} /><Field label="Sponsor" value={item.sponsor} onChange={v => setItem({ sponsor: v })} />
         <Field label="Business owner" value={item.owner} onChange={v => setItem({ owner: v })} />
-        <SelectField label="Segment" value={item.segment} options={["Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => setItem({ segment: v })} />
+        <SelectField label="Segment" value={item.segment} options={["Enterprise", "Corporate and Other", "Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => setItem({ segment: v })} />
         <SelectField label="Value stream" value={item.stream} options={streamSeeds} onChange={v => setItem({ stream: v })} />
         <SelectField label="Category" value={item.category} options={["Technology", "Strategic growth", "Segment operations", "Capital improvement", "Regulatory"]} onChange={v => setItem({ category: v as Category })} />
-        <SelectField label="Accounting treatment" value={item.accounting} options={["CapEx", "OpEx", "Mixed"]} onChange={v => setItem({ accounting: v as Accounting })} />
+        <SelectField label="Accounting treatment" value={item.accounting} options={["CapEx", "OpEx", "Mixed", "Not classified"]} onChange={v => setItem({ accounting: v as Accounting })} />
         <SelectField label="Risk" value={item.risk} options={["Low", "Medium", "High"]} onChange={v => setItem({ risk: v })} />
-        <Field label="Implementation investment · EUR" type="number" value={item.investment} onChange={v => setItem({ investment: Number(v) })} />
+        <Field label="Implementation investment · EUR" type="number" value={item.investmentLabel ? "" : item.investment} onChange={v => setItem({ investment: Number(v), investmentLabel: undefined })} />
         <Field label="Description" area value={item.description} onChange={v => setItem({ description: v })} />
+        <Field label="Focal value narrative" area value={item.focalValue ?? ""} onChange={v => setItem({ focalValue: v })} />
+        <Field label="Why now" area value={item.whyNow ?? ""} onChange={v => setItem({ whyNow: v })} />
+        <Field label="Expected outcome" area value={item.targetOutcome ?? ""} onChange={v => setItem({ targetOutcome: v })} />
+        <Field label="Operating measure / baseline" area value={item.operatingMeasure ?? ""} onChange={v => setItem({ operatingMeasure: v })} />
+        <Field label="Measure → benefit logic" area value={item.measureToBenefit ?? ""} onChange={v => setItem({ measureToBenefit: v })} />
+        <Field label="Alternatives, including do-nothing" area value={item.alternatives ?? ""} onChange={v => setItem({ alternatives: v })} />
+        <Field label="Assumptions" area value={item.assumptions ?? ""} onChange={v => setItem({ assumptions: v })} />
         <Field label="Strategic alignment" area value={item.strategicAlignment} onChange={v => setItem({ strategicAlignment: v })} />
         <Field label="Dependencies" area value={item.dependencies} onChange={v => setItem({ dependencies: v })} />
         <Field label="Regulatory impact" area value={item.regulatoryImpact} onChange={v => setItem({ regulatoryImpact: v })} />
         <label className="aj-check"><input type="checkbox" checked={item.technology} onChange={e => setItem({ technology: e.target.checked })} />Technology classification</label>
         <label className="aj-check"><input type="checkbox" checked={item.personalData} onChange={e => setItem({ personalData: e.target.checked })} />Personal-data processing applies</label>
-      </div><div className="aj-finance-split"><label>CapEx EUR <input type="number" value={item.capex} onChange={e => setItem({ capex: Number(e.target.value) })} /></label><label>OpEx EUR <input type="number" value={item.opex} onChange={e => setItem({ opex: Number(e.target.value) })} /></label><label>Benefit categories <input value={item.benefitCategories.join(", ")} onChange={e => setItem({ benefitCategories: e.target.value.split(",").map(x => x.trim()).filter(Boolean) })} /></label></div>
+      </div><div className="aj-finance-split"><label>CapEx EUR <input type="number" value={item.costBreakdownLabel ? "" : item.capex} onChange={e => setItem({ capex: Number(e.target.value), costBreakdownLabel: undefined })} /></label><label>OpEx EUR <input type="number" value={item.costBreakdownLabel ? "" : item.opex} onChange={e => setItem({ opex: Number(e.target.value), costBreakdownLabel: undefined })} /></label><label>Benefit categories <input value={item.benefitCategories.join(", ")} onChange={e => setItem({ benefitCategories: e.target.value.split(",").map(x => x.trim()).filter(Boolean) })} /></label></div>
       <div className="aj-finance-metrics"><Field label="ROI · %" type="number" value={item.roi ?? ""} onChange={v => setItem({ roi: v === "" ? null : Number(v) })} /><Field label="NPV · EUR" type="number" value={item.npv ?? ""} onChange={v => setItem({ npv: v === "" ? null : Number(v) })} /><Field label="IRR · %" type="number" value={item.irr ?? ""} onChange={v => setItem({ irr: v === "" ? null : Number(v) })} /><Field label="Payback · months" type="number" value={item.payback ?? ""} onChange={v => setItem({ payback: v === "" ? null : Number(v) })} /><Field label="Annual cash benefit · EUR (optional)" type="number" value={item.annualCash ?? ""} onChange={v => setItem({ annualCash: v === "" ? null : Number(v) })} /><Field label="Benefit / outcome type" value={item.benefitType} onChange={v => setItem({ benefitType: v })} /></div>
         <Field label="Stakeholder feedback" area value={item.stakeholderFeedback} onChange={v => setItem({ stakeholderFeedback: v })} />
       </section>
@@ -516,8 +936,37 @@ function BusinessCaseDetail({ item, setItem, tab, setTab, note, setNote, approve
       </div><div className="aj-label">Applicable Skills</div><div className="aj-skill-chips">{skills.map(s => <CasePill key={s.id}>{s.name} · v{s.version}</CasePill>)}</div><div className="aj-review-callout"><div className="aj-label">Pipeline milestones</div><p>{item.milestones.join(" → ")}</p></div>
       </aside>
     </div>}
-    {tab === "Criteria & evidence" && <div className="aj-columns">
-      <section className="aj-card"><SectionHeading title="Go / no-go criteria" action={<span className="aj-label">Scored evidence snapshot</span>} />{item.goNoGoCriteria.map((c, i) => <div className="aj-criterion-row" key={c.label}><div><b>{c.label}</b><small>Weighting captured in investment policy</small></div><input aria-label={`${c.label} score`} type="number" min={0} max={100} value={c.score ?? ""} onChange={e => setItem({ goNoGoCriteria: item.goNoGoCriteria.map((x, ix) => ix === i ? { ...x, score: e.target.value === "" ? null : Number(e.target.value) } : x) })} /><input aria-label={`${c.label} evidence`} value={c.evidence} placeholder="Evidence and rationale" onChange={e => setItem({ goNoGoCriteria: item.goNoGoCriteria.map((x, ix) => ix === i ? { ...x, evidence: e.target.value } : x) })} /></div>)}
+    {tab === "Investment" && <div className="aj-columns">
+      <section className="aj-card">
+        <div className="aj-label">Focal value · executive read</div>
+        <h2 className="aj-section-title aj-value-headline">{item.focalValue || item.targetOutcome || item.benefitType}</h2>
+        <div className="aj-narrative-grid">
+          <article><span>Why now</span><p>{item.whyNow || "Not yet stated"}</p></article>
+          <article><span>Expected outcome</span><p>{item.targetOutcome || item.benefitType || "To be defined"}</p></article>
+          <article><span>Operating measure</span><p>{item.operatingMeasure || "Baseline and period to be defined"}</p></article>
+          <article><span>Measure → benefit</span><p>{item.measureToBenefit || "Evidence bridge to be completed and validated"}</p></article>
+          <article><span>Alternatives / do nothing</span><p>{item.alternatives || "Alternatives not yet recorded"}</p></article>
+          <article><span>Assumptions</span><p>{item.assumptions || "Assumptions not yet recorded"}</p></article>
+        </div>
+        <div className="aj-review-callout"><span className="aj-label">Evidence and dependencies</span><p>{item.evidence || "No evidence reference yet."}</p><p>{item.dependencies || "Dependencies not yet recorded."}</p></div>
+      </section>
+      <aside className="aj-card">
+        <div className="aj-label">Investment · planning estimates</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Cost and return profile</h2>
+        <div className="aj-detail-list">
+          <p><span>Total investment</span><b>{investmentText(item)} · {item.accounting}</b></p>
+          <p><span>CapEx</span><b>{item.costBreakdownLabel || money(item.capex)}</b></p><p><span>Annual OpEx</span><b>{item.costBreakdownLabel || money(item.opex)}</b></p>
+          <p><span>ROI</span><b>{item.roi === null ? "Not valued" : `${item.roi}%`}</b></p><p><span>NPV</span><b>{item.npv === null ? "Not valued" : money(item.npv)}</b></p>
+          <p><span>IRR</span><b>{item.irr === null ? "Not valued" : `${item.irr}%`}</b></p><p><span>Payback</span><b>{item.payback === null ? "Not valued" : `${item.payback} months`}</b></p>
+          <p><span>Annual cash benefit</span><b>{item.annualCash === null ? "Not quantified" : money(item.annualCash)}</b></p>
+        </div>
+        <div className="aj-label">Benefit categories</div><div className="aj-skill-chips">{item.benefitCategories.length ? item.benefitCategories.map(b => <CasePill key={b}>{b}</CasePill>) : <span className="aj-muted" style={{ fontSize: 10 }}>To be assessed</span>}</div>
+        <p className="aj-muted" style={{ fontSize: 9, lineHeight: 1.55 }}>ROI, NPV, IRR and payback remain planning estimates. Non-cash outcomes stay distinct from validated cash realization.</p>
+      </aside>
+    </div>}
+    {tab === "Go / No-Go" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="Weighted go / no-go criteria" action={<CasePill gold={summary.weighted === null || summary.weighted < 50}>{summary.weighted === null ? "Not assessed" : `${summary.weighted}% weighted signal`}</CasePill>} />
+        <div className="aj-gng-summary"><strong>{summary.met}/{summary.total}</strong><span>criteria met at ≥70 · approvals still require a separate Executive decision</span></div>
+        {item.goNoGoCriteria.map((c, i) => <div className="aj-criterion-row" key={c.label}><div><b>{c.label}</b><small>{c.weight ?? Math.round(100 / Math.max(1, item.goNoGoCriteria.length))}% weighting · score ≥70 counts as met</small></div><input aria-label={`${c.label} score`} type="number" min={0} max={100} value={c.score ?? ""} onChange={e => setItem({ goNoGoCriteria: item.goNoGoCriteria.map((x, ix) => ix === i ? { ...x, score: e.target.value === "" ? null : Number(e.target.value) } : x) })} /><input aria-label={`${c.label} evidence`} value={c.evidence} placeholder="Evidence and rationale" onChange={e => setItem({ goNoGoCriteria: item.goNoGoCriteria.map((x, ix) => ix === i ? { ...x, evidence: e.target.value } : x) })} /></div>)}
         <Field label="Supporting evidence references" area value={item.evidence} onChange={v => setItem({ evidence: v })} />
         <Field label="Pipeline milestones · one per line" area value={item.milestones.join("\n")} onChange={v => setItem({ milestones: v.split("\n").filter(Boolean) })} />
         <Field label="Recommendations · one per line" area value={item.recommendations.join("\n")} onChange={v => setItem({ recommendations: v.split("\n").filter(Boolean) })} />
@@ -530,12 +979,111 @@ function BusinessCaseDetail({ item, setItem, tab, setTab, note, setNote, approve
       </section>
       <aside className="aj-card"><div className="aj-label">Assessment readiness</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>{questions.filter(q => answers[q.id]?.trim()).length} / {questions.length} questions answered</h2><p className="aj-muted" style={{ fontSize: 10 }}>Changes to segment, category, technology, data scope, accounting, investment, dependencies, regulatory impact or answers require reassessment.</p><div className="aj-review-callout"><b>{skillsFresh ? "Assessment current" : "Assessment stale or not yet run"}</b><p>Applicable package versions and controls update with the selected case fields. Reassessment is a local deterministic preview.</p></div></aside>
     </div>}
-    {tab === "Review" && <section className="aj-card"><SectionHeading title="Business Case investment approval" action={<CasePill gold={item.status !== "Approved"}>{item.status}</CasePill>} /><div className="aj-notice">This is separate from Opportunity GO. A local human decision with a note is required; changing preview perspective does not grant authority.</div>
-      <div className="aj-review-grid"><div className="aj-review-box"><div className="aj-label">Decision packet · v{item.version}</div><h3>Investment recommendation</h3><p>{item.name} · {item.segment} · {item.stream} · {money(item.investment)} · {item.accounting}</p><p>Go/no-go criteria scored: {item.goNoGoCriteria.filter(c => c.score !== null).length}/{item.goNoGoCriteria.length}. Evidence: {item.evidence || "Add supporting evidence on Criteria & evidence."}</p>{item.approvalNote && <p><b>Decision note:</b> {item.approvalNote}</p>}</div>
-        <div className="aj-review-box"><div className="aj-label">Project placement</div><h3>{item.projectId ? "One linked project" : "Approval creates project"}</h3><p>Segment <b>{item.segment}</b> · Value stream <b>{item.stream}</b>. Accounting treatment remains separate from strategic classification.</p>{item.projectId ? <button className="aj-btn" onClick={() => openProject(item.projectId!)}>Open linked project <ArrowRight /></button> : <p>Project is created only after explicit Business Case approval.</p>}</div></div>
-      {!item.projectId && item.status !== "Approved" && <><Field label="Approval / return note · required" area value={note} onChange={setNote} /><div className="aj-inline-actions"><button className="aj-btn" onClick={returnForRevision}>Return for revision</button><button className="aj-btn aj-btn-primary" onClick={approve}><ShieldCheck /> Approve Business Case · create project</button></div></>}
-      {item.projectId && <div className="aj-review-callout"><b>Approved Business Case → {item.projectId}</b><p>Repeated approval cannot create a second linked project.</p></div>}
-    </section>}
+    {tab === "Stakeholders" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="Stakeholders" action={<span className="aj-pill">{stakeholderEvents.length} local contributions</span>} />
+        <div className="aj-stakeholder-counts" aria-label="Stakeholder response totals">
+          <div className="aj-stakeholder-count" data-outcome="approve"><strong>{stakeholderCount("Approve")}</strong><span>Approve</span></div>
+          <div className="aj-stakeholder-count" data-outcome="defer"><strong>{stakeholderCount("Defer")}</strong><span>Defer</span></div>
+          <div className="aj-stakeholder-count" data-outcome="reject"><strong>{stakeholderCount("Reject")}</strong><span>Reject</span></div>
+          <div className="aj-stakeholder-count" data-outcome="pending"><strong>{pendingReviewers.length}</strong><span>Pending</span></div>
+        </div>
+        {item.stakeholderFeedback && <div className="aj-review-callout"><span className="aj-label">Existing stakeholder feedback</span><p>{item.stakeholderFeedback}</p></div>}
+        <div className="aj-notice">Review roles are pending planning slots, not completed or verified votes. Contributions append locally and inform review; they do not authorize funding. Reference screenshot entries are illustrative source data, not authenticated sign-offs.</div>
+        <div className="aj-history-list">
+          {pendingReviewers.map(role => <article className="aj-history-item aj-reviewer-card aj-stakeholder-pending" key={role.label}><div><b>{role.label}</b><span><span className="aj-reviewer-status" data-status="pending">Pending</span> · {role.domain}</span></div><p>{role.prompt}</p><small>Review scheduled · reviewer identity not assigned</small></article>)}
+          {stakeholderEvents.map(e => <article className="aj-history-item aj-reviewer-card" key={e.id}><div><b>{e.reviewerName}</b><span><span className="aj-reviewer-status" data-status={e.action === "Approve" ? "approve" : e.action === "Defer" ? "defer" : e.action === "Reject" ? "reject" : "pending"}>{e.action}</span> · {e.reviewerRole}</span></div><p>{e.comment}</p><small>{e.timestamp} · case v{e.caseVersion} · {e.source === "Reference screenshot" ? "supplied reference data · not authenticated" : "local contribution · not an approval gate"}</small></article>)}
+        </div>
+        {!stakeholderEvents.length && !pendingReviewers.length && <div className="aj-empty">No named reviewer history is carried forward for this previously accepted baseline.</div>}
+        <div className="aj-fields aj-record-fields"><Field label="Your local name" value={contributorName} onChange={setContributorName} /><Field label="Your role / segment" value={contributorRole} onChange={setContributorRole} /><SelectField label="Perspective" value={contributionType} options={["Comment", "Approve", "Defer", "Reject"]} onChange={setContributionType} /><Field label="Contribution" area value={contributionComment} onChange={setContributionComment} /></div>
+        <button className="aj-btn aj-btn-primary" onClick={appendContribution}><Plus /> Add reviewer contribution</button>
+      </section>
+      <aside className="aj-card"><div className="aj-label">Contribution integrity</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Advisory, never authorization</h2><div className="aj-detail-list"><p><span>Approve</span><b>{stakeholderCount("Approve")}</b></p><p><span>Defer</span><b>{stakeholderCount("Defer")}</b></p><p><span>Reject</span><b>{stakeholderCount("Reject")}</b></p><p><span>Comments</span><b>{stakeholderCount("Comment")}</b></p><p><span>Pending slots</span><b>{pendingReviewers.length}</b></p></div><div className="aj-notice">Names and roles are typed by the prototype user and are not authenticated. Executive and CFO decisions remain separate gates.</div></aside>
+    </div>}
+    {tab === "Pipeline" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="Pipeline phases" action={<span className="aj-label">Dates, confidence and milestone detail</span>} />
+        {item.status === "Rejected" && <div className="aj-notice">This is a reference schedule only. Rejection remains in force; phase dates are not delivery authorization.</div>}
+        <div className="aj-pipeline-accordion">{pipelinePhases.map((phase, index) => <details className="aj-pipeline-phase" key={phase.id} open={index === 0 && item.id === "bc-dora"}><summary><b>{phase.phase}</b><span>{phase.plannedStart || "start unset"} → {phase.plannedEnd || "end unset"}</span><CasePill gold={phase.confidence === null || phase.confidence < 70}>{phase.confidence === null ? "Confidence unset" : `${phase.confidence}% confidence`}</CasePill></summary>
+          <div className="aj-fields"><Field label="Phase" value={phase.phase} onChange={v => updatePipelinePhase(index, { phase: v })} /><Field label="Confidence · %" type="number" value={phase.confidence ?? ""} onChange={v => updatePipelinePhase(index, { confidence: v === "" ? null : Number(v) })} /><Field label="Planned start" type="date" value={phase.plannedStart} onChange={v => updatePipelinePhase(index, { plannedStart: v })} /><Field label="Planned end" type="date" value={phase.plannedEnd} onChange={v => updatePipelinePhase(index, { plannedEnd: v })} /><Field label="Milestone detail" area value={phase.milestoneDetail} onChange={v => updatePipelinePhase(index, { milestoneDetail: v })} /><Field label="Dependencies · one per line" area value={phase.dependencies.join("\n")} onChange={v => updatePipelinePhase(index, { dependencies: v.split("\n").filter(Boolean) })} /><Field label="Resource conflicts · one per line" area value={phase.resourceConflicts.join("\n")} onChange={v => updatePipelinePhase(index, { resourceConflicts: v.split("\n").filter(Boolean) })} /><Field label="Risk factors · one per line" area value={phase.riskFactors.join("\n")} onChange={v => updatePipelinePhase(index, { riskFactors: v.split("\n").filter(Boolean) })} /></div>
+        </details>)}</div>
+        <button className="aj-btn" onClick={() => setItem({ pipelineSchedule: [...pipelinePhases, { id: `phase-${Date.now()}`, phase: "New phase", plannedStart: "", plannedEnd: "", confidence: null, milestoneDetail: "", dependencies: [], resourceConflicts: [], riskFactors: [] }] })}><Plus /> Add pipeline phase</button>
+        <Field label="Recommendations / response plan · one per line" area value={item.recommendations.join("\n")} onChange={v => setItem({ recommendations: v.split("\n").filter(Boolean) })} />
+      </section>
+      <aside className="aj-card"><div className="aj-label">Dependencies and risk</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Delivery context</h2><div className="aj-detail-list"><p><span>Risk</span><b>{item.risk}</b></p><p><span>Dependencies</span><b>{item.dependencies || "Not recorded"}</b></p><p><span>Regulatory impact</span><b>{item.regulatoryImpact || "No specific regulatory impact recorded"}</b></p><p><span>Indicative funding pipeline date</span><b>{item.indicativePipelineDate || "CFO review required"}</b></p></div>
+        <div className="aj-review-callout"><div className="aj-label">Linked projects</div>{item.projectId ? <button className="aj-link" onClick={() => openProject(item.projectId!)}>{item.name} · {item.projectId} <ArrowRight size={12} /></button> : <p>{item.status === "Rejected" ? "No project linked; rejection cannot create a delivery record." : "No linked project until separate CFO funding approval."}</p>}</div>
+      </aside>
+    </div>}
+    {tab === "AI Insights" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="AI Insights" action={<span className="aj-label">Case recommendations</span>} /><div className="aj-notice">This prototype surfaces saved recommendations and deterministic completeness signals only. No model is called and no output is represented as verified analysis.</div>
+        {item.status === "Rejected" && <div className="aj-review-callout"><b>Rejected · rescope and review only</b><p>Recommendations are options to address objections and prepare a new review. They do not change the rejection, authorize execution, or create a project.</p></div>}
+        {item.status === "Funding review" && <div className="aj-review-callout"><b>Funding review in progress</b><p>Recommendations inform funding scrutiny; they do not imply funding approval.</p></div>}
+        {item.status === "Approved" && <div className="aj-review-callout"><b>Approved baseline</b><p>Recommendations remain subject to linked-project ownership and approved funding. No action is triggered here.</p></div>}
+        <div className="aj-history-list">{insights.map((recommendation, index) => { const voteKey = `${item.id}:${recommendation.id}`; return <article className="aj-review-box aj-ai-recommendation" key={voteKey}><div className="aj-inline-actions aj-insight-vote"><b>{recommendation.type} · {index + 1}</b><span><button className="aj-btn" aria-pressed={insightVotes[voteKey] === "up"} onClick={() => setInsightVotes(prev => ({ ...prev, [voteKey]: "up" }))}>Useful</button> <button className="aj-btn" aria-pressed={insightVotes[voteKey] === "down"} onClick={() => setInsightVotes(prev => ({ ...prev, [voteKey]: "down" }))}>Not useful</button></span></div><p><b>Recommendation:</b> {recommendation.text}</p><p><b>Rationale:</b> {recommendation.rationale}</p><p><b>Expected impact:</b> {recommendation.impact}</p>{insightVotes[voteKey] && <small>Local feedback recorded · {insightVotes[voteKey]}</small>}</article>; })}</div>
+        {!insights.length && <div className="aj-empty">No saved recommendations for this Business Case yet. Complete the case detail and add recommendations on the Pipeline tab.</div>}
+        <Field label="Edit saved recommendations · one per line" area value={item.recommendations.join("\n")} onChange={v => setItem({ recommendations: v.split("\n").filter(Boolean) })} />
+      </section>
+      <aside className="aj-card"><div className="aj-label">Factual completeness signals</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Items for reviewer attention</h2>
+        {!item.focalValue && <div className="aj-inbox-item"><i /><p>Focal value narrative is not yet recorded.</p></div>}
+        {!item.evidence && <div className="aj-inbox-item"><i /><p>Evidence references are missing.</p></div>}
+        {item.roi === null && item.npv === null && item.annualCash === null && <div className="aj-inbox-item"><i /><p>Financial returns are not quantified. Preserve outcomes that are not cash benefits.</p></div>}
+        {!item.alternatives && <div className="aj-inbox-item"><i /><p>Alternatives and the do-nothing case are not yet stated.</p></div>}
+        {item.focalValue && item.evidence && item.alternatives && <div className="aj-review-callout"><b>Core narrative fields present</b><p>Presence is not validation; reviewers should inspect the recorded evidence and assumptions.</p></div>}
+        {operationalEvidence && <div className="aj-review-callout"><b>AIOps review signal · DORA reference</b><p>Re-evaluate · risk {operationalEvidence.operationalRiskScore}/100 · {Math.round(operationalEvidence.blockedGateRate * 100)}% blocked gate rate · {operationalEvidence.sloBreaches} SLO breach · tightest headroom {Math.round(operationalEvidence.tightestHeadroom * 100)}% · capacity {operationalEvidence.predictedCapacity.toFixed(2)}×. Resolve operational blockers before resubmission; this does not change the rejection.</p></div>}
+      </aside>
+    </div>}
+    {tab === "AIOps" && <div className="aj-columns aj-aiops-columns">
+      {!operationalEvidence ? <section className="aj-card"><SectionHeading title="AIOps · operational feasibility" action={<CasePill gold>No case-specific evidence</CasePill>} /><div className="aj-empty">No AIOps reference evidence is linked to this Business Case. DORA incidents, deploy-gate rates, service headroom and capacity estimates are not reused for other cases.</div><p className="aj-muted">No telemetry API, provider, incidents or service signals are queried in this local prototype.</p></section>
+        : <>
+          <section className="aj-card aj-aiops-selection"><SectionHeading title="Data-Driven Selection" action={<CasePill gold>{operationalEvidence.verdict.replace("-", " ").toUpperCase()}</CasePill>} />
+            <div className="aj-notice">Source: user-provided DORA reference screenshots · local sample only, not live telemetry.</div>
+            <div className="aj-aiops-risk"><span>Operational risk score</span><b>{operationalEvidence.operationalRiskScore}<small> /100</small></b></div>
+            <div className="aj-aiops-metrics">
+              <div><strong>{operationalEvidence.sev1}</strong><span>Sev-1 (90d)</span></div><div><strong>{operationalEvidence.sev2}</strong><span>Sev-2 (90d)</span></div>
+              <div><strong>{Math.round(operationalEvidence.blockedGateRate * 100)}%</strong><span>Gate block rate</span></div><div><strong>{operationalEvidence.sloBreaches}</strong><span>SLO breaches</span></div>
+            </div>
+            <h3>Why this verdict</h3><ul className="aj-aiops-drivers">{operationalEvidence.drivers.map(driver => <li key={driver}>{driver}</li>)}</ul>
+            <div className="aj-label">Evidence · opens local reference details</div><div className="aj-aiops-evidence">{operationalEvidence.selectionCitations.map(citation => <button className="aj-pill" key={citation.id} onClick={() => setAiopsEvidenceId(citation.id)}>{citation.label}</button>)}</div>
+          </section>
+          <section className="aj-card aj-aiops-resource"><SectionHeading title="Resource Impact Assessment" action={<CasePill gold>{operationalEvidence.feasibility.toUpperCase()}</CasePill>} />
+            <div className="aj-aiops-headroom"><span>SLO headroom · tightest service</span><strong>{Math.round(operationalEvidence.tightestHeadroom * 100)}%</strong></div>
+            <div className="aj-aiops-headroom-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(operationalEvidence.tightestHeadroom * 100)}><i style={{ width: `${Math.round(operationalEvidence.tightestHeadroom * 100)}%` }} /></div>
+            <p>{operationalEvidence.headroomRationale}</p>
+            <div className="aj-aiops-metrics"><div><strong>No supplied series</strong><span>Utilization trend · not plotted</span></div><div><strong>{operationalEvidence.predictedCapacity.toFixed(2)}×</strong><span>Predicted capacity required · +30%</span></div></div>
+            <h3>Affected services</h3><div className="aj-aiops-services">{operationalEvidence.affectedServices.map(service => <button className="aj-aiops-service" key={service.id} onClick={() => setAiopsEvidenceId(service.id)}><span>{service.tier}</span><b>{service.name}</b><small>{service.status ?? "Status not stated"} · {Math.round(service.headroom * 100)}% headroom</small></button>)}</div>
+            <div className="aj-label">Evidence · opens local reference details</div><div className="aj-aiops-evidence"><button className="aj-pill" onClick={() => setAiopsEvidenceId("dora-audit")}>DORA Audit Service · supplied reference</button></div>
+            {selectedOpsEvidence && <div className="aj-review-callout"><b>{selectedOpsEvidence.label}</b><p>{selectedOpsEvidence.detail}</p></div>}
+          </section>
+          <div className="aj-notice">Operational findings inform case-specific review and rescope options. They are not a human decision, funding authorization or project trigger. This DORA case remains rejected.</div>
+        </>}
+    </div>}
+    {tab === "Executive review" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="Business Case Executive review" action={<CasePill gold={item.status !== "Funding review" && item.status !== "Approved"}>{item.status}</CasePill>} />
+        <div className="aj-notice">Executive approval is gate two: it moves this case to CFO funding review only. It does not authorize or create a project.</div>
+        <div className="aj-review-box"><div className="aj-label">Decision snapshot · current case v{item.version}</div><h3>{item.focalValue || item.targetOutcome || item.name}</h3><p><b>Why now:</b> {item.whyNow || "Not yet stated"}</p><p><b>Outcome / measure:</b> {item.targetOutcome || "To be defined"} · {item.operatingMeasure || "Baseline to be defined"}</p><p><b>Measure → benefit:</b> {item.measureToBenefit || "Evidence bridge to be completed"}</p><p><b>Alternatives:</b> {item.alternatives || "Not yet recorded"} · <b>Assumptions:</b> {item.assumptions || "Not yet recorded"}</p><p><b>Investment:</b> {investmentText(item)} · CapEx {item.costBreakdownLabel || money(item.capex)} · OpEx {item.costBreakdownLabel || money(item.opex)} · risk {item.risk}</p><p><b>Go / No-Go:</b> {summary.weighted === null ? "Not assessed" : `${summary.weighted}% weighted · ${summary.met}/${summary.total} criteria met`} · <b>Evidence:</b> {item.evidence || "Not recorded"}</p><p><b>Dependencies:</b> {item.dependencies || "Not recorded"}</p></div>
+        {item.status === "Draft" && <button className="aj-btn" onClick={submitExecutiveReview}>Submit for Executive review</button>}
+        {item.status === "Executive review" && <div className="aj-review-inputs"><div className="aj-fields"><Field label="Local reviewer name" value={reviewerName} onChange={setReviewerName} /><Field label="Role" value={reviewerRole} onChange={setReviewerRole} /><Field label="Decision comment · optional except ‘with comments’" area value={note} onChange={setNote} /></div><div className="aj-inline-actions">
+          <button className="aj-btn aj-btn-primary" onClick={() => executiveDecision("approve", reviewerName, reviewerRole)}>Approve for CFO review</button>
+          <button className="aj-btn" onClick={() => executiveDecision("approve-comments", reviewerName, reviewerRole)}>Approve with comments</button>
+          <button className="aj-btn aj-btn-danger" onClick={() => executiveDecision("reject", reviewerName, reviewerRole)}>Reject Business Case</button>
+          <button className="aj-btn aj-btn-danger" onClick={() => executiveDecision("reject-comments", reviewerName, reviewerRole)}>Reject with comments</button>
+        </div></div>}
+        {item.status === "Funding review" && <div className="aj-review-callout"><b>Executive approved · CFO funding review is now waiting.</b><p>No project exists until the separate CFO decision.</p><button className="aj-link" onClick={() => setTab("CFO funding review")}>Open CFO funding review <ArrowRight size={12} /></button></div>}
+        {item.status === "Approved" && !history.some(e => e.stage === "Executive") && <div className="aj-notice">Previously accepted baseline. No named Executive decision is carried into this prototype.</div>}
+        {item.status === "Rejected" && <><div className="aj-review-callout"><b>{item.governanceStage.includes("Investment Committee") ? "Investment Committee rejection retained" : "Executive rejection retained"}</b><p>This case remains rejected; reviewer concerns should be addressed through explicit rescope and review. No project was created.</p></div><button className="aj-btn" onClick={() => createRescopeDraft(item.id)}>Create rescope draft</button></>}
+      </section>
+      <aside className="aj-card"><div className="aj-label">Append-only case history</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Executive decisions & rationale</h2><div className="aj-history-list">{history.filter(e => e.stage === "Executive" || e.stage === "CFO").map(e => <article className="aj-history-item" key={e.id}><div><b>{e.stage} · {e.action}</b><span>{e.reviewerName} · {e.reviewerRole}</span></div><p>{e.comment || "No comment supplied."}</p><small>{e.timestamp} · case v{e.caseVersion} · {e.source === "Reference screenshot" ? "reference data · not authenticated" : e.source}</small><RecordedSnapshot snapshot={e.snapshot} /></article>)}</div>{!history.some(e => e.stage === "Executive" || e.stage === "CFO") && <div className="aj-empty">{item.status === "Approved" ? "Baseline accepted previously; reviewer identity and decision notes were not carried over." : item.status === "Rejected" ? "Rejected at the recorded governance stage. No Executive/CFO sign-off history is represented here." : "No Executive decision recorded yet."}</div>}</aside>
+    </div>}
+    {tab === "CFO funding review" && <div className="aj-columns">
+      <section className="aj-card"><SectionHeading title="CFO funding review" action={<CasePill gold={item.status !== "Approved"}>{item.status}</CasePill>} />
+        <div className="aj-notice">Funding gate three · requires Executive approval of the current Business Case version. Only CFO funding approval creates or updates the linked project.</div>
+        <div className="aj-review-box"><div className="aj-label">Read the Executive snapshot · Business Case v{item.version}</div><h3>{item.name}</h3><p><b>Focal value:</b> {item.focalValue || item.targetOutcome || item.benefitType}</p><p><b>Executive rationale:</b> {history.filter(e => e.stage === "Executive" && e.action.startsWith("Approve")).slice(-1).map(e => e.comment || "Approved without comment.").join("") || "No Executive approval on this case version."}</p><p><b>Go / No-Go:</b> {summary.weighted === null ? "Not assessed" : `${summary.weighted}% weighted · ${summary.met}/${summary.total} met`} · <b>Risk:</b> {item.risk}</p><p><b>Requested:</b> {investmentText(item)} · <b>CapEx:</b> {item.costBreakdownLabel || money(item.capex)} · <b>OpEx:</b> {item.costBreakdownLabel || money(item.opex)} · <b>ROI / NPV / payback:</b> {item.roi === null ? "not valued" : `${item.roi}%`} / {item.npv === null ? "not valued" : money(item.npv)} / {item.payback === null ? "not valued" : `${item.payback} mo`}</p><p><b>Benefit bridge:</b> {item.measureToBenefit || item.benefitType} · <b>Evidence:</b> {item.evidence || "Not recorded"} · <b>Dependencies:</b> {item.dependencies || "Not recorded"}</p></div>
+        <div className="aj-funding-fields"><Field label="Confirmed funding amount · EUR" type="number" value={item.approvedFunding ?? item.investment} onChange={v => setItem({ approvedFunding: Number(v) })} /><Field label="Indicative pipeline date" type="date" value={item.indicativePipelineDate ?? ""} onChange={v => setItem({ indicativePipelineDate: v })} /></div>
+        <div className="aj-fields"><Field label="Local CFO reviewer name" value={cfoName} onChange={setCfoName} /><Field label="Role" value={cfoRole} onChange={setCfoRole} /><Field label="CFO comment · required for return/reject" area value={note} onChange={setNote} /></div>
+        {item.status === "Funding review" ? <div className="aj-inline-actions"><button className="aj-btn aj-btn-primary" onClick={() => cfoDecision("approve", cfoName, cfoRole)}>Approve funding · create project</button><button className="aj-btn" onClick={() => cfoDecision("return", cfoName, cfoRole)}>Return with comments</button><button className="aj-btn aj-btn-danger" onClick={() => cfoDecision("reject", cfoName, cfoRole)}>Reject funding with comments</button></div>
+          : item.status === "Approved" ? <div className="aj-review-callout"><b>Previously accepted baseline</b><p>{item.projectId ? "Project remains linked; original reviewer identity and funding decision history are not fabricated." : "No local project exists for this baseline."}</p>{item.projectId && <button className="aj-link" onClick={() => openProject(item.projectId!)}>Open linked project <ArrowRight size={12} /></button>}</div>
+          : <div className="aj-empty">CFO action is unavailable until Executive approval for the current case. Current stage: {item.governanceStage}.</div>}
+      </section>
+      <aside className="aj-card"><div className="aj-label">Funding-stage history</div><h2 className="aj-section-title" style={{ marginTop: 5 }}>Executive → CFO → project</h2><div className="aj-history-list">{history.filter(e => e.stage === "Executive" || e.stage === "CFO").map(e => <article className="aj-history-item" key={e.id}><div><b>{e.stage} · {e.action}</b><span>{e.reviewerName} · {e.reviewerRole}</span></div><p>{e.comment || "No comment supplied."}{e.fundingAmount !== undefined ? ` · ${money(e.fundingAmount)} · pipeline ${e.pipelineDate}` : ""}</p><small>{e.timestamp} · case v{e.caseVersion}</small><RecordedSnapshot snapshot={e.snapshot} /></article>)}</div>{!history.some(e => e.stage === "Executive" || e.stage === "CFO") && <div className="aj-empty">No named review history is carried for the previous baseline.</div>}</aside>
+    </div>}
   </>;
 }
 
@@ -543,8 +1091,8 @@ function ProjectsWorkspace({ projects, cases, openProject }: { projects: Project
   return <><PageHeader kicker="Delivery & value operations" title="Projects" description="Every project opens its own value contract, delivery lens, outcome measures and conversion actions." action={<span className="aj-pill">{projects.length} linked projects</span>} /><section className="aj-card"><SectionHeading title="Project inventory" action={<span className="aj-label">Segment + value stream placement</span>} />{projects.map(p => { const c = cases.find(x => x.id === p.caseId); return <div className="aj-project-row" key={p.id}><div><button className="aj-row-title" onClick={() => openProject(p.id)}>{p.name}</button><small>{p.segment} · {p.stream} · owner {p.owner}</small></div><span>{p.measures.length} measures</span><CasePill>{c?.status ?? "Linked"}</CasePill><button className="aj-btn" onClick={() => openProject(p.id)}>Open project <ArrowRight /></button></div>; })}</section></>;
 }
 
-function ProjectDetail({ item, businessCase, lens, setLens, ask, setAsk, answer, askVro, scenario, setScenario, openCase, openSegment, setProject, notify }: {
-  item: Project; businessCase?: BusinessCase; lens: "Value" | "Delivery"; setLens: (l: "Value" | "Delivery") => void; ask: string; setAsk: (s: string) => void; answer: string; askVro: () => void;
+function ProjectDetail({ item, businessCase, origin, openOpportunity, lens, setLens, ask, setAsk, answer, askVro, scenario, setScenario, openCase, openSegment, setProject, notify }: {
+  item: Project; businessCase?: BusinessCase; origin?: Opportunity; openOpportunity: (id: string) => void; lens: "Value" | "Delivery"; setLens: (l: "Value" | "Delivery") => void; ask: string; setAsk: (s: string) => void; answer: string; askVro: () => void;
   scenario: { adoption: number; conversion: number } | null; setScenario: (s: { adoption: number; conversion: number } | null) => void; openCase: (id: string) => void; openSegment: () => void; setProject: (p: Partial<Project>) => void; notify: (title: string, id: string, type: Notice["recordType"], status: Notice["status"], detail: string) => void;
 }) {
   const model = businessCase ? valueModel(businessCase, scenario?.adoption ?? 100, scenario?.conversion ?? 60) : null;
@@ -553,8 +1101,9 @@ function ProjectDetail({ item, businessCase, lens, setLens, ask, setAsk, answer,
   const addMeasure = () => setProject({ measures: [...item.measures, { id: `metric-${Date.now()}`, objective: "New outcome objective", keyResult: "Define key result", kpi: "New project KPI", baseline: 0, target: 1, current: 0, unit: "%", owner: item.owner }] });
   const addAction = () => setProject({ actions: [...item.actions, { id: `action-${Date.now()}`, name: "New conversion action", owner: item.owner, due: "2026-12-15", state: "Open" }] });
   return <>
-    <PageHeader kicker={`Project · ${item.id} · ${item.segment} / ${item.stream}`} title={item.name} description="Value follows the benefit and measurement contract. Delivery follows schedule, cost, owners and dependencies." action={<button className="aj-btn" onClick={() => businessCase && openCase(businessCase.id)}>Business Case v{businessCase?.version} <ArrowUpRight /></button>} />
+    <PageHeader kicker={`Project · ${item.id} · ${item.segment} / ${item.stream}`} title={item.name} description="Value follows the benefit and measurement contract. Delivery follows schedule, cost, owners and dependencies." action={<div className="aj-inline-actions">{businessCase && <button className="aj-btn" onClick={() => openCase(businessCase.id)}>Business Case v{businessCase.version} <ArrowUpRight /></button>}{origin && <button className="aj-btn" onClick={() => openOpportunity(origin.id)}>Originating Opportunity <ArrowUpRight /></button>}</div>} />
     <div className="aj-context-bar"><span className="aj-label">{item.segment}</span><span className="aj-muted" style={{ fontSize: 10 }}>Value stream · {item.stream} · project owner · {item.owner}</span><button className="aj-link" onClick={openSegment}>Open segment context <ArrowRight size={12} /></button></div>
+    <div className="aj-project-funding"><span><small>Project budget input · CFO-approved funding</small><b>{item.budget == null ? "Budget not supplied" : money(item.budget)} · {item.approvedBudget == null ? "approval history not carried" : money(item.approvedBudget)}</b></span><span><small>Indicative pipeline date</small><b>{item.pipelineDate || "Previous baseline · not recorded"}</b></span><span><small>Lineage</small><b>{businessCase?.name} · Business Case v{businessCase?.version}</b></span></div>
     <div className="aj-tabs" role="tablist" aria-label="Project lenses">{(["Value", "Delivery"] as const).map(l => <button key={l} role="tab" aria-selected={lens === l} onClick={() => setLens(l)}>{l}</button>)}</div>
     {lens === "Value" ? <div className="aj-columns">
       <section className="aj-card"><div className="aj-label">Value · outcomes and benefit</div>{model && businessCase ? <>
@@ -579,7 +1128,7 @@ function ProjectDetail({ item, businessCase, lens, setLens, ask, setAsk, answer,
 }
 
 function StreamDetail({ name, cases, projects, opportunities, openCase, openProject, openOpportunity }: { name: string; cases: BusinessCase[]; projects: Project[]; opportunities: Opportunity[]; openCase: (id: string) => void; openProject: (id: string) => void; openOpportunity: (id: string) => void }) {
-  return <><PageHeader kicker="Value stream" title={name} description="Explore the connected records in this stream before opening their project details." action={<span className="aj-pill">{cases.length} Business Cases · {projects.length} projects</span>} />
+  return <><PageHeader kicker="Value stream" title={name} description={valuePropositionFor(name)} action={<span className="aj-pill">{cases.length} Business Cases · {projects.length} projects</span>} />
     <div className="aj-columns"><section className="aj-card"><SectionHeading title="Business Cases" />{cases.length ? cases.map(c => <RecordRow key={c.id} title={c.name} meta={`${c.segment} · ${c.category} · ${c.accounting}`} state={c.status} click={() => openCase(c.id)} />) : <div className="aj-empty">No Business Cases currently linked to this stream.</div>}</section>
       <section className="aj-card"><SectionHeading title="Projects" />{projects.length ? projects.map(p => <RecordRow key={p.id} title={p.name} meta={`${p.segment} · ${p.owner}`} state={p.delivery} click={() => openProject(p.id)} />) : <div className="aj-empty">No projects linked to this stream.</div>}</section>
     </div><section className="aj-card" style={{ marginTop: 14 }}><SectionHeading title="Opportunities" />{opportunities.length ? opportunities.map(o => <RecordRow key={o.id} title={o.name} meta={`${o.segment} · ${o.sponsor}${o.businessCaseId ? " · Business Case linked" : ""}`} state={o.status} click={() => openOpportunity(o.id)} />) : <div className="aj-empty">No open opportunities in this stream.</div>}</section>
@@ -634,9 +1183,9 @@ function IntakeDialog({ mode, value, setValue, close, submit }: { mode: "opportu
     <p className="aj-muted aj-modal-intro">{mode === "opportunity" ? "Assessment produces a GO / NO-GO decision. GO creates a separate Business Case, not a project." : "A Business Case can begin directly without an originating opportunity. Case approval remains a separate human decision."}</p>
     <div className="aj-fields aj-record-fields">
       <Field label="Name" value={value.name} onChange={v => update("name", v)} required /><Field label="Sponsor" value={value.sponsor} onChange={v => update("sponsor", v)} required /><Field label="Business owner" value={value.owner} onChange={v => update("owner", v)} required />
-      <SelectField label="Business segment" value={value.segment} options={["Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => update("segment", v)} />
+      <SelectField label="Business segment" value={value.segment} options={["Enterprise", "Corporate and Other", "Commercial & Specialty", "Property & Casualty", "Health", "Life", "Group Finance", "Technology"]} onChange={v => update("segment", v)} />
       <SelectField label="Investment category" value={value.category} options={["Technology", "Strategic growth", "Segment operations", "Capital improvement", "Regulatory"]} onChange={v => update("category", v)} />
-      <SelectField label="Accounting treatment" value={value.accounting} options={["CapEx", "OpEx", "Mixed"]} onChange={v => update("accounting", v)} />
+      <SelectField label="Accounting treatment" value={value.accounting} options={["CapEx", "OpEx", "Mixed", "Not classified"]} onChange={v => update("accounting", v as Accounting)} />
       <SelectField label="Value stream" value={value.stream} options={streamSeeds} onChange={v => update("stream", v)} />
       <Field label="Implementation investment · EUR" type="number" value={value.investment} onChange={v => update("investment", v)} />
       <Field label="Description / problem" area value={value.description} onChange={v => update("description", v)} required />

@@ -33,6 +33,12 @@ The operational VRO Agent represents company-wide value streams and their contri
 
 **How to apply:** Reuse the main dashboard's value-stream/project relationships. Make the agent focus on investigation, recommendations and tracked actions rather than inventing a second inventory or replacing the executive dashboard.
 
+Retain the familiar expandable value-stream cards on Value home. Put aggregate delivery health, project statistics and DevOps DORA metrics in a left-menu PMO Agent workspace, with an AIOps tab.
+
+**Why:** On October 20, 2026, the owner supplied the existing cards as the preferred pattern and explicitly requested moving the right-hand delivery section into PMO to separate value oversight from delivery operations.
+
+**How to apply:** Preserve project-to-case-to-opportunity navigation and keep direct business cases valid. Keep stream-level project context and value outcomes on home; do not redesign segment pages. Distinguish DevOps DORA delivery metrics from the EU DORA regulatory investment case.
+
 Position the Allianz VRO demonstration around the operating-metric → capacity → cash → Finance-review chain, with enterprise, function and Finance perspectives. Policy servicing is the first worked example; the ongoing operating model is the goal, not another agent catalog or replacement platform.
 
 **Why:** The owner's October 19, 2026 call materials emphasize an outcome-led service operating on the client's existing Anthropic stack, named conversion/leakage actions and ongoing value reporting.
@@ -45,17 +51,17 @@ Treat managed Claude message support and native Claude Skills support as separat
 
 **How to apply:** Re-probe native capabilities after provider configuration changes. Keep application validator results distinct from native executions, surface unsupported operations explicitly, and obtain owner approval before selecting a different endpoint or provider. Never silently reuse the onboarding CLI or a direct API credential.
 
-Keep Opportunities, Business Cases and Projects distinct and linked. An opportunity's Skill-supported go/no-go creates a business case; a separate business-case approval creates its project. Allow direct business-case creation without an opportunity.
+Keep Opportunities, Business Cases and Projects distinct and linked. Opportunity intake HITL creates a business case; executive approval sends that case to a separate CFO/funding review; only funding approval creates its project. Allow direct business-case creation without an opportunity.
 
-**Why:** On October 20, 2026, the owner explicitly corrected the prototype's collapsed lifecycle: opportunity approval and project authorization are different gates, and not every business case originates as an opportunity.
+**Why:** On October 20, 2026, the owner explicitly separated intake review, executive assessment and CFO authorization. Executives need the existing Business Case information plus deeper focal-value evidence, shared reviewer contributions and approve/reject decisions with optional comments.
 
-**How to apply:** Preserve the existing business-case information, sponsors and go/no-go criteria in progressive intake. Show a discoverable Business Cases list, keep segment/value-stream lineage through both gates, and attach project OKRs, KPIs and project metrics after project creation.
+**How to apply:** Preserve familiar Business Case summaries and detailed investment, go/no-go, stakeholder and pipeline information. Retain distinct review decisions, approved budget and indicative pipeline date. Add the authorized project to the already-selected segment without redesigning existing segment pages; executive approval alone never creates a project.
 
 Design the value-facing experience around that connected lifecycle, not around feature/task boundaries. “Succinct” or “minimal” means relevant to the value journey, not merely smaller text, fewer fields or empty dashboards.
 
 **Why:** The owner repeatedly rejected disconnected panels added to legacy lists and clarified that the required redesign must connect business-case discovery through Claude Skills, human decisions, the actual project and ongoing value outcomes.
 
-**How to apply:** Start with the end-to-end navigation and the central value case. Keep skills, review items, notifications and agent findings connected to that same case/project; do not treat individually completed modules or a cosmetic inbox redesign as proof of the overall experience.
+**How to apply:** Start with the end-to-end navigation and the central value case. Keep skills, review items, notifications and agent findings connected to that same case/project; do not treat individually completed modules or a cosmetic inbox redesign as proof of the overall experience. Verify one investment across the whole opportunity → case → approvals → project → segment → PMO → value-stream journey before claiming integration. Retain the established application colors and comfortable spacing rather than treating the workflow redesign as permission to replace its visual identity.
 
 The company-wide home leads with value streams and their associated business cases and projects, not a single worked example. Business Cases supports capital and expense cases as well as strategic and technology classifications.
 
@@ -74,6 +80,12 @@ Use **Value** and **Delivery** for the project-facing VRO and PMO lenses, while 
 **Why:** The owner wants the first screen focused on value and the project vocabulary understandable without office acronyms, but specifically wants segment-level project tracking and mapping retained.
 
 **How to apply:** Change presentation labels, not stored identifiers, source targets, or the separate VRO Framework presentation. Keep segment targets independently governed.
+
+KPI creation belongs in a reusable registry with enterprise, segment or project ownership levels and explicit associations to enterprise, segments, projects, business cases or opportunities.
+
+**Why:** On October 20, 2026, the owner requested defining KPIs centrally and associating them across the investment lifecycle.
+
+**How to apply:** Keep the KPI definition and reporting ownership separate from its associations; link existing investment/project records rather than creating disconnected copies of the same measure.
 
 Value simulations should demonstrate a causal loop, not a stream of unrelated agent messages. In-app notifications replace email for this workflow.
 

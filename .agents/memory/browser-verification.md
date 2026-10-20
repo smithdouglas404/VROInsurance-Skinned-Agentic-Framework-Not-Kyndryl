@@ -6,6 +6,12 @@ description: Avoid false failures when checking asynchronous project and segment
 Use real pointer events to activate tabs and wait for the relevant query-backed
 content before asserting its values.
 
+CDP polling expressions must return serializable primitives, not DOM nodes. Native HTML dialogs can have an implicit accessibility role without an explicit role attribute.
+
+**Why:** DOM-valued polling caused serialization errors before checks reached the UI; an explicit-role-only selector missed a correctly opened native dialog.
+
+**How to apply:** Return booleans from readiness checks and select native dialogs as native elements, or use an accessibility-aware locator. When a pointer click fails, inspect the element under its coordinates before assuming state logic is broken: overlapping styles in the integrated view can intercept a correctly located control.
+
 **Why:** focusing a tab did not activate its panel in the verification browser.
 Segment project summaries also mounted before their separate project query
 completed, briefly showing zero coverage despite existing records.

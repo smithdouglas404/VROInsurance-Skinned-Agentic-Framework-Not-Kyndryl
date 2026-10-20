@@ -32,3 +32,6 @@ attached_assets/*.zip
 
 # Generated PDF inspection renders and extraction artifacts
 /.agents/outputs/
+
+# Downloadable handoffs and other generated output
+/generated-artifacts/
