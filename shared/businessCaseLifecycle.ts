@@ -86,6 +86,11 @@ export const businessCaseIntakeSchema = z.object({
 });
 export type BusinessCaseIntake = z.infer<typeof businessCaseIntakeSchema>;
 
+/** An unassigned project may be mapped on approval; an assigned project may not be silently moved. */
+export function canMapProjectToBusinessSegment(projectDivisionId: string | null, selectedDivisionId: string) {
+  return !projectDivisionId || projectDivisionId === selectedDivisionId;
+}
+
 /** Presentation classification, never an approval or authorization shortcut. */
 export function isOpportunityRecord(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
   if (record.intake.entryPoint === "business-case") return false;

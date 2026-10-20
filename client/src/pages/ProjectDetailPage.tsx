@@ -1656,7 +1656,7 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
     </div>
   );
   return (
-    <div className="rounded-lg border bg-slate-50/60 p-3" data-testid="dora-strip">
+    <div id="dora" className="rounded-lg border bg-slate-50/60 p-3 scroll-mt-24" data-testid="dora-strip">
       <div className="flex items-center justify-between mb-2">
         <div className="text-xs font-semibold text-slate-700 uppercase tracking-wide">DORA telemetry</div>
         <div className="flex items-center gap-2">

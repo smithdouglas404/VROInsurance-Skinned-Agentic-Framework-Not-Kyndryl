@@ -348,6 +348,11 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
 
+  // Company data is public to browse, but all persisted API writes require an
+  // authenticated tenant role. routeAccessPolicy keeps stateless AI responses
+  // and the explicitly public client-management workflow separate.
+  app.use("/api", accessPolicy.writeBoundary);
+
   app.get("/api/auth/capabilities", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
@@ -9796,6 +9801,61 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
     } catch (e: any) {
       console.error("Telemetry error:", e);
       res.status(500).json({ error: "Failed to generate telemetry" });
+    }
+  });
+
+  app.get("/api/observability/portfolio/dora", async (req, res) => {
+    try {
+      const configId = await getRequestConfigId(req);
+      const projects = await storage.getProjects(configId);
+      const { getDeliveryQuickMetrics } = await import("@shared/deliveryQuickMetrics");
+      const { generateDoraMetrics } = await import("./observabilityAgent");
+      const openProjects = getDeliveryQuickMetrics(projects, configId).open;
+      const openProjectIds = new Set(openProjects.map(project => project.id));
+      const openProjectRecords = projects.filter(project => openProjectIds.has(project.id));
+      const readings = openProjects.map(project => {
+        const metrics = generateDoraMetrics(project.id);
+        return {
+          projectId: project.id,
+          projectName: project.name,
+          status: project.status,
+          deploymentFrequencyPerWeek: metrics.deploymentFrequencyPerWeek,
+          leadTimeForChangesHours: metrics.leadTimeForChangesHours,
+          changeFailureRatePct: metrics.changeFailureRatePct,
+          meanTimeToRestoreMinutes: metrics.meanTimeToRestoreMinutes,
+          band: metrics.band,
+        };
+      });
+      const predictabilityValues = openProjectRecords
+        .map(project => Number.parseFloat(String(project.predictability ?? "").replace(/[^0-9.+-]/g, "")))
+        .filter(value => Number.isFinite(value) && value >= 0 && value <= 100);
+      const mean = (select: (row: typeof readings[number]) => number) => readings.length
+        ? Number((readings.reduce((sum, row) => sum + select(row), 0) / readings.length).toFixed(1))
+        : null;
+      const bands = readings.reduce<Record<string, number>>((counts, row) => {
+        counts[row.band] = (counts[row.band] || 0) + 1;
+        return counts;
+      }, {});
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        configId,
+        projectCount: readings.length,
+        averages: {
+          deploymentFrequencyPerWeek: mean(row => row.deploymentFrequencyPerWeek),
+          leadTimeForChangesHours: mean(row => row.leadTimeForChangesHours),
+          changeFailureRatePct: mean(row => row.changeFailureRatePct),
+          meanTimeToRestoreMinutes: mean(row => row.meanTimeToRestoreMinutes),
+          deliveryPredictability: predictabilityValues.length
+            ? Number((predictabilityValues.reduce((sum, value) => sum + value, 0) / predictabilityValues.length).toFixed(1))
+            : null,
+        },
+        predictabilityProjectCount: predictabilityValues.length,
+        bands,
+        projects: readings.sort((a, b) => a.projectName.localeCompare(b.projectName)),
+      });
+    } catch (e: any) {
+      console.error("Portfolio DORA telemetry error:", e);
+      res.status(500).json({ error: "Failed to load portfolio DORA metrics" });
     }
   });
 

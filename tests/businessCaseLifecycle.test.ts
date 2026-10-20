@@ -4,6 +4,7 @@ import {
   businessCaseIntakeSchema,
   isOpportunityRecord,
   canPrepareInvestment,
+  canMapProjectToBusinessSegment,
   calculateCaseFinancials,
   newBusinessCaseLifecycle,
   snapshotInvestmentDecision,
@@ -84,6 +85,12 @@ test("intake rejects invalid criteria weights, incomplete risk notes and orphane
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, criteria: [{ ...good.criteria[0], weight: 80 }] }));
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, risksAndMitigations: "" }));
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, existingBenefitId: "benefit-without-project" }));
+});
+
+test("an existing project can be assigned to a segment only when unassigned or already in that segment", () => {
+  assert.equal(canMapProjectToBusinessSegment(null, "segment-1"), true);
+  assert.equal(canMapProjectToBusinessSegment("segment-1", "segment-1"), true);
+  assert.equal(canMapProjectToBusinessSegment("segment-2", "segment-1"), false);
 });
 
 test("investment readiness requires current-revision sponsor approval and completed discovery", () => {

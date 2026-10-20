@@ -116,8 +116,16 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [decisionNotes, setDecisionNotes] = useState("");
   const operation = useMutation({
     mutationFn: ({ url, body }: { url: string; body?: unknown }) => requestJson(url, body, company.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
-    onError: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSuccess: async () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: key }),
+      queryClient.invalidateQueries({ queryKey: ["/api/business-cases"] }),
+      queryClient.invalidateQueries({ queryKey: ["value-command-catalog", company.id] }),
+      queryClient.invalidateQueries({ queryKey: ["value-command-cases", company.id] }),
+    ]),
+    onError: async () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: key }),
+      queryClient.invalidateQueries({ queryKey: ["/api/business-cases"] }),
+    ]),
   });
 
   const cases = (data.data?.cases || []).filter(item => view === "all" ||
@@ -305,9 +313,13 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → assessment → investment decision → existing project → outcomes and value review. Routine projects remain in the standard portfolio unless explicitly enrolled.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
         <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
-        {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />{view === "business-cases" ? "New Business Case" : "New opportunity"}</Button>}</div>
+         <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link>
+         {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />{view === "business-cases" ? "New Business Case" : "New opportunity"}</Button>}</div>
     </div>
-    {!canEdit && <div className="rounded-md border p-3 text-sm text-muted-foreground">Read-only company view. Sign in with an editor account to create or change cases; investment approval requires a separate company administrator.</div>}
+     {!canEdit && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
+       <span>Read-only company view. Sign in with an editor account to create or change cases; investment approval requires a separate company administrator.</span>
+       <a className="inline-flex h-9 shrink-0 items-center rounded-md border px-3 text-xs font-semibold text-foreground transition hover:bg-muted" href="/api/login">Sign in with an editor account</a>
+     </div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">
       <div className="space-y-3">

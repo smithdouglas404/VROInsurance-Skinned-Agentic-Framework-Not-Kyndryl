@@ -239,6 +239,14 @@ test("safe reads and the one stateless chat POST exception stay public", async t
   })).status, 401);
 });
 
+test("the selected company remains readable to guests while changes require a tenant editor", async t => {
+  const { request } = await fixture(t);
+  assert.equal((await request("GET", "/api/business-case-lifecycle", { identity: "anonymous" })).status, 200);
+  assert.equal((await request("POST", "/api/business-case-lifecycle", { identity: "anonymous" })).status, 401);
+  assert.equal((await request("POST", "/api/business-case-lifecycle", { identity: "viewer-a" })).status, 403);
+  assert.equal((await request("POST", "/api/business-case-lifecycle", { identity: "editor-a" })).status, 200);
+});
+
 test("layout policy distinguishes personal membership from company administration", async t => {
   const { request } = await fixture(t);
   assert.equal((await request("PATCH", "/api/layouts/me", { identity: "viewer-a" })).status, 200);

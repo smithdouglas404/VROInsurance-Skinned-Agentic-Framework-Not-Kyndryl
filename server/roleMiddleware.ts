@@ -73,7 +73,7 @@ export async function getTenantCapabilities(req: Request) {
   try { configId = await (await import("./storage")).getRequestConfigId(req); } catch { /* legacy fallback */ }
   if (!authenticatedUserId(req)) {
     return {
-      isAuthenticated: false, role: null, canEdit: true, canAdmin: false,
+      isAuthenticated: false, role: null, canEdit: false, canAdmin: false,
       canManagePlatform: false, permissions: [], configId,
     };
   }

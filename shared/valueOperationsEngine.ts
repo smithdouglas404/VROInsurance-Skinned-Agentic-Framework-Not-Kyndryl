@@ -1,5 +1,6 @@
 import { businessCaseIntakeSchema, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
 import { valueSkillStatus } from "./valueSkillLibrary";
+import { sponsorApprovalActorId } from "./valueReviewInbox";
 import { addValueNotice, evaluateValueRule, recordValueObservation, selectedValueSkills,
   valueOperationsEnvelopeSchema, type ValueOperationsState, type ValueReview, type ValueSkill } from "./valueOperations";
 
@@ -38,7 +39,7 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
   if (gate && !state.reviews.some(r => r.caseId === record.caseId && r.kind === gate && r.caseVersion === record.version && r.status === "pending")) {
     const review: ValueReview = { id: crypto.randomUUID(), caseId: record.caseId, kind: gate, status: "pending",
       caseVersion: record.version, revision: record.revision, sender: record.ownerActorId,
-      recipient: gate === "sponsor" ? record.ownerActorId : null, recipientRole: gate === "sponsor" ? "owner" : "admin",
+      recipient: null, recipientRole: gate === "sponsor" ? "editor" : "admin",
       at: now, dueAt: null, title: `${gate === "sponsor" ? "Business sponsor review" : "CFO / Finance funding review"}: ${record.intake.name}`,
       notes: "Review the frozen case, criteria, measures and evidence before deciding.", snapshot: structuredClone(record.intake),
       sourceEventId: null, decisions: [] };
@@ -119,8 +120,10 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     owner();
     const r = needCase(), reviewer = context.reviewers?.find(p => p.id === c.reviewerId) || fail(400, "Select a reviewer in this company.");
     if (Date.parse(c.dueAt) <= Date.parse(now)) fail(400, "Set a future review deadline.");
-    if (c.gate === "sponsor" ? reviewer.id !== r.ownerActorId : reviewer.role !== "admin" || reviewer.id === r.ownerActorId)
-      fail(403, "Sponsor assessment belongs to the named owner; investment approval requires an independent company administrator.");
+    const sponsorId = sponsorApprovalActorId(r);
+    if (c.gate === "sponsor" ? !["admin", "editor"].includes(reviewer.role) :
+      reviewer.role !== "admin" || reviewer.id === sponsorId)
+      fail(403, "Assign the sponsor gate to a company editor or administrator; funding must go to a different company administrator.");
     const review = state.reviews.find(x => x.caseId === r.caseId && x.kind === c.gate && x.status === "pending" && x.caseVersion === r.version)
       || fail(409, "The requested decision gate is not open.");
     state.notifications.filter(n => n.reviewId === review.id && n.status === "waiting").forEach(n => { n.status = "completed"; });

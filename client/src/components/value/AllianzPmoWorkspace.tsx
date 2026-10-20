@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { UnifiedMetricsSection } from "@/components/UnifiedMetricsSection";
 import { PMOCoPilotWorkspace } from "@/components/PMOCoPilotWorkspace";
 import { InfrastructureOptimizationCard, ProactiveAdjustmentsCard } from "@/components/aiops/AiopsCrossPageCards";
+import { PortfolioDoraSummary } from "@/components/value/PortfolioDoraSummary";
 import "./allianz-value-workspace.css";
 
 export function AllianzPmoWorkspace({ onDrillDown }: { onDrillDown: (type: string, id: string) => void }) {
@@ -13,7 +14,7 @@ export function AllianzPmoWorkspace({ onDrillDown }: { onDrillDown: (type: strin
       {(["delivery", "planning", "aiops"] as const).map(id => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{id === "delivery" ? "Delivery & DORA" : id === "planning" ? "Project planning" : "AIOps"}</button>)}
     </div>
     <div role="tabpanel">
-      {tab === "delivery" && <UnifiedMetricsSection deliveryOnly onDrillDown={onDrillDown} />}
+      {tab === "delivery" && <div className="space-y-5"><PortfolioDoraSummary /><UnifiedMetricsSection deliveryOnly onDrillDown={onDrillDown} /></div>}
       {tab === "planning" && <PMOCoPilotWorkspace onDrillDown={onDrillDown} />}
       {tab === "aiops" && <div className="space-y-5"><div className="av-journey"><div><h2 className="font-semibold">AIOps &amp; operational dependencies</h2><p>Inspect service health, deployment gates, incidents and the projects affected by them.</p></div><Link className="av-button av-button-primary" href="/aiops-observability">Open AIOps workspace</Link><Link className="av-button" href="/operational-health">Operational health</Link></div><div className="grid gap-5 lg:grid-cols-2"><InfrastructureOptimizationCard /><ProactiveAdjustmentsCard /></div></div>}
     </div>
