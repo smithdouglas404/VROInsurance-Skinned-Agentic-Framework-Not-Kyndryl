@@ -467,6 +467,14 @@ Editorial source note: this user-issued canvas request was relayed by the platfo
 I want you to go back to all of the statements that I made, all of the context in real detail. Even the word verbatim 100% from the beginning in terms of the workflow and the interactions, and you tell me whether or not this design represents that and looks at how I told you the opportunity screen. Does it look like the business case screen? Have you clicked through and looked at the logic and looked at some of these things have an accordion view? Have you made sure that this is really about the theme that we talked about, value realization? That when you come in here, it's about that and not the fucking screen. Have you got the agents and have you defined the agents interacting based on data changes? Do we actually have that in the design document such that when I go back and I give the design document that it actually says, "Hey, we have to build that." So update the actual document even with this verbatim, and come back and tell me whether or not everything that I just said is implemented here. If not, go and make those changes now
 ```
 
+### V52 — Match the supplied reference screens and preserve accordion behavior
+
+Editorial source note: this user-issued canvas request was relayed by the platform to the design agent.
+
+```text
+I uploaded a bunch of images, skill library, et cetera, and I said to make it look exactly like that. So where's all of this stuff? I want you to look at every screen that I gave. Where's the accordion views on some of the screens? Where's all of that logical flow?
+```
+
 ## External catalog reference
 
 - Requested catalog: https://skillsmp.com/skills

@@ -642,6 +642,8 @@ function MeasureCard({ metric, trackingLevel, associations, onOpenAssociation, s
   onEdit: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const state = statusFor(metric);
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = `ak-kpi-details-${metric.id}`;
   return <article className={`ak-metric-card state-${state.toLowerCase().replaceAll(" ", "-")} ${selected ? "is-selected" : ""}`}>
     <div className="ak-card-head"><div className="ak-card-meta"><span className="ak-category-badge">{metric.category}</span><span className="ak-card-level"><ScopeMark scope={trackingLevel} />Tracking: {trackingLevel}</span></div><StatePill state={state} /></div>
     <button className="ak-card-title" onClick={onOpen}>{metric.name}<ArrowRight size={15} /></button>
@@ -650,6 +652,14 @@ function MeasureCard({ metric, trackingLevel, associations, onOpenAssociation, s
     <div className="ak-card-subline"><span>Baseline {numericValue(metric.baseline, metric.unit)}</span><span>{metric.period}</span></div>
     <div className="ak-card-foot"><div className="ak-card-scope"><ScopeMark scope={metric.scope} /><span>Primary · {valueName(metric)}{metric.scope !== "Enterprise" && metric.stream ? ` · ${metric.stream}` : ""}</span></div><button aria-label={`Edit ${metric.name}`} className="ak-edit-link" onClick={onEdit}>Edit</button></div>
     <div className="ak-card-associations">{associations.slice(0, 3).map((association) => <AssociationButton key={`${association.kind}-${association.id}`} association={association} onOpenAssociation={onOpenAssociation} compact />)}{associations.length > 3 && <span className="ak-card-more">+{associations.length - 3}</span>}</div>
+    <button type="button" className="ak-card-expander" aria-expanded={expanded} aria-controls={detailsId} aria-label={`${expanded ? "Collapse" : "Expand"} ${metric.name} details`} onClick={() => setExpanded(value => !value)}>
+      <span>{expanded ? "Hide measure details" : "Show measure details"}</span><ChevronDown size={15} className={expanded ? "is-expanded" : ""} />
+    </button>
+    <section id={detailsId} className="ak-card-details" hidden={!expanded} aria-label={`${metric.name} measurement detail`}>
+      <p>{metric.description || metric.objective}</p>
+      <dl><div><dt>Accountable owner</dt><dd>{metric.owner || "Assign an accountable owner"}</dd></div><div><dt>Improvement direction</dt><dd>{metric.direction}</dd></div></dl>
+      <div><strong>Linked records</strong><div className="ak-card-associations">{associations.map(association => <AssociationButton key={`${association.kind}-${association.id}`} association={association} onOpenAssociation={onOpenAssociation} />)}</div></div>
+    </section>
   </article>;
 }
 

@@ -301,3 +301,44 @@ The latest owner request is preserved verbatim as V51 in the same source record.
 - [ ] Production integration and regression against the existing agentic framework and business workflows.
 
 The local materiality threshold, random-step bounds and rationale length are demonstration mechanics, not owner-approved operational policy. Do not convert this prototype checklist into production completion or mark task #172 complete from it.
+
+## 10. V52 original-image inventory and screen correspondence
+
+All 18 original image files remain in the same handoff bundle; duplicate screenshots are retained, not silently discarded. The table identifies each image's role. It is not a claim of pixel-identical rendering or production behavior.
+
+| Original image | Reference content | Corresponding design / constraint |
+|---|---|---|
+| `image_1792471420702.png` | Project queue showing unfinished work | Completion evidence and queue accountability; not an application screen to copy into Value Home. |
+| `image_1792478544652.png` | Business Case widget inventory | Extracted source-style square case widgets, investment/risk/criteria/reviewer summaries and actual case navigation. |
+| `image_1792478578437.png` | Business Case Investment detail | Source-style detail frame, sponsor/segment metadata, familiar tabs and investment tiles. |
+| `image_1792478601929.png` | Human-led AI controls Go / No-Go | Weighted criterion scores, weights, evidence, met/total count and conditional outcome; no invented independent AI score. |
+| `image_1792478621945.png` | Human-led AI controls Stakeholders | Approve/defer/reject/pending summary plus reviewer rows. |
+| `image_1792478640706.png` | Repeated Stakeholders reference | Same stakeholder view; original retained independently. |
+| `image_1792478654157.png` | Additional Stakeholders reference | Same reviewer-card hierarchy and actual decision state. |
+| `image_1792478702249.png` | DORA rejected/deferred Stakeholders | Decision states and comments must remain visible; do not manufacture historical human authority to imitate the image. |
+| `image_1792478724565.png` | DORA Pipeline | Full-width expandable phase rows with dates, confidence and phase details, plus linked projects. |
+| `image_1792478741854.png` | DORA AI Insights | Contextual recommendation cards; local/template content must not be represented as live AI execution. |
+| `image_1792478803762.png` | AIOps selection | Stacked operational-risk assessment with its indicators, reasoning and evidence. |
+| `image_1792478824878.png` | AIOps resource impact | Stacked capacity/affected-service details and evidence, not an unrelated second portfolio. |
+| `image_1792478947052.png` | KPI tracking cards | Tracking / Project Mapping / Measurement Gaps, linked-record chips and an inline per-card expansion; retain create/edit/inspect routes. |
+| `image_1792479046489.png` | Value Streams alongside delivery | Preserve stream cards; move aggregate delivery to PMO as the owner explicitly directed rather than copying the original two-column placement. |
+| `image_1792479066192.png` | Expanded Climate Value Stream | Clicking the title exposes contributing projects and their statuses with actual navigation. |
+| `image_1792479382226.png` | External Skills catalog | Search/filterable skill-card catalog and detail navigation; do not copy public catalog counts as application inventory. |
+| `image_1792479412808.png` | External technical Skill detail | Business/technical detail, instructions/source, ownership/version/usage information; a catalog description is not an executable policy runtime. |
+| `image_1792481914153.png` | Earlier incorrect heading/collapsed stream | Corrective reference: heading must be Value Streams and the title must operate the accordion. |
+
+Keep the owner's existing-app palette and readable typography requirement alongside these reference structures. The external catalog's dark styling differs from the retained Allianz application theme; do not describe the current Skills Library as a literal pixel-for-pixel clone. An unresolved visual conflict requires an owner question, not a silent global redesign.
+
+## 11. Reference-fidelity corrections verified in the current prototype
+
+- [x] Annual benefit-plan, weighted ROI and outcome-progress summaries remain available; they were restored after the stream-first cleanup temporarily removed them.
+- [x] Risk/predictability analysis starts collapsed and expands to the same linked project map rather than displacing the Value Stream cards.
+- [x] DORA Pipeline renders four full-width phase/date/confidence disclosures; real title clicks open and close a phase.
+- [x] The six familiar Business Case tabs remain direct; additional overview, Skills and approval controls remain accessible through More and review links.
+- [x] KPI cards now expand inline to show definition, owner, direction and all associations; their existing inspect/edit/link actions are retained.
+- [x] Skills Library Technical view remains reachable in the integrated catalog.
+- [x] The focused reference-fidelity checks reported no JavaScript runtime exceptions; sandbox TypeScript check passed.
+
+**Evidence:** `node .agents/outputs/vro-reference-fidelity-verification.mjs` passed all six grouped checks after the final KPI-card changes. The design agent reported that it reviewed all 18 original reference images. The image ledger above records their separate purposes, including the task-queue image and the duplicate stakeholder views.
+
+Remaining visual acceptance: the catalog currently retains Allianz colors rather than literally reproducing the dark external SkillsMP website. The owner must resolve that conflicting visual direction before claiming exact reference fidelity. Neither these visual checks nor the earlier connected-flow tests complete production agent, persistence, role or policy-runtime requirements.

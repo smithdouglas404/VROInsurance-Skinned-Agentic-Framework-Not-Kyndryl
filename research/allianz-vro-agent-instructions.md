@@ -58,13 +58,14 @@ The agent-change radio choice was not supplied. The exact additional comment is 
 | Q09 | How should project benefits roll into value streams, and what constitutes realized, converted or Finance-validated value? | Avoid double-counting or inventing a financial aggregation policy. | OPEN |
 | Q10 | Which earlier conversation/export or canvas wording is missing from the available record? | Needed before certifying historical verbatim completeness. | OPEN |
 | Q11 | Which runtime will execute native Claude Skills, given the previously reported HTTP 405? | Verify capability through an actual supported request; do not rename prompt execution as native Skills. | OPEN |
+| Q12 | Should Skills Library retain Allianz colors with the reference catalog structure, or match the dark SkillsMP reference? | The owner requested the reference appearance and also preservation of the application's existing colors. Do not silently infer which takes precedence for this module. | OPEN |
 
 ## Task implementation breakdown
 
 These are implementation work packages in the handoff, **not newly created project-queue records**. All remain unaccepted as production completion. The existing prototype evidence is listed separately in the coverage contract.
 
 ### T01 — Source preservation, traceability and decisions
-Sources: V01–V51; all original attachments.
+Sources: V01–V52; all original attachments.
 
 - [ ] Preserve every available source section unchanged; keep images alongside it.
 - [ ] Record the historical/export gaps and ask Q10.
@@ -307,7 +308,7 @@ The current Design sandbox demonstrates parts of the connected journey. It has a
 Do not check these tasks as complete until the implemented behavior and the owner's relevant answers support that conclusion.
 
 ### T18 — Value overview metrics and accessible, working preview
-Sources: V45–V51.
+Sources: V45–V52.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
 - Show overall value measures and return outlook from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
@@ -336,3 +337,15 @@ Source: V51 together with T10–T15. These requirements must be implemented and 
 The local demonstration currently uses an 8-percentage-point progress-change threshold, an 8–20% baseline-to-target-span random step, bounded readings and an eight-character rationale minimum. These explain how the preview behaves; they are not answers to the unresolved owner questions about materiality, auto-write fields, reviewer authority or simulation semantics. Confirm those decisions before enabling production behavior.
 
 The preview's two “agents” are synchronous rule-guided checks. They do not establish independent scheduling, real AI reasoning, native Claude Skill execution or shared backend writes. The implementation agent must ask the owner the unresolved questions and deliver those functional requirements explicitly rather than copy the demonstration and call it complete.
+
+## Reference fidelity is an acceptance requirement
+
+Source: V52 and the original screenshots, not an invitation to invent another redesign.
+
+- Review every supplied image and identify whether it is a product-screen reference, a reporting/task-state reference or a third-party catalog reference.
+- Keep Business Case Investment, Go / No-Go, Stakeholders, Pipeline, AI Insights and AIOps in the familiar source-derived visual structure; retain the applicable controls, decisions, evidence and linked records.
+- Restore expandable Pipeline phase rows, not just static phase headings. Opening a phase must reveal relevant phase details without losing the selected Business Case or its project links.
+- Keep the existing Value Stream title accordion, project list and separate detail action.
+- Match the Skills Library catalog/card/detail/source-file organization from the supplied references, while retaining the owner's explicit requirement for business narrative, value, consuming agents, ownership, usage and technical information.
+- Preserve existing application colors, readable type and connected behavior. Ask the owner if an unresolved reference conflicts with that direction; do not silently globally restyle the application.
+- Record the image-to-component mapping and actual verified interactions in the coverage document. A thumbnail or a heading that resembles the reference does not establish functional equivalence.

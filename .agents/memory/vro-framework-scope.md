@@ -122,3 +122,13 @@ Pin skill versions to individual value cases; activating or rolling back the rep
 **Why:** The owner's governed-skills story needs a demonstrable connection between the exact rule version, the evidence reviewed and the human decision. A changing default would make that history ambiguous.
 
 **How to apply:** Bind explicit versions when a case is initialized or its skills are changed. Preserve originating versions on observations and analyses; changes to a pre-investment bundle renew assessment rather than inheriting old approvals.
+
+Stream-first home and portfolio value/return measures are joint requirements.
+
+**Why:** The owner asked for both prominent Value Streams and overarching value,
+ROI and outcome metrics. A later stream-focused refinement removed the
+previously requested value summary, repeating the loss-of-context problem.
+
+**How to apply:** Preserve the value calculations and their record links while
+changing layout. Use compact summaries or expandable analysis for space rather
+than deleting required value information.

@@ -122,6 +122,9 @@ export function PortfolioValueOverview({ projects, openProject, openBusinessCase
         <small>{outcomeMeasures.length ? `${outcomeMeasures.length} project outcome measure${outcomeMeasures.length === 1 ? "" : "s"} · ${outcomeProjectCount} project${outcomeProjectCount === 1 ? "" : "s"}` : "Project KPIs to establish the baseline"}</small>
       </button>
     </div>
-    <RiskDeliveryMap projects={projects} openProject={openProject} />
+     <details className="pvo-risk-disclosure">
+       <summary><span>Project risk &amp; delivery analysis</span><small>Open the linked predictability map and project list</small></summary>
+       <RiskDeliveryMap projects={projects} openProject={openProject} />
+     </details>
   </section>;
 }

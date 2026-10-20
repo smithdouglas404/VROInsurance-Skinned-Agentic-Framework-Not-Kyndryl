@@ -71,3 +71,16 @@
   .pvo-coverage-note { width: 100%; margin-left: 0; }
   .pvo-project-key { grid-template-columns: 1fr; }
 }
+.pvo-risk-disclosure { overflow: clip; border: 1px solid #dce3e8; border-radius: 4px; background: #fff; }
+.pvo-risk-disclosure > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 46px;
+  padding: 10px 14px; color: #183a56; background: #f7f9fb;
+  font-size: 13px; font-weight: 680; cursor: pointer;
+}
+.pvo-risk-disclosure > summary small { margin-left: auto; color: #5b6873; font-size: 12px; font-weight: 450; }
+.pvo-risk-disclosure[open] > summary { border-bottom: 1px solid #dce3e8; }
+.pvo-risk-disclosure > .pvo-chart-card { border: 0; border-radius: 0; box-shadow: none; }
+@media(max-width:520px) {
+  .pvo-risk-disclosure > summary { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .pvo-risk-disclosure > summary small { margin-left: 0; }
+}
