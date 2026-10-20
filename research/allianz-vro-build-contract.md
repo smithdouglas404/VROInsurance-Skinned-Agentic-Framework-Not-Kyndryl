@@ -261,4 +261,43 @@ This inspection establishes what must not be lost. It does not establish that ev
 - Existing original Business Case card/detail presentation is extracted into the sandbox rather than approximated by a replacement table. Readable source typography is restored with scoped minimum label sizes.
 - The value overview now adds annual benefit-plan value, investment-weighted case ROI, normalized outcome-target progress and a linked project risk/predictability plot over existing sandbox records. These are not Finance-validated realized-value claims.
 - A missing KPI-navigation callback in the new summary was caught by typecheck and connected to the existing KPI workspace. Sandbox typecheck subsequently passed.
-- This work does not establish production persistence, native Claude Skill compatibility, independent agent execution, random simulation, authorized shared approvals or completion of project task #172.
+- This work does not establish production persistence, native Claude Skill compatibility, independent agent execution, seeded replay/source-system-isolated production simulation, authorized shared approvals or completion of project task #172.
+
+## 9. V51 audit — prototype checks versus remaining build requirements
+
+The latest owner request is preserved verbatim as V51 in the same source record. Its functional agent requirements are mandatory in the agent instructions, not optional future suggestions.
+
+### Checked only at the interactive-prototype layer
+
+- [x] Opportunity detail reuses the extracted Business Case panel treatment, metadata and typography without adding premature project/funding content.
+- [x] Intake HOLD retains information; intake GO creates a distinct linked Business Case and no project.
+- [x] Executive approval advances to independent CFO review; final funding approval creates exactly one project with the approved budget and indicative date.
+- [x] That same project appears under its segment, PMO lenses and Value Stream.
+- [x] Value Stream titles expand/collapse contributing projects; the section heading is Value Streams.
+- [x] Original source-style Business Case widgets open the same record and retain the six familiar detail tabs.
+- [x] Value overview exposes derived benefit-plan, return and outcome progress measures with working KPI/project navigation.
+- [x] A posted project measure recalculates; typing into the reading draft does not commit an observation or create agent work.
+- [x] An explicit bounded random measurement event traverses the same local rule/review path.
+- [x] Agent recommendations enter the existing Action Inbox Approval list and its combined pending counts, not a second appended inbox.
+- [x] Human rationale is required; rejection records its outcome without the proposed project follow-up.
+- [x] A newer reading supersedes older pending advice for that measure; only the current proposal remains reviewable.
+- [x] Human approval creates an owned Delivery follow-up without overwriting the observation, approved baseline or target.
+- [x] Resulting decisions appear in Oversight and separate Notification Center history.
+- [x] A small committed progress change creates an observed event without a recommendation or pending human review.
+- [x] The connected journey and agent-flow browser checks reported no JavaScript runtime exceptions; the home remained within a 390px viewport.
+- [x] The selected existing canvas frame is Live; no replacement frame was created.
+
+**Evidence:** `node .agents/outputs/vro-prototype-verification.mjs` passed all 18 connected-journey checks after the latest Opportunity/Inbox corrections. `node .agents/outputs/vro-agent-flow-verification.mjs` passed all six grouped event/review/consequence checks. The design agent reported a passing sandbox TypeScript check after its final source changes. These are prototype checks; the broader application test workflow is not certified green.
+
+### Required application work — not delivered by those checks
+
+- [ ] Owner acceptance of the full visual/interaction experience and answers to unresolved business/agent-write questions.
+- [ ] Genuine AI inference and an explicitly agreed native-Skill or other runtime strategy; sequential local rule messages do not satisfy this.
+- [ ] Independent event consumers/scheduling and agent-to-agent handoffs with immutable run, event and policy provenance.
+- [ ] Owner-approved executable/versioned policy behavior. Editing the catalog text does not yet change the hardcoded demonstration rule.
+- [ ] Durable tenant-scoped events, outcomes, review items, decisions, project actions and notifications.
+- [ ] Authenticated reviewer authority, cross-session persistence, duplicate/concurrency protection and tenant isolation in the application.
+- [ ] Confirmed simulation isolation, reset/adoption/replay semantics and production acceptance tests.
+- [ ] Production integration and regression against the existing agentic framework and business workflows.
+
+The local materiality threshold, random-step bounds and rationale length are demonstration mechanics, not owner-approved operational policy. Do not convert this prototype checklist into production completion or mark task #172 complete from it.

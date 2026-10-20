@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import {
-  Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Check,
+  Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, BrainCircuit, BriefcaseBusiness, Check,
   ChevronRight, FileQuestion, GitBranch, Layers3,
   ListChecks, Plus, RotateCcw, Scale, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
@@ -11,10 +11,11 @@ import { PmoWorkspace, type PmoProject } from "./_PmoWorkspace";
 import { ActionInbox, type ApprovalWorkItem, type OversightEntry } from "./_ActionInbox";
 import { KpiWorkspace, type KpiAssociation, type KpiAssociationRecord, type KpiMeasure } from "./KpiWorkspace";
 import { SkillCatalog, type SkillUsageRecord } from "./_SkillCatalog";
+import { AgentChangeWorkflow, AgentOversightEvidence, AgentReviewControls, type AgentDemoFinding } from "./_AgentChangeWorkflow";
 import { createJourneyKpis, initialJourneyCatalog } from "./_JourneyRegisters";
 import "./_journey.css";
 
-type View = "home" | "opportunities" | "business-cases" | "case" | "projects" | "project" | "stream" | "segment" | "skills" | "pmo" | "action-inbox" | "portfolio" | "ma" | "kpis" | "framework" | "inbox";
+type View = "home" | "opportunities" | "business-cases" | "case" | "projects" | "project" | "stream" | "segment" | "skills" | "pmo" | "action-inbox" | "agents" | "portfolio" | "ma" | "kpis" | "framework" | "inbox";
 type Role = "Enterprise" | "Function / OE" | "Finance";
 type Category = "Technology" | "Strategic growth" | "Segment operations" | "Capital improvement" | "Regulatory";
 type Accounting = "CapEx" | "OpEx" | "Mixed" | "Not classified";
@@ -304,6 +305,7 @@ export function ConnectedJourney() {
   const [intake, setIntake] = useState<Intake>(blankIntake());
   const [decisionNote, setDecisionNote] = useState("");
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [agentFindings, setAgentFindings] = useState<AgentDemoFinding[]>([]);
   const [toast, setToast] = useState("");
   const [scenario, setScenario] = useState<{ adoption: number; conversion: number } | null>(null);
   const [ask, setAsk] = useState("");
@@ -367,6 +369,163 @@ export function ConnectedJourney() {
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const notify = (title: string, recordId: string, recordType: Notice["recordType"], status: Notice["status"], detail: string) =>
     setNotices(prev => [{ id: prev.length ? prev[0].id + 1 : Date.now(), title, recordId, recordType, status, detail }, ...prev]);
+  const commitProjectMeasureChange = (projectId: string, measureId: string, nextValue: number, source: "Random scenario event" | "Submitted project measure") => {
+    const currentProject = projects.find(record => record.id === projectId);
+    const currentMeasure = currentProject?.measures.find(record => record.id === measureId);
+    if (!currentProject || !currentMeasure || currentMeasure.target === currentMeasure.baseline) {
+      showToast("Select a linked project measure with a distinct, saved baseline and target.");
+      return false;
+    }
+    const span = Math.abs(currentMeasure.target - currentMeasure.baseline);
+    if (!Number.isFinite(nextValue) || nextValue === currentMeasure.current) {
+      showToast("Submit a finite reading that differs from the current saved project measure.");
+      return false;
+    }
+    const progress = (value: number) => ((value - currentMeasure.baseline) / (currentMeasure.target - currentMeasure.baseline)) * 100;
+    const beforeProgress = progress(currentMeasure.current);
+    const afterProgress = progress(nextValue);
+    const changePoints = afterProgress - beforeProgress;
+    const material = Math.abs(changePoints) >= 8;
+    const linkedCase = businessCases.find(record => record.id === currentProject.caseId);
+    const id = Date.now();
+    const beforeText = `${currentMeasure.current}${currentMeasure.unit}`;
+    const afterText = `${nextValue}${currentMeasure.unit}`;
+    const agents: AgentDemoFinding["agents"] = material ? [
+      {
+        name: "Value Measurement Agent",
+        reads: "Saved project KPI, measure owner, baseline and target.",
+        finding: `${currentMeasure.kpi} moved ${changePoints < 0 ? "away from" : "toward"} the approved outcome: target progress changed ${beforeProgress.toFixed(1)}% → ${afterProgress.toFixed(1)}% (${changePoints > 0 ? "+" : ""}${changePoints.toFixed(1)} percentage points).`,
+        rule: "Value Realization Contract v1.0 · committed outcome shift ≥8 percentage points.",
+      },
+      {
+        name: "Delivery Risk Agent",
+        reads: "The same committed change, linked case risk and current project delivery state.",
+        finding: `Linked Business Case risk: ${linkedCase?.risk ?? "not supplied"} · delivery: ${currentProject.delivery} · accountable project owner: ${currentMeasure.owner || currentProject.owner}. ${linkedCase ? "Finance-validated benefit is not changed." : "Case context is missing; no case-based conclusion is made."}`,
+        rule: "Value Realization Contract v1.0 · downstream project-context check.",
+      },
+    ] : [];
+    const finding: AgentDemoFinding = {
+      id, projectId, projectName: currentProject.name, projectOwner: currentMeasure.owner || currentProject.owner,
+      measureId, measureName: currentMeasure.kpi, unit: currentMeasure.unit,
+      baseline: currentMeasure.baseline, target: currentMeasure.target,
+      before: currentMeasure.current, after: nextValue, progressBefore: beforeProgress, progressAfter: afterProgress,
+      source, changePoints, createdAt: localTimestamp(), agents, material,
+      insight: material
+        ? `${currentMeasure.kpi} changed from ${beforeText} to ${afterText}; measured target progress moved ${beforeProgress.toFixed(1)}% → ${afterProgress.toFixed(1)}%. The commitment crossed the 8-point review threshold. This remains an operating observation, not booked or Finance-validated value.`
+        : `${currentMeasure.kpi} changed from ${beforeText} to ${afterText}. The committed reading recalculates the portfolio view; its ${Math.abs(changePoints).toFixed(1)}-point move stayed below the 8-point analysis threshold. No agent recommendation or human action was created.`,
+      recommendation: changePoints < 0
+        ? `Ask ${currentMeasure.owner || currentProject.owner} to verify the source reading, explain the decline and return with a recovery action. Keep the approved baseline, target and Finance-validated benefits unchanged.`
+        : `Ask ${currentMeasure.owner || currentProject.owner} to verify the source reading and its cause before treating the improvement as attributable or realized value.`,
+      status: material ? "Awaiting human review" : "Observed",
+    };
+    setProjects(previous => previous.map(projectRecord => projectRecord.id === projectId ? {
+      ...projectRecord,
+      measures: projectRecord.measures.map(measure => measure.id === measureId ? { ...measure, current: nextValue } : measure),
+    } : projectRecord));
+    setKpiRegister(previous => previous.map(record => record.id === `kpi:${projectId}:${measureId}` ? { ...record, current: nextValue } : record));
+    setAgentFindings(previous => [
+      finding,
+      ...previous.map(existing => existing.status === "Awaiting human review" && existing.projectId === projectId && existing.measureId === measureId
+        ? { ...existing, status: "Superseded" as const, reviewerNote: `Superseded by a newer ${source === "Random scenario event" ? "scenario" : "submitted"} reading for the same project measure. No stale approval is permitted.` }
+        : existing),
+    ]);
+    if (material) {
+      notify("Agent finding · human review required", projectId, "Project", "Waiting", `${finding.projectName} · ${currentMeasure.kpi} · ${Math.abs(changePoints).toFixed(1)}-point outcome shift · proposed follow-up awaits review.`);
+      showToast("The committed measure recalculated. Value and delivery checks created a traceable human-review item.");
+    } else {
+      showToast("The measure recalculated. The change was below materiality; no agent analysis or review was triggered.");
+    }
+    return true;
+  };
+  const simulateProjectMeasureChange = (projectId: string, measureId: string) => {
+    const projectRecord = projects.find(record => record.id === projectId);
+    const measure = projectRecord?.measures.find(record => record.id === measureId);
+    if (!measure || measure.target === measure.baseline) {
+      showToast("Select a linked project measure with a distinct, saved baseline and target.");
+      return;
+    }
+    const span = Math.abs(measure.target - measure.baseline);
+    const min = Math.min(measure.target, measure.baseline) - span * .2;
+    const max = Math.max(measure.target, measure.baseline) + span * .2;
+    const direction = Math.random() < .5 ? -1 : 1;
+    const fraction = .08 + Math.random() * .12;
+    let nextValue = Number(Math.min(max, Math.max(min, measure.current + direction * span * fraction)).toFixed(2));
+    if (nextValue === measure.current) nextValue = Number(Math.min(max, Math.max(min, measure.current - direction * span * fraction)).toFixed(2));
+    if (nextValue !== measure.current) commitProjectMeasureChange(projectId, measureId, nextValue, "Random scenario event");
+    else showToast("The selected measure has reached its scenario boundary. Restore its starting reading to try another event.");
+  };
+  const submitProjectMeasure = (projectId: string, measureId: string, value: number) => commitProjectMeasureChange(projectId, measureId, value, "Submitted project measure");
+  const decideAgentFinding = (findingId: number, decision: "Approved" | "Rejected", note: string) => {
+    const finding = agentFindings.find(record => record.id === findingId);
+    if (!finding || finding.status !== "Awaiting human review") {
+      showToast("A pending agent proposal and a human rationale of at least eight characters are required.");
+      return;
+    }
+    const currentProject = projects.find(record => record.id === finding.projectId);
+    const currentMeasure = currentProject?.measures.find(record => record.id === finding.measureId);
+    if (!currentProject || !currentMeasure || currentMeasure.current !== finding.after || currentMeasure.baseline !== finding.baseline || currentMeasure.target !== finding.target) {
+      const reason = "The linked measure, baseline or target changed after this proposal. Review closed as superseded; no stale decision was applied.";
+      setAgentFindings(previous => previous.map(record => record.id === findingId ? { ...record, status: "Superseded", reviewerNote: reason } : record));
+      notify("Agent proposal superseded · record changed", finding.projectId, "Project", "Completed", `${finding.projectName} · ${finding.measureName} · ${reason}`);
+      showToast(reason);
+      return;
+    }
+    if (note.trim().length < 8) {
+      showToast("Add a human decision rationale of at least eight characters.");
+      return;
+    }
+    if (decision === "Approved") {
+      const followUp = {
+        id: `agent-follow-up-${finding.id}`,
+        name: `Investigate ${finding.measureName} · ${finding.before} → ${finding.after}${finding.unit}`,
+        owner: finding.projectOwner,
+        due: "Owner to confirm",
+        state: "Open",
+      };
+      patchProject(currentProject.id, {
+        actions: currentProject.actions.some(action => action.id === followUp.id)
+          ? currentProject.actions
+          : [...currentProject.actions, followUp],
+      });
+    }
+    setAgentFindings(previous => previous.map(record => record.id === findingId ? { ...record, status: decision, reviewerNote: note.trim() } : record));
+    notify(
+      decision === "Approved" ? "Human approved · project follow-up created" : "Human rejected · no project action applied",
+      finding.projectId,
+      "Project",
+      "Completed",
+      `${finding.projectName} · ${finding.measureName} · ${decision} · ${note.trim()}${decision === "Approved" ? " · The observed KPI and approved value baseline remain unchanged." : " · Observed KPI remains unchanged; proposed follow-up was not applied."}`,
+    );
+    showToast(decision === "Approved" ? "Follow-up added to the linked project; the KPI reading and approved baseline were not overwritten." : "Rejection recorded. No action was created and the observed measure remains visible.");
+  };
+  const restoreScenarioReadings = () => {
+    const firstReading = new Map<string, number>();
+    [...agentFindings].reverse().forEach(finding => {
+      const key = `${finding.projectId}::${finding.measureId}`;
+      if (!firstReading.has(key)) firstReading.set(key, finding.before);
+    });
+    if (!firstReading.size) return;
+    setProjects(previous => previous.map(projectRecord => ({
+      ...projectRecord,
+      measures: projectRecord.measures.map(measure => {
+        const original = firstReading.get(`${projectRecord.id}::${measure.id}`);
+        return original === undefined ? measure : { ...measure, current: original };
+      }),
+    })));
+    setKpiRegister(previous => previous.map(record => {
+      const key = `${record.projectId ?? ""}::${record.id.startsWith("kpi:") ? record.id.split(":").slice(2).join(":") : ""}`;
+      const current = firstReading.get(key);
+      return current === undefined ? record : { ...record, current };
+    }));
+    setAgentFindings(previous => previous.map(finding => finding.status === "Awaiting human review" ? {
+      ...finding,
+      status: "Superseded",
+      reviewerNote: "The simulation readings were reset. This earlier proposal was closed; it cannot be approved against the restored measurement.",
+    } : finding));
+    const projectId = agentFindings.at(-1)?.projectId;
+    if (projectId) notify("Scenario readings restored", projectId, "Project", "Completed", "Restored the first pre-simulation observation. Agent reviews, human decisions and project actions remain in history.");
+    showToast("Starting KPI readings restored. The review and audit trail remain available.");
+  };
   const patchOpportunity = (id: string, change: Partial<Opportunity>) =>
     setOpportunities(prev => prev.map(o => o.id === id ? { ...o, ...change, revision: o.revision + 1 } : o));
   const patchCase = (id: string, change: Partial<BusinessCase>) => {
@@ -465,7 +624,33 @@ export function ConnectedJourney() {
       status: record.status, source: "Current record snapshot · no event timestamp supplied", detail: `${record.name} · ${record.governanceStage}${record.note ? ` · ${record.note}` : ""}`,
       open: () => openOpportunity(record.id),
     })),
+    ...agentFindings.map(finding => ({
+      id: `agent-${finding.id}`,
+      title: `${finding.projectName} · ${finding.measureName}`,
+      recordType: "Project" as const,
+      status: finding.status,
+      source: `Local rule-guided preview · ${finding.agents[0]?.rule ?? "below materiality threshold"}`,
+      timestamp: finding.createdAt,
+      detail: `${finding.source} · ${finding.insight}${finding.reviewerNote ? ` · ${finding.status}: ${finding.reviewerNote}` : ""}`,
+      evidencePanel: <AgentOversightEvidence finding={finding} onOpenProject={openProject} />,
+      open: () => openProject(finding.projectId),
+    })),
   ];
+  const combinedApprovalItems: ApprovalWorkItem[] = [
+    ...approvalWorkItems,
+    ...agentFindings.filter(finding => finding.status === "Awaiting human review").map(finding => ({
+      id: `agent-review-${finding.id}`,
+      title: `${finding.projectName} · ${finding.measureName}`,
+      recordType: "Project" as const,
+      status: finding.status,
+      routeLabel: "Project measure recommendation",
+      reason: finding.recommendation,
+      context: `${finding.projectName} · ${finding.before}${finding.unit} → ${finding.after}${finding.unit} · owner ${finding.projectOwner} · baseline ${finding.baseline}${finding.unit} · target ${finding.target}${finding.unit}`,
+      open: () => openProject(finding.projectId),
+      reviewPanel: <AgentReviewControls finding={finding} onDecision={decideAgentFinding} onOpenProject={openProject} onOpenRules={() => nav("skills")} />,
+    })),
+  ];
+  const pendingHumanActions = combinedApprovalItems.length;
   const makeQuestions = (r: Opportunity) => questionsFor(r);
   const refreshSkillRun = () => {
     const r = opportunities.find(o => o.id === selectedOpportunityId);
@@ -649,17 +834,18 @@ export function ConnectedJourney() {
     { id: "business-cases" as View, label: "Business cases", icon: FileQuestion },
     { id: "projects" as View, label: "Projects", icon: BriefcaseBusiness },
     { id: "pmo" as View, label: "PMO Agent", icon: Activity },
+    { id: "agents" as View, label: "Value Agents", icon: BrainCircuit },
     { id: "segment" as View, label: "Segments", icon: Target },
     { id: "skills" as View, label: "Skills library", icon: Layers3 },
   ];
-  const pageNames: Record<View, string> = { home: "Value overview", "action-inbox": "Action Inbox", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Notification Center" };
+  const pageNames: Record<View, string> = { home: "Value overview", "action-inbox": "Action Inbox", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", agents: "Value Agents", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Notification Center" };
 
   return <div className="allianz-journey">
     <div className="aj-shell">
       <aside className="aj-side" aria-label="Allianz workspace navigation">
         <div className="aj-brand"><img className="aj-brand-logo" src="/__mockup/images/allianz-logo.svg" alt="Allianz" /><div className="aj-brandname">Value office<span>Opportunity to value</span></div></div>
         <div className="aj-nav-label">Investment lifecycle</div>
-        <nav className="aj-nav">{navItems.map(item => { const Icon = item.icon; return <button key={item.id} type="button" aria-label={item.label} aria-current={view === item.id ? "page" : undefined} onClick={() => nav(item.id)}><Icon aria-hidden="true" /><span>{item.label}</span>{item.id === "action-inbox" && <span className="aj-nav-count">{approvalWorkItems.length}</span>}</button>; })}
+        <nav className="aj-nav">{navItems.map(item => { const Icon = item.icon; return <button key={item.id} type="button" aria-label={item.label} aria-current={view === item.id ? "page" : undefined} onClick={() => nav(item.id)}><Icon aria-hidden="true" /><span>{item.label}</span>{item.id === "action-inbox" && <span className="aj-nav-count">{pendingHumanActions}</span>}</button>; })}
           <div className="aj-nav-label">Context</div>
           <button type="button" aria-label="Portfolio" onClick={() => nav("portfolio")}><BriefcaseBusiness /><span>Portfolio</span></button>
           <button type="button" aria-label="M&A" onClick={() => nav("ma")}><Scale /><span>M&A</span></button>
@@ -670,7 +856,7 @@ export function ConnectedJourney() {
         <div className="aj-side-foot">Connected record chain · Opportunity → Business Case → Project → Value</div>
       </aside>
       <div className="aj-main">
-        <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><span className="aj-proto"><i /> Prototype · device-local</span><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open Action Inbox" onClick={() => nav("action-inbox")}><ShieldCheck /><span>{approvalWorkItems.length}</span></button></div></header>
+        <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><span className="aj-proto"><i /> Prototype · device-local</span><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open Action Inbox" onClick={() => nav("action-inbox")}><ShieldCheck /><span>{pendingHumanActions}</span></button></div></header>
         <main className="aj-page" key={view}>
           {contextRecord && view !== "home" && <section className="aj-investment-context" aria-label="Connected investment journey">
             <div><span className="aj-label">Current investment</span><strong>{contextRecord.name}</strong></div>
@@ -686,14 +872,15 @@ export function ConnectedJourney() {
             </div>
             {contextKpis.length > 0 && <div className="aj-context-measures"><button className="aj-link" onClick={() => nav("kpis")}>{contextKpis.length} linked KPIs</button>{contextKpis.slice(0, 3).map(k => <span key={k.id}>{k.name}: <b>{k.current ?? "—"}{k.unit}</b> / {k.target ?? "—"}{k.unit}</span>)}</div>}
           </section>}
-          {view === "home" && <HomeDashboard role={role} streams={streams} cases={businessCases} projects={projects} opportunities={opportunities} totals={totals} pendingActions={approvalWorkItems.length} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} openStream={name => { setStreamFilter(name); nav("stream"); }} openOpportunities={() => nav("opportunities")} openBusinessCases={() => nav("business-cases")} openProjects={() => nav("projects")} openKpis={() => nav("kpis")} openActionInbox={() => nav("action-inbox")} createOpportunity={() => setIntakeMode("opportunity")} createBusinessCase={() => setIntakeMode("business-case")} />}
+          {view === "home" && <HomeDashboard role={role} streams={streams} cases={businessCases} projects={projects} opportunities={opportunities} totals={totals} pendingActions={pendingHumanActions} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} openStream={name => { setStreamFilter(name); nav("stream"); }} openOpportunities={() => nav("opportunities")} openBusinessCases={() => nav("business-cases")} openProjects={() => nav("projects")} openKpis={() => nav("kpis")} openActionInbox={() => nav("action-inbox")} createOpportunity={() => setIntakeMode("opportunity")} createBusinessCase={() => setIntakeMode("business-case")} />}
           {view === "opportunities" && <OpportunityWorkspace records={opportunities} selected={opportunity} setSelected={id => { setSelectedOpportunityId(id); setDecisionNote(""); }} onCreate={() => { setIntake(blankIntake()); setIntakeMode("opportunity"); }} onChange={patch => patchOpportunity(opportunity.id, patch)} questions={selectedOpportunityQuestions} skills={selectedSkills} fresh={skillRunFresh} note={decisionNote} setNote={setDecisionNote} onRefreshSkills={refreshSkillRun} onDecision={convertOpportunity} openBusinessCase={id => openBusinessCase(id)} />}
           {view === "business-cases" && <BusinessCaseWorkspace records={businessCases} projects={projects} opportunities={opportunities} selectedId={selectedCaseId} onCreate={() => { setIntake(blankIntake()); setIntakeMode("business-case"); }} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} />}
           {view === "case" && <BusinessCaseDetail item={businessCase} setItem={patch => patchCase(businessCase.id, patch)} tab={caseTab} setTab={setCaseTab} note={decisionNote} setNote={setDecisionNote} executiveDecision={recordExecutiveDecision} cfoDecision={recordCfoDecision} submitExecutiveReview={submitExecutiveReview} createRescopeDraft={createRescopeDraft} openProject={openProject} openCase={openBusinessCase} openOpportunity={openOpportunity} origin={opportunities.find(o => o.id === businessCase.opportunityId)} rescopeSource={businessCases.find(c => c.id === businessCase.rescopeOf)} skills={matchingSkills(businessCase, "Business Case review")} reassessSkills={reassessBusinessCaseSkills} notify={notify} />}
           {view === "projects" && <ProjectsWorkspace projects={projects} cases={businessCases} openProject={openProject} />}
-          {view === "project" && <ProjectDetail item={project} businessCase={selectedProjectCase} origin={opportunities.find(o => o.id === selectedProjectCase?.opportunityId)} openOpportunity={openOpportunity} lens={lens} setLens={setLens} ask={ask} setAsk={setAsk} answer={askAnswer} askVro={askVro} scenario={scenario} setScenario={setScenario} openCase={openBusinessCase} openSegment={() => nav("segment")} setProject={patch => patchProject(project.id, patch)} notify={notify} />}
+          {view === "project" && <ProjectDetail item={project} businessCase={selectedProjectCase} origin={opportunities.find(o => o.id === selectedProjectCase?.opportunityId)} openOpportunity={openOpportunity} lens={lens} setLens={setLens} ask={ask} setAsk={setAsk} answer={askAnswer} askVro={askVro} scenario={scenario} setScenario={setScenario} openCase={openBusinessCase} openSegment={() => nav("segment")} setProject={patch => patchProject(project.id, patch)} postMeasure={(measureId, value) => submitProjectMeasure(project.id, measureId, value)} notify={notify} />}
           {view === "pmo" && <PmoWorkspace projects={projects} cases={businessCases} opportunities={opportunities} patchProject={patchProject} openProject={openProject} openCase={openBusinessCase} openOpportunity={openOpportunity} />}
-          {view === "action-inbox" && <ActionInbox approvalItems={approvalWorkItems} oversightItems={oversightItems} notificationCenter={() => nav("inbox")} />}
+          {view === "action-inbox" && <ActionInbox approvalItems={combinedApprovalItems} oversightItems={oversightItems} notificationCenter={() => nav("inbox")} />}
+          {view === "agents" && <AgentChangeWorkflow projects={projects} findings={agentFindings} onSimulate={simulateProjectMeasureChange} onDecision={decideAgentFinding} onReset={restoreScenarioReadings} onOpenProject={openProject} onOpenRules={() => nav("skills")} />}
           {view === "stream" && <StreamDetail name={streamFilter} cases={filteredCases} projects={filteredProjects} opportunities={filteredOpportunities} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} />}
           {view === "segment" && <SegmentWorkspace cases={businessCases} projects={projects} openProject={openProject} />}
           {view === "skills" && <SkillCatalog skills={catalog} usageRecords={skillUsage} onOpenUsage={record => record.recordType === "Opportunity" ? openOpportunity(record.id) : record.recordType === "Business case" ? openBusinessCase(record.id) : openProject(record.id)} onSaveRevision={(id, revision) => {
@@ -849,7 +1036,8 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
     <div className="aj-record-layout">
       <aside className="aj-card aj-record-list"><SectionHeading title="Opportunity records" action={<span className="aj-pill">{records.length}</span>} />{records.map(r => <button className={`aj-record-select ${r.id === selected.id ? "selected" : ""}`} key={r.id} onClick={() => setSelected(r.id)}><strong>{r.name}</strong><small>{r.segment} · {r.category}</small><span>{r.status}{r.businessCaseId ? " · Case linked" : ""}</span></button>)}</aside>
       <section className="aj-record-content">
-        <div className="aj-card"><div className="aj-detail-heading"><div><div className="aj-kicker">Opportunity · {selected.id} · revision {selected.revision}</div><h2 className="aj-section-title">{selected.name}</h2><p className="aj-subtitle">{selected.description}</p></div><CasePill gold={selected.status !== "GO"}>{selected.status}</CasePill></div>
+       <div className="source-case-surface"><SourceCasePanel name={selected.name} description={selected.description} sponsor={selected.sponsor} division={selected.segment} strategicAlignment={selected.strategicAlignment}>
+        <div className="aj-detail-heading"><div><div className="aj-kicker">Opportunity · {selected.id} · revision {selected.revision}</div><div className="aj-label">Intake &amp; go/no-go assessment · Business Case only after GO</div></div><CasePill gold={selected.status !== "GO"}>{selected.status}</CasePill></div>
           {selected.status !== "Assessment" && <div className="aj-notice">Decision snapshot is retained. Continue editing the linked Business Case after GO; a NO-GO record stays preserved.</div>}
           <fieldset className="aj-edit-fieldset" disabled={selected.status !== "Assessment"}>
           <div className="aj-fields aj-record-fields">
@@ -878,7 +1066,6 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
             <Field label="Recommendations · one per line" area value={selected.recommendations.join("\n")} onChange={v => onChange({ recommendations: v.split("\n").filter(Boolean) })} />
           </div><div className="aj-criteria-edit">{selected.goNoGoCriteria.map((c, index) => <div className="aj-criterion-row" key={c.label}><div><b>{c.label}</b><small>Assessment criterion</small></div><input aria-label={`${c.label} score`} type="number" min={0} max={100} value={c.score ?? ""} onChange={e => onChange({ goNoGoCriteria: selected.goNoGoCriteria.map((x, ix) => ix === index ? { ...x, score: e.target.value === "" ? null : Number(e.target.value) } : x) })} /><input aria-label={`${c.label} evidence`} value={c.evidence} placeholder="Evidence" onChange={e => onChange({ goNoGoCriteria: selected.goNoGoCriteria.map((x, ix) => ix === index ? { ...x, evidence: e.target.value } : x) })} /></div>)}</div></details>
           </fieldset>
-        </div>
         <div className="aj-card"><SectionHeading title="Matched Skills & controls" action={<span className={`aj-pill ${fresh ? "" : "aj-pill-gold"}`}>{fresh ? "Current inputs assessed" : "Inputs changed · rerun"}</span>} />
           <div className="aj-skill-matches">{skills.map(s => <div key={s.id}><span className="aj-skill-version">v{s.version}</span><b>{s.name}</b><small>{s.reason}</small></div>)}</div>
           <div className="aj-control-box"><div className="aj-label">Relevant control rules</div>{skills.map(s => <div className="aj-control-row" key={s.id}><ShieldCheck size={13} /><span>{s.name}</span><small>{s.id === "insurance-controls" ? "Escalate material coverage changes to underwriting." : s.id === "privacy-review" ? "Assess purpose, retention and access for selected personal data." : s.id === "technology-assurance" ? "Review architecture, security boundary and integration." : s.id === "regulatory-evidence" ? "Map obligation, deadline and evidence owner." : s.id === "opportunity-gate" ? "Decision note required; GO links a Business Case only." : "Record alternatives, outcomes and accountable owner."}</small></div>)}</div>
@@ -893,6 +1080,7 @@ function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChan
           {selected.status === "Assessment" && <button className="aj-btn" onClick={() => onDecision("HOLD")}>Hold · request information</button>}
           <div className="aj-inline-actions"><button className="aj-btn aj-btn-danger" disabled={selected.status === "NO-GO" || selected.status === "GO"} onClick={() => onDecision("NO-GO")}>Record NO-GO</button><button className="aj-btn aj-btn-primary" disabled={Boolean(selected.businessCaseId) || selected.status === "NO-GO"} onClick={() => onDecision("GO")}><Check /> GO · create Business Case</button></div>
         </div>
+       </SourceCasePanel></div>
       </section>
     </div>
   </>;
@@ -1200,12 +1388,13 @@ function ProjectsWorkspace({ projects, cases, openProject }: { projects: Project
   return <><PageHeader kicker="Delivery & value operations" title="Projects" description="Every project opens its own value contract, delivery lens, outcome measures and conversion actions." action={<span className="aj-pill">{projects.length} linked projects</span>} /><section className="aj-card"><SectionHeading title="Project inventory" action={<span className="aj-label">Segment + value stream placement</span>} />{projects.map(p => { const c = cases.find(x => x.id === p.caseId); return <div className="aj-project-row" key={p.id}><div><button className="aj-row-title" onClick={() => openProject(p.id)}>{p.name}</button><small>{p.segment} · {p.stream} · owner {p.owner}</small></div><span>{p.measures.length} measures</span><CasePill>{c?.status ?? "Linked"}</CasePill><button className="aj-btn" onClick={() => openProject(p.id)}>Open project <ArrowRight /></button></div>; })}</section></>;
 }
 
-function ProjectDetail({ item, businessCase, origin, openOpportunity, lens, setLens, ask, setAsk, answer, askVro, scenario, setScenario, openCase, openSegment, setProject, notify }: {
+function ProjectDetail({ item, businessCase, origin, openOpportunity, lens, setLens, ask, setAsk, answer, askVro, scenario, setScenario, openCase, openSegment, setProject, postMeasure, notify }: {
   item: Project; businessCase?: BusinessCase; origin?: Opportunity; openOpportunity: (id: string) => void; lens: "Value" | "Delivery"; setLens: (l: "Value" | "Delivery") => void; ask: string; setAsk: (s: string) => void; answer: string; askVro: () => void;
-  scenario: { adoption: number; conversion: number } | null; setScenario: (s: { adoption: number; conversion: number } | null) => void; openCase: (id: string) => void; openSegment: () => void; setProject: (p: Partial<Project>) => void; notify: (title: string, id: string, type: Notice["recordType"], status: Notice["status"], detail: string) => void;
+  scenario: { adoption: number; conversion: number } | null; setScenario: (s: { adoption: number; conversion: number } | null) => void; openCase: (id: string) => void; openSegment: () => void; setProject: (p: Partial<Project>) => void; postMeasure: (measureId: string, value: number) => boolean; notify: (title: string, id: string, type: Notice["recordType"], status: Notice["status"], detail: string) => void;
 }) {
   const model = businessCase ? valueModel(businessCase, scenario?.adoption ?? 100, scenario?.conversion ?? 60) : null;
   const deliverySkills = businessCase ? matchingSkills(businessCase, "Project delivery") : [];
+  const [readingDrafts, setReadingDrafts] = useState<Record<string, string>>({});
   const editMeasure = (id: string, patch: Partial<ProjectMeasure>) => setProject({ measures: item.measures.map(m => m.id === id ? { ...m, ...patch } : m) });
   const addMeasure = () => setProject({ measures: [...item.measures, { id: `metric-${Date.now()}`, objective: "New outcome objective", keyResult: "Define key result", kpi: "New project KPI", baseline: 0, target: 1, current: 0, unit: "%", owner: item.owner }] });
   const addAction = () => setProject({ actions: [...item.actions, { id: `action-${Date.now()}`, name: "New conversion action", owner: item.owner, due: "2026-12-15", state: "Open" }] });
@@ -1222,7 +1411,7 @@ function ProjectDetail({ item, businessCase, origin, openOpportunity, lens, setL
         <details className="aj-details"><summary>Calculation inputs</summary><p>2.0M annual contacts; 15% containment; remaining 1.7M contacts at 15% AHT reduction; AI runs 300K × €1.20. €1.80M self-service + €1.53M assisted capacity − €0.36M run cost = €2.97M net annual capacity. At 60% conversion, modeled cash is €1.782M. Implementation investment is shown separately.</p></details>
       </> : <><h2 className="aj-section-title" style={{ marginTop: 5 }}>Outcome contract</h2><p className="aj-muted" style={{ fontSize: 10 }}>This project's case carries {businessCase?.benefitType ?? "outcome measures to be defined"}. Cash forecast is not inferred from its ROI or budget; add project-owned outcome measures below.</p></>}
         <div className="aj-project-measures"><SectionHeading title="Project outcomes & KPI measures" action={<button className="aj-link" onClick={addMeasure}><Plus size={12} /> Add measure</button>} />
-          {item.measures.map(m => <div className="aj-metric-edit" key={m.id}><div className="aj-metric-head"><b>{m.kpi}</b><span>{m.current}{m.unit} / target {m.target}{m.unit}</span></div><div className="aj-fields"><Field label="Objective" value={m.objective} onChange={v => editMeasure(m.id, { objective: v })} /><Field label="Key result" value={m.keyResult} onChange={v => editMeasure(m.id, { keyResult: v })} /><Field label="KPI" value={m.kpi} onChange={v => editMeasure(m.id, { kpi: v })} /><Field label="Measure owner" value={m.owner} onChange={v => editMeasure(m.id, { owner: v })} /><Field label="Baseline" type="number" value={m.baseline} onChange={v => editMeasure(m.id, { baseline: Number(v) })} /><Field label="Target" type="number" value={m.target} onChange={v => editMeasure(m.id, { target: Number(v) })} /><Field label="Current" type="number" value={m.current} onChange={v => editMeasure(m.id, { current: Number(v) })} /><Field label="Unit" value={m.unit} onChange={v => editMeasure(m.id, { unit: v })} /></div></div>)}
+           {item.measures.map(m => <div className="aj-metric-edit" key={m.id}><div className="aj-metric-head"><b>{m.kpi}</b><span>{m.current}{m.unit} / target {m.target}{m.unit}</span></div><div className="aj-fields"><Field label="Objective" value={m.objective} onChange={v => editMeasure(m.id, { objective: v })} /><Field label="Key result" value={m.keyResult} onChange={v => editMeasure(m.id, { keyResult: v })} /><Field label="KPI" value={m.kpi} onChange={v => editMeasure(m.id, { kpi: v })} /><Field label="Measure owner" value={m.owner} onChange={v => editMeasure(m.id, { owner: v })} /><Field label="Baseline" type="number" value={m.baseline} onChange={v => editMeasure(m.id, { baseline: Number(v) })} /><Field label="Target" type="number" value={m.target} onChange={v => editMeasure(m.id, { target: Number(v) })} /><Field label="Current reading · post to agents" type="number" value={readingDrafts[m.id] ?? m.current} onChange={v => setReadingDrafts(prev => ({ ...prev, [m.id]: v }))} /><Field label="Unit" value={m.unit} onChange={v => editMeasure(m.id, { unit: v })} /></div><div className="aj-inline-actions" style={{ marginTop: 8 }}><button className="aj-btn aj-btn-primary" onClick={() => { const value = Number(readingDrafts[m.id] ?? m.current); if (Number.isFinite(value) && postMeasure(m.id, value)) setReadingDrafts(prev => { const next = { ...prev }; delete next[m.id]; return next; }); }}>Post measure &amp; run material-change checks</button></div></div>)}
           {!item.measures.length && <div className="aj-empty">No project measures yet. Add an outcome, baseline, target, current value, unit and owner.</div>}
         </div>
       </section>

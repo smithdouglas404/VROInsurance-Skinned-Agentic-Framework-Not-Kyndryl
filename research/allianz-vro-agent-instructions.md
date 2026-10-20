@@ -64,7 +64,7 @@ The agent-change radio choice was not supplied. The exact additional comment is 
 These are implementation work packages in the handoff, **not newly created project-queue records**. All remain unaccepted as production completion. The existing prototype evidence is listed separately in the coverage contract.
 
 ### T01 — Source preservation, traceability and decisions
-Sources: V01–V50; all original attachments.
+Sources: V01–V51; all original attachments.
 
 - [ ] Preserve every available source section unchanged; keep images alongside it.
 - [ ] Record the historical/export gaps and ask Q10.
@@ -302,12 +302,12 @@ Before declaring the handoff implemented, run the accordion checks and the full 
 
 ## Current state — do not misrepresent it
 
-The current Design sandbox demonstrates parts of the connected journey. It now has an Action Inbox with actual local pending Opportunity and Business Case decisions, Approval and Oversight tabs, and a separate Notification Center. A real pointer check opened an intake review, recorded NO-GO, removed that pending Opportunity item and retained its resulting state and notification. This is local prototype behavior, not durable authorized cross-session review, and does **not** complete T10–T13. There is no verified independent agent runtime, random-change engine or production adoption of this redesigned interface. Those remain required work.
+The current Design sandbox demonstrates parts of the connected journey. It has an Action Inbox with local pending Opportunity and Business Case decisions, Approval and Oversight tabs, and a separate Notification Center. It also demonstrates posted measure changes and opt-in bounded random measurement events, followed by normalized-progress calculation, two sequential rule checks and a human-review proposal. A human approval creates a project follow-up; rejection preserves the rationale without that follow-up. This is local prototype behavior, not durable authorized cross-session review or independent AI-agent execution, and does **not** complete T10–T13. Production adoption, genuine inference, an independently editable/versioned policy runtime and shared persistence remain required.
 
 Do not check these tasks as complete until the implemented behavior and the owner's relevant answers support that conclusion.
 
 ### T18 — Value overview metrics and accessible, working preview
-Sources: V45–V50.
+Sources: V45–V51.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
 - Show overall value measures and return outlook from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
@@ -316,3 +316,23 @@ Sources: V45–V50.
 - Preserve the original screens' business behavior as well as their visual treatment. Inspect existing source and verify record identity, not just similarly named entities.
 - Keep the selected preview accessible. Restore a ready frame to Live, focus that existing frame and do not create replacements or move its geometry.
 - Prototype metric formulas currently include investment-weighted linked-case ROI and mean normalized KPI target progress. These are demonstrated calculations, not approval of their use as production aggregate accounting definitions; ask the owner about basis, periods and approved agent-write fields.
+
+## Mandatory build contract — event-driven agents are functional scope, not decorative screens
+
+Source: V51 together with T10–T15. These requirements must be implemented and verified in the application; do not remove them because the preview has a rule demonstration.
+
+1. **Commit before analysis.** A draft edit must not create an agent run. A saved event identifies the tenant, record, measure, previous/current observation, baseline/target version, actual actor/source and event identity. Derived measures recalculate from that committed event.
+2. **Value agent.** Consume the affected measurement and its approved value case, measures, evidence and Skill versions. Identify the changed outcome, potential value effect/leakage, missing evidence and a proposed response. Distinguish deterministic calculation from genuine AI inference and keep provider failures visible.
+3. **Delivery agent handoff.** Consume the same event and the value finding, then read that project's delivery/risk/capacity context. Preserve the shared event and originating Skill/version references; do not manufacture a separate unrelated recommendation feed.
+4. **Human gate.** A proposed action enters the same Action Inbox with before/after effects, evidence, accountable reviewer and reason. Apply only the confirmed decision through the actual authorized record transition; human sign-off is not an AI assertion.
+5. **Consequences.** A committed decision updates the related project/action, records the decision, recalculates affected views and emits the relevant subsequent analysis and Notification Center record. Whether to rerun AI depends on agreed materiality; a refresh or keystroke must not duplicate paid analysis or reviews.
+6. **Concurrency and history.** Duplicate submissions must not create duplicate actions. A newer measurement or policy revision must invalidate stale pending advice before approval. Preserve the old observation, run and decision history rather than rewriting what the agent originally used.
+7. **Versioned policy.** Bind each run to an immutable, inspectable Skill/rule version. Publishing a changed approved policy affects future eligible runs without relabeling prior results; an editable catalog description is not, by itself, an executable policy update.
+8. **Simulation.** Opt-in random events traverse the same calculation, analysis, review and consequence path within the confirmed scenario scope. Ask about reset/adoption/replay semantics; do not silently treat a random event as a source-system update.
+9. **Acceptance proof.** Demonstrate a meaningful posted event and a randomized event, each followed to an actual decision and resulting project state, audit history and notification. Test below-threshold changes, stale decisions, duplicates, rejection, runtime failure and authorized access after reload.
+
+### Demonstration defaults are not owner-approved production policy
+
+The local demonstration currently uses an 8-percentage-point progress-change threshold, an 8–20% baseline-to-target-span random step, bounded readings and an eight-character rationale minimum. These explain how the preview behaves; they are not answers to the unresolved owner questions about materiality, auto-write fields, reviewer authority or simulation semantics. Confirm those decisions before enabling production behavior.
+
+The preview's two “agents” are synchronous rule-guided checks. They do not establish independent scheduling, real AI reasoning, native Claude Skill execution or shared backend writes. The implementation agent must ask the owner the unresolved questions and deliver those functional requirements explicitly rather than copy the demonstration and call it complete.

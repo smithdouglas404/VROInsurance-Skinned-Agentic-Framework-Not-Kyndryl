@@ -459,6 +459,14 @@ why when I click on value stream like climate and resilience Risk Paltform it di
 Once these are gone- I'm supposed to be in design mode. Where's the design? Why are you showing me... I can't get through to see whether or not you're working on my design inputs
 ```
 
+### V51 — Audit the whole value flow, define agent interactions and preserve this request
+
+Editorial source note: this user-issued canvas request was relayed by the platform to the design agent. No new owner image accompanied it.
+
+```text
+I want you to go back to all of the statements that I made, all of the context in real detail. Even the word verbatim 100% from the beginning in terms of the workflow and the interactions, and you tell me whether or not this design represents that and looks at how I told you the opportunity screen. Does it look like the business case screen? Have you clicked through and looked at the logic and looked at some of these things have an accordion view? Have you made sure that this is really about the theme that we talked about, value realization? That when you come in here, it's about that and not the fucking screen. Have you got the agents and have you defined the agents interacting based on data changes? Do we actually have that in the design document such that when I go back and I give the design document that it actually says, "Hey, we have to build that." So update the actual document even with this verbatim, and come back and tell me whether or not everything that I just said is implemented here. If not, go and make those changes now
+```
+
 ## External catalog reference
 
 - Requested catalog: https://skillsmp.com/skills
