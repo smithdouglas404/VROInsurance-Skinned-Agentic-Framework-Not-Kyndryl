@@ -51,6 +51,12 @@ The owner's desired Value Intelligence Hub story begins with a business-case opp
 
 **How to apply:** Treat these as one connected business lifecycle when planning extensions, rather than independent intake, project and VRO demos. This product direction does not authorize automatic investment approval or unrelated tenant-data changes.
 
+Design the value-facing experience around that connected lifecycle, not around feature/task boundaries. “Succinct” or “minimal” means relevant to the value journey, not merely smaller text, fewer fields or empty dashboards.
+
+**Why:** The owner repeatedly rejected disconnected panels added to legacy lists and clarified that the required redesign must connect business-case discovery through Claude Skills, human decisions, the actual project and ongoing value outcomes.
+
+**How to apply:** Start with the end-to-end navigation and the central value case. Keep skills, review items, notifications and agent findings connected to that same case/project; do not treat individually completed modules or a cosmetic inbox redesign as proof of the overall experience.
+
 The focused Business Cases/Value Intelligence experience should contain strategic, value-tracked investments, not every project.
 
 **Why:** The owner clarified that routine capital or expense projects unrelated to value-realization tracking should not appear there, while strategic projects must connect to business units, investment criteria, OKRs and KPIs.
