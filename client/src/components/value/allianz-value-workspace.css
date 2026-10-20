@@ -17,6 +17,20 @@
 .av-summary-metric > span { color: #496378; font-size: 13px; font-weight: 600; }
 .av-summary-metric > strong { color: #183a56; font-size: 21px; font-variant-numeric: tabular-nums; text-align: right; }
 .av-summary-metric > small { grid-column: 1/-1; color: #64748b; font-size: 12px; }
+.av-summary-basis { border: 1px solid #dbe4ed; border-radius: 5px; background: #fff; }
+.av-summary-basis > summary { padding: 11px 13px; color: #36546b; cursor: pointer; font-size: 14px; font-weight: 650; }
+.av-summary-basis[open] > summary { border-bottom: 1px solid #e2e8f0; }
+.av-summary-basis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+.av-summary-basis-item { min-width: 0; padding: 12px; border: 1px solid #dbe4ed; border-radius: 5px; background: #f8fafc; }
+.av-summary-basis-item h3 { margin-bottom: 6px; color: #183a56; font-size: 15px; font-weight: 650; }
+.av-summary-basis-item p { margin-top: 6px; color: #496378; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.av-summary-basis-period { font-weight: 650; }
+.av-summary-basis-calculation { margin-top: 10px; padding-top: 9px; border-top: 1px solid #dbe4ed; color: #36546b; font-size: 13px; }
+.av-summary-basis-calculation > p { color: #243e52; }
+.av-summary-basis-calculation dl { display: grid; gap: 6px; margin-top: 8px; }
+.av-summary-basis-calculation dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.av-summary-basis-calculation dt { color: #617384; }
+.av-summary-basis-calculation dd { color: #183a56; font-weight: 600; }
 .allianz-value-workspace [data-testid^="value-stream-"] h4 { white-space: normal; overflow: visible; text-overflow: clip; }
 .allianz-value-workspace { color: #183a56; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; }
 .av-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 25px; }
@@ -79,4 +93,5 @@
 .av-skill-catalog[data-console-open="false"] ~ div.grid { display: none; }
 @media (max-width: 1050px) { .av-catalog-layout { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 900px) { .av-stream-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .av-summary-basis-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .av-inbox { margin-left: 0; } .av-heading { margin-bottom: 16px; } }

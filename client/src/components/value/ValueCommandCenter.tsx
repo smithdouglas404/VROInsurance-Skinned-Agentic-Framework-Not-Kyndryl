@@ -14,6 +14,7 @@ import { useVroPortfolio, type VroStreamSummary } from "@/hooks/useVroPortfolio"
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { vroPortfolioTotals } from "@shared/vroPortfolio";
 import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
+import type { BusinessOutcomeRow } from "@shared/businessOutcomes";
 import ValueSimulationPanel from "@/components/value/ValueSimulationPanel";
 import { exactValueTrackedProjectIds } from "@/lib/valueTracking";
 
@@ -48,6 +49,36 @@ function StreamHealth({ health }: { health: string }) {
   const atRisk = /risk|red|blocked|critical|behind/.test(value);
   const tone = atRisk ? "text-[#a44d3c] bg-[#f8ece7]" : /amber|watch|caution/.test(value) ? "text-[#8a682b] bg-[#f5f0e2]" : "text-[#3d7566] bg-[#e8f1ec]";
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}><CircleDot className="h-3 w-3" />{health || "Health not reported"}</span>;
+}
+
+function SummaryBasisRow({ row, testId }: { row: BusinessOutcomeRow; testId: string }) {
+  return <details className="av-summary-basis-row" data-testid={testId}>
+    <summary><span>{row.title}</span><strong>{row.value}</strong></summary>
+    {row.comparison && <section className="av-summary-basis-row-detail">
+      <strong>Period: {row.comparison.period}</strong>
+      <dl>
+        <div><dt>Baseline</dt><dd>{row.comparison.baseline}</dd></div>
+        <div><dt>Target</dt><dd>{row.comparison.target}</dd></div>
+        <div><dt>Current</dt><dd>{row.comparison.current}</dd></div>
+        <div><dt>Variance</dt><dd>{row.comparison.variance}</dd></div>
+      </dl>
+      {row.comparison.note && <p>{row.comparison.note}</p>}
+    </section>}
+    {row.source && (row.source.href
+      ? <a className="av-summary-basis-source" href={row.source.href}>{row.source.label}</a>
+      : <p className="av-summary-basis-source">{row.source.label}</p>)}
+    {row.calculation && <section className="av-summary-basis-calculation">
+      <strong>Calculation</strong>
+      <p>{row.calculation.formula}</p>
+      {row.calculation.substitution && <p>{row.calculation.substitution}</p>}
+      {row.calculation.inputs.length > 0 && <dl>
+        {row.calculation.inputs.map(input => <div key={`${input.label}-${input.value}`}>
+          <dt>{input.label}</dt><dd>{input.value}</dd>
+        </div>)}
+      </dl>}
+    </section>}
+    {row.children?.map((child, index) => <SummaryBasisRow key={child.id} row={child} testId={`${testId}-child-${index}`} />)}
+  </details>;
 }
 
 export function ValueCommandCenter({ compact = false }: { compact?: boolean } = {}) {
@@ -186,10 +217,10 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 1 });
   const outcomeValue = (id: string, fallback: string) => vro.outcomes.find(outcome => outcome.id === id)?.value ?? fallback;
   const metrics = isAllianz && totals ? [
-    { label: "Planning scenario", value: outcomeValue("business-planning-scenario", formatter.format(totals.forecast)), note: "Portfolio outlook", icon: Coins },
-    { label: "Benefits realization", value: outcomeValue("business-benefits", "0%"), note: "Current outcome measure", icon: Target },
-    { label: "Investment return", value: outcomeValue("business-return", "0%"), note: "Portfolio return scenario", icon: ShieldAlert },
-    { label: "Finance validated", value: formatter.format(totals.delivered), note: "Approved benefit versions", icon: BriefcaseBusiness },
+    { id: "business-planning-scenario", label: "Planning scenario", value: outcomeValue("business-planning-scenario", formatter.format(totals.forecast)), note: "Portfolio outlook", icon: Coins },
+    { id: "business-benefits", label: "Benefits realization", value: outcomeValue("business-benefits", "0%"), note: "Current outcome measure", icon: Target },
+    { id: "business-return", label: "Investment return", value: outcomeValue("business-return", "0%"), note: "Portfolio return scenario", icon: ShieldAlert },
+    { id: "finance-validated", label: "Finance validated", value: formatter.format(totals.delivered), note: "Approved benefit versions", icon: BriefcaseBusiness },
   ] : [];
 
   if (compact) {
@@ -206,10 +237,44 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
             ? <span data-testid="value-tracked-project-count"><strong>{valueTrackedProjectIds.size}</strong> Value-linked projects</span>
             : <Link href="/dashboard?tab=projects"><strong>{projects.length}</strong> Portfolio projects</Link>}
         </div>
-        {isAllianz && <p className="text-[10px] text-slate-500">{projects.length - valueTrackedProjectIds.size} projects without a Business Case link remain in Segments and PMO ({projects.length} total projects).</p>}
+        {isAllianz && <p className="text-[12px] text-slate-500">{projects.length - valueTrackedProjectIds.size} projects without a Business Case link remain in Segments and PMO ({projects.length} total projects).</p>}
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
           <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small>
         </div>)}</div>
+        {isAllianz && totals && <details className="av-summary-basis" data-testid="value-summary-basis">
+          <summary>How these values are calculated</summary>
+          <div className="av-summary-basis-grid">
+            {metrics.map(metric => {
+              const outcome = vro.outcomes.find(item => item.id === metric.id);
+              return <article className="av-summary-basis-item" data-testid={`value-summary-basis-${metric.id}`} key={metric.id}>
+                <h3>{metric.label}</h3>
+                {metric.id === "finance-validated" ? <>
+                  <p>Period: {totals.period}. Scope: {totals.adoptedBenefits} adopted benefit records for this period.</p>
+                  <p>Value includes only the current benefit version with an approved Finance review. Forecast value without that approval is excluded.</p>
+                </> : <>
+                  {outcome?.valueLabel && <p className="av-summary-basis-period" data-testid={`value-summary-basis-period-${metric.id}`}>{outcome.valueLabel}</p>}
+                  {outcome?.comparison && <p className="av-summary-basis-period">Period: {outcome.comparison.period}</p>}
+                  {outcome?.detail && <p>{outcome.detail}</p>}
+                  {outcome?.calculation && <div className="av-summary-basis-calculation">
+                    <strong>Calculation</strong>
+                    <p>{outcome.calculation.formula}</p>
+                    {outcome.calculation.substitution && <p>{outcome.calculation.substitution}</p>}
+                    {outcome.calculation.inputs.length > 0 && <dl>
+                      {outcome.calculation.inputs.map(input => <div key={`${input.label}-${input.value}`}>
+                        <dt>{input.label}</dt><dd>{input.value}</dd>
+                      </div>)}
+                    </dl>}
+                  </div>}
+                  {outcome?.rows.map((row, index) => <SummaryBasisRow
+                    key={row.id}
+                    row={row}
+                    testId={`value-summary-basis-row-${metric.id}-${index}`}
+                  />)}
+                </>}
+              </article>;
+            })}
+          </div>
+        </details>}
       </>}
     </section>;
   }

@@ -366,11 +366,11 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
     <div className="space-y-6">
       <style>{PULSE_KEYFRAMES}</style>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4 flex-wrap">
+          {!deliveryOnly && <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-emerald-500" />
             <span className="text-sm font-medium text-gray-600">Value Streams</span>
-          </div>
+          </div>}
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-purple-500" />
             <span className="text-sm font-medium text-gray-600">Delivery Metrics</span>
@@ -392,7 +392,7 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
         )}
       </div>
       
-      <div className={deliveryOnly ? "grid grid-cols-1 gap-6" : "grid grid-cols-1 lg:grid-cols-2 gap-6"}>
+      <div className={deliveryOnly ? "grid grid-cols-1 gap-6" : "grid grid-cols-1 lg:grid-cols-2 gap-6"} data-testid={deliveryOnly ? "pmo-delivery-metrics" : "portfolio-metrics"}>
         {!deliveryOnly && <ValueStreamsColumn key={config.id} />}
 
         <div className="space-y-3">

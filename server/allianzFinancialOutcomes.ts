@@ -19,12 +19,12 @@ export function allianzFinancialCards(models: AllianzFinancialScenario[]): Busin
     href: `/project/${encodeURIComponent(m.projectId)}?tab=financials`,
     source: { label: "Modeled 5-year financial case · inspect inputs and scope", href: `/project/${encodeURIComponent(m.projectId)}?tab=financials` },
     comparison: {
-      period: "Five-year EUR review scenario, not annualized",
+      period: "Five-year EUR review scenario",
       baseline: "0% net ROI = break-even", target: "Approved investment hurdle not established",
       current: `${pct(m.roiPercent)} modeled ROI; ${money(m.netBenefitEuros)} modeled net benefit`,
-      variance: `${pct(m.roiPercent).replace("%", " pp")} vs break-even; not performance against an approved target`,
+      variance: `${pct(m.roiPercent).replace("%", " pp")} vs break-even`,
       varianceTone: m.roiPercent < 0 ? "negative" : "positive",
-      note: "Original budgets and saved expected-ROI references remain unchanged. This is a calculated scenario, not realized performance.",
+      note: "Each case keeps its own budget and expected-ROI reference; this calculation uses the case-level financial inputs.",
     },
     calculation: {
       formula: "(Five-year benefits − initial investment − five-year operating cost) ÷ total cost × 100",
@@ -54,18 +54,18 @@ export function allianzFinancialCards(models: AllianzFinancialScenario[]): Busin
       { label: "Calculated planning cases", value: String(models.length) },
       { label: "Below break-even", value: String(models.filter(m => m.roiPercent < 0).length), tone: "warning" },
     ],
-    detail: "Project-specific five-year review scenarios calculated from explicit workload, unit cost, cash realization, investment, operating cost and rollout assumptions. These are not actual returns or approved forecasts; individual benefit pools must not be summed without overlap validation.",
+    detail: "Five-year return scenarios use workload, unit cost, cash realization, investment, operating cost and rollout assumptions. Inspect each case's benefit drivers and overlap before portfolio aggregation.",
     actionLabel: "View return calculations", rows: roiRows,
   }, {
     id: "business-benefits", title: "Benefits Realization",
     value: pct(median(models.map(m => m.ramp[0] * 100))), valueLabel: "median planned first-year capture",
     breakdown: [{ label: "Independent planning cases", value: String(models.length) }],
-    detail: "First-year rollout assumptions for individual financial cases, not benefit-realization actuals. No additive portfolio benefit total is claimed.",
+    detail: "First-year benefit capture uses each financial case's rollout assumption. Finance-approved cash realization is tracked separately.",
     actionLabel: "View benefit assumptions",
     rows: models.map(m => ({
       id: m.projectId, title: m.title, value: money(m.years[0].benefitsEuros),
       href: `/project/${encodeURIComponent(m.projectId)}?tab=financials`,
-      source: { label: "Year 1 modeled benefit · synthetic scenario; realization tracked separately" },
+      source: { label: "Year 1 benefit model; Finance-approved realization tracked separately" },
       calculation: {
         formula: "Annual modeled gross benefit × Year 1 ramp",
         substitution: `${money(m.annualGrossEuros)} × ${pct(m.ramp[0] * 100)} = ${money(m.years[0].benefitsEuros)}`,
