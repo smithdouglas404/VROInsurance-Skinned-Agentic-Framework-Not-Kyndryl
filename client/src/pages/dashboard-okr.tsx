@@ -1,4 +1,5 @@
 import { ReportOkrContributions } from "@/components/ReportOkrContributions";
+import { AllianzReportUpdates } from "@/components/AllianzReportUpdates";
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
@@ -620,6 +621,7 @@ export default function OKRDashboard() {
             />
 
             <AIRecommendations agentType="okr" />
+            <AllianzReportUpdates />
 
             {enterpriseOkrs.length > 0 && (
               <AgentWidgetCard

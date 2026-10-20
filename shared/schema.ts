@@ -925,6 +925,14 @@ export const insertKeyResultSchema = createInsertSchema(keyResults).omit({
 export type InsertKeyResult = z.infer<typeof insertKeyResultSchema>;
 export type KeyResult = typeof keyResults.$inferSelect;
 
+// Immutable disclosure previews and attributable review decisions.
+export const allianzReportOkrUpdates = pgTable("allianz_report_okr_updates", {
+  id: text("id").primaryKey(),
+  configId: text("config_id").notNull().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  state: jsonb("state").$type<import("./allianzReportUpdates").ReportUpdateRecord>().notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // KPIs - Key Performance Indicators with source attribution
 export const kpis = pgTable("kpis", {
   id: varchar("id").primaryKey(),

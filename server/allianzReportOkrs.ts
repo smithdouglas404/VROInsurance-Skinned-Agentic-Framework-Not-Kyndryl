@@ -150,7 +150,8 @@ export function buildAllianzReportContributions(configId: string, projects: Cont
   const ownedStreams = new Map(streams.filter(s => s.configId === configId).map(s => [s.id, s]));
   const links: ReportOkrContribution[] = [];
   for (const objective of objectives.filter(o => o.configId === configId)) {
-    const spec = allianzReportObjectives.find(s => objective.id === `${configId}-annual-report-okr-${s.key}`);
+    const spec = allianzReportObjectives.find(s => objective.id === `${configId}-annual-report-okr-${s.key}` ||
+      objective.id.startsWith(`${configId}-report-disclosure-${s.key}-`));
     if (!spec) continue;
     for (const slug of new Set(ALLIANZ_REPORT_CONTRIBUTORS[spec.key] || [])) {
       const work = ALLIANZ_WORK_PACKAGES.find(p => p.slug === slug);
