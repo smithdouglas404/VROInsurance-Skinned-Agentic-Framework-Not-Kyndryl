@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Clock3, FileText, RotateCcw, Search, ShieldCheck, UserRound } from "lucide-react";
 import { Link } from "wouter";
+import { formatCompactCurrency } from "@shared/compactCurrency";
 import { canAssignValueReview, canDecideValueReview, canResumeValueReview, eligibleValueGateReviewers } from "@shared/valueReviewInbox";
 import type { ValueOperationsCommand, ValueOperationsReply, ValueReview } from "@shared/valueOperations";
 
@@ -21,17 +22,19 @@ const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[
 const secondary = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#d5dfd7] bg-[#fbfcf8] px-3 py-2 text-[11px] font-semibold text-[#36594e] transition hover:bg-[#edf3ed] disabled:cursor-not-allowed disabled:opacity-45";
 const label = "mb-1 block text-[9px] font-bold uppercase tracking-[.12em] text-[#718078]";
 const when = (value?: string | null) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Not scheduled";
-const currency = (code: string, value: number) => {
-  try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: code, maximumFractionDigits: 0 }).format(value); }
-  catch { return `${code} ${new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 }).format(value)}`; }
-};
+const currency = (code: string, value: number) => formatCompactCurrency(value, code);
 const localDateTime = (date = new Date(Date.now() + 24 * 60 * 60 * 1000)) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 const statusTone = (status: string) => /approved|resolved/.test(status) ? "bg-[#e4f0e8] text-[#376b57]" : /rejected/.test(status) ? "bg-[#f7e9e5] text-[#975344]" : "bg-[#f5efdf] text-[#8b6c31]";
 
 export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect, selectedReviewId, selectedCaseId }: Props) {
-  const [filter, setFilter] = useState<"mine" | "open" | "history">("mine");
+  const linkedReview = reply.state.reviews.find(review => review.id === selectedReviewId);
+  const [filter, setFilter] = useState<"mine" | "open" | "history">(() =>
+    linkedReview && linkedReview.status !== "pending" ? "history" :
+      reply.actorId && (!linkedReview || linkedReview.recipient === reply.actorId) ? "mine" : "open");
+  const [queue, setQueue] = useState<"approvals" | "oversight">(() =>
+    linkedReview && !["sponsor", "investment"].includes(linkedReview.kind) ? "oversight" : "approvals");
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
@@ -40,9 +43,18 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const [showHistory, setShowHistory] = useState(false);
   const actor = { actorId: reply.actorId, role: reply.role };
   const allReviews = reply.state.reviews ?? [];
+  useEffect(() => {
+    if (!linkedReview) return;
+    setQueue(["sponsor", "investment"].includes(linkedReview.kind) ? "approvals" : "oversight");
+    setFilter(current => linkedReview.status !== "pending" ? "history" :
+      current === "history" || (current === "mine" && linkedReview.recipient !== reply.actorId) ? "open" : current);
+    setNotes("");
+  }, [selectedReviewId, linkedReview?.status]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allReviews.filter(review => {
+      const isApproval = review.kind === "sponsor" || review.kind === "investment";
+      if (queue === "approvals" ? !isApproval : isApproval) return false;
       const isHistory = review.status !== "pending";
       if (filter === "mine" && (isHistory || !reply.actorId || review.recipient !== reply.actorId)) return false;
       if (filter === "open" && isHistory) return false;
@@ -51,11 +63,9 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
       if (q && !`${review.title} ${review.snapshot.name} ${review.kind} ${review.sender} ${review.recipient ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  }, [allReviews, filter, kind, reply.actorId, search]);
+  }, [allReviews, filter, kind, reply.actorId, search, queue]);
   const selected = filtered.find(review => review.id === selectedReviewId) ??
-    allReviews.find(review => review.id === selectedReviewId) ??
     filtered.find(review => review.caseId === selectedCaseId) ??
-    allReviews.find(review => review.caseId === selectedCaseId) ??
     filtered[0];
   const record = selected ? reply.cases.find(item => item.caseId === selected.caseId) : undefined;
   const gate = !!selected && ["sponsor", "investment"].includes(selected.kind);
@@ -73,8 +83,12 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#638174]">Value case decision record</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#30483d]">Review inbox</h2></div>
+      <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#638174]">Value case decision record</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#30483d]">Action Inbox</h2></div>
       <Link href="/dashboard?tab=business-cases" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#426c5e] hover:underline"><ArrowLeft size={13} /> Business cases</Link>
+    </div>
+    <div className="flex flex-wrap gap-2" role="tablist" aria-label="Action Inbox queues">
+      {([["approvals", "Approvals"], ["oversight", "Oversight"]] as const).map(([id, title]) =>
+        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && ((review.kind === "sponsor" || review.kind === "investment") === (id === "approvals"))).length}</button>)}
     </div>
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(265px,.78fr)_minmax(0,1.7fr)]">
       <section className={`${panel} overflow-hidden`}>

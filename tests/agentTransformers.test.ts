@@ -132,7 +132,7 @@ test('getCostCategoriesFromDivisions: modes report the same recorded financial e
   const [vroFirst] = getCostCategoriesFromDivisions('VRO', data);
   const [pmoFirst] = getCostCategoriesFromDivisions('PMO', data);
   assert.equal(vroFirst.aiInsight, pmoFirst.aiInsight);
-  assert.match(vroFirst.aiInsight, /Forecasts and validated savings are not recorded/);
+  assert.match(vroFirst.aiInsight, /Forecast and savings figures are synthetic planning scenarios/);
   assert.match(vroFirst.aiInsight, /excluded or incomplete/);
 });
 

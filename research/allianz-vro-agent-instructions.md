@@ -308,7 +308,7 @@ The current Design sandbox demonstrates parts of the connected journey. It has a
 Do not check these tasks as complete until the implemented behavior and the owner's relevant answers support that conclusion.
 
 ### T18 — Value overview metrics and accessible, working preview
-Sources: V45–V53.
+Sources: V45–V62.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
 - Show overall value measures and return outlook from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.

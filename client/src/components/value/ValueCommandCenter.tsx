@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
 import { useVroPortfolio, type VroStreamSummary } from "@/hooks/useVroPortfolio";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
@@ -50,7 +51,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const [simulationOpen, setSimulationOpen] = useState(false);
   const streamsQuery = useQuery({
     queryKey: ["value-command-streams", company.id],
-    enabled: !isAllianz && !!company.id,
+    enabled: !!company.id,
     queryFn: async () => readJson<{ valueStreams: VroStreamSummary[] }>(
       await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": company.id } }),
     ),
@@ -64,11 +65,18 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
     ),
     staleTime: 30_000,
   });
+  const catalogQuery = useQuery<{ businessCases: { id: string }[] }>({
+    queryKey: ["value-command-catalog", company.id],
+    enabled: isAllianz && !!company.id,
+    queryFn: async () => readJson(await tenantFetch("/api/business-cases", { headers: { "x-config-id": company.id } })),
+    staleTime: 30_000,
+  });
 
-  const streams = isAllianz ? vro.streams : streamsQuery.data?.valueStreams ?? [];
+  const streams = streamsQuery.data?.valueStreams ?? (isAllianz ? vro.streams : []);
   const projects = useMemo<StreamProject[]>(() => {
     const source = isAllianz
-      ? vro.projects.map(project => ({ id: project.id, name: project.name, status: project.status }))
+      ? [...vro.projects.map(project => ({ id: project.id, name: project.name, status: project.status })),
+        ...streams.flatMap(stream => [...stream.projects.division, ...stream.projects.theme])]
       : streams.flatMap(stream => [...stream.projects.division, ...stream.projects.theme]);
     const unique = new Map<string, StreamProject>();
     source.forEach(project => {
@@ -86,12 +94,14 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
     deferred: cases.filter(item => item.lifecycle.stage === "deferred" || item.lifecycle.stage === "rejected").length,
   }), [cases]);
 
-  const loading = isAllianz ? vro.isLoading || (casesQuery.isLoading && !casesQuery.data) : streamsQuery.isLoading;
-  const error = isAllianz ? vro.error || casesQuery.error?.message : streamsQuery.error?.message;
+  const loading = isAllianz ? vro.isLoading || casesQuery.isLoading || catalogQuery.isLoading || streamsQuery.isLoading : streamsQuery.isLoading;
+  const error = isAllianz ? vro.error || casesQuery.error?.message || catalogQuery.error?.message || streamsQuery.error?.message : streamsQuery.error?.message;
   const retry = () => {
     if (isAllianz) {
       void vro.refresh();
       void casesQuery.refetch();
+      void catalogQuery.refetch();
+      void streamsQuery.refetch();
     } else void streamsQuery.refetch();
   };
   const totals = isAllianz && vro.state ? vroPortfolioTotals(vro.state) : null;
@@ -102,6 +112,25 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
     { label: "Value at risk", value: formatter.format(totals.atRisk), note: "Open conversion dependencies", icon: ShieldAlert },
     { label: "Adopted benefits", value: String(totals.adoptedBenefits), note: `${totals.openActions} open actions`, icon: BriefcaseBusiness },
   ] : [];
+
+  if (compact) {
+    const opportunityIds = new Set(cases.filter(item => isOpportunityRecord(item.lifecycle)).map(item => item.lifecycle.caseId));
+    const caseIds = new Set([...(catalogQuery.data?.businessCases.map(item => item.id) ?? []),
+      ...cases.filter(item => !isOpportunityRecord(item.lifecycle)).map(item => item.lifecycle.caseId)]);
+    opportunityIds.forEach(id => caseIds.delete(id));
+    return <section aria-label="Portfolio value summary" className="av-summary" data-testid="value-command-summary">
+      {loading ? <p role="status">Loading portfolio summary…</p> : error ? <div role="alert">Portfolio summary could not load. {error} <button className="av-button" onClick={retry}>Retry</button></div> : <>
+        <div className="av-summary-counts">
+          <Link href="/dashboard?tab=opportunities"><strong>{opportunityIds.size}</strong> Opportunities</Link>
+          <Link href="/dashboard?tab=business-cases"><strong>{caseIds.size}</strong> Business Cases</Link>
+          <Link href="/dashboard?tab=lifecycle"><strong>{projects.length}</strong> Linked projects</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
+          <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small>
+        </div>)}</div>
+      </>}
+    </section>;
+  }
 
   return (
     <section className={`relative overflow-hidden rounded-2xl border border-[#d6e0d9] shadow-sm ${compact ? "bg-white" : "bg-[#f3f5ef]"}`} data-testid="value-command-center">

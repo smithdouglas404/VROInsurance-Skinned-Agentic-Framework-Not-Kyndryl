@@ -206,14 +206,14 @@ test("value-stream budgets exclude unknown scales, disclose coverage, and respec
   const vs = { ...stream, stats: { ...stream.stats, budgetSummary, themeBudgetSummary } };
   const division = render(client, React.createElement(StreamCard, { vs, grouping: "division" }));
   assert.match(division, /\$434M \(1\/3 records\)/);
-  assert.match(division, /€300K \(1\/3 records\)/);
+  assert.match(division, /€300,000 \(1\/3 records\)/);
   assert.match(division, /1 records excluded or incomplete \(unknown units or amounts\)/);
   assert.doesNotMatch(division, /\$553|553\.0M/);
   const theme = render(client, React.createElement(StreamCard, { vs, grouping: "theme" }));
-  assert.match(theme, /Not recorded; 1 records excluded/);
+  assert.match(theme, /Awaiting entry; 1 records excluded/);
   assert.doesNotMatch(theme, /\$434M/);
   const legacy = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
-  assert.match(legacy, /Not recorded/);
+  assert.match(legacy, /Awaiting entry/);
   assert.doesNotMatch(legacy, /\$4\.0M/);
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
   const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));

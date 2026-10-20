@@ -342,3 +342,55 @@ Keep the owner's existing-app palette and readable typography requirement alongs
 **Evidence:** `node .agents/outputs/vro-reference-fidelity-verification.mjs` passed all six grouped checks after the final KPI-card changes. The design agent reported that it reviewed all 18 original reference images. The image ledger above records their separate purposes, including the task-queue image and the duplicate stakeholder views.
 
 Resolved visual decision, V53: the owner selected Allianz colors with the reference catalog layout. Retaining the Allianz theme is therefore intentional and approved for this module; it is not a requirement to reproduce the external site's dark palette. This resolves that choice, not every visual detail. Neither these visual checks nor the earlier connected-flow tests complete production agent, persistence, role or policy-runtime requirements.
+
+## 12. Main-application integration evidence — 2026-10-20
+
+This section distinguishes application integration from the earlier sandbox checks. It does not declare all workspace tasks complete.
+
+### Main application
+
+- [x] Allianz home uses the existing tenant-backed Value Streams, not the prototype's sample records.
+- [x] Opportunity, Business Case and linked-project counts appear above the streams.
+- [x] Compact value metrics appear above the streams; expanded portfolio analysis and the existing simulation remain available.
+- [x] Clicking a stream heading opens its project accordion; a linked project opens the existing project detail route.
+- [x] Existing business-segment routes and data are retained.
+- [x] PMO navigation opens delivery metrics and planning, with an AIOps tab using existing operational components.
+- [x] Skills Library uses saved skill versions, actual rules and recorded case associations; Technical and Version History are reachable.
+- [x] Existing skill publishing, testing, activation and attachment controls remain in the governance console.
+- [x] Direct Business Case intake is distinguished from opportunity intake without bypassing sponsor or investment authorization.
+- [x] Other tenants retain their existing dashboard/navigation branch.
+
+### Assigned review-inbox acceptance
+
+- [x] Approval and oversight queues are separate tabs in the same Action Inbox.
+- [x] Signed-in reviewer identity determines Mine; public readers default to All open and gain no decision authority.
+- [x] Review packets display frozen rationale, investment, criteria, outcome measures and supporting documents.
+- [x] Sponsor and independent investment roles remain distinct.
+- [x] Approve, return, reject and defer controls require authorized identity; rationale is required.
+- [x] Old versions and repeated/conflicting commands are rejected or handled idempotently by the existing handlers.
+- [x] Notification links select the exact review and reopen its relevant queue/history, including completed or returned reviews.
+- [x] Notification history retains sender, recipient, timestamps, waiting/completed state and actor-specific read receipts.
+- [x] Large requested investments use the shared compact currency formatter.
+- [x] No email action was added.
+
+### Checks actually performed
+
+- [x] `npm run check` passed.
+- [x] `npm run build` passed. Existing bundle-size and CommonJS/import.meta warnings remain warnings.
+- [x] 53 focused tests passed across lifecycle, sidebar navigation, operations, simulation and stream scope.
+- [x] The enabled database integration test passed inside an intentionally rolled-back transaction; its fixture data was not retained.
+- [x] `node .agents/outputs/vro-main-app-verification.mjs` passed five groups against the main application, not the sandbox.
+- [x] The application workflow restarted successfully and browser navigation reported no runtime exceptions.
+- [x] Main dashboard screenshot reviewed after integration.
+- [x] `node .agents/outputs/vro-case-pages-verification.mjs` verified the original square Business Case widgets, all six detail tabs, linked-project pipeline and AIOps view in the main application.
+- [x] Two older assertions were aligned with already-established behavior: the internal planning-context wording no longer says forecasts were not recorded, and the shared formatter retains normal formatting below €1M.
+- [x] The 31 agent-context/widget compatibility tests passed after those stale expectations were updated.
+
+### Limits and remaining scope
+
+- [ ] Signed-in reviewer actions have not been manually exercised in a live browser session. Role and packet behavior was checked with isolated test records; public browser checks did not bypass authentication.
+- [ ] No existing legacy case was automatically assigned invented historical approvals or converted into a lifecycle record.
+- [ ] The tenant API currently returns zero lifecycle cases/reviews. The existing Business Case inventory and linked projects remain present; these are different collections.
+- [ ] Native Claude Skills support was not enabled or re-probed in this integration pass. Saved instructions and application validators are not evidence of a native Skills execution.
+- [ ] Outstanding company-wide work packages, including unresolved autonomous write permissions, remain subject to their own acceptance criteria.
+- [ ] Task completion depends on the completion validation result, not these checkboxes alone.

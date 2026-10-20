@@ -4,9 +4,54 @@ import { randomUUID } from "node:crypto";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createValueOperations, evaluateValueRule, latestValueObservations, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Router } from "wouter";
+import { ValueReviewInbox } from "../client/src/components/ValueReviewInbox";
+import { ValueNotificationCenter } from "../client/src/components/ValueNotificationCenter";
+import type { ValueOperationsReply } from "../shared/valueOperations";
 
 const now = "2026-10-20T12:00:00.000Z";
 const owner = { id: "owner", role: "editor" }, finance = { id: "finance", role: "admin" };
+
+function inboxReply(state: ValueOperationsState, r = record(), actor = owner): ValueOperationsReply {
+  return { state, cases: [r], projects: [], reviewers: [{ id: owner.id, name: "Sponsor", role: owner.role }, { id: finance.id, name: "Finance", role: finance.role }],
+    actorId: actor.id, role: actor.role, canEdit: actor.role !== "viewer", canAdmin: actor.role === "admin", sourceManaged: [] };
+}
+function inboxHtml(reply: ValueOperationsReply, reviewId = reply.state.reviews[0]?.id ?? "") {
+  return renderToStaticMarkup(React.createElement(Router, { ssrPath: "/value-operations" },
+    React.createElement(ValueReviewInbox, { reply, busy: false, selectedReviewId: reviewId,
+      selectedCaseId: reply.cases[0]?.caseId ?? "", onSelect() {}, onDecision() {}, onCommand() {} })));
+}
+
+test("production inbox exposes frozen sponsor packet, separate oversight and exact-role controls", () => {
+  const r = record(); r.stage = "draft"; r.decisions = []; r.projectId = null; r.intake.investment = 18_000_000;
+  const state = createValueOperations("tenant-1"); synchronizeValueCase(state, r, now);
+  const html = inboxHtml(inboxReply(state, r));
+  assert.match(html, /Action Inbox/);
+  assert.match(html, /Approvals/);
+  assert.match(html, /Oversight/);
+  assert.match(html, /Approve for assessment/);
+  assert.match(html, /Outcome measures · frozen snapshot/);
+  assert.match(html, /€18M/);
+  assert.doesNotMatch(inboxHtml(inboxReply(state, r, finance)), /Approve for assessment/);
+  assert.doesNotMatch(inboxHtml(inboxReply(state, r, { id: "viewer", role: "viewer" })), /Authorized review controls/);
+});
+
+test("notification deep links reopen oversight and completed history rather than an unrelated approval", () => {
+  const pending = run(workspace(), actual()).state;
+  const id = pending.reviews[0].id;
+  assert.match(inboxHtml(inboxReply(pending), id), /Submitted rationale/);
+  const returned = run(pending, { type: "decide", reviewId: id, decision: "return", note: "Provide updated operating evidence" }).state;
+  const html = inboxHtml(inboxReply(returned), id);
+  assert.match(html, /Provide updated operating evidence/);
+  assert.match(html, /Resume review/);
+  const notices = renderToStaticMarkup(React.createElement(Router, { ssrPath: "/value-operations" },
+    React.createElement(ValueNotificationCenter, { reply: inboxReply(returned), busy: false, onCommand() {} })));
+  assert.match(notices, /Open exact review/);
+  assert.ok(notices.includes(`review=${encodeURIComponent(id)}`));
+  assert.match(notices, /Notification filter/);
+});
 function record() {
   const intake = businessCaseIntakeSchema.parse({
     name: "Value monitoring example", problem: "Manual work causes avoidable processing costs.", intendedOutcome: "Reduce avoidable work with measurable outcomes.",

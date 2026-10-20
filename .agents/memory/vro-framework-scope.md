@@ -142,3 +142,15 @@ conflict between exact reference appearance and preserving application colors.
 **How to apply:** Preserve Allianz styling while using the reference browsing,
 skill detail and technical-information organization. Do not reopen this palette
 question unless the owner changes the direction.
+
+Scope progress reports to the worker's actual work. A sandbox worker reporting
+that it made no application changes is not evidence that the main agent has not
+integrated anything.
+
+**Why:** Concurrent canvas and application work produced contradictory-looking
+handoff reports, obscuring the difference between partial integration and no
+integration.
+
+**How to apply:** Check the main application and its verification evidence before
+reporting integration status. Keep sandbox-only checks distinct from application
+checks; only verified application behavior supports application completion.

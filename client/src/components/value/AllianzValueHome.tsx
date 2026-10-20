@@ -21,7 +21,8 @@ export function AllianzValueHome() {
       <Link href="/value-operations">Value monitoring</Link>
       <Link href="/value-operations?tab=inbox" className="av-inbox"><Bell size={15} />Action Inbox</Link>
     </nav>
+    <ValueCommandCenter compact />
     <ValueStreamsColumn layout="grid" />
-    <details className="av-analysis" open><summary>Portfolio value, outcomes &amp; simulations</summary><ValueCommandCenter compact /></details>
+    <details className="av-analysis"><summary>Portfolio value, outcomes &amp; simulations</summary><ValueCommandCenter /></details>
   </section>;
 }
