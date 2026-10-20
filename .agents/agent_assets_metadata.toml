@@ -140,3 +140,31 @@ mtime_ms = 1791942448429
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/bd97fe9c-6a56-4e44-8fa3-5783d21336a6/dfb09fcf-fb61-401f-8e7e-44e1b0ee4061"
 storage_version_token = "1791942452608241"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "khp7SC30VL21WXPwpynC-"
+uri = "file://docs/presentations/allianz-vro-client-presentation.md"
+type = "text"
+title = "Allianz VRO — Client Presentation"
+description = "Ten-slide Markdown presentation with speaker notes, the value-realization narrative, and reconciled financial calculations."
+logical_id = "b790dc13-b184-4214-9f02-21a56d1c2b44"
+content_hash = "sha256:8ec2d5a45956618f8577347e6344f8fc25b354ff5d01a603d3cec91e3e40049e"
+size = 10941
+mtime_ms = 1792471712584
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/b790dc13-b184-4214-9f02-21a56d1c2b44/20368b79-ec2c-4eba-b485-f564540bf797"
+storage_version_token = "1792471805347602"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "YvrlFS4LvwnT7zczh1wOf"
+uri = "file://docs/demos/allianz-vro-demo-walkthrough.md"
+type = "text"
+title = "Allianz VRO — Demo Walkthrough"
+description = "Step-by-step presenter runbook with routes, talk tracks, expected results, sample questions, and a pre-demo readiness checklist."
+logical_id = "e176bf8f-1961-4d3f-ae57-fcb02c49f6d3"
+content_hash = "sha256:ee9d769ce75f5c75ca02d38d9cd35cf729866932a8a773a48f0c4b0291d80a5d"
+size = 16559
+mtime_ms = 1792471788156
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/e176bf8f-1961-4d3f-ae57-fcb02c49f6d3/511c1a78-2159-42b4-856b-be4240bd0810"
+storage_version_token = "1792471805990229"
+content_type = "text/markdown"
