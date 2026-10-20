@@ -45,11 +45,11 @@ Treat managed Claude message support and native Claude Skills support as separat
 
 **How to apply:** Re-probe native capabilities after provider configuration changes. Keep application validator results distinct from native executions, surface unsupported operations explicitly, and obtain owner approval before selecting a different endpoint or provider. Never silently reuse the onboarding CLI or a direct API credential.
 
-The owner's desired Value Intelligence Hub story begins with a business-case opportunity and follows it through human investment approval, project/segment placement, delivery and ongoing value measurement.
+Keep Opportunities, Business Cases and Projects distinct and linked. An opportunity's Skill-supported go/no-go creates a business case; a separate business-case approval creates its project. Allow direct business-case creation without an opportunity.
 
-**Why:** On October 19, 2026, the owner described a cradle-to-grave flow with guided Claude Skill questions, CFO/business-lead review, outcomes/OKRs/KPIs, project-level questions, simulations and continuing value-leak assessment.
+**Why:** On October 20, 2026, the owner explicitly corrected the prototype's collapsed lifecycle: opportunity approval and project authorization are different gates, and not every business case originates as an opportunity.
 
-**How to apply:** Treat these as one connected business lifecycle when planning extensions, rather than independent intake, project and VRO demos. This product direction does not authorize automatic investment approval or unrelated tenant-data changes.
+**How to apply:** Preserve the existing business-case information, sponsors and go/no-go criteria in progressive intake. Show a discoverable Business Cases list, keep segment/value-stream lineage through both gates, and attach project OKRs, KPIs and project metrics after project creation.
 
 Design the value-facing experience around that connected lifecycle, not around feature/task boundaries. “Succinct” or “minimal” means relevant to the value journey, not merely smaller text, fewer fields or empty dashboards.
 
@@ -57,11 +57,11 @@ Design the value-facing experience around that connected lifecycle, not around f
 
 **How to apply:** Start with the end-to-end navigation and the central value case. Keep skills, review items, notifications and agent findings connected to that same case/project; do not treat individually completed modules or a cosmetic inbox redesign as proof of the overall experience.
 
-The focused Business Cases/Value Intelligence experience should contain strategic, value-tracked investments, not every project.
+The company-wide home leads with value streams and their associated business cases and projects, not a single worked example. Business Cases supports capital and expense cases as well as strategic and technology classifications.
 
-**Why:** The owner clarified that routine capital or expense projects unrelated to value-realization tracking should not appear there, while strategic projects must connect to business units, investment criteria, OKRs and KPIs.
+**Why:** On October 20, 2026, the owner clarified that all projects have value, not all need opportunity intake, and policy amendment is just one possible case/project. This supersedes treating the entire Business Cases area as a strategic-only subset.
 
-**How to apply:** Preserve the complete project inventory and business-unit placement. Use explicit strategic/value-tracking eligibility for the focused experience; CapEx/OpEx is a separate accounting dimension, not an automatic exclusion rule. Do not silently reclassify existing projects or invent retrospective approvals.
+**How to apply:** Make strategic focus a relevant filter rather than hiding other business cases. Keep CapEx/OpEx separate from investment purpose, apply multiple Skills by project type and business segment, and preserve source records and historical approvals.
 
 The owner wants reusable skills to be inspectable business capabilities, with skill information, schematic, rules and governance, and multiple skills attachable to a business case.
 
