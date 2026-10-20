@@ -39,7 +39,7 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
     const review: ValueReview = { id: crypto.randomUUID(), caseId: record.caseId, kind: gate, status: "pending",
       caseVersion: record.version, revision: record.revision, sender: record.ownerActorId,
       recipient: gate === "sponsor" ? record.ownerActorId : null, recipientRole: gate === "sponsor" ? "owner" : "admin",
-      at: now, dueAt: null, title: `${gate === "sponsor" ? "Sponsor assessment" : "Investment authorization"}: ${record.intake.name}`,
+      at: now, dueAt: null, title: `${gate === "sponsor" ? "Business sponsor review" : "CFO / Finance funding review"}: ${record.intake.name}`,
       notes: "Review the frozen case, criteria, measures and evidence before deciding.", snapshot: structuredClone(record.intake),
       sourceEventId: null, decisions: [] };
     state.reviews.unshift(review);

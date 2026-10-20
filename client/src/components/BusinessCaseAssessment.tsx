@@ -565,7 +565,9 @@ export function BusinessCaseAssessment() {
     queryKey: ["/api/business-case-lifecycle", { configId: companyConfig.id }],
     enabled: companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
     queryFn: async () => {
-      const response = await tenantFetch("/api/business-case-lifecycle");
+      const response = await tenantFetch("/api/business-case-lifecycle", {
+        headers: { "x-config-id": companyConfig.id },
+      });
       if (!response.ok) throw new Error("Case classification could not be loaded.");
       return response.json();
     },

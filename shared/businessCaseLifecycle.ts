@@ -168,7 +168,7 @@ export function lifecycleCaseSummary(state: Pick<BusinessCaseLifecycle, "stage">
   const stage = {
     draft: ["draft", "Approve for assessment"],
     "assessment-approved": ["review", "Discovery"],
-    "investment-ready": ["review", "Investment Committee"],
+    "investment-ready": ["review", "CFO / Finance funding review"],
     approved: ["approved", "Execution"],
     converted: ["approved", "Execution"],
     returned: ["review", "Clarification requested"],

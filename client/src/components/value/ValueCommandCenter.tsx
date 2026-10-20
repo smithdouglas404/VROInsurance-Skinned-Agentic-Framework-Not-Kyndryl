@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight, BriefcaseBusiness, Building2, CircleDot, Clock3, Coins,
+  ArrowRight, BriefcaseBusiness, Building2, ChevronDown, CircleDot, Clock3, Coins,
   ExternalLink, Layers3, RefreshCw, ShieldAlert, Sparkles, Target,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,11 @@ import ValueSimulationPanel from "@/components/value/ValueSimulationPanel";
 type CaseRecord = { businessCase: { id: string; name: string }; lifecycle: BusinessCaseLifecycle };
 type CasesResponse = { cases: CaseRecord[] };
 type StreamProject = { id: string; name: string; status: string };
+type LegacyBusinessCase = {
+  id: string; name: string; status?: string | null;
+  linkedProjects?: string[] | null;
+};
+type StreamCaseLink = { id: string; name: string; type: "Opportunity" | "Business Case"; stage: string; href: string };
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json();
@@ -49,6 +54,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const isAllianz = company.id === ALLIANZ_VRO_CONFIG_ID;
   const vro = useVroPortfolio();
   const [simulationOpen, setSimulationOpen] = useState(false);
+  const [expandedStreamId, setExpandedStreamId] = useState<string | null>(null);
   const streamsQuery = useQuery({
     queryKey: ["value-command-streams", company.id],
     enabled: !!company.id,
@@ -65,7 +71,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
     ),
     staleTime: 30_000,
   });
-  const catalogQuery = useQuery<{ businessCases: { id: string }[] }>({
+  const catalogQuery = useQuery<{ businessCases: LegacyBusinessCase[] }>({
     queryKey: ["value-command-catalog", company.id],
     enabled: isAllianz && !!company.id,
     queryFn: async () => readJson(await tenantFetch("/api/business-cases", { headers: { "x-config-id": company.id } })),
@@ -86,6 +92,70 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   }, [isAllianz, vro.projects, streams]);
 
   const cases = casesQuery.data?.cases ?? [];
+  const legacyCases = catalogQuery.data?.businessCases ?? [];
+  const casesByStream = useMemo(() => {
+    const lifecycleById = new Map(cases.map(item => [item.lifecycle.caseId, item]));
+    const allProjects = new Map(projects.map(project => [project.id, project]));
+    const nameMatches = new Map<string, string[]>();
+    for (const project of projects) {
+      nameMatches.set(project.name, [...(nameMatches.get(project.name) ?? []), project.id]);
+    }
+    const linked = new Map<string, { projects: StreamProject[]; cases: StreamCaseLink[] }>();
+    for (const stream of streams) {
+      const streamProjects = [...stream.projects.division, ...stream.projects.theme]
+        .reduce<StreamProject[]>((items, project) => {
+          if (!items.some(item => item.id === project.id)) items.push(project);
+          return items;
+        }, []);
+      const projectIds = new Set(streamProjects.map(project => project.id));
+      const projectRefs = new Set<string>(projectIds);
+      streamProjects.forEach(project => projectRefs.add(project.name));
+      const streamCases = new Map<string, StreamCaseLink>();
+      for (const item of legacyCases) {
+        const hasExactProjectLink = (item.linkedProjects ?? []).some(reference => {
+          if (projectIds.has(reference)) return true;
+          const exactNameMatches = nameMatches.get(reference) ?? [];
+          return exactNameMatches.length === 1 && projectIds.has(exactNameMatches[0]);
+        });
+        if (!hasExactProjectLink) continue;
+        const lifecycle = lifecycleById.get(item.id)?.lifecycle;
+        const opportunity = lifecycle ? isOpportunityRecord(lifecycle) : false;
+        streamCases.set(item.id, {
+          id: item.id,
+          name: item.name,
+          type: opportunity ? "Opportunity" : "Business Case",
+          stage: lifecycle?.stage.replaceAll("-", " ") || item.status || "Saved",
+          href: lifecycle
+            ? opportunity
+              ? `/dashboard?tab=opportunities&case=${encodeURIComponent(item.id)}`
+              : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(item.id)}`
+            : `/dashboard?tab=business-cases&case=${encodeURIComponent(item.id)}`,
+        });
+      }
+      for (const item of cases) {
+        const lifecycle = item.lifecycle;
+        const linkedByStream = lifecycle.intake.valueStreamId === stream.id ||
+          (!!lifecycle.projectId && projectIds.has(lifecycle.projectId)) ||
+          (!!lifecycle.intake.existingProjectId && projectIds.has(lifecycle.intake.existingProjectId));
+        if (!linkedByStream || streamCases.has(lifecycle.caseId)) continue;
+        const opportunity = isOpportunityRecord(lifecycle);
+        streamCases.set(lifecycle.caseId, {
+          id: lifecycle.caseId,
+          name: item.businessCase.name,
+          type: opportunity ? "Opportunity" : "Business Case",
+          stage: lifecycle.stage.replaceAll("-", " "),
+          href: opportunity
+            ? `/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.caseId)}`
+            : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(lifecycle.caseId)}`,
+        });
+      }
+      linked.set(stream.id, {
+        projects: streamProjects.map(project => allProjects.get(project.id) ?? project),
+        cases: [...streamCases.values()],
+      });
+    }
+    return linked;
+  }, [cases, legacyCases, nameMatches, projects, streams]);
   const pipeline = useMemo(() => ({
     draft: cases.filter(item => item.lifecycle.stage === "draft" || item.lifecycle.stage === "returned").length,
     assessment: cases.filter(item => item.lifecycle.stage === "assessment-approved").length,
