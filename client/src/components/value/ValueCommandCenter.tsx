@@ -314,20 +314,67 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
               </div>
 
               <div className="rounded-xl border border-[#dce5df] bg-[#fbfcf8] p-4 sm:p-5">
-                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.15em] text-[#718078]"><Building2 className="h-3.5 w-3.5" /> Business segments & delivery</div>
+                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.15em] text-[#718078]"><Layers3 className="h-3.5 w-3.5" /> Value streams</div>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-[#203a34]">Existing value streams</h3>
+                  <h3 className="text-base font-semibold text-[#203a34]">Value propositions &amp; contributing work</h3>
                   <span className="text-[10px] text-[#718078]">{streams.length} streams</span>
                 </div>
                 {streams.length ? (
                   <div className="mt-3 space-y-2">
                     {streams.slice(0, 4).map(stream => (
-                      <Link key={stream.id} href={isAllianz ? `/dashboard/vro?stream=${encodeURIComponent(stream.id)}` : "/dashboard?tab=portfolios"} className="group block rounded-lg border border-[#e4eae3] bg-[#f8faf6] px-3 py-3 transition hover:border-[#bdcec3] hover:bg-[#f0f5ef]">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0"><div className="truncate text-sm font-semibold text-[#344d45] group-hover:text-[#27594f]">{stream.name}</div><div className="mt-1 text-[10px] text-[#718078]">{stream.stats.projectCount} linked projects{stream.owner ? ` · ${stream.owner}` : ""}</div></div>
-                          <StreamHealth health={stream.health} />
-                        </div>
-                      </Link>
+                      (() => {
+                        const expanded = expandedStreamId === stream.id;
+                        const linked = casesByStream.get(stream.id) ?? { projects: [], cases: [] };
+                        const detailId = `value-stream-detail-${stream.id}`;
+                        return <article key={stream.id} className="overflow-hidden rounded-lg border border-[#e4eae3] bg-[#f8faf6]">
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-controls={detailId}
+                            onClick={() => setExpandedStreamId(expanded ? null : stream.id)}
+                            className="group flex w-full items-start justify-between gap-3 px-3 py-3 text-left transition hover:bg-[#f0f5ef]"
+                          >
+                            <span className="min-w-0">
+                              <span className="flex items-center gap-2">
+                                <span className="truncate text-sm font-semibold text-[#344d45] group-hover:text-[#27594f]">{stream.name}</span>
+                                <ChevronDown className={`h-4 w-4 shrink-0 text-[#718078] transition-transform ${expanded ? "rotate-180" : ""}`} />
+                              </span>
+                              <span className="mt-1 block text-[11px] text-[#718078]">{linked.projects.length} linked projects · {linked.cases.length} opportunities/business cases{stream.owner ? ` · ${stream.owner}` : ""}</span>
+                            </span>
+                            <StreamHealth health={stream.health} />
+                          </button>
+                          {expanded && <div id={detailId} className="border-t border-[#e4eae3] bg-white px-3 py-3">
+                            {stream.description && <p className="mb-3 text-xs leading-5 text-[#64736c]">{stream.description}</p>}
+                            <div className="grid gap-4 sm:grid-cols-2">
+                              <section aria-label={`${stream.name} linked projects`}>
+                                <h4 className="text-[10px] font-bold uppercase tracking-[.12em] text-[#718078]">Contributing projects ({linked.projects.length})</h4>
+                                {linked.projects.length ? <ul className="mt-2 space-y-1">
+                                  {linked.projects.map(project => <li key={project.id}>
+                                    <Link href={`/project/${encodeURIComponent(project.id)}`} className="flex items-center justify-between gap-2 rounded-md px-2 py-2 text-xs font-medium text-[#344d45] hover:bg-[#f0f5ef]">
+                                      <span className="min-w-0 truncate">{project.name}</span>
+                                      <span className="shrink-0 text-[10px] text-[#718078]">{project.status}</span>
+                                    </Link>
+                                  </li>)}
+                                </ul> : <p className="mt-2 text-xs text-[#718078]">No linked projects are available for this stream.</p>}
+                              </section>
+                              <section aria-label={`${stream.name} linked business cases`}>
+                                <h4 className="text-[10px] font-bold uppercase tracking-[.12em] text-[#718078]">Opportunities &amp; business cases ({linked.cases.length})</h4>
+                                {linked.cases.length ? <ul className="mt-2 space-y-1">
+                                  {linked.cases.map(item => <li key={item.id}>
+                                    <Link href={item.href} className="flex items-center justify-between gap-2 rounded-md px-2 py-2 text-xs font-medium text-[#344d45] hover:bg-[#f0f5ef]">
+                                      <span className="min-w-0 truncate">{item.name}</span>
+                                      <span className="shrink-0 text-[10px] capitalize text-[#718078]">{item.type} · {item.stage}</span>
+                                    </Link>
+                                  </li>)}
+                                </ul> : <p className="mt-2 text-xs text-[#718078]">No linked opportunities or business cases are available for this stream.</p>}
+                              </section>
+                            </div>
+                            <Link href={isAllianz ? `/dashboard/vro?stream=${encodeURIComponent(stream.id)}` : "/dashboard?tab=portfolios"} className="mt-3 inline-flex items-center gap-1 border-t border-[#e4eae3] pt-3 text-xs font-semibold text-[#37685c] hover:underline">
+                              Open this value stream <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          </div>}
+                        </article>;
+                      })()
                     ))}
                     <Link href={isAllianz ? "/dashboard/vro" : "/dashboard?tab=portfolios"} className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-[#37685c] hover:underline">Explore all value streams <ArrowRight className="h-3 w-3" /></Link>
                   </div>
