@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  businessCaseIntakeSchema,
+  canPrepareInvestment,
+  calculateCaseFinancials,
+  newBusinessCaseLifecycle,
+  snapshotInvestmentDecision,
+} from "../shared/businessCaseLifecycle";
+
+function intake() {
+  return businessCaseIntakeSchema.parse({
+    name: "Customer service modernization",
+    problem: "Customers wait too long for service and manual steps increase operating costs.",
+    intendedOutcome: "Reduce avoidable effort while maintaining customer satisfaction.",
+    sponsor: "Transformation sponsor",
+    businessOwner: "Operations leader",
+    divisionId: "segment-1",
+    portfolioId: null,
+    valueStreamId: null,
+    scope: "Automate routine, high-volume service requests.",
+    alternatives: "Do nothing: continue the existing operating model.",
+    dependencies: "Contact-center platform and workforce planning.",
+    risksAndMitigations: "Adoption risk; deliver role-based training and monitor service quality.",
+    accountingType: "mixed",
+    investment: 100000,
+    currency: "EUR",
+    documents: [],
+    criteria: [
+      { id: "strategic-fit", name: "Strategic fit", weight: 100, score: 0, evidence: "Reviewed against the approved strategy." },
+      { id: "economics", name: "Economics", weight: 0, score: 0, evidence: "Reviewed against the investment case." },
+    ],
+    measures: [{
+      id: "measure-1", objective: "Improve customer service", keyResult: "Reduce avoidable service effort",
+      kpi: "Avoidable contacts", category: "customer", improvementDirection: "lower",
+      baseline: 100, current: 90, target: 70, unit: "contacts", period: "FY2026",
+      targetDate: "2026-12-31", owner: "Operations leader", cadence: "quarterly",
+      formula: "Count eligible contacts per quarter.",
+    }],
+    financials: {
+      volume: 100, unitCost: 8, expectedBenefitPct: 25, operatingCost: 20, cashConversionPct: 50,
+      implementationCost: 30, currency: "EUR", period: "FY2026",
+    },
+    skillBundle: [{
+      skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment",
+      dependsOn: [], responsibility: "Guided opportunity questions and answer history",
+    }],
+    existingProjectId: null,
+    existingBenefitId: null,
+  });
+}
+
+test("cash model separates gross benefit, net capacity and cash conversion", () => {
+  const result = calculateCaseFinancials(intake().financials!);
+  assert.equal(result.grossAnnualBenefit, 200);
+  assert.equal(result.netAnnualCapacity, 180);
+  assert.equal(result.annualCashBenefit, 90);
+  assert.equal(result.firstYearNetCash, 60);
+  assert.equal(result.paybackMonths, 4);
+});
+
+test("intake rejects invalid criteria weights, incomplete risk notes and orphaned VRO benefit links", () => {
+  const good = intake();
+  assert.throws(() => businessCaseIntakeSchema.parse({ ...good, criteria: [{ ...good.criteria[0], weight: 80 }] }));
+  assert.throws(() => businessCaseIntakeSchema.parse({ ...good, risksAndMitigations: "" }));
+  assert.throws(() => businessCaseIntakeSchema.parse({ ...good, existingBenefitId: "benefit-without-project" }));
+});
+
+test("investment readiness requires current-revision sponsor approval and completed discovery", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "case-1", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-19T12:00:00.000Z" });
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes("guided opportunity discovery")));
+  state.stage = "assessment-approved";
+  state.decisions.push({
+    id: "decision-1", gate: "sponsor", decision: "approve-for-assessment", actorId: "sponsor-1",
+    actorRole: "editor", notes: "Assess the proposed opportunity.", at: state.classification.at,
+    revision: state.revision, snapshot: structuredClone(state.intake),
+  });
+  state.skillRuns.push({
+    id: "run-1", skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: state.revision,
+    status: "completed", at: state.classification.at, actorId: "sponsor-1", summary: "Discovery complete.",
+    findings: [], questionIds: [],
+  });
+  assert.deepEqual(canPrepareInvestment(state), []);
+  state.revision++;
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes("current case revision")));
+});
+
+test("investment decision records an immutable snapshot and cannot be signed by the case owner", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "case-2", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-19T12:00:00.000Z" });
+  state.stage = "investment-ready";
+  assert.throws(() => snapshotInvestmentDecision({ state, actorId: "sponsor-1", actorRole: "admin", notes: "Approved", now: "2026-10-19T12:30:00.000Z" }));
+  const approved = snapshotInvestmentDecision({ state, actorId: "cfo-1", actorRole: "admin", notes: "Approved after review.", now: "2026-10-19T12:30:00.000Z" });
+  assert.equal(approved.stage, "approved");
+  assert.equal(approved.decisions[0].snapshot.name, "Customer service modernization");
+  assert.equal(state.stage, "investment-ready");
+});

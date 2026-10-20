@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index, numeric, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { RecordProvenance, UnverifiedRecordProvenance } from "./dataProvenance";
@@ -767,6 +767,16 @@ export const insertBusinessCaseSchema = createInsertSchema(businessCases).omit({
 
 export type InsertBusinessCase = z.infer<typeof insertBusinessCaseSchema>;
 export type BusinessCase = typeof businessCases.$inferSelect;
+
+export const businessCaseLifecycles = pgTable("business_case_lifecycles", {
+  configId: text("config_id").notNull().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  businessCaseId: varchar("business_case_id").notNull().references(() => businessCases.id, { onDelete: "cascade" }),
+  state: jsonb("state").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.configId, table.businessCaseId] }),
+  tenant: index("business_case_lifecycles_tenant_idx").on(table.configId, table.updatedAt),
+}));
 
 // Agent Discussions - Multi-agent collaboration threads
 export const agentDiscussions = pgTable("agent_discussions", {

@@ -4,6 +4,7 @@ import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCas
 import { tenantFetch } from "@/lib/queryClient";
 import { useState } from 'react';
 import { useCompanyConfig } from '../lib/company-config-context';
+import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -608,15 +609,6 @@ export function BusinessCaseAssessment() {
     </Card>;
   }
 
-  if (!isDefault && (tenantBcData?.businessCases || []).length === 0) {
-    return (
-      <Card className="border-dashed">
-        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
-          No business cases yet for this tenant. Create one to get started.
-        </CardContent>
-      </Card>
-    );
-  }
   const BUSINESS_CASES: BusinessCase[] = isDefault
     ? getBusinessCases(divisions)
     : ((tenantBcData?.businessCases || []) as any[]).map(normalizeDbBusinessCase) as BusinessCase[];
@@ -732,6 +724,12 @@ export function BusinessCaseAssessment() {
             <Calendar size={16} />
             Pipeline View
           </TabsTrigger>
+          {!isDefault && companyConfig?.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && (
+            <TabsTrigger value="value-pipeline" className="gap-2" data-testid="tab-strategic-value-pipeline">
+              <Sparkles size={16} />
+              Strategic Value Pipeline
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="cases" className="space-y-4 mt-4">
@@ -1683,6 +1681,11 @@ export function BusinessCaseAssessment() {
             </CardContent>
           </Card>
         </TabsContent>
+        {!isDefault && companyConfig?.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && (
+          <TabsContent value="value-pipeline" className="mt-4">
+            <BusinessCaseLifecycle />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
