@@ -95,7 +95,7 @@ test("an existing project can be assigned to a segment only when unassigned or a
   assert.equal(canMapProjectToBusinessSegment("segment-2", "segment-1"), false);
 });
 
-test("Action Inbox assigns the sponsor gate and keeps funding approval with a different company administrator", () => {
+test("Action Inbox allows an assigned Admin to approve a case they sponsored and permits the CFO persona", () => {
   const state = newBusinessCaseLifecycle({ caseId: "case-roles", configId: "tenant-1", actorId: "author", intake: intake(), now: "2026-10-20T12:00:00Z" });
   const sponsorReview: ValueReview = {
     id: "sponsor-review", caseId: state.caseId, kind: "sponsor" as const, status: "pending" as const,
@@ -106,24 +106,35 @@ test("Action Inbox assigns the sponsor gate and keeps funding approval with a di
   const members = [
     { id: "author", role: "editor", name: "Opportunity author" },
     { id: "sponsor", role: "editor", name: "Assigned sponsor" },
+    { id: "sponsor-admin", role: "admin", name: "Admin sponsor" },
     { id: "finance", role: "admin", name: "Finance administrator" },
+    { id: "cfo", role: "cfo", name: "CFO" },
   ];
   assert.equal(canDecideValueReview(sponsorReview, state, { actorId: "author", role: "editor" }), false,
     "an unassigned gate cannot be decided");
-  assert.deepEqual(eligibleValueGateReviewers(sponsorReview, state, members).map(person => person.id), ["author", "sponsor", "finance"]);
+  assert.deepEqual(eligibleValueGateReviewers(sponsorReview, state, members).map(person => person.id), ["author", "sponsor", "sponsor-admin", "finance"]);
   const assignedSponsorReview = { ...sponsorReview, recipient: "sponsor" };
   assert.equal(canDecideValueReview(assignedSponsorReview, state, { actorId: "sponsor", role: "editor" }), true);
 
   state.decisions.push({
-    id: "sponsor-decision", gate: "sponsor", decision: "approve-for-assessment", actorId: "sponsor",
-    actorRole: "editor", notes: "Proceed to assessment.", at: state.classification.at,
+    id: "sponsor-decision", gate: "sponsor", decision: "approve-for-assessment", actorId: "sponsor-admin",
+    actorRole: "admin", notes: "Proceed to assessment.", at: state.classification.at,
     revision: state.revision, snapshot: structuredClone(state.intake),
   });
   const investmentReview = { ...assignedSponsorReview, id: "investment-review", kind: "investment" as const,
     recipient: "finance", recipientRole: "admin" };
   assert.equal(canDecideValueReview(investmentReview, state, { actorId: "finance", role: "admin" }), true);
-  assert.equal(canDecideValueReview(investmentReview, state, { actorId: "sponsor", role: "admin" }), false,
-    "the sponsor cannot approve their own funding gate");
+  assert.equal(canDecideValueReview({ ...investmentReview, recipient: "sponsor-admin" }, state, { actorId: "sponsor-admin", role: "admin" }), true,
+    "the company Admin can approve the same case they sponsored");
+  assert.equal(canDecideValueReview({ ...investmentReview, recipient: "cfo" }, state, { actorId: "cfo", role: "cfo" }), true,
+    "the assigned CFO persona can approve the funding gate");
+  assert.deepEqual(eligibleValueGateReviewers(investmentReview, state, members).map(person => person.id), ["sponsor-admin", "finance", "cfo"]);
+  const cfoSponsorReview = { ...investmentReview, recipient: "cfo" };
+  state.decisions[0].actorId = "cfo";
+  assert.equal(canDecideValueReview(cfoSponsorReview, state, { actorId: "cfo", role: "cfo" }), false,
+    "the CFO persona must not approve their own sponsored case");
+  assert.equal(canDecideValueReview({ ...investmentReview, recipient: "sponsor" }, state, { actorId: "sponsor", role: "editor" }), false,
+    "an editor sponsor cannot approve the funding gate");
 });
 
 test("investment readiness requires current-revision sponsor approval and completed discovery", () => {
@@ -148,10 +159,17 @@ test("investment readiness requires current-revision sponsor approval and comple
   assert.ok(canPrepareInvestment(state).some(issue => issue.includes("current case revision")));
 });
 
-test("investment decision records an immutable snapshot and cannot be signed by the case owner", () => {
+test("investment decision records an immutable snapshot and allows an Admin owner to approve the same case", () => {
   const state = newBusinessCaseLifecycle({ caseId: "case-2", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-19T12:00:00.000Z" });
   state.stage = "investment-ready";
-  assert.throws(() => snapshotInvestmentDecision({ state, actorId: "sponsor-1", actorRole: "admin", notes: "Approved", now: "2026-10-19T12:30:00.000Z" }));
+  assert.throws(() => snapshotInvestmentDecision({ state, actorId: "sponsor-1", actorRole: "editor", notes: "Approved", now: "2026-10-19T12:30:00.000Z" }),
+    /company Admin/);
+  assert.throws(() => snapshotInvestmentDecision({ state, actorId: "sponsor-1", actorRole: "cfo", notes: "Approved", now: "2026-10-19T12:30:00.000Z" }),
+    /company Admin/);
+  const sameAdmin = snapshotInvestmentDecision({ state, actorId: "sponsor-1", actorRole: "admin", notes: "Admin approves same case.", now: "2026-10-19T12:30:00.000Z" });
+  assert.equal(sameAdmin.stage, "approved");
+  assert.equal(sameAdmin.decisions[0].actorId, "sponsor-1");
+  assert.equal(sameAdmin.decisions[0].actorRole, "admin");
   const approved = snapshotInvestmentDecision({ state, actorId: "cfo-1", actorRole: "admin", notes: "Approved after review.", now: "2026-10-19T12:30:00.000Z" });
   assert.equal(approved.stage, "approved");
   assert.equal(approved.decisions[0].snapshot.name, "Customer service modernization");

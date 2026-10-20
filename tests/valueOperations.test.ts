@@ -16,7 +16,8 @@ const owner = { id: "owner", role: "editor" }, finance = { id: "finance", role: 
 
 function inboxReply(state: ValueOperationsState, r = record(), actor = owner): ValueOperationsReply {
   return { state, cases: [r], projects: [], reviewers: [{ id: owner.id, name: "Sponsor", role: owner.role }, { id: finance.id, name: "Finance", role: finance.role }],
-    actorId: actor.id, role: actor.role, canEdit: actor.role !== "viewer", canAdmin: actor.role === "admin", sourceManaged: [] };
+    demoPersonaModeEnabled: false, demoPersonas: [], activeDemoPersonaId: null,
+    actorId: actor.id, role: actor.role, canEdit: ["admin", "editor"].includes(actor.role), canAdmin: actor.role === "admin", sourceManaged: [] };
 }
 function inboxHtml(reply: ValueOperationsReply, reviewId = reply.state.reviews[0]?.id ?? "") {
   return renderToStaticMarkup(React.createElement(Router, { ssrPath: "/value-operations" },
@@ -218,13 +219,18 @@ test("project delivery completion is independent of explicitly closing and reope
   assert.equal(run(reopened, actual()).state.observations.length, 1);
   assert.throws(() => run(run(state, actual()).state, { type: "close", caseId: "case-1", note: "Close with outstanding actions" }), /outstanding/);
 });
-test("frozen gate packets are assigned with independent authority and superseded after revision", () => {
+test("frozen gate packets accept a company Admin or CFO, including the same Admin who sponsored the case", () => {
   const r = record(); r.stage = "investment-ready";
   const state = workspace(); synchronizeValueCase(state, r, now);
   const review = state.reviews[0];
   assert.equal(review.kind, "investment");
   assert.throws(() => run(state, { type: "assign", caseId: r.caseId, gate: "investment", reviewerId: owner.id,
-    dueAt: "2026-11-01T12:00:00.000Z", note: "Assign reviewer for decision" }, owner, r), /independent/);
+    dueAt: "2026-11-01T12:00:00.000Z", note: "Assign reviewer for decision" }, owner, r), /company administrator or CFO/);
+  const sameAdmin = applyValueOperation(state, { id: randomUUID(), expectedVersion: state.version, command: {
+    type: "assign", caseId: r.caseId, gate: "investment", reviewerId: owner.id,
+    dueAt: "2026-11-01T12:00:00.000Z", note: "Assign same Admin to approve the demo case",
+  } }, { id: owner.id, role: "admin" }, { record: r, now, reviewers: [{ id: owner.id, role: "admin" }, { id: finance.id, role: "admin" }] });
+  assert.equal(sameAdmin.state.reviews[0].recipient, owner.id);
   const assigned = run(state, { type: "assign", caseId: r.caseId, gate: "investment", reviewerId: finance.id,
     dueAt: "2026-11-01T12:00:00.000Z", note: "Assign finance decision reviewer" }, owner, r).state;
   assert.equal(assigned.reviews[0].recipient, finance.id);

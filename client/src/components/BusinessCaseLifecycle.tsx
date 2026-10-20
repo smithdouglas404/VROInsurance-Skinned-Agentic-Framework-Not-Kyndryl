@@ -8,6 +8,7 @@ import { useCompanyConfig } from "@/lib/company-config-context";
 import { Link } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
+import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, FilePlus2, RefreshCw, Sparkles, Workflow } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,9 @@ type LifecycleReply = {
   role: string;
   canEdit: boolean;
   canApproveInvestment: boolean;
+  demoPersonaModeEnabled: boolean;
+  demoPersonas: { id: string; actorId: string; name: string; title: string; role: "admin" | "cfo" | "editor" }[];
+  activeDemoPersonaId: string | null;
 };
 
 const newId = () => globalThis.crypto.randomUUID();
@@ -308,6 +312,16 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
   const casesList = cases;
   return <div className="space-y-6" data-testid="strategic-value-pipeline">
+    {data.data && <DemoPersonaSwitcher
+      configId={company.id}
+      enabled={data.data.demoPersonaModeEnabled}
+      personas={data.data.demoPersonas}
+      activePersonaId={data.data.activeDemoPersonaId}
+      onChanged={() => Promise.all([
+        queryClient.invalidateQueries({ queryKey: key }),
+        queryClient.invalidateQueries({ queryKey: ["/api/value-operations", company.id] }),
+      ])}
+    />}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → assessment → investment decision → existing project → outcomes and value review. Routine projects remain in the standard portfolio unless explicitly enrolled.</p></div>
@@ -316,9 +330,12 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
          <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link>
          {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />{view === "business-cases" ? "New Business Case" : "New opportunity"}</Button>}</div>
     </div>
-     {!canEdit && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
-       <span>Read-only company view. Sign in with an editor account to create or change cases; investment approval requires a separate company administrator.</span>
+     {!canEdit && data.data?.role !== "cfo" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
+       <span>Read-only company view. Sign in with an editor account to create or change cases; funding decisions require a company administrator.</span>
        <a className="inline-flex h-9 shrink-0 items-center rounded-md border px-3 text-xs font-semibold text-foreground transition hover:bg-muted" href="/api/login">Sign in with an editor account</a>
+     </div>}
+     {!canEdit && data.data?.role === "cfo" && <div className="rounded-md border border-[#d8e1d9] bg-[#f0f4ed] p-3 text-sm text-[#586b60]">
+       CFO demo identity: you can decide assigned funding packets; general case editing and administration remain unavailable.
      </div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">
@@ -353,14 +370,14 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
             <div className="grid gap-3 md:grid-cols-2"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                 {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? canEdit && lifecycle.ownerActorId === data.data?.actorId ? <><Textarea className="mb-2" placeholder="Assessment scope and sponsor rationale" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} />
                   <Button size="sm" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/decision`, { expectedVersion: lifecycle.version, decisionId: newId(), gate: "sponsor", decision: "approve-for-assessment", notes: decisionNotes })}>Approve for assessment</Button></> : <p className="text-xs">Waiting for the named sponsor to approve the scope.</p> : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "sponsor")?.decision || "Pending"}</Badge>}</div>
-              <div className="rounded border p-3 text-sm"><strong>2. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">A different company administrator must decide the version-bound funding packet. The application role is company admin; no reviewer identity is prefilled.</p>
+               <div className="rounded border p-3 text-sm"><strong>2. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">An assigned company Admin or CFO reviews the version-bound funding packet. An Admin may approve the same case they sponsored.</p>
                 {lifecycle.stage === "assessment-approved" && !discoveryComplete && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/discover`, { expectedVersion: lifecycle.version })}><Sparkles className="mr-1 h-4 w-4" />Run guided discovery</Button>}
                 {lifecycle.stage === "assessment-approved" && discoveryComplete && <p className="text-xs text-muted-foreground">Guided discovery completed for this revision. Edit the assessment to request a fresh run.</p>}
                 {lifecycle.stage === "assessment-approved" && lifecycle.questions.some(q => q.required && !q.answered.trim()) && <p className="mt-2 text-xs text-amber-700">Answer the required discovery questions below before preparing a decision packet.</p>}
                 {lifecycle.stage === "assessment-approved" && canEdit && <div className="mt-2"><Textarea className="mb-2" placeholder="Assessment findings and investment rationale" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/ready`, { expectedVersion: lifecycle.version })}>Prepare investment packet</Button></div>}
                 {lifecycle.stage === "investment-ready" && <div><p className="mb-2 text-xs text-muted-foreground">Packet prepared for revision {lifecycle.revision}. No spend authority has been assigned by the agent.</p>{data.data?.canApproveInvestment
                   ? <><Textarea className="mb-2" placeholder="Funding decision rationale" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/decision`, { expectedVersion: lifecycle.version, decisionId: newId(), gate: "investment", decision: "approve", notes: decisionNotes })}>Approve funding and create / link project</Button><div className="mt-2 flex gap-2">{(["return", "defer", "reject"] as const).map(decision => <Button key={decision} size="sm" variant="outline" onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/decision`, { expectedVersion: lifecycle.version, decisionId: newId(), gate: "investment", decision, notes: decisionNotes })}>{decision}</Button>)}</div></>
-                  : <p className="text-xs">Waiting for a separate, authorized investment approver.</p>}</div>}
+                  : <p className="text-xs">Waiting for the assigned company Admin or CFO to review this funding packet.</p>}</div>}
               </div></div>
           </div>
           {lifecycle.questions.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Discovery questions and answers</h3>

@@ -108,6 +108,9 @@ export type ValueOperationsReply = {
   state: ValueOperationsState; cases: BusinessCaseLifecycle[];
   projects: { id: string; name: string; status: string; divisionId: string | null }[];
   reviewers: { id: string; name: string; role: string }[];
+  demoPersonaModeEnabled: boolean;
+  demoPersonas: { id: string; actorId: string; name: string; title: string; role: "admin" | "cfo" | "editor" }[];
+  activeDemoPersonaId: string | null;
   actorId: string | null; role: string; canEdit: boolean; canAdmin: boolean;
   sourceManaged: Record<string, string[]>;
 };

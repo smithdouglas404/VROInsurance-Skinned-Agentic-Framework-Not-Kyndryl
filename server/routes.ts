@@ -48,6 +48,7 @@ import { registerVroPortfolioRoutes } from "./vroPortfolioRoutes";
 import { ensureVroPortfolioSchema } from "./vroPortfolioStore";
 import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "./businessCaseLifecycleRoutes";
 import { ensureValueOperationsSchema, registerValueOperationsRoutes, startValueOperationsMonitor } from "./valueOperationsRoutes";
+import { registerVroDemoPersonaRoutes } from "./vroDemoPersonas";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -353,6 +354,7 @@ export async function registerRoutes(
   app.use("/api", accessPolicy.writeBoundary);
 
   registerAuthRoutes(app);
+  registerVroDemoPersonaRoutes(app);
 
   app.get("/api/auth/capabilities", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

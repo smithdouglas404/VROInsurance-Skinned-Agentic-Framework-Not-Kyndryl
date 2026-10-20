@@ -42,6 +42,9 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const [dueAt, setDueAt] = useState(localDateTime);
   const [showHistory, setShowHistory] = useState(false);
   const actor = { actorId: reply.actorId, role: reply.role };
+  const displayActor = (id?: string | null) => id
+    ? reply.reviewers.find(person => person.id === id)?.name || id
+    : "Unassigned";
   const allReviews = reply.state.reviews ?? [];
   useEffect(() => {
     if (!linkedReview) return;
@@ -107,7 +110,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
           {filtered.map(review => <button key={review.id} onClick={() => { setNotes(""); onSelect(review); }} aria-current={selected?.id === review.id ? "true" : undefined} className={`w-full border-l-2 px-3 py-3 text-left transition hover:bg-[#f3f6f1] ${selected?.id === review.id ? "border-[#4f806f] bg-[#edf3ec]" : "border-transparent"}`}>
             <div className="flex items-start justify-between gap-2"><b className="line-clamp-2 text-xs leading-4 text-[#3c5247]">{review.title}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold capitalize ${statusTone(review.status)}`}>{review.status}</span></div>
             <p className="mt-1 truncate text-[10px] text-[#718078]">{review.snapshot.name} · {review.kind}</p>
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-[#829087]"><span>From {review.sender}</span><span>To {review.recipient || "Unassigned"}</span><span>{when(review.at)}</span></div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-[#829087]"><span>From {displayActor(review.sender)}</span><span>To {displayActor(review.recipient)}</span><span>{when(review.at)}</span></div>
           </button>)}
         </div> : <div className="p-5">
           <p className="text-xs font-semibold text-[#42584c]">{filter === "mine" ? "Nothing assigned to you" : "No reviews match these filters"}</p>
@@ -124,7 +127,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
           </header>
           <div className="grid gap-x-4 gap-y-2 border-b border-[#e8ede7] px-4 py-3 sm:grid-cols-4">
             <div><span className={label}>Submitted by</span><span className="text-[11px] text-[#40564a]">{selected.sender}</span><span className="mt-0.5 block text-[9px] text-[#87938a]">{when(selected.at)}</span></div>
-            <div><span className={label}>Recipient</span><span className="text-[11px] text-[#40564a]">{selected.recipient || "Unassigned"}</span><span className="mt-0.5 block text-[9px] text-[#87938a]">Gate role: {selected.recipientRole}</span></div>
+            <div><span className={label}>Recipient</span><span className="text-[11px] text-[#40564a]">{displayActor(selected.recipient)}</span><span className="mt-0.5 block text-[9px] text-[#87938a]">Gate role: {selected.recipientRole}</span></div>
             <div><span className={label}>Decision due</span><span className="text-[11px] text-[#40564a]">{when(selected.dueAt)}</span></div>
             <div><span className={label}>Case reference</span><span className="font-mono text-[10px] text-[#40564a]">{selected.caseId}</span></div>
           </div>

@@ -18,6 +18,7 @@ import { valueReviewHref } from "@shared/valueReviewInbox";
 import { GovernedSkillsCatalog } from "@/components/value/GovernedSkillsCatalog";
 import { ValueScenarioNotificationHistory, ValueScenarioReviewQueue } from "@/components/value/ValueScenarioActivity";
 import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
+import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import "@/components/value/allianz-value-workspace.css";
 
 type Tab = "monitoring" | "inbox" | "notifications" | "skills";
@@ -197,7 +198,17 @@ export default function ValueOperationsPage() {
     {query.isLoading && <div className="space-y-4" aria-label="Loading value operations"><div className="h-24 animate-pulse rounded-xl bg-[#e8eee7]" /><div className="grid gap-4 lg:grid-cols-3"><div className="h-72 animate-pulse rounded-xl bg-[#e8eee7]" /><div className="h-72 animate-pulse rounded-xl bg-[#e8eee7] lg:col-span-2" /></div></div>}
     {query.isError && <Panel className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center"><AlertCircle className="h-5 w-5 text-[#a25343]" /><div className="flex-1"><b className="text-sm text-[#633f37]">Shared operations could not be loaded.</b><p className="mt-1 text-xs text-[#855c52]">{query.error.message}</p></div><button className={secondaryClass} onClick={() => void query.refetch()}>Retry</button></Panel>}
     {reply && <>
-      {!editor && <div className="mb-4 flex items-start gap-3 rounded-lg border border-[#d8e1d9] bg-[#f0f4ed] px-4 py-3 text-xs leading-5 text-[#586b60]"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#507565]" /><span><b>Read-only view.</b> Anonymous viewers may inspect saved workspace data. Shared mutations require an authenticated tenant editor; role-specific review and governance controls are enforced by the server.</span></div>}
+      <DemoPersonaSwitcher
+        configId={company.id}
+        enabled={reply.demoPersonaModeEnabled}
+        personas={reply.demoPersonas}
+        activePersonaId={reply.activeDemoPersonaId}
+        onChanged={() => Promise.all([
+          queryClient.invalidateQueries({ queryKey: key }),
+          queryClient.invalidateQueries({ queryKey: ["/api/business-case-lifecycle", { configId: company.id }] }),
+        ])}
+      />
+      {!editor && <div className="mb-4 flex items-start gap-3 rounded-lg border border-[#d8e1d9] bg-[#f0f4ed] px-4 py-3 text-xs leading-5 text-[#586b60]"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#507565]" /><span><b>{reply.role === "cfo" ? "CFO review identity." : "Read-only view."}</b> {reply.role === "cfo" ? "This demo identity can approve assigned funding decisions, but does not have general workspace editing or administration rights." : "Shared mutations require an authenticated tenant editor; role-specific review and governance controls are enforced by the server."}</span></div>}
       {(localError || commandMutation.error || gateMutation.error || askMutation.error) && <div role="alert" className="mb-4 flex items-start gap-3 rounded-lg border border-[#e7c9c0] bg-[#fbf0eb] px-4 py-3 text-sm text-[#814b3d]"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1">{localError || commandMutation.error?.message || gateMutation.error?.message || askMutation.error?.message}</div><button className="underline" onClick={() => { setLocalError(""); commandMutation.reset(); gateMutation.reset(); askMutation.reset(); }}>Dismiss</button></div>}
       {tab !== "inbox" && tab !== "notifications" && <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[

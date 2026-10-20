@@ -156,3 +156,16 @@ tenant and prohibited changes to production or other clients.
 **How to apply:** Resolve the active company and environment before each
 Prudential operation; use development-scoped reads and writes only, and stop if
 the active tenant is ambiguous.
+
+For the Allianz demo, role personas must remain development-only, available only
+to an authenticated platform administrator with Allianz membership, and stored
+in that user's server session. They are not Replit accounts and must never
+replace production identity or cross the tenant boundary. The user explicitly
+allowed a company Admin to approve the same case they sponsored.
+
+**Why:** The owner chose development demo personas instead of creating real
+accounts and expressly waived sponsor-versus-funder separation for the demo.
+
+**How to apply:** Keep production auth unchanged; preserve exact actor IDs in
+saved decisions; limit Admin to full authority, CFO to funding review, and CIO
+and Segment Lead to editor actions unless the owner changes this mapping.

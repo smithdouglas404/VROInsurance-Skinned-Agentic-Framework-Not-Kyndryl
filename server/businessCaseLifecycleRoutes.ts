@@ -16,10 +16,10 @@ import {
   businessCaseFinancialsSchema, businessCaseIntakeSchema, canMapProjectToBusinessSegment, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
   snapshotInvestmentDecision, lifecycleCaseSummary, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
-import { sponsorApprovalActorId } from "@shared/valueReviewInbox";
 import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
 import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills, valueCaseSkillLibrary, validateValueCaseSkillsTx } from "./valueOperationsRoutes";
 import { ValueOperationError } from "@shared/valueOperationsEngine";
+import { getVroDemoPersonaState, type VroDemoPersona } from "./vroDemoPersonas";
 
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
 const updateSchema = envelopeSchema.extend({ intake: businessCaseIntakeSchema }).strict();
@@ -58,7 +58,10 @@ export async function ensureBusinessCaseLifecycleSchema() {
   await db.execute(`CREATE INDEX IF NOT EXISTS business_case_lifecycles_updated_idx ON business_case_lifecycles(config_id, updated_at DESC)`);
 }
 
-type Actor = { configId: string; userId: string; role: string; isAdmin: boolean };
+type Actor = {
+  configId: string; userId: string; role: string; isAdmin: boolean;
+  canApproveInvestment: boolean; demoPersonaModeEnabled: boolean; demoPersonas: VroDemoPersona[]; activeDemoPersonaId: string | null;
+};
 type CaseParams = { id: string };
 function status(error: unknown) {
   if (error instanceof ValueOperationError) return error.status;
@@ -87,10 +90,14 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     const configId = await getExplicitRequestConfigId(req);
     if (configId !== ALLIANZ_VRO_CONFIG_ID) throw new LifecycleHttpError(403, "Strategic opportunity intake is not enabled for this company.");
     const capabilities = await accessPolicy.capabilities(req);
-    const userId = authenticatedUserId(req);
-    if (!userId || capabilities.configId !== configId || !capabilities.role)
+    const signedInUserId = authenticatedUserId(req);
+    if (!signedInUserId || capabilities.configId !== configId || !capabilities.role)
       throw new LifecycleHttpError(401, "Sign in as an Allianz workspace member to continue.");
-    return { configId, userId, role: capabilities.role, isAdmin: capabilities.role === "admin" };
+    const demo = await getVroDemoPersonaState(req, configId);
+    const userId = demo.active?.actorId || signedInUserId;
+    const role = demo.active?.role || capabilities.role;
+    return { configId, userId, role, isAdmin: role === "admin", canApproveInvestment: role === "admin" || role === "cfo", demoPersonaModeEnabled: demo.enabled,
+      demoPersonas: demo.personas, activeDemoPersonaId: demo.activePersonaId };
   }
 
   async function reader(req: Request): Promise<Actor> {
@@ -98,7 +105,11 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     if (configId !== ALLIANZ_VRO_CONFIG_ID) throw new LifecycleHttpError(403, "Strategic opportunity records are not enabled for this company.");
     const capabilities = await accessPolicy.capabilities(req);
     if (capabilities.configId !== configId) throw new LifecycleHttpError(401, "Select the active company before viewing this pipeline.");
-    return { configId, userId: authenticatedUserId(req) || "anonymous", role: capabilities.role || "viewer", isAdmin: capabilities.role === "admin" };
+    const demo = await getVroDemoPersonaState(req, configId);
+    const role = demo.active?.role || capabilities.role || "viewer";
+    return { configId, userId: demo.active?.actorId || authenticatedUserId(req) || "anonymous", role, isAdmin: role === "admin",
+      canApproveInvestment: role === "admin" || role === "cfo",
+      demoPersonaModeEnabled: demo.enabled, demoPersonas: demo.personas, activeDemoPersonaId: demo.activePersonaId };
   }
 
   function respondError(res: import("express").Response, error: unknown) {
@@ -154,7 +165,9 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           .map(b => ({ id: b.id, projectId: b.projectId, name: b.name, baselinePeriod: b.baselinePeriod })),
         skills: skillLibrary.skills, activeSkills: skillLibrary.activeSkills,
         currency: config[0]?.currency || "EUR", actorId: who.userId, role: who.role,
-        canEdit: who.role === "admin" || who.role === "editor", canApproveInvestment: who.isAdmin });
+        demoPersonaModeEnabled: who.demoPersonaModeEnabled, demoPersonas: who.demoPersonas,
+        activeDemoPersonaId: who.activeDemoPersonaId,
+        canEdit: who.role === "admin" || who.role === "editor", canApproveInvestment: who.canApproveInvestment });
     } catch (error) { respondError(res, error); }
   });
 
@@ -323,7 +336,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
   app.post("/api/business-case-lifecycle/:id/decision", editor, async (req: Request<CaseParams>, res) => {
     try {
       const who = await actor(req), body = decisionSchema.parse(req.body);
-      if (body.gate === "investment" && !who.isAdmin) throw new LifecycleHttpError(403, "An authorized company administrator acting under the investment-review policy is required.");
+      if (body.gate === "investment" && !who.canApproveInvestment) throw new LifecycleHttpError(403, "A company administrator or CFO must decide the funding packet.");
       const result = await lockedCase(who.configId, req.params.id, async (current, tx) => {
         const priorDecision = current.decisions.find(decision => decision.id === body.decisionId);
         if (priorDecision) {
@@ -342,8 +355,6 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             notes: body.notes, at: now, revision: current.revision, snapshot: structuredClone(current.intake) });
           next.stage = decision === "approve-for-assessment" ? "assessment-approved" : decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected";
         } else {
-          if (sponsorApprovalActorId(current) === who.userId)
-            throw new LifecycleHttpError(403, "The business sponsor cannot approve the separate investment funding decision.");
           if (body.decision === "approve-for-assessment") throw new VroInputError("Use the sponsor gate to approve assessment.");
           if (current.stage !== "investment-ready") throw new VroInputError("The investment gate is not open. Complete assessment and the decision packet first.");
           if (body.decision === "approve") {

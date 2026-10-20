@@ -10,11 +10,12 @@ export function sponsorApprovalActorId(record: BusinessCaseLifecycle) {
     decision.revision === record.revision)?.actorId ?? null;
 }
 export function canDecideValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
-  if (!record || record.caseId !== review.caseId || !actor.actorId || !["admin", "editor"].includes(actor.role) ||
+  if (!record || record.caseId !== review.caseId || !actor.actorId || !["admin", "cfo", "editor"].includes(actor.role) ||
     review.status !== "pending" || !review.recipient || review.recipient !== actor.actorId) return false;
   if (["sponsor", "investment"].includes(review.kind) && review.caseVersion !== record.version) return false;
   if (review.kind === "sponsor") return actor.role === "admin" || actor.role === "editor";
-  if (review.kind === "investment") return actor.role === "admin" && actor.actorId !== sponsorApprovalActorId(record);
+  if (review.kind === "investment") return actor.role === "admin" ||
+    (actor.role === "cfo" && actor.actorId !== sponsorApprovalActorId(record));
   if (review.recipientRole === "admin") return actor.role === "admin" && actor.actorId !== review.sender;
   if (review.recipientRole === "owner") return actor.actorId === record.ownerActorId || actor.role === "admin";
   return true;
@@ -35,5 +36,5 @@ export function eligibleValueGateReviewers(review: ValueReview, record: Business
   if (!record) return [];
   const sponsorId = sponsorApprovalActorId(record);
   return people.filter(p => review.kind === "sponsor" ? ["admin", "editor"].includes(p.role) :
-    review.kind === "investment" ? p.role === "admin" && p.id !== sponsorId : false);
+    review.kind === "investment" ? p.role === "admin" || (p.role === "cfo" && p.id !== sponsorId) : false);
 }

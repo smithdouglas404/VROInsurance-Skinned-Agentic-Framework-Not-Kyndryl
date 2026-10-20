@@ -18,6 +18,7 @@ import { applyValueOperation, synchronizeValueCase, ValueOperationError } from "
 import { createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
   type ValueOperationsState, type ValueOperationsReply } from "@shared/valueOperations";
 import { parseVroPortfolio } from "@shared/vroPortfolio";
+import { getVroDemoPersonaState } from "./vroDemoPersonas";
 import { validateValueSkillBundle } from "@shared/valueSkillLibrary";
 import type { BusinessCaseIntake } from "@shared/businessCaseLifecycle";
 
@@ -273,7 +274,12 @@ export function registerValueOperationsRoutes(app: Express) {
     const caps = await accessPolicy.capabilities(req), actorId = authenticatedUserId(req);
     if (caps.configId !== configId) throw new ValueOperationError(403, "The selected company does not match this workspace.");
     if (write && (!actorId || !caps.role || !["admin", "editor"].includes(caps.role))) throw new ValueOperationError(403, "Sign in as an authorized company editor to save shared work.");
-    return { configId, actorId, role: actorId ? caps.role || "viewer" : "viewer" };
+    const demo = await getVroDemoPersonaState(req, configId);
+    return {
+      configId, actorId: demo.active?.actorId || actorId,
+      role: demo.active?.role || (actorId ? caps.role || "viewer" : "viewer"),
+      demoPersonaModeEnabled: demo.enabled, demoPersonas: demo.personas, activeDemoPersonaId: demo.activePersonaId,
+    };
   }
   async function reply(identity: Awaited<ReturnType<typeof who>>): Promise<ValueOperationsReply> {
     const [rows, cases, projectRows, people, metrics] = await Promise.all([
@@ -285,7 +291,13 @@ export function registerValueOperationsRoutes(app: Express) {
     state.notifications = state.notifications.map(n => ({ ...n, href: valueReviewHref(n.caseId, n.reviewId) }));
     return { state, cases,
       projects: projectRows.map(p => ({ id: p.id, name: p.name, status: p.status || "planning", divisionId: p.divisionId || null })),
-      reviewers: people.map(p => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") || p.id, role: p.role })),
+      reviewers: [
+        ...people.map(p => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") || p.id, role: p.role })),
+        ...identity.demoPersonas.map(persona => ({ id: persona.actorId, name: persona.name, role: persona.role })),
+      ],
+      demoPersonaModeEnabled: identity.demoPersonaModeEnabled,
+      demoPersonas: identity.demoPersonas,
+      activeDemoPersonaId: identity.activeDemoPersonaId,
       actorId: identity.actorId, role: identity.role, canEdit: !!identity.actorId && ["admin", "editor"].includes(identity.role),
       canAdmin: !!identity.actorId && identity.role === "admin",
       sourceManaged: Object.fromEntries(cases.map(r => [r.caseId, r.intake.measures.filter((_, i) => {
@@ -310,7 +322,10 @@ export function registerValueOperationsRoutes(app: Express) {
       if (!identity.actorId) throw new ValueOperationError(403, "Sign in to save shared notification read status.");
       const [initial] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, identity.configId)).limit(1);
       const caseId = "caseId" in c ? c.caseId : "reviewId" in c ? initial?.state.reviews.find(r => r.id === c.reviewId)?.caseId : undefined;
-      const people = await roster(identity.configId);
+      const people = [
+        ...(await roster(identity.configId)),
+        ...identity.demoPersonas.map(persona => ({ id: persona.actorId, role: persona.role, firstName: persona.name, lastName: "" })),
+      ];
       await db.transaction(async tx => {
         // Lock ordering is lifecycle → operations → benefit throughout both route families.
         const [row] = caseId ? await tx.select().from(businessCaseLifecycles)

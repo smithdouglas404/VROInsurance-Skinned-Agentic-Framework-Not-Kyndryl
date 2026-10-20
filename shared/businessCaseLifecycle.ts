@@ -188,7 +188,8 @@ export function snapshotInvestmentDecision(input: {
 }): BusinessCaseLifecycle {
   const state = structuredClone(input.state);
   if (state.stage !== "investment-ready") throw new Error("This case is not ready for the investment decision.");
-  if (state.ownerActorId === input.actorId) throw new Error("The opportunity sponsor cannot approve its investment decision.");
+  if (state.ownerActorId === input.actorId && input.actorRole !== "admin")
+    throw new Error("Only a company Admin may approve a funding decision on a case they own.");
   if (input.notes.trim().length < 5) throw new Error("Record the decision rationale.");
   const now = input.now || new Date().toISOString();
   const id = `${state.caseId}:investment:${state.revision}:${state.decisions.length + 1}`;
