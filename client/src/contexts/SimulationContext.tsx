@@ -77,8 +77,8 @@ export function SimulationProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   useEffect(() => {
-    simulationEngine.start(5000);
-    setIsRunning(true);
+    // Scenario runs are explicit. Mounting a page must not invent activity.
+    setIsRunning(simulationEngine.getIsRunning());
 
     const unsubscribe = simulationEngine.subscribe((event) => {
       setEvents([...simulationEngine.getEvents()]);

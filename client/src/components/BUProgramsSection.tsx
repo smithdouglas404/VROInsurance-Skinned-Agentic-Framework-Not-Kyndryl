@@ -193,7 +193,7 @@ function ProjectDetailModal({
                     {item.bu}
                   </Badge>
                   <Badge variant="outline" className={isPMO ? "border-gray-500 bg-gray-50" : "border-teal-500 text-teal-700 bg-teal-50"}>
-                    {isPMO ? "PMO DELIVERY VIEW" : "VRO VALUE VIEW"}
+                    {isPMO ? "DELIVERY VIEW" : "VALUE VIEW"}
                   </Badge>
                   <Badge variant="outline" className="border-blue-500 text-blue-700">
                     {safeMetrics.piNumber}
@@ -225,7 +225,7 @@ function ProjectDetailModal({
               <Card className="border-l-4 border-teal-500">
                 <CardContent className="py-4">
                   <h4 className="font-semibold mb-3 flex items-center gap-2 text-teal-700">
-                    <Target size={16} className="text-teal-600" /> VRO Value Metrics
+                    <Target size={16} className="text-teal-600" /> Value Metrics
                   </h4>
                   <div className="grid grid-cols-2 gap-4 mb-4">
                     <div className="text-center p-3 bg-teal-50 rounded-lg">
@@ -257,7 +257,7 @@ function ProjectDetailModal({
               <Card className="border-l-4 border-blue-500">
                 <CardContent className="py-4">
                   <h4 className="font-semibold mb-3 flex items-center gap-2 text-blue-700">
-                    <DollarSign size={16} className="text-blue-600" /> PMO Delivery Metrics
+                    <DollarSign size={16} className="text-blue-600" /> Delivery Metrics
                   </h4>
                   <div className="space-y-3">
                     <div>
@@ -616,7 +616,7 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
             <div className="p-2 bg-teal-50 rounded-lg border border-teal-200">
               <div className="flex items-center gap-1 mb-2">
                 <div className="w-2 h-2 rounded-full bg-teal-500" />
-                <span className="text-[9px] font-bold text-teal-700">VRO VALUE</span>
+                <span className="text-[9px] font-bold text-teal-700">VALUE</span>
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between items-baseline">
@@ -638,7 +638,7 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
             <div className="p-2 bg-blue-50 rounded-lg border border-blue-200">
               <div className="flex items-center gap-1 mb-2">
                 <div className="w-2 h-2 rounded-full bg-blue-500" />
-                <span className="text-[9px] font-bold text-blue-700">PMO DELIVERY</span>
+                <span className="text-[9px] font-bold text-blue-700">DELIVERY</span>
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between items-baseline">
@@ -751,7 +751,7 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
       >
         {/* PMO Label Banner */}
         <div className="absolute top-0 right-0 px-2 py-0.5 text-[9px] font-bold text-white bg-gray-600 rounded-bl">
-          PMO DELIVERY
+          DELIVERY
         </div>
         
         <CardHeader className="pb-2 pt-4">
@@ -913,7 +913,7 @@ function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onVie
       >
         {/* VRO Label Banner */}
         <div className="absolute top-0 right-0 px-2 py-0.5 text-[9px] font-bold text-white bg-teal-600 rounded-bl">
-          VRO VALUE
+          VALUE
         </div>
         
         <CardHeader className="pb-2 pt-4">
@@ -1243,7 +1243,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
             <div className="p-2 bg-teal-50 rounded-lg border border-teal-200">
               <div className="flex items-center gap-1 mb-1.5">
                 <div className="w-2 h-2 rounded-full bg-teal-500" />
-                <span className="text-[9px] font-bold text-teal-700">VRO VALUE</span>
+                <span className="text-[9px] font-bold text-teal-700">VALUE</span>
               </div>
               <div className="space-y-1">
                 <div className="flex justify-between items-baseline">
@@ -1264,7 +1264,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
             <div className="p-2 bg-blue-50 rounded-lg border border-blue-200">
               <div className="flex items-center gap-1 mb-1.5">
                 <div className="w-2 h-2 rounded-full bg-blue-500" />
-                <span className="text-[9px] font-bold text-blue-700">PMO DELIVERY</span>
+                <span className="text-[9px] font-bold text-blue-700">DELIVERY</span>
               </div>
               <div className="space-y-1">
                 <div className="flex justify-between items-baseline">
@@ -1522,7 +1522,7 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
           </h2>
           <p className="text-muted-foreground text-sm">
             {selectedBU 
-              ? "Unified VRO + PMO view - Click any project to access full AI briefing"
+              ? "Unified value + delivery view - Click any project to access full AI briefing"
               : "Click a portfolio to see unified value + delivery metrics"
             }
           </p>
@@ -1540,14 +1540,14 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
               Back to Portfolios
             </Button>
           )}
-          {/* Unified summary showing both VRO + PMO stats */}
+          {/* Unified summary showing value + delivery signals */}
           <div className="flex gap-2 items-center">
             <div className="flex items-center gap-1 px-2 py-1 bg-teal-50 rounded border border-teal-200">
-              <span className="text-[10px] text-teal-600">VRO:</span>
+              <span className="text-[10px] text-teal-600">Value:</span>
               <span className="text-xs font-bold text-teal-700">{formatValueInMillions(vroSummary.totalRealized)}</span>
             </div>
             <div className="flex items-center gap-1 px-2 py-1 bg-blue-50 rounded border border-blue-200">
-              <span className="text-[10px] text-blue-600">PMO:</span>
+              <span className="text-[10px] text-blue-600">Delivery:</span>
               <Badge className="bg-green-600 text-white text-[10px]">{pmoSummary.green}</Badge>
               <Badge className="bg-amber-500 text-white text-[10px]">{pmoSummary.amber}</Badge>
               <Badge className="bg-red-600 text-white text-[10px]">{pmoSummary.red}</Badge>

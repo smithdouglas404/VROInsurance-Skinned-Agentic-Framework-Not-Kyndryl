@@ -4,7 +4,7 @@ import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as Link
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useState, useEffect, useMemo } from "react";
 import { usePageContext } from "@/contexts/PageContext";
 import { useEnrichedProjects } from "@/hooks/useProjects";
@@ -20,7 +20,6 @@ import { BusinessPerformanceSection } from "@/components/BusinessPerformance";
 import { AIExecutiveInsights } from "@/components/AIExecutiveInsights";
 import { CompanySustainabilityStrip } from "@/components/CompanySustainabilityStrip";
 import { UnifiedMetricsSection } from "@/components/UnifiedMetricsSection";
-import { startScenarioSimulation, stopScenarioSimulation } from "@/lib/scenarioSimulator";
 import { AIAlertTicker } from "@/components/AIAlertTicker";
 import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
@@ -44,7 +43,6 @@ import { useSimulation } from "@/lib/liveSimulationEngine";
 import { Switch } from "@/components/ui/switch";
 import { GitBranch, BookOpen, Compass } from "lucide-react";
 import { setActionNotificationCallback } from "@/lib/backgroundAgentMonitor";
-import { startOrchestrator, stopOrchestrator } from "@/lib/agentOrchestrator";
 import { toast } from "sonner";
 import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
 import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleCommandCenter";
@@ -62,6 +60,7 @@ import { useCompanyConfig } from "@/lib/company-config-context";
 import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { ValueCommandCenter } from "@/components/value/ValueCommandCenter";
 
 import { cssVar } from "@/lib/designTokens";
 import { shouldRedirectLegacyPmo } from "@/lib/legacyRoutes";
@@ -164,6 +163,7 @@ function NavBar() {
 
 function DashboardContent() {
   const [location, navigate] = useLocation();
+  const search = useSearch();
   const { setPageContext } = usePageContext();
   const { isDefault, companyName } = useCompanyConfig();
   const scenarios = isDefault ? defaultScenarios : [];
@@ -210,7 +210,7 @@ function DashboardContent() {
 
   // Read tab from URL query parameter on mount
   useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search);
+    const searchParams = new URLSearchParams(search);
     const tabParam = searchParams.get('tab');
     if (tabParam) {
       // Aliases so deep links from older docs/menus still resolve.
@@ -223,8 +223,8 @@ function DashboardContent() {
       setActiveTab(TAB_ALIASES[tabParam] ?? tabParam);
       // Keep nested views (such as KPI project mapping) available while their
       // components mount, and preserve shareable dashboard links.
-    }
-  }, []);
+    } else setActiveTab("overview");
+  }, [search]);
 
   // Legacy /dashboard/pmo URLs redirect to the project list (Ingestion).
   // Exception (Task #30): when AIOps deep-links a PMO recommendation via
@@ -238,22 +238,18 @@ function DashboardContent() {
     }
   }, []);
   
-  // Start the orchestrator and local-only scenario simulation with toast notifications
-  // Only show toast notifications for critical agent messages
+  // Surface genuine critical actions without starting random background activity.
   useEffect(() => {
     setActionNotificationCallback((agentName, action, target, severity) => {
       if (severity === 'critical') {
-        toast.error(`🚨 ${agentName} ${action} ${target}`, {
+        toast.error(`${agentName} ${action} ${target}`, {
           description: "Critical agent action - immediate attention required",
           duration: 8000,
         });
       }
     });
-    startOrchestrator(5000, 45000);
-    const stopScenarios = startScenarioSimulation(240000);
     return () => {
-      stopOrchestrator();
-      stopScenarios();
+      setActionNotificationCallback(() => {});
     };
   }, []);
   
@@ -309,7 +305,7 @@ function DashboardContent() {
               transition={{ duration: 0.3 }}
             >
               <h1 className="text-2xl font-semibold text-foreground tracking-tight" data-testid="text-dashboard-title">
-                Portfolio Command Center
+                Value Intelligence Hub
               </h1>
             </motion.div>
           </div>
@@ -327,6 +323,7 @@ function DashboardContent() {
         }} className="mt-8">
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            <ValueCommandCenter />
             <CollapsibleSection
               storageKey="overview-executive-insights"
               defaultExpanded={true}

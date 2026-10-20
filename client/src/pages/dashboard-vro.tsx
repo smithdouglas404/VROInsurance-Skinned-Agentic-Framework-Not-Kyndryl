@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -123,6 +123,7 @@ export default function VROAgentDashboard() {
   const company = useCompanyConfig();
   const vro = useVroPortfolio();
   const [view, setView] = useState<View>("Enterprise");
+  const [requestedStream] = useState(() => new URLSearchParams(window.location.search).get("stream"));
   const [streamFilter, setStreamFilter] = useState("all");
   const [grouping, setGrouping] = useState<"division" | "theme">("division");
   const [division, setDivision] = useState("all");
@@ -141,6 +142,10 @@ export default function VROAgentDashboard() {
   const [sample, setSample] = useState<VroPolicySample>(blankSample);
 
   const state = vro.state;
+  useEffect(() => {
+    if (requestedStream && vro.streams.some(stream => stream.id === requestedStream)) setStreamFilter(requestedStream);
+    else if (requestedStream && !vro.isLoading) setStreamFilter("all");
+  }, [requestedStream, vro.streams, vro.isLoading]);
   const benefits = state?.benefits ?? [];
   const benefit = benefits.find(b => b.id === selectedBenefitId) ?? benefits[0];
   const chosenInputs = inputs ?? benefit?.inputs;

@@ -332,8 +332,8 @@ export class SimulationEngine {
   private isRunning = false;
   
   constructor() {
-    // Seed with initial batch of events so users see activity immediately
-    this.events = generateBatchEvents(3);
+    // No fabricated events on page load. Explicit scenario runs own activity.
+    this.events = [];
   }
   
   private getRandomInterval(): number {

@@ -842,7 +842,7 @@ export default function ProjectDetailPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Brain className="h-5 w-5 text-blue-600" />
-                    VRO Insights
+                    Value Insights
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -867,7 +867,7 @@ export default function ProjectDetailPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Activity className="h-5 w-5 text-green-600" />
-                    PMO Data Feeds
+                    Delivery Data Feeds
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -1394,7 +1394,7 @@ export default function ProjectDetailPage() {
                       <div className="flex items-center justify-between">
                         <CardTitle className="flex items-center gap-2 text-blue-800">
                           <Target className="h-5 w-5" />
-                          VRO Value Insights
+                          Value Insights
                         </CardTitle>
                         <Badge variant="outline" className="border-blue-400 text-blue-700">
                           {aiInsights.vroValue.length}
@@ -1442,7 +1442,7 @@ export default function ProjectDetailPage() {
                     <div className="flex items-center justify-between">
                       <CardTitle className="flex items-center gap-2 text-green-800">
                         <Activity className="h-5 w-5" />
-                        PMO Data Feeds & Operational Signals
+                        Delivery Data Feeds & Operational Signals
                       </CardTitle>
                       <Badge variant="outline" className="border-green-400 text-green-700">
                         {aiInsights.pmoSignals.length}

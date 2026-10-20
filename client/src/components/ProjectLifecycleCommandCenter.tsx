@@ -201,7 +201,7 @@ export function ProjectLifecycleCommandCenter({ onDrillDown }: Props) {
               <span className="text-xs text-green-600 font-medium">LIVE</span>
             </motion.div>
           )}
-          <Badge className="bg-green-100 text-green-700">VRO Intelligence Active</Badge>
+          <Badge className="bg-green-100 text-green-700">Value Intelligence Active</Badge>
         </div>
       </div>
 
@@ -467,7 +467,7 @@ export function ProjectLifecycleCommandCenter({ onDrillDown }: Props) {
                     <Sparkles size={14} className="text-blue-600 mt-0.5 shrink-0" />
                     <p className="text-xs text-blue-700">
                       {liveMetrics.amberProjects > liveMetrics.greenProjects 
-                        ? `${liveMetrics.amberProjects} projects need attention. VRO agent recommends immediate review of amber-status initiatives.`
+                        ? `${liveMetrics.amberProjects} projects need attention. Value intelligence recommends immediate review of amber-status initiatives.`
                         : `Portfolio health is strong with ${liveMetrics.greenProjects} projects on track. Focus on accelerating ${innovationFunnel[3].count} executing projects.`
                       }
                     </p>

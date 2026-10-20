@@ -658,7 +658,7 @@ export default function SegmentPage() {
                     <CardContent className="p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <div className="w-3 h-3 rounded-full bg-teal-500" />
-                        <span className="text-sm font-bold text-teal-700">VRO VALUE</span>
+                        <span className="text-sm font-bold text-teal-700">VALUE</span>
                       </div>
                       <div className="space-y-3">
                         <div className="flex justify-between items-baseline">
@@ -683,7 +683,7 @@ export default function SegmentPage() {
                     <CardContent className="p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <div className="w-3 h-3 rounded-full bg-blue-500" />
-                        <span className="text-sm font-bold text-blue-700">PMO DELIVERY</span>
+                        <span className="text-sm font-bold text-blue-700">DELIVERY</span>
                       </div>
                       <div className="space-y-3">
                         <div className="flex justify-between items-baseline">
@@ -1341,7 +1341,7 @@ export default function SegmentPage() {
                         <div className="p-3 bg-gradient-to-br from-teal-50 to-emerald-50 rounded-lg border border-teal-200">
                           <div className="flex items-center gap-1.5 mb-2">
                             <div className="w-2 h-2 rounded-full bg-teal-500" />
-                            <span className="text-xs font-bold text-teal-700">VRO VALUE</span>
+                            <span className="text-xs font-bold text-teal-700">VALUE</span>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
@@ -1365,7 +1365,7 @@ export default function SegmentPage() {
                         <div className="p-3 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
                           <div className="flex items-center gap-1.5 mb-2">
                             <div className="w-2 h-2 rounded-full bg-blue-500" />
-                            <span className="text-xs font-bold text-blue-700">PMO DELIVERY</span>
+                            <span className="text-xs font-bold text-blue-700">DELIVERY</span>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>

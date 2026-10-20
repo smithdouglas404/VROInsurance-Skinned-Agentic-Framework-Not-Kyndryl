@@ -164,10 +164,25 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
     try {
       const who = await identity(req);
       const body = z.object({ question: z.string().trim().min(3).max(2000), benefitId: z.string().max(100).optional(),
-        projectIds: z.array(z.string().max(100)).max(100).optional(), state: z.unknown().optional() }).strict().parse(req.body);
+        projectIds: z.array(z.string().max(100)).max(100).optional(), state: z.unknown().optional(),
+        simulation: z.object({
+          seed: z.number().int().min(0).max(0xffffffff), eventId: z.string().max(80), projectId: z.string().max(100),
+          metric: z.enum(["Value forecast index", "Outcome achievement", "Delivery confidence"]),
+          unit: z.enum(["index", "%"]), before: z.number().finite().min(0).max(150),
+          after: z.number().finite().min(0).max(150), current: z.number().finite().min(0).max(150),
+          decision: z.enum(["pending", "approved", "rejected", "returned", "deferred", "superseded", "no-review-required"]),
+        }).strict().optional(),
+      }).strict().parse(req.body);
       const state = await stateFor(req, who);
       const projects = await projectsFor(who.id);
       if (body.projectIds?.some(id => !projects.some(p => p.id === id))) throw new VroHttpError(403, "A selected project belongs to another scope.");
+      if (body.simulation) {
+        if (!body.projectIds?.includes(body.simulation.projectId))
+          throw new VroHttpError(403, "The scenario project must be part of the selected company scope.");
+        const { before, after } = body.simulation;
+        if (Math.abs(after - before) < 8 && !((before >= 70 && after < 70) || (before < 70 && after >= 70)))
+          throw new VroInputError("Scenario AI analysis requires a material change.");
+      }
       if (body.benefitId && !state.benefits.some(b => b.id === body.benefitId)) throw new VroInputError("Select a valid benefit.");
       const scoped = body.projectIds ? projects.filter(p => body.projectIds!.includes(p.id)) : projects;
       const benefits = state.benefits.filter(b => (!body.benefitId || b.id === body.benefitId) &&
@@ -179,7 +194,9 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
         governanceReviews: state.actions.filter(a => ids.has(a.benefitId) && a.cadence === "quarterly"),
         recommendations: vroRecommendations(state, new Date().toISOString(), projects).filter(r => ids.has(r.benefitId)),
         skillFindings: state.skillRuns.filter(r => ids.has(r.benefitId)).slice(0, 3).map(r => ({ version: r.skillVersionId, runtime: r.runtime, status: r.status, findings: r.findings })),
-        ...(body.benefitId || body.projectIds ? {} : { totals: vroPortfolioTotals(state) }) });
+        ...(body.benefitId || body.projectIds ? {} : { totals: vroPortfolioTotals(state) }),
+        ...(body.simulation ? { isolatedDeviceScenario: { ...body.simulation,
+          scope: "Caller-supplied device-only simulation, not operating actuals or evidence of company benefit. A scenario approval only changes scenario state." } } : {}) });
       if (context.length > 100000) throw new VroInputError("Select a value stream, project or benefit to narrow this AI question.");
       if (!allowAi(req)) throw new VroHttpError(429, "The VRO AI request limit has been reached. Retry later.");
       let answer: string;

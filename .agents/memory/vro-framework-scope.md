@@ -50,3 +50,15 @@ The owner wants reusable skills to be inspectable business capabilities, with sk
 **Why:** The owner proposed a skills-repository experience with editable value-realization expertise for business segments and capital, expense or IT project contexts.
 
 **How to apply:** Keep skill details and applicability visible rather than presenting opaque agent badges. Distinguish reusable skill instructions from enforced controls and human authority; keep this repository connected to the same business-case/project lifecycle.
+
+Use **Value** and **Delivery** for the project-facing VRO and PMO lenses, while retaining the segment pages' business-level role and their OKR/KPI contribution links.
+
+**Why:** The owner wants the first screen focused on value and the project vocabulary understandable without office acronyms, but specifically wants segment-level project tracking and mapping retained.
+
+**How to apply:** Change presentation labels, not stored identifiers, source targets, or the separate VRO Framework presentation. Keep segment targets independently governed.
+
+Value simulations should demonstrate a causal loop, not a stream of unrelated agent messages. In-app notifications replace email for this workflow.
+
+**Why:** The owner explicitly wants agents to respond to changed data, human approve/reject decisions to have tracked consequences, and a Notification Center showing sent and waiting actions.
+
+**How to apply:** Use opt-in isolated scenarios, preserve original source data and approved baselines, and retain a replayable chain from data event through rule/recommendation to human decision. Recalculate on saved changes; reserve AI analysis for material events.
