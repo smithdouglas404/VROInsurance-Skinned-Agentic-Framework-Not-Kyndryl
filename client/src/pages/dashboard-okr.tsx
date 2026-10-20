@@ -1,3 +1,4 @@
+import { ReportOkrContributions } from "@/components/ReportOkrContributions";
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
@@ -220,7 +221,16 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
 }
 
 function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
-  const [expanded, setExpanded] = useState(false);
+  const requested = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const [expanded, setExpanded] = useState(requested.get("objective") === okr.id);
+  useEffect(() => {
+    if (requested.get("objective") !== okr.id) return;
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(`key-result-${requested.get("kr")}`) || document.getElementById(`objective-${okr.id}`);
+      target?.scrollIntoView({ block: "center" });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [okr.id]);
 
   return (
     <Card
@@ -229,6 +239,7 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
         okr.isNorthStar ? 'border-l-purple-500 bg-purple-50/30' : 'border-l-orange-400',
       )}
       data-testid={`enterprise-okr-${okr.id}`}
+      id={`objective-${okr.id}`}
     >
       <div
         className={cn('p-4 cursor-pointer transition-colors', okr.isNorthStar ? 'hover:bg-purple-50/60' : 'hover:bg-orange-50/50')}
@@ -292,7 +303,7 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
           >
             <div className="px-4 pb-4 space-y-3">
               {okr.keyResults.map((kr) => (
-                <div key={kr.id} className="p-3 bg-gray-50 rounded-lg border">
+                <div key={kr.id} id={`key-result-${kr.id}`} className={cn("p-3 bg-gray-50 rounded-lg border", requested.get("kr") === kr.id && "ring-2 ring-blue-400")}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium text-sm">{kr.name}</span>
                     {kr.hasMeasuredProgress && <span className="text-sm font-bold text-orange-600">{kr.progress}%</span>}
@@ -318,6 +329,7 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
                   </div>
                 </div>
               ))}
+              <ReportOkrContributions objectiveId={okr.id} />
             </div>
           </motion.div>
         )}

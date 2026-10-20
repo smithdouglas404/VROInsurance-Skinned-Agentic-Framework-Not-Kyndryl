@@ -1,3 +1,4 @@
+import { registerAllianzReportOkrRoutes } from "./allianzReportOkrRoutes";
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
@@ -387,6 +388,7 @@ export async function registerRoutes(
   await ensureValueOperationsSchema();
   registerBusinessCaseLifecycleRoutes(app);
   registerValueOperationsRoutes(app);
+  registerAllianzReportOkrRoutes(app);
   startValueOperationsMonitor();
 
   // Existing source-backed brief, read independently without generating AI insights.

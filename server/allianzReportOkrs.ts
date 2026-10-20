@@ -1,3 +1,6 @@
+import { ALLIANZ_WORK_PACKAGES } from "./allianzPortfolioCatalog";
+import type { ReportOkrContribution } from "../shared/reportOkrContributions";
+
 export const ALLIANZ_REPORT_CONFIG_ID = "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de";
 export const ALLIANZ_REPORT_OKR_SOURCE = "Allianz Group Annual Report 2025 — report-linked OKR";
 export const ALLIANZ_REPORT_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results-reports/annual-report/ar-2025/en-allianz-group-annual-report-2025.pdf";
@@ -114,4 +117,57 @@ export function buildAllianzReportOkrRows() {
       results,
     };
   });
+}
+
+// Explicit contribution assignments over existing catalog identities. They do not
+// allocate reported earnings to projects or infer a realized financial benefit.
+export const ALLIANZ_REPORT_CONTRIBUTORS: Record<string, readonly string[]> = {
+  "profitable-growth": ["direct-policy-self-service", "renewal-underwriting-referral", "claims-document-triage",
+    "motor-repair-reconciliation", "protection-gap-suitability", "life-adviser-handoff",
+    "annuity-premium-reconciliation", "contribution-collection-visibility", "business-master-platform-assurance"],
+  "customer-loyalty": ["direct-policy-self-service", "partner-protection-handoff", "catastrophe-claims-routing",
+    "climate-prevention-alerts", "life-adviser-handoff", "beneficiary-retirement-servicing",
+    "customer-data-consent", "life-claims-beneficiary-evidence", "health-claims-review-routing"],
+  "underwriting": ["renewal-underwriting-referral", "climate-policy-endorsements", "claims-document-triage",
+    "catastrophe-claims-routing", "motor-repair-reconciliation", "climate-prevention-alerts", "low-carbon-cover-screening"],
+  "asset-management": ["sustainable-mandate-onboarding", "investment-emissions-lineage"],
+  "capital-resilience": ["third-party-exit-testing", "human-led-ai-controls", "business-master-platform-assurance"],
+  "growth-outlook-2026": ["direct-policy-self-service", "renewal-underwriting-referral", "claims-document-triage",
+    "motor-repair-reconciliation", "protection-gap-suitability", "life-adviser-handoff",
+    "annuity-premium-reconciliation", "contribution-collection-visibility", "business-master-platform-assurance"],
+};
+
+type ContributionProject = { id: string; configId: string | null; name: string; status: string | null; divisionId: string | null; valueStreamId: string | null };
+type ContributionStream = { id: string; configId: string | null; name: string };
+type ContributionObjective = { id: string; configId: string | null; objective: string; fiscalYear: string | null;
+  keyResults: { id: string; configId: string | null; okrId: string; description: string; currentValue: string | null;
+    targetValue: string | null; unit: string | null; lastMeasuredDate: string | null; dataSourceUrl: string | null }[] };
+
+export function buildAllianzReportContributions(configId: string, projects: ContributionProject[],
+  streams: ContributionStream[], objectives: ContributionObjective[]): ReportOkrContribution[] {
+  if (configId !== ALLIANZ_REPORT_CONFIG_ID) return [];
+  const ownedProjects = new Map(projects.filter(p => p.configId === configId).map(p => [p.id, p]));
+  const ownedStreams = new Map(streams.filter(s => s.configId === configId).map(s => [s.id, s]));
+  const links: ReportOkrContribution[] = [];
+  for (const objective of objectives.filter(o => o.configId === configId)) {
+    const spec = allianzReportObjectives.find(s => objective.id === `${configId}-annual-report-okr-${s.key}`);
+    if (!spec) continue;
+    for (const slug of new Set(ALLIANZ_REPORT_CONTRIBUTORS[spec.key] || [])) {
+      const work = ALLIANZ_WORK_PACKAGES.find(p => p.slug === slug);
+      const project = ownedProjects.get(`${configId}-modeled-work-${slug}`);
+      if (!work || !project) continue;
+      const stream = project.valueStreamId ? ownedStreams.get(project.valueStreamId) : undefined;
+      for (const kr of objective.keyResults) {
+        if (kr.configId !== configId || kr.okrId !== objective.id ||
+          !spec.metrics.some(m => kr.id === `${objective.id}-${m.key}`)) continue;
+        links.push({ objectiveId: objective.id, objective: objective.objective, keyResultId: kr.id, keyResult: kr.description,
+          fiscalYear: objective.fiscalYear, currentValue: kr.currentValue, targetValue: kr.targetValue, unit: kr.unit,
+          lastMeasuredDate: kr.lastMeasuredDate, sourceUrl: kr.dataSourceUrl,
+          projectId: project.id, projectName: project.name, projectStatus: project.status, divisionId: project.divisionId,
+          valueStream: stream ? { id: stream.id, name: stream.name } : null,
+          contribution: work.measure });
+      }
+    }
+  }
+  return links;
 }

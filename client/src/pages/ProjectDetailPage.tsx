@@ -1,3 +1,4 @@
+import { ReportOkrContributions } from "@/components/ReportOkrContributions";
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { tenantFetch } from '@/lib/queryClient';
 import { getActiveCurrencySymbol } from '../lib/utils';
@@ -688,6 +689,7 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
+        <ReportOkrContributions projectId={project.id} />
         <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") || "overview"} className="space-y-6">
           <TabsList className="bg-white shadow-sm flex-wrap">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
