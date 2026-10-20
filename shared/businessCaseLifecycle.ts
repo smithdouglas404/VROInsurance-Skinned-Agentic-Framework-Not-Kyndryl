@@ -141,12 +141,21 @@ export function newBusinessCaseLifecycle(input: {
   };
 }
 
+export function hasCompletedGuidedDiscovery(state: BusinessCaseLifecycle) {
+  // Discovery is an application step, not a requirement to select one named skill.
+  // Keep legacy app traces valid only with their matching completion event.
+  return state.events.some(event => event.type === "discovery_completed" && event.revision === state.revision) &&
+    state.skillRuns.some(run => run.inputRevision === state.revision && run.status === "completed" &&
+      ((run.skillId === "assessment-orchestration" && run.skillVersion === "application") ||
+        run.skillId === "opportunity-discovery"));
+}
+
 export function canPrepareInvestment(state: BusinessCaseLifecycle) {
   const issues: string[] = [];
   if (state.stage !== "assessment-approved" && state.stage !== "investment-ready") issues.push("Sponsor approval for assessment is required.");
   if (state.decisions.find(d => d.gate === "sponsor" && d.revision === state.revision && d.decision === "approve-for-assessment") == null)
     issues.push("The current case revision needs sponsor approval for assessment.");
-  if (!state.skillRuns.some(run => run.skillId === "opportunity-discovery" && run.inputRevision === state.revision && run.status === "completed"))
+  if (!hasCompletedGuidedDiscovery(state))
     issues.push("Run guided opportunity discovery for the current case revision.");
   if (state.questions.some(q => q.required && !q.answered.trim())) issues.push("Answer all required discovery questions.");
   if (state.intake.criteria.some(c => c.score === null || !c.evidence.trim())) issues.push("Evaluate each investment criterion and attach its rationale.");

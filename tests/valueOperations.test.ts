@@ -65,7 +65,10 @@ function record() {
       unit: "minutes", period: "FY2026", targetDate: "2026-12-31", owner: "Operations lead", cadence: "monthly", formula: "Mean minutes per eligible unit" }],
     financials: { volume: 10000, unitCost: 10, expectedBenefitPct: 25, operatingCost: 1000, cashConversionPct: 50,
       implementationCost: 10000, currency: "EUR", period: "FY2026" },
-    skillBundle: [{ skillId: "opportunity-discovery", version: "1.0", trigger: "investment", dependsOn: [], responsibility: "Discovery" }],
+    skillBundle: [
+      { skillId: "benefit-assurance", version: "1", trigger: "measurement", dependsOn: [], responsibility: "Outcome assurance" },
+      { skillId: "opportunity-discovery", version: "1.0", trigger: "investment", dependsOn: [], responsibility: "Discovery" },
+    ],
     existingProjectId: null, existingBenefitId: null,
   });
   const r = newBusinessCaseLifecycle({ caseId: "case-1", configId: "tenant-1", actorId: owner.id, intake, now });
@@ -245,11 +248,13 @@ test("skill revisions are immutable, tested exactly, activated by admins, and ro
   state = run(state, { type: "test-skill", versionId }).state;
   assert.equal(state.tests[0].passed, true);
   assert.throws(() => run(state, { type: "activate-skill", versionId, note: "Activate the new version" }), /administrator/);
+  state = run(state, { type: "review-skill", versionId, note: "Review the exact tested revision" }, finance).state;
   state = run(state, { type: "activate-skill", versionId, note: "Activate the tested revision" }, finance).state;
   // Existing case remains explicitly pinned to its original version.
   state = run(state, actual()).state;
   assert.ok(state.events[0].skillVersionIds.includes("benefit-assurance:1"));
   state = run(state, { type: "test-skill", versionId: "benefit-assurance:1" }).state;
+  state = run(state, { type: "review-skill", versionId: "benefit-assurance:1", note: "Review the tested prior controls" }, finance).state;
   state = run(state, { type: "activate-skill", versionId: "benefit-assurance:1", note: "Roll back to tested prior controls" }, finance).state;
   assert.equal(state.activeSkills["benefit-assurance"], "benefit-assurance:1");
   assert.equal(state.skillHistory.filter(e => e.type === "activate").length, 2);
@@ -260,7 +265,7 @@ test("failed fixtures block activation and multi-skill bundles enforce scope and
   state = run(state, { type: "test-skill", versionId: state.skills[0].id }).state;
   assert.equal(state.tests[0].passed, false);
   assert.throws(() => run(state, { type: "activate-skill", versionId: state.skills[0].id, note: "Activate a failed test" }, finance), /fixtures/);
-  assert.throws(() => run(state, { type: "attach", caseId: "case-1", versionIds: [state.skills[0].id], note: "Attach untested skills" }), /Test/);
+  assert.throws(() => run(state, { type: "attach", caseId: "case-1", versionIds: [state.skills[0].id], note: "Attach untested skills" }), /active skill/);
   const good = run(state, { type: "attach", caseId: "case-1", versionIds: ["benefit-assurance:1", "policy-review:1"], note: "Combine value and policy expertise" });
   assert.equal(good.state.attachments["case-1"].length, 2);
   assert.throws(() => run(state, { type: "attach", caseId: "case-1", versionIds: ["opportunity-discovery:1"], note: "Remove measurement coverage" }), /measurement skill/);

@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
-import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { activeSkillPins } from "@shared/valueSkillLibrary";
+import type { ValueSkill } from "@shared/valueOperations";
+import { isOpportunityRecord, hasCompletedGuidedDiscovery } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -15,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 type LifecycleReply = {
+  skills: ValueSkill[];
+  activeSkills: Record<string, string>;
   cases: { businessCase: { id: string; name: string }; lifecycle: BusinessCaseLifecycle }[];
   divisions: { id: string; name: string }[];
   portfolios: { id: string; name: string }[];
@@ -29,7 +33,7 @@ type LifecycleReply = {
 };
 
 const newId = () => globalThis.crypto.randomUUID();
-function emptyIntake(currency: string): BusinessCaseIntake {
+function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" | "activeSkills">): BusinessCaseIntake {
   return {
     name: "", problem: "", intendedOutcome: "", sponsor: "", businessOwner: "", divisionId: "",
     portfolioId: null, valueStreamId: null, scope: "", alternatives: "Do nothing: maintain the current operating model.",
@@ -46,7 +50,8 @@ function emptyIntake(currency: string): BusinessCaseIntake {
       owner: "", cadence: "quarterly", formula: "Define the numerator, denominator and reporting population.",
     }],
     financials: null,
-    skillBundle: [
+    skillBundle: library ? activeSkillPins(library.skills, library.activeSkills,
+      ["opportunity-discovery", "benefit-assurance"].filter(id => library.activeSkills[id])) : [
       { skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment", dependsOn: [], responsibility: "Guided opportunity questions and answer history" },
       { skillId: "benefit-assurance", version: "1", trigger: "Prepare the investment packet", dependsOn: ["opportunity-discovery"], responsibility: "Baseline, benefits and financial bridge" },
     ],
@@ -92,12 +97,20 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     enabled: company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
   });
-  const [form, setForm] = useState<BusinessCaseIntake>(() => ({ ...emptyIntake(data.data?.currency || "EUR"), entryPoint: view === "business-cases" ? "business-case" : "opportunity" }));
+  const [form, setForm] = useState<BusinessCaseIntake>(() => ({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint: view === "business-cases" ? "business-case" : "opportunity" }));
+  const initialPinsLoaded = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    const reply = data.data;
+    if (!reply || initialPinsLoaded.current) return;
+    initialPinsLoaded.current = true;
+    if (!selectedId) setForm(current => ({ ...current, skillBundle: emptyIntake(reply.currency, reply).skillBundle }));
+  }, [data.data, selectedId]);
   const [addLink, setAddLink] = useState({ title: "", url: "", note: "" });
   const [scenarioInputs, setScenarioInputs] = useState<BusinessCaseIntake["financials"]>(null);
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
+  const [bundleError, setBundleError] = useState("");
   const [classificationConfirmed, setClassificationConfirmed] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState("");
   const operation = useMutation({
@@ -111,8 +124,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const selected = cases.find(c => c.lifecycle.caseId === selectedId) || cases[0];
   const lifecycle = selected?.lifecycle;
   const canEdit = data.data?.canEdit === true;
-  const discoveryComplete = lifecycle?.skillRuns.some(run => run.skillId === "opportunity-discovery" &&
-    run.inputRevision === lifecycle.revision && run.status === "completed") || false;
+  const discoveryComplete = lifecycle ? hasCompletedGuidedDiscovery(lifecycle) : false;
   const error = data.error?.message || operation.error?.message;
   const divisionName = (id: string) => data.data?.divisions.find(d => d.id === id)?.name || id;
   const linkedProject = useMemo(() => lifecycle?.projectId
@@ -142,7 +154,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
   const startNew = () => {
     setSelectedId(null);
-    setForm({ ...emptyIntake(data.data?.currency || "EUR"), entryPoint: view === "business-cases" ? "business-case" : "opportunity" });
+    setForm({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint: view === "business-cases" ? "business-case" : "opportunity" });
     setClassificationConfirmed(false);
     setScenarioInputs(null);
     setEditing(false);
@@ -247,10 +259,31 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         <div className="flex items-center justify-between"><strong className="capitalize">{item.skillId.replaceAll("-", " ")}</strong><Badge variant="outline">v{item.version}</Badge></div>
         <p className="mt-1 text-sm">{item.responsibility}</p><p className="mt-2 text-xs text-muted-foreground">{item.trigger} · Depends on: {item.dependsOn.join(", ") || "none"}</p>
       </div>)}</div>
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={form.skillBundle.some(s => s.skillId === "policy-review")} onChange={e => updateForm("skillBundle", e.target.checked
-        ? [...form.skillBundle, { skillId: "policy-review", version: "1", trigger: "Insurance policy or exposure control is in scope", dependsOn: ["opportunity-discovery"], responsibility: "Insurance exposure and underwriting review" }]
-        : form.skillBundle.filter(s => s.skillId !== "policy-review"))} />Attach the policy-review profile when an insurance control is in scope</label>
-      <a className="inline-flex items-center gap-2 text-sm underline" href="/dashboard/vro"><BookOpen className="h-4 w-4" />Inspect VRO skill versions and validation history</a>
+      <label className="block text-sm">Add an active skill
+        <select className="mt-1 w-full rounded border bg-white p-2" value="" onChange={event => {
+          if (!data.data || !event.target.value) return;
+          try {
+            const additions = activeSkillPins(data.data.skills, data.data.activeSkills, [event.target.value]);
+            const next = [...form.skillBundle, ...additions.filter(pin => !form.skillBundle.some(item => item.skillId === pin.skillId))];
+            if (next.length > 6) throw new Error("A case supports up to six pinned skills, including dependencies.");
+            updateForm("skillBundle", next); setBundleError("");
+          } catch (error) { setBundleError(error instanceof Error ? error.message : "Check the selected skill dependencies."); }
+        }}><option value="">Choose expertise for this case…</option>{data.data?.skills.filter(skill =>
+          data.data?.activeSkills[skill.skillId] === skill.id && !form.skillBundle.some(pin => pin.skillId === skill.skillId) &&
+          (!skill.segmentIds.length || skill.segmentIds.includes(form.divisionId)) &&
+          (!skill.projectTypes.length || skill.projectTypes.includes(form.accountingType))
+        ).map(skill => <option key={skill.id} value={skill.skillId}>{skill.name} · v{skill.version}</option>)}</select>
+      </label>
+      <div className="flex flex-wrap gap-2">{form.skillBundle.map(pin => <Button type="button" variant="outline" size="sm" key={pin.skillId} onClick={() => updateForm("skillBundle", form.skillBundle.filter(item => item.skillId !== pin.skillId))}>Remove {pin.skillId}</Button>)}</div>
+      <Button type="button" variant="outline" onClick={() => {
+        if (data.data) try {
+          const next = activeSkillPins(data.data.skills, data.data.activeSkills, form.skillBundle.map(pin => pin.skillId));
+          if (next.length > 6) throw new Error("A case supports up to six pinned skills, including dependencies.");
+          updateForm("skillBundle", next); setBundleError("");
+        } catch (error) { setBundleError(error instanceof Error ? error.message : "Choose active skill versions."); }
+      }}>Explicitly adopt current active versions</Button>
+      {bundleError && <p role="alert" className="text-sm text-red-700">{bundleError}</p>}
+      <a className="inline-flex items-center gap-2 text-sm underline" href="/value-operations?tab=skills"><BookOpen className="h-4 w-4" />Inspect VRO skill versions and validation history</a>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>

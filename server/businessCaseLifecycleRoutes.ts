@@ -13,11 +13,11 @@ import {
 } from "@shared/schema";
 import { getModel } from "./aiModels";
 import {
-  businessCaseFinancialsSchema, businessCaseIntakeSchema, canPrepareInvestment, calculateCaseFinancials, newBusinessCaseLifecycle,
+  businessCaseFinancialsSchema, businessCaseIntakeSchema, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
   snapshotInvestmentDecision, lifecycleCaseSummary, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
-import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills } from "./valueOperationsRoutes";
+import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills, valueCaseSkillLibrary, validateValueCaseSkillsTx } from "./valueOperationsRoutes";
 import { ValueOperationError } from "@shared/valueOperationsEngine";
 
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
@@ -137,6 +137,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         db.select({ state: vroPortfolioWorkspaces.state }).from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, who.configId)).limit(1),
       ]);
       const valuePortfolio = workspaceRows[0] ? parseVroPortfolio(workspaceRows[0].state, who.configId) : createVroPortfolio();
+      const skillLibrary = await valueCaseSkillLibrary(who.configId);
       const cases = await Promise.all(rows.map(async row => {
         const [businessCase] = await db.select().from(businessCases).where(and(
           eq(businessCases.id, row.businessCaseId), eq(businessCases.configId, who.configId),
@@ -150,6 +151,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         projects: projectsList.map(p => ({ id: p.id, name: p.name, divisionId: p.divisionId })),
         existingBenefits: valuePortfolio.benefits.filter(b => b.adopted && b.projectId)
           .map(b => ({ id: b.id, projectId: b.projectId, name: b.name, baselinePeriod: b.baselinePeriod })),
+        skills: skillLibrary.skills, activeSkills: skillLibrary.activeSkills,
         currency: config[0]?.currency || "EUR", actorId: who.userId, role: who.role,
         canEdit: who.role === "admin" || who.role === "editor", canApproveInvestment: who.isAdmin });
     } catch (error) { respondError(res, error); }
@@ -163,6 +165,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         .where(eq(whiteLabelConfigs.id, who.configId)).limit(1))[0]?.currency)
         throw new VroInputError("Use the selected company's reporting currency for this value-tracking case.");
       const created = await db.transaction(async tx => {
+        await validateValueCaseSkillsTx(tx, who.configId, intake);
         const [division] = await tx.select({ id: divisions.id }).from(divisions)
           .where(and(eq(divisions.id, intake.divisionId), eq(divisions.configId, who.configId))).limit(1);
         if (!division) throw new VroInputError("Select a business segment in the current company.");
@@ -214,6 +217,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh before editing.");
         if (current.stage === "approved" || current.stage === "converted") throw new VroInputError("Use an approved case amendment to change an investment after approval.");
         const intake = businessCaseIntakeSchema.parse(body.intake);
+        await validateValueCaseSkillsTx(tx, who.configId, intake, current.intake);
         if (intake.currency !== (await tx.select({ currency: whiteLabelConfigs.currency }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, who.configId)).limit(1))[0]?.currency)
           throw new VroInputError("Use the selected company's reporting currency.");
         if (!(await tx.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, intake.divisionId), eq(divisions.configId, who.configId))).limit(1))[0])
@@ -242,7 +246,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (!currentRow[0]) throw new LifecycleHttpError(404, "Strategic business case not found.");
       const current = validateState(currentRow[0].state, req.params.id, who.configId);
       if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh before discovery.");
-      if (current.skillRuns.some(run => run.skillId === "opportunity-discovery" && run.inputRevision === current.revision && run.status === "completed"))
+      if (hasCompletedGuidedDiscovery(current))
         throw new VroInputError("Guided discovery has already completed for this case revision. Edit the assessment before running it again.");
       const discoveryRevision = current.revision;
       const governedSkills = await valueCaseSkills(who.configId, current);
@@ -265,7 +269,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           if (state.version !== body.expectedVersion || state.revision !== discoveryRevision) throw new VroConflictError("The case changed while discovery was running; no result was written over it.");
           const next = structuredClone(state), now = new Date().toISOString();
           next.version++;
-          next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: discoveryRevision,
+          next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: "assessment-orchestration", skillVersion: "application", inputRevision: discoveryRevision,
             status: "failed", at: now, actorId: who.userId, summary: "Discovery provider failed. No questions were saved.", findings: [], questionIds: [] });
           next.events.unshift({ id: crypto.randomUUID(), type: "discovery_failed", actorId: who.userId, at: now, revision: discoveryRevision, summary: "Discovery provider did not return questions." });
           return { state: next };
@@ -279,7 +283,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           suggestedBy: `opportunity-discovery; ${governedSkills.map(s => s.id).join(", ")}`, answered: "", answeredBy: "", answeredAt: "" }));
         const runId = crypto.randomUUID(), questionIds = questions.map(q => q.id);
         next.questions = [...next.questions.filter(q => q.answered.trim()), ...questions];
-        next.skillRuns.unshift({ id: runId, skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: discoveryRevision,
+        next.skillRuns.unshift({ id: runId, skillId: "assessment-orchestration", skillVersion: "application", inputRevision: discoveryRevision,
           status: "completed", at: now, actorId: who.userId, summary: generated.summary, findings: [], questionIds });
         for (const skill of governedSkills) next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: skill.skillId,
           skillVersion: String(skill.version), inputRevision: discoveryRevision, status: "completed", at: now, actorId: who.userId,
@@ -494,7 +498,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         const next = structuredClone(current), now = new Date().toISOString();
         if (!next.skillRuns.some(run => run.skillId === "benefit-assurance" && run.inputRevision === current.revision && run.status === "completed")) {
           const result = current.intake.financials ? calculateCaseFinancials(current.intake.financials) : null;
-          next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: "benefit-assurance", skillVersion: "1",
+          next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: "measurement-contract", skillVersion: "application",
             inputRevision: current.revision, status: "completed", at: now, actorId: who.userId,
             summary: result
               ? `Checked the case cash bridge: ${current.intake.currency} ${Math.round(result.annualCashBenefit)} annual cash benefit, ${Math.round(result.netAnnualCapacity)} net capacity, and ${result.paybackMonths === null ? "no positive-cash payback" : `${result.paybackMonths.toFixed(1)} months payback`}.`

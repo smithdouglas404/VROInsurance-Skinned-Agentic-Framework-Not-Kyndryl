@@ -247,6 +247,10 @@ export default function ValueOperationsPage() {
           ...state.events.filter(event => event.caseId === item.caseId).flatMap(event => event.skillVersionIds),
         ])] }))}
         canEdit={editor}
+        canAdmin={admin}
+        pending={commandMutation.isPending}
+        governance={state}
+        onCommand={submitCommand}
         onOpenCase={id => {
           const record = cases.find(item => item.caseId === id);
           setLocation(record && isOpportunityRecord(record)

@@ -394,3 +394,49 @@ This section distinguishes application integration from the earlier sandbox chec
 - [ ] Native Claude Skills support was not enabled or re-probed in this integration pass. Saved instructions and application validators are not evidence of a native Skills execution.
 - [ ] Outstanding company-wide work packages, including unresolved autonomous write permissions, remain subject to their own acceptance criteria.
 - [ ] Task completion depends on the completion validation result, not these checkboxes alone.
+
+## 13. Maintained skill profiles and case pins — 2026-10-20
+
+### Library and profile
+
+- [x] The tenant-scoped repository displays purpose, owner/contact, responsible agent, inputs, outputs, profile control guidance, enforced value rules and dependencies.
+- [x] Authorized editors can create a skill or draft a structured revision with business value, applicability, instructions, controls, examples and a change reason.
+- [x] The existing advanced rule editor remains available; rule-only revisions retain maintained profile metadata.
+- [x] The linked schematic connects inputs, instructions, controls, human review and outputs. It describes configured design, not fabricated execution.
+- [x] Technical instructions and saved revision history remain accessible.
+- [x] Legacy versions retain their stored records. Their existing author is shown as a contact, and the application contract is presented without rewriting historical metadata.
+
+### Governed version lifecycle
+
+- [x] Drafting creates a new immutable numbered version and records the real command actor and rationale.
+- [x] The exact revision's saved fixtures must pass before review.
+- [x] Review is an explicit recorded action, separate from testing and activation.
+- [x] Only tenant administrators can activate or retire versions.
+- [x] Activation requires the tested, reviewed revision. Retesting a draft requires a fresh review.
+- [x] Retirement blocks new adoption and prevents retesting/reactivation from reviving an archived revision.
+- [x] An active dependency cannot be retired underneath active consumers.
+- [x] Dependency cycles, missing dependencies, applicability violations and multiple versions of one skill in a bundle are rejected.
+- [x] Editable owner and control descriptions cannot change reviewer authority, spend permissions or mandatory baseline amendment controls.
+
+### Opportunity / Business Case integration
+
+- [x] Intake receives actual saved library versions and active defaults from the tenant API.
+- [x] New intake pins the selected active versions, including required dependencies.
+- [x] New selections are validated within the workspace transaction; missing, foreign and inactive versions are rejected.
+- [x] Publishing a version does not change existing case pins or historical runs.
+- [x] Existing retired pins remain usable by their original cases without allowing new adoption.
+- [x] Adopting different versions is explicit and audited; approved investment snapshots remain unchanged.
+- [x] Application orchestration and measurement-contract steps no longer falsely attribute themselves to a hardcoded skill revision.
+- [x] Guided-discovery completion is an application-level gate shared by the UI, retry guard and packet preparation. Removing or retiring optional discovery expertise does not strand a case; failed/stale discovery, missing questions and absent sponsor approval remain blocked.
+- [x] Native Claude execution and BRD ingestion remain separate capabilities, not implied by these controls.
+
+### Verification evidence
+
+- [x] 65 focused tests passed, including 12 new library/profile tests and the existing review/lifecycle/navigation/simulation checks.
+- [x] Both enabled database integration tests passed without skips. The profile test exercised JSONB persistence for metadata, exact tests, reviews, activation and retirement; all fixture writes rolled back.
+- [x] The production build, including its TypeScript check, passed.
+- [x] Live main-app navigation and catalog checks passed with no browser runtime exceptions.
+- [x] The dedicated live catalog check verified business fields, viewer-safe controls, schematic navigation, technical instructions and saved history.
+- [x] The application workflow was restarted after the source changes; the Skills Library screenshot was reviewed.
+
+Signed-in publication/adoption browser sessions and simultaneous publication/intake database races are additional test coverage, not evidence claimed by these checks. No provider-native Skills request was made, no tenant was replaced, and no fixture authority or approval history was retained.

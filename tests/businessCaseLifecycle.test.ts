@@ -100,6 +100,9 @@ test("investment readiness requires current-revision sponsor approval and comple
     status: "completed", at: state.classification.at, actorId: "sponsor-1", summary: "Discovery complete.",
     findings: [], questionIds: [],
   });
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes("guided opportunity discovery")), "A skill result alone does not prove that application discovery completed.");
+  state.events.push({ id: "discovery-event", type: "discovery_completed", actorId: "sponsor-1",
+    at: state.classification.at, revision: state.revision, summary: "Guided discovery completed." });
   assert.deepEqual(canPrepareInvestment(state), []);
   state.revision++;
   assert.ok(canPrepareInvestment(state).some(issue => issue.includes("current case revision")));

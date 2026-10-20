@@ -12,11 +12,23 @@ export const skillFixtureSchema = z.object({
   previous: z.number().finite(), current: z.number().finite(), material: z.boolean(), atRisk: z.boolean(),
 }).strict();
 export type ValueRules = z.infer<typeof valueRuleSchema>;
+export const valueSkillProfileSchema = z.object({
+  owner: z.string().trim().min(2).max(160),
+  agent: z.string().trim().min(2).max(160),
+  value: z.string().trim().min(10).max(2000),
+  inputs: z.array(z.string().trim().min(2).max(400)).min(1).max(20),
+  outputs: z.array(z.string().trim().min(2).max(400)).min(1).max(20),
+  controls: z.array(z.string().trim().min(2).max(500)).min(1).max(20),
+  strengths: z.array(z.string().trim().min(2).max(400)).max(12),
+  limitations: z.array(z.string().trim().min(2).max(400)).max(12),
+}).strict();
+export type ValueSkillProfile = z.infer<typeof valueSkillProfileSchema>;
 export type ValueSkill = {
   id: string; skillId: string; version: number; name: string; description: string; instructions: string;
   segmentIds: string[]; projectTypes: string[]; triggers: string[]; dependencies: string[];
   rules: ValueRules; fixtures: z.infer<typeof skillFixtureSchema>[];
   author: string; createdAt: string; changeReason: string;
+  profile?: ValueSkillProfile;
 };
 export type ValueObservation = {
   id: string; caseId: string; measureId: string; value: number; previous: number; observedAt: string;
@@ -81,9 +93,12 @@ export const valueOperationsCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draft-skill"), skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/), name: z.string().trim().min(3).max(160),
     description: z.string().trim().min(10).max(2000), instructions: z.string().trim().min(20).max(12000),
     segmentIds: z.array(id).max(30), projectTypes: z.array(id).max(20), triggers: z.array(z.enum(["measurement", "delivery", "investment"])).min(1).max(3),
-    dependencies: z.array(id).max(8), rules: valueRuleSchema, fixtures: z.array(skillFixtureSchema).min(2).max(20), note: reason }).strict(),
+    dependencies: z.array(id).max(8), rules: valueRuleSchema, fixtures: z.array(skillFixtureSchema).min(2).max(20),
+    profile: valueSkillProfileSchema.optional(), note: reason }).strict(),
   z.object({ type: z.literal("test-skill"), versionId: id }).strict(),
+  z.object({ type: z.literal("review-skill"), versionId: id, note: reason }).strict(),
   z.object({ type: z.literal("activate-skill"), versionId: id, note: reason }).strict(),
+  z.object({ type: z.literal("retire-skill"), versionId: id, note: reason }).strict(),
 ]);
 export type ValueOperationsCommand = z.infer<typeof valueOperationsCommandSchema>;
 export const valueOperationsEnvelopeSchema = z.object({
@@ -130,8 +145,12 @@ export function createValueOperations(configId: string): ValueOperationsState {
     closedCases: {}, sourceFingerprints: {}, caseVersions: {}, commands: [], skillHistory: [] };
 }
 export function selectedValueSkills(state: ValueOperationsState, record: BusinessCaseLifecycle) {
-  const ids = state.attachments[record.caseId] || [state.activeSkills["benefit-assurance"]];
-  return ids.map(id => state.skills.find(s => s.id === id)).filter((s): s is ValueSkill => !!s);
+  const ids = state.attachments[record.caseId] || record.intake.skillBundle.map(pin => `${pin.skillId}:${Number(pin.version)}`);
+  return ids.map(id => {
+    const skill = state.skills.find(s => s.id === id);
+    if (!skill) throw new Error(`The case's pinned skill ${id} is unavailable. Explicitly amend its bundle before continuing.`);
+    return skill;
+  });
 }
 export function addValueNotice(state: ValueOperationsState, notice: ValueNotice) {
   if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift({

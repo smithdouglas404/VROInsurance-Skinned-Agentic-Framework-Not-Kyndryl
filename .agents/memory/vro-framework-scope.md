@@ -154,3 +154,27 @@ integration.
 **How to apply:** Check the main application and its verification evidence before
 reporting integration status. Keep sandbox-only checks distinct from application
 checks; only verified application behavior supports application completion.
+
+An active skill release changes defaults for new cases, not the skills of an
+existing case. Do not supplement an explicit pinned bundle with a current default,
+even when that default provides useful measurement coverage.
+
+**Why:** Doing so silently changes the expertise behind an earlier assessment and
+its human approval. The owner explicitly requires existing cases and historical
+runs to retain their versions until an intentional amendment.
+
+**How to apply:** Validate new selections against the current tenant library.
+Retirement prevents new adoption but preserves historical execution references.
+Treat editable skill-owner/control descriptions as metadata, never as permission
+to alter reviewer authority or mandatory application controls.
+
+Mandatory guided discovery is an application workflow step, independent of any
+optional catalog skill with a similar name.
+
+**Why:** The opportunity must still reach investment review when named discovery
+expertise is removed or retired. A completed optional rule evaluation is not
+evidence that guided questioning actually ran.
+
+**How to apply:** Use the same current-revision completion predicate for intake
+buttons, duplicate-run prevention and investment readiness. Preserve legacy
+completion traces only with their corresponding application completion event.

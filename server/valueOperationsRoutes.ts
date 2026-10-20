@@ -18,6 +18,8 @@ import { applyValueOperation, synchronizeValueCase, ValueOperationError } from "
 import { createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
   type ValueOperationsState, type ValueOperationsReply } from "@shared/valueOperations";
 import { parseVroPortfolio } from "@shared/vroPortfolio";
+import { validateValueSkillBundle } from "@shared/valueSkillLibrary";
+import type { BusinessCaseIntake } from "@shared/businessCaseLifecycle";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -69,8 +71,15 @@ export async function assertValueGateReviewerTx(tx: Tx, record: BusinessCaseLife
   return review.id;
 }
 export async function valueCaseSkills(configId: string, record: BusinessCaseLifecycle) {
+  return selectedValueSkills(await valueCaseSkillLibrary(configId), record);
+}
+export async function valueCaseSkillLibrary(configId: string) {
   const [row] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId)).limit(1);
-  return selectedValueSkills(row ? parseState(row.state, configId) : createValueOperations(configId), record);
+  return row ? parseState(row.state, configId) : createValueOperations(configId);
+}
+export async function validateValueCaseSkillsTx(tx: Tx, configId: string, intake: BusinessCaseIntake, previous?: BusinessCaseIntake) {
+  try { validateValueSkillBundle(await lockWorkspace(tx, configId), intake, previous); }
+  catch (error) { throw new ValueOperationError(400, error instanceof Error ? error.message : "Choose a valid company skill bundle."); }
 }
 async function caseRows(configId: string) {
   return (await db.select().from(businessCaseLifecycles).where(eq(businessCaseLifecycles.configId, configId)))

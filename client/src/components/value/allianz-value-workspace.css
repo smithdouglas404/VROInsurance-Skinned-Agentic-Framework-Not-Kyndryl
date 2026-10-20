@@ -1,3 +1,14 @@
+.av-profile-editor,.av-skill-governance{margin:20px 0;padding:20px;border:1px solid #d7e0e8;border-radius:8px;background:#fff}
+.av-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+.av-profile-wide{grid-column:1/-1}
+.av-profile-fields label,.av-skill-governance label{display:block;font-size:14px;font-weight:600;color:#25465f}
+.av-profile-fields input:not([type=checkbox]),.av-profile-fields textarea,.av-skill-governance textarea{display:block;width:100%;margin-top:6px;padding:9px 11px;border:1px solid #cbd5df;border-radius:5px;background:#fff;font-size:14px;font-weight:400;color:#243e52}
+.av-profile-editor footer{display:flex;gap:12px;flex-wrap:wrap}
+.av-profile-editor [role=alert]{white-space:pre-wrap;color:#9f2332}
+.av-skill-flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:18px 0}
+.av-skill-flow button,.av-skill-flow a{flex:1;min-width:120px;border:1px solid #c8dce9;border-radius:6px;background:#f2f8fc;padding:15px 10px;text-align:center;font-weight:600;color:#145582}
+.av-skill-flow small{display:block;margin-top:8px;font-size:12px;font-weight:400}
+@media(max-width:700px){.av-profile-fields{grid-template-columns:1fr}}
 .av-summary { display: grid; gap: 14px; margin: 0 0 24px; }
 .av-summary-counts { display: flex; flex-wrap: wrap; gap: 12px 30px; color: #36546b; font-size: 14px; }
 .av-summary-counts a { display: flex; align-items: baseline; gap: 8px; }

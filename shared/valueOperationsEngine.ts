@@ -1,4 +1,5 @@
 import { businessCaseIntakeSchema, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
+import { valueSkillStatus } from "./valueSkillLibrary";
 import { addValueNotice, evaluateValueRule, recordValueObservation, selectedValueSkills,
   valueOperationsEnvelopeSchema, type ValueOperationsState, type ValueReview, type ValueSkill } from "./valueOperations";
 
@@ -10,10 +11,9 @@ type Actor = { id: string; role: string };
 export function synchronizeValueCase(state: ValueOperationsState, record: BusinessCaseLifecycle, now: string) {
   if ((state.caseVersions[record.caseId] || 0) > record.version) return;
   state.caseVersions[record.caseId] = record.version;
-  if (!state.attachments[record.caseId]) state.attachments[record.caseId] = [...new Set([
-    state.activeSkills["benefit-assurance"],
-    ...record.intake.skillBundle.map(s => state.skills.find(v => v.skillId === s.skillId && String(v.version) === s.version.replace(/\.0$/, ""))?.id),
-  ].filter((id): id is string => !!id))];
+  if (!state.attachments[record.caseId] || !["approved", "converted"].includes(record.stage)) {
+    state.attachments[record.caseId] = selectedValueSkills({ ...state, attachments: {} }, record).map(skill => skill.id);
+  }
   if (["converted", "approved"].includes(record.stage) && !state.baselines.some(b => b.caseId === record.caseId)) {
     const approval = record.decisions.find(d => d.gate === "investment" && d.decision === "approve");
     if (approval) state.baselines.push({ caseId: record.caseId, at: approval.at, actor: approval.actorId,
@@ -187,11 +187,12 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     const r = needCase();
     if (new Set(c.versionIds).size !== c.versionIds.length) fail(400, "Attach each skill version only once.");
     const skills = c.versionIds.map(v => state.skills.find(s => s.id === v) || fail(400, "Skill version not found."));
+    if (new Set(skills.map(skill => skill.skillId)).size !== skills.length) fail(400, "Attach one version per skill.");
     if (!skills.some(s => s.triggers.includes("measurement"))) fail(400, "Include at least one measurement skill in the value-assurance bundle.");
     if (new Set(skills.map(s => s.skillId)).size !== skills.length) fail(400, "Use only one version of each skill.");
     for (const skill of skills) {
-      if (state.activeSkills[skill.skillId] !== skill.id && !state.tests.some(t => t.versionId === skill.id && t.passed))
-        fail(400, "Test this exact skill revision before attaching it.");
+      if (state.activeSkills[skill.skillId] !== skill.id && !selectedValueSkills(state, r).some(existing => existing.id === skill.id))
+        fail(400, "Only an active skill version can be adopted into a case.");
       if (skill.segmentIds.length && !skill.segmentIds.includes(r.intake.divisionId)) fail(400, "This skill is not applicable to the case segment.");
       if (skill.projectTypes.length && !skill.projectTypes.includes(r.intake.accountingType)) fail(400, "This skill is not applicable to the case project type.");
       if (skill.dependencies.some(d => !skills.some(s => s.skillId === d))) fail(400, "Attach all required skill dependencies.");
@@ -208,20 +209,30 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     const version = Math.max(0, ...state.skills.filter(s => s.skillId === c.skillId).map(s => s.version)) + 1;
     const skill: ValueSkill = { id: `${c.skillId}:${version}`, skillId: c.skillId, version, name: c.name, description: c.description,
       instructions: c.instructions, segmentIds: c.segmentIds, projectTypes: c.projectTypes, triggers: c.triggers,
-      dependencies: c.dependencies, rules: c.rules, fixtures: c.fixtures, author: actor.id, createdAt: now, changeReason: c.note };
+      dependencies: c.dependencies, rules: c.rules, fixtures: c.fixtures,
+      profile: c.profile || state.skills.find(previous => previous.skillId === c.skillId)?.profile,
+      author: actor.id, createdAt: now, changeReason: c.note };
     state.skills.unshift(skill);
     state.skillHistory.unshift({ id: envelope.id, type: "draft", versionId: skill.id, actor: actor.id, at: now, notes: c.note });
   } else if (c.type === "test-skill") {
     const skill = state.skills.find(s => s.id === c.versionId) || fail(404, "Skill revision not found.");
+    if (valueSkillStatus(state, skill) === "retired") fail(400, "Retired versions cannot be retested. Draft a new revision.");
     const results = skill.fixtures.map(f => { const result = evaluateValueRule(skill.rules, f);
       return { name: f.name, material: result.material, atRisk: result.atRisk, passed: result.material === f.material && result.atRisk === f.atRisk }; });
     state.tests.unshift({ id: envelope.id, versionId: skill.id, actor: actor.id, at: now, passed: results.every(r => r.passed), results });
     state.skillHistory.unshift({ id: envelope.id, type: "test", versionId: skill.id, actor: actor.id, at: now,
       notes: results.every(r => r.passed) ? "All deterministic fixtures passed." : "Fixture validation failed." });
+  } else if (c.type === "review-skill") {
+    const skill = state.skills.find(s => s.id === c.versionId) || fail(404, "Skill revision not found.");
+    if (valueSkillStatus(state, skill) === "retired") fail(400, "Draft a new version of a retired skill.");
+    if (!state.tests.find(test => test.versionId === skill.id)?.passed) fail(400, "Pass the exact revision's fixtures before review.");
+    state.skillHistory.unshift({ id: envelope.id, type: "review", versionId: skill.id, actor: actor.id, at: now, notes: c.note });
   } else if (c.type === "activate-skill") {
     if (actor.role !== "admin") fail(403, "Only a company administrator may activate or roll back a skill.");
     const skill = state.skills.find(s => s.id === c.versionId) || fail(404, "Skill revision not found.");
+    if (valueSkillStatus(state, skill) === "retired") fail(400, "Retired versions cannot be reactivated. Draft a new revision.");
     if (!state.tests.find(t => t.versionId === skill.id)?.passed) fail(400, "Run and pass the exact revision's fixtures before activation.");
+    if (!["reviewed", "active"].includes(valueSkillStatus(state, skill))) fail(400, "Review the exact tested revision before activation.");
     if (skill.dependencies.some(d => !state.activeSkills[d])) fail(400, "Activate the required dependencies first.");
     const active = { ...state.activeSkills, [skill.skillId]: skill.id };
     const visit = (skillId: string, path: Set<string>) => {
@@ -232,6 +243,16 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     visit(skill.skillId, new Set());
     state.activeSkills[skill.skillId] = skill.id;
     state.skillHistory.unshift({ id: envelope.id, type: "activate", versionId: skill.id, actor: actor.id, at: now, notes: c.note });
+  } else if (c.type === "retire-skill") {
+    if (actor.role !== "admin") fail(403, "Only a company administrator may retire a skill.");
+    const skill = state.skills.find(s => s.id === c.versionId) || fail(404, "Skill revision not found.");
+    if (valueSkillStatus(state, skill) === "retired") fail(400, "This version is already retired.");
+    if (state.activeSkills[skill.skillId] === skill.id) {
+      if (state.skills.some(other => state.activeSkills[other.skillId] === other.id && other.dependencies.includes(skill.skillId)))
+        fail(400, "An active skill depends on this skill. Revise or retire its dependents first.");
+      delete state.activeSkills[skill.skillId];
+    }
+    state.skillHistory.unshift({ id: envelope.id, type: "retire", versionId: skill.id, actor: actor.id, at: now, notes: c.note });
   }
   state.commands.push({ id: envelope.id, actor: actor.id, fingerprint });
   state.version++;
