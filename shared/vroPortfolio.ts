@@ -218,7 +218,7 @@ export function vroPortfolioTotals(state: VroPortfolioState) {
   return { forecast, delivered, atRisk, adoptedBenefits: adopted.length, openActions: state.actions.filter(a => a.status !== "done").length, period };
 }
 export interface VroRecommendation { id: string; benefitId: string; title: string; reason: string; action: string; priority: "high" | "medium"; projectId: string | null }
-export function vroRecommendations(state: VroPortfolioState, now = new Date().toISOString()): VroRecommendation[] {
+export function vroRecommendations(state: VroPortfolioState, now = new Date().toISOString(), projects: VroProjectSummary[] = []): VroRecommendation[] {
   const recommendations: VroRecommendation[] = [];
   for (const b of state.benefits) {
     const add = (key: string, title: string, reason: string, action: string, priority: "high" | "medium" = "medium") =>
@@ -228,10 +228,39 @@ export function vroRecommendations(state: VroPortfolioState, now = new Date().to
     if (blocked.length) add("conversion", "Convert released capacity into cash", `${blocked.length} conversion actions remain open; capacity is not yet an evidenced cash benefit.`, "Resolve vendor, workforce and consultation dependencies.", "high");
     for (const a of state.actions.filter(a => a.benefitId === b.id && a.status !== "done" && a.dueDate < now.slice(0, 10)))
       add(`overdue:${a.id}`, `Overdue: ${a.title}`, `${a.owner} was due on ${a.dueDate}.`, "Confirm a recovery date and accountable owner.", "high");
-    if (!state.reviews.some(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "baseline" && r.decision === "approve"))
+    if (state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "baseline")?.decision !== "approve")
       add("baseline", "Review the current baseline", `Baseline version ${b.version} needs review before benefit sign-off.`, "Open the baseline snapshot and record the review.");
+    const project = projects.find(p => p.id === b.projectId);
+    if (project && /risk|delay|blocked/i.test(project.status))
+      add("delivery", "Protect value from delivery slippage", `${project.name}: ${project.status}.`, "Review delivery dependencies and the benefit start date with the project owner.", "high");
+    for (const skill of state.skills.filter(s => s.active)) {
+      const run = state.skillRuns.find(r => {
+        const snapshot = r.input.benefit as Partial<VroBenefit> | undefined;
+        return r.benefitId === b.id && r.skillVersionId === skill.id && r.status === "completed" &&
+          snapshot?.id === b.id && snapshot.version === b.version;
+      });
+      if (!run) continue;
+      for (const finding of run.findings.filter(f => !f.passed))
+        add(`skill:${skill.id}:${finding.controlId}`, `Resolve control ${finding.controlId}`,
+          `${skill.skill} v${skill.version} · ${finding.requirement}: ${finding.message}`,
+          skill.skill === "policy-review" ? "Review the request and route the exposure change to the authorized underwriter." : "Resolve the conversion finding and explicitly revalidate this benefit.", "high");
+    }
   }
   return recommendations.filter(r => state.recommendationReviews.find(v => v.id === r.id)?.status !== "dismissed");
+}
+
+export function vroActionHistory(state: Pick<VroPortfolioState, "events">, actionId: string) {
+  return state.events.flatMap(event => {
+    if (event.type !== "save_action") return [];
+    try {
+      const command = portfolioCommandSchema.parse(JSON.parse(event.command));
+      return command.type === "save_action" && command.action.id === actionId
+        ? [{ id: event.id, actor: event.actor, at: event.at, action: command.action }] : [];
+    } catch {
+      // Legacy audit records remain intact; never reconstruct an unknown action.
+      return [];
+    }
+  });
 }
 export interface VroPolicySample { policy: string; location: string; requestedCover: string; currentSumInsured: number; requestedSumInsured: number; effectiveDate: string; reason: string }
 export const defaultPropertySample: VroPolicySample = { policy: "AZ-PROP-60218", location: "Munich distribution centre", requestedCover: "Property and business interruption",

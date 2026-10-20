@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { CalendarClock, Check, PencilLine, Plus, Save, X } from "lucide-react";
-import type { VroAction, VroBenefit } from "@shared/vroPortfolio";
+import { vroActionHistory, type VroAction, type VroBenefit, type VroPortfolioState } from "@shared/vroPortfolio";
 import { Button, Field, StatusPill } from "./ui";
 
 type Draft = VroAction;
 const newDraft = (benefitId: string): Draft => ({ id: crypto.randomUUID(), benefitId, title: "", owner: "", dueDate: new Date(Date.now()+7*86400000).toISOString().slice(0,10), status: "open", evidence: "", cause: "", cadence: "once" });
 
-export function ActionRegister({ actions, benefits, pending, onSave }: {
-  actions: VroAction[]; benefits: VroBenefit[]; pending: boolean; onSave: (action: VroAction) => Promise<void | boolean>;
+export function ActionRegister({ actions, benefits, events = [], pending, onSave }: {
+  actions: VroAction[]; benefits: VroBenefit[]; events?: VroPortfolioState["events"]; pending: boolean; onSave: (action: VroAction) => Promise<void | boolean>;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -34,6 +34,8 @@ export function ActionRegister({ actions, benefits, pending, onSave }: {
     </div>}
     <div className="space-y-2">{actions.map(a=><article key={a.id} className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">{a.title}</h3><StatusPill tone={a.status==="done"?"green":a.status==="in_progress"?"amber":"neutral"}>{a.status.replace("_"," ")}</StatusPill></div><div className="mt-1 text-xs text-[var(--muted)]">{benefits.find(b=>b.id===a.benefitId)?.name} · {a.owner}</div><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{a.cause}</p><div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-[var(--muted)]"><span className="inline-flex items-center gap-1"><CalendarClock className="h-3 w-3" /> Due {a.dueDate}</span><span>{a.cadence} review</span>{a.evidence&&<span className="inline-flex items-center gap-1"><Check className="h-3 w-3" /> Evidence recorded</span>}</div></div><Button tone="ghost" disabled={pending} onClick={()=>startEdit(a)}><PencilLine className="h-3.5 w-3.5" /> Edit</Button></div>
+      {a.evidence && <p className="mt-3 break-words border-t border-[var(--line)] pt-2 text-xs text-[var(--muted)]">Result / evidence: {a.evidence}</p>}
+      {!!vroActionHistory({ events }, a.id).length && <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold">Action and resolution history</summary><ol className="mt-2 space-y-2">{vroActionHistory({ events }, a.id).map(h => <li key={h.id} className="border-l-2 border-[var(--line)] pl-3"><b>{h.action.status.replace("_", " ")}</b> · {h.actor} · {new Date(h.at).toLocaleString()}<p className="mt-1 text-[var(--muted)]">{h.action.owner} · due {h.action.dueDate} · {h.action.cause}</p>{h.action.evidence && <p className="mt-1 break-words">{h.action.evidence}</p>}</li>)}</ol></details>}
     </article>)}</div>{!actions.length&&<div className="rounded-lg border border-dashed border-[var(--line)] py-8 text-center text-sm text-[var(--muted)]">No conversion actions have been recorded.</div>}
     {savedId&&<p role="status" className="mt-2 text-xs text-[var(--teal)]">Action saved to the workspace.</p>}
   </div>;

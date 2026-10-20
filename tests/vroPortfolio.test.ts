@@ -2,10 +2,41 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { applyVroCommand, createVroWorkspace, defaultVroRequestFields, calculateVroValue, VroConflictError } from "../shared/vroAgent";
-import { applyVroPortfolio, createVroPortfolio, vroPortfolioTotals, vroRecommendations, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
+import { applyVroPortfolio, createVroPortfolio, vroPortfolioTotals, vroRecommendations, vroActionHistory, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
 import { appendVroSkillRun } from "../server/vroPortfolioStore";
 
 const now = "2026-10-20T12:00:00.000Z";
+test("a completed current-version skill finding produces stable actionable advice, not fabricated native execution", () => {
+  const state = createVroPortfolio(now), skill = state.skills.find(s => s.skill === "policy-review")!, benefit = state.benefits[0];
+  state.skillRuns.unshift({ id: randomUUID(), skillVersionId: skill.id, benefitId: benefit.id, at: now,
+    status: "completed", runtime: "application-validation", input: { benefit: structuredClone(benefit) },
+    findings: validateVroSkill(state, skill, benefit.id), output: "Validation completed." });
+  const first = vroRecommendations(state, now).filter(r => r.id.includes(":skill:"));
+  assert.equal(first.length, 1);
+  assert.match(first[0].action, /authorized underwriter/);
+  assert.deepEqual(vroRecommendations(state, now).filter(r => r.id.includes(":skill:")), first);
+  state.benefits[0].version++;
+  assert.equal(vroRecommendations(state, now).filter(r => r.id.includes(":skill:")).length, 0);
+});
+test("returning a previously approved baseline raises the review recommendation again", () => {
+  const h = harness(), benefit = h.state.benefits[0];
+  h.run({ type: "review", benefitId: benefit.id, kind: "baseline", decision: "approve", amount: 0, notes: "Review complete." });
+  assert.ok(!vroRecommendations(h.state, now).some(r => r.id === `${benefit.id}:baseline`));
+  h.run({ type: "review", benefitId: benefit.id, kind: "baseline", decision: "return", amount: 0, notes: "Clarify the baseline." });
+  assert.ok(vroRecommendations(h.state, now).some(r => r.id === `${benefit.id}:baseline`));
+});
+test("action history retains attributable completion evidence and the original due date after reopening", () => {
+  const h = harness(), action = h.state.actions[0];
+  h.run({ type: "save_action", action: { ...action, status: "done", evidence: "Signed vendor amendment attached." } });
+  h.run({ type: "save_action", action: { ...action, status: "open", dueDate: "2026-12-01", evidence: "Reopened for scope change." } });
+  const history = vroActionHistory(h.state, action.id);
+  assert.equal(history.length, 2);
+  assert.equal(history[0].action.status, "open");
+  assert.equal(history[1].action.dueDate, action.dueDate);
+  assert.equal(history[1].action.evidence, "Signed vendor amendment attached.");
+  assert.equal(history[1].actor, "reviewer");
+  assert.equal(vroActionHistory(h.state, "another-action").length, 0);
+});
 function harness() {
   let state = createVroPortfolio(now);
   return { get state() { return state; }, run(command: VroPortfolioCommand) {

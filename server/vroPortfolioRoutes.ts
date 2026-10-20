@@ -177,7 +177,7 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
         benefits: benefits.map(b => ({ ...b, calculations: calculateVroValue(b.inputs) })),
         conversionActions: state.actions.filter(a => ids.has(a.benefitId) && a.cadence !== "quarterly"),
         governanceReviews: state.actions.filter(a => ids.has(a.benefitId) && a.cadence === "quarterly"),
-        recommendations: vroRecommendations(state).filter(r => ids.has(r.benefitId)),
+        recommendations: vroRecommendations(state, new Date().toISOString(), projects).filter(r => ids.has(r.benefitId)),
         skillFindings: state.skillRuns.filter(r => ids.has(r.benefitId)).slice(0, 3).map(r => ({ version: r.skillVersionId, runtime: r.runtime, status: r.status, findings: r.findings })),
         ...(body.benefitId || body.projectIds ? {} : { totals: vroPortfolioTotals(state) }) });
       if (context.length > 100000) throw new VroInputError("Select a value stream, project or benefit to narrow this AI question.");

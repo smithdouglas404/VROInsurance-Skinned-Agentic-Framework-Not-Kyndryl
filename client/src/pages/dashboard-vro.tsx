@@ -124,13 +124,14 @@ export default function VROAgentDashboard() {
   const vro = useVroPortfolio();
   const [view, setView] = useState<View>("Enterprise");
   const [streamFilter, setStreamFilter] = useState("all");
+  const [grouping, setGrouping] = useState<"division" | "theme">("division");
   const [division, setDivision] = useState("all");
   const [portfolio, setPortfolio] = useState("all");
   const [theme, setTheme] = useState("all");
   const [status, setStatus] = useState("all");
   const [owner, setOwner] = useState("all");
   const [expandedStreams, setExpandedStreams] = useState<string[]>([]);
-  const [selectedBenefitId, setSelectedBenefitId] = useState<string | null>(null);
+  const [selectedBenefitId, setSelectedBenefitId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("benefit"));
   const [inputs, setInputs] = useState<VroInputs | null>(null);
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
   const [newProject, setNewProject] = useState("");
@@ -144,12 +145,12 @@ export default function VROAgentDashboard() {
   const benefit = benefits.find(b => b.id === selectedBenefitId) ?? benefits[0];
   const chosenInputs = inputs ?? benefit?.inputs;
   const totals = state ? vroPortfolioTotals(state) : null;
-  const recommendations = useMemo(() => state ? vroRecommendations(state) : [], [state]);
+  const recommendations = useMemo(() => state ? vroRecommendations(state, new Date().toISOString(), vro.projects) : [], [state, vro.projects]);
   const ownerOptions = useMemo(() => [...new Set(vro.projects.map(p => p.owner).filter(Boolean))].sort(), [vro.projects]);
   const filteredProjects = vro.projects.filter(p => (division === "all" || p.divisionId === division) && (portfolio === "all" || p.portfolioId === portfolio) && (theme === "all" || p.theme === theme) && (status === "all" || p.status.toLowerCase() === status) && (owner === "all" || p.owner === owner));
   const streamProjects = (streamId: string) => filteredProjects.filter(p => {
     const stream = vro.streams.find(s => s.id === streamId);
-    return stream?.projects.division.some(x => x.id === p.id) || stream?.projects.theme.some(x => x.id === p.id) || p.valueStreamId === streamId;
+    return stream?.projects[grouping].some(x => x.id === p.id);
   });
   const saveCommand = async (command: Parameters<typeof vro.command>[0]): Promise<boolean> => {
     setBusy(true); setLocalError(null);
@@ -220,10 +221,11 @@ export default function VROAgentDashboard() {
         <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,.8fr)]">
           <Panel className="overflow-hidden p-0">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] px-5 py-4 sm:px-6"><div><Eyebrow>Portfolio value map</Eyebrow><h2 className="mt-1 text-xl font-semibold">Value streams & initiatives</h2><p className="mt-1 text-xs text-[var(--muted)]">Shared dashboard groupings · select a stream to inspect its contribution</p></div><label className="flex items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] px-2.5"><ListFilter className="h-3.5 w-3.5 text-[var(--muted)]" /><select aria-label="Filter value stream" value={streamFilter} onChange={e => setStreamFilter(e.target.value)} className="bg-transparent py-2 text-xs outline-none"><option value="all">All streams</option>{vro.streams.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label></header>
+            <div className="flex gap-2 border-b border-[var(--line)] px-5 py-2" aria-label="Value stream project grouping">{(["division", "theme"] as const).map(g => <button key={g} type="button" aria-pressed={grouping === g} onClick={() => setGrouping(g)} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${grouping === g ? "bg-[var(--ink)] text-[var(--panel)]" : "text-[var(--muted)] hover:bg-[var(--mist)]"}`}>{g === "division" ? "By assignment" : "By theme"}</button>)}</div>
             <div className="grid gap-0 lg:grid-cols-[minmax(210px,.7fr)_minmax(0,1.3fr)]">
-              <div className="border-b border-[var(--line)] bg-[var(--wash)] p-3 lg:border-b-0 lg:border-r">{vro.streams.length ? vro.streams.map((s,i) => <button key={s.id} type="button" onClick={() => { setStreamFilter(s.id); setExpandedStreams(prev => prev.includes(s.id) ? prev.filter(x=>x!==s.id) : [...prev,s.id]); }} className={`mb-1 w-full rounded-lg p-3 text-left ${streamFilter === s.id ? "bg-[var(--panel)] shadow-sm ring-1 ring-[var(--line)]" : "hover:bg-[var(--panel)]/70"}`}><span className="flex items-center justify-between"><span className="font-mono text-[10px] text-[var(--teal)]">0{i+1}</span><ChevronRight className={`h-4 w-4 text-[var(--muted)] transition-transform ${expandedStreams.includes(s.id) ? "rotate-90" : ""}`} /></span><b className="mt-1 block text-sm">{s.name}</b><span className="mt-1 block text-[11px] text-[var(--muted)]">{s.stats.projectCount} projects · {s.health}</span></button>) : <div className="p-5 text-sm text-[var(--muted)]">No value streams are available.</div>}</div>
+              <div className="border-b border-[var(--line)] bg-[var(--wash)] p-3 lg:border-b-0 lg:border-r">{vro.streams.length ? vro.streams.map((s,i) => <button key={s.id} type="button" onClick={() => { setStreamFilter(s.id); setExpandedStreams(prev => prev.includes(s.id) ? prev.filter(x=>x!==s.id) : [...prev,s.id]); }} className={`mb-1 w-full rounded-lg p-3 text-left ${streamFilter === s.id ? "bg-[var(--panel)] shadow-sm ring-1 ring-[var(--line)]" : "hover:bg-[var(--panel)]/70"}`}><span className="flex items-center justify-between"><span className="font-mono text-[10px] text-[var(--teal)]">0{i+1}</span><ChevronRight className={`h-4 w-4 text-[var(--muted)] transition-transform ${expandedStreams.includes(s.id) ? "rotate-90" : ""}`} /></span><b className="mt-1 block text-sm">{s.name}</b><span className="mt-1 block text-[11px] text-[var(--muted)]">{s.projects[grouping].length} projects · {streamHealth(s.health).label}</span></button>) : <div className="p-5 text-sm text-[var(--muted)]">No value streams are available.</div>}</div>
               <div className="p-5 sm:p-6">
-                {selectedStream ? <div><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Stream outcomes</Eyebrow><h3 className="mt-1 text-lg font-semibold">{selectedStream.name}</h3><p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">{selectedStream.description || "Operational outcomes and linked initiatives."}</p><p className="mt-2 text-xs text-[var(--muted)]">Accountable owner · <b className="text-[var(--ink)]">{selectedStream.owner || "Owner not listed"}</b> · {selectedStream.stats.atRiskCount} delivery risks</p></div><StatusPill tone={selectedStream.health.toLowerCase().includes("risk") ? "amber" : "green"}>{selectedStream.health}</StatusPill></div>
+                {selectedStream ? <div><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Stream outcomes</Eyebrow><h3 className="mt-1 text-lg font-semibold">{selectedStream.name}</h3><p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">{selectedStream.description || "Operational outcomes and linked initiatives."}</p><p className="mt-2 text-xs text-[var(--muted)]">Accountable owner · <b className="text-[var(--ink)]">{selectedStream.owner || "Owner not listed"}</b> · {selectedStream.stats.atRiskCount} delivery risks</p></div><StatusPill tone={streamHealth(selectedStream.health).tone}>{streamHealth(selectedStream.health).label}</StatusPill></div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">{selectedStream.impactedMetrics.vro.map(m => <div key={m.id} className="rounded-lg border border-[var(--line)] p-3"><Eyebrow>Operational measure</Eyebrow><div className="mt-1 flex justify-between gap-2"><b className="text-sm">{m.name}</b><span className="font-mono text-xs">{m.value ?? "—"}{m.unit}</span></div><div className="mt-1 text-[11px] text-[var(--muted)]">Target {m.target ?? "—"}{m.unit}</div></div>)}</div>
                     <div className="mt-4"><Eyebrow>Contributing projects ({streamProjects(selectedStream.id).length})</Eyebrow><ProjectRows projects={streamProjects(selectedStream.id)} /></div>
                     <div className="mt-4 border-t border-[var(--line)] pt-3"><Eyebrow>Linked actions & leakage</Eyebrow><div className="mt-2 space-y-2">{state.actions.filter(a=>{const b=benefits.find(x=>x.id===a.benefitId);return b&&streamProjects(selectedStream.id).some(p=>p.id===b.projectId)}).map(a=><div key={a.id} className="flex flex-wrap justify-between gap-2 rounded-md bg-[var(--wash)] px-3 py-2 text-xs"><span><b>{a.title}</b> · {a.owner}</span><span className="text-[var(--muted)]">{a.status.replace("_"," ")} · due {a.dueDate}</span></div>)}{!state.actions.some(a=>{const b=benefits.find(x=>x.id===a.benefitId);return b&&streamProjects(selectedStream.id).some(p=>p.id===b.projectId)})&&<p className="text-xs text-[var(--muted)]">No VRO actions are linked to this stream contribution yet.</p>}</div></div>
@@ -255,7 +257,7 @@ export default function VROAgentDashboard() {
           <ReviewDesk key={`review:${benefit.id}:${benefit.version}`} benefit={benefit} state={state} pending={busy || vro.isPending} onReview={review} onGate={gate} />
         </section>}
         <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
-          <Panel><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Human-action inbox</Eyebrow><h2 className="mt-1 text-xl font-semibold">Value leakage & conversion work</h2><p className="mt-1 text-sm text-[var(--muted)]">Assigned commitments, due dates and evidence govern review readiness.</p></div><span className="rounded-full bg-[var(--amberWash)] px-3 py-1 text-xs font-semibold text-[var(--amberInk)]">{state.actions.filter(a=>a.status!=="done").length} open</span></div><div className="mt-4"><ActionRegister actions={state.actions} benefits={benefits} pending={busy||vro.isPending} onSave={action=>saveCommand({type:"save_action",action})} /></div></Panel>
+          <Panel><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Human-action inbox</Eyebrow><h2 className="mt-1 text-xl font-semibold">Value leakage & conversion work</h2><p className="mt-1 text-sm text-[var(--muted)]">Assigned commitments, due dates and evidence govern review readiness.</p></div><span className="rounded-full bg-[var(--amberWash)] px-3 py-1 text-xs font-semibold text-[var(--amberInk)]">{state.actions.filter(a=>a.status!=="done").length} open</span></div><div className="mt-4"><ActionRegister actions={state.actions} benefits={benefits} events={state.events} pending={busy||vro.isPending} onSave={action=>saveCommand({type:"save_action",action})} /></div></Panel>
           <Panel><div className="flex items-start justify-between gap-3"><div><Eyebrow>Agent insights · grounded in current records</Eyebrow><h2 className="mt-1 text-xl font-semibold">Needs a human response</h2></div><Sparkles className="h-5 w-5 text-[var(--teal)]" /></div>
              <div className="mt-4 space-y-3">{recommendations.length ? recommendations.map(r=><Recommendation key={r.id} item={r} accepted={state.recommendationReviews.some(x=>x.id===r.id&&x.status==="accepted")} pending={busy||vro.isPending} onAccept={()=>void updateRecommendation(r.id,"accepted")} onDismiss={()=>void updateRecommendation(r.id,"dismissed")} onFollowup={(title,who,due)=>createFollowup(r.id,title,who,due,r.benefitId)} />) : <div className="rounded-lg border border-dashed border-[var(--line)] px-4 py-7 text-center text-sm text-[var(--muted)]">No unresolved recommendations. The portfolio has no current generated signals.</div>}</div>
           </Panel>
@@ -271,6 +273,10 @@ export default function VROAgentDashboard() {
       </>}
     </main>
   </PortfolioShell>;
+}
+
+function streamHealth(health: string): { label: string; tone: "green" | "amber" | "red" } {
+  return health === "red" ? { label: "Critical", tone: "red" } : health === "amber" ? { label: "At risk", tone: "amber" } : { label: "On track", tone: "green" };
 }
 
 function ProjectRows({ projects }: { projects: ReturnType<typeof useVroPortfolio>["projects"] }) {
