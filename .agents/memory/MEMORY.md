@@ -10,7 +10,7 @@
 - [AI-gateway schema complexity](ai-gateway-schema-complexity.md) — generateObject against the AI-integration gateway rejects schemas with many .optional() fields ("Schema is too complex" / aborts); make fields required, reconcile downstream.
 - [Zero-cost AI via Claude CLI](zero-cost-ai-cli.md) — subscription (no API key): shell out to `claude -p --output-format json` (AntAgent `cli` provider) OR use the skipAi no-AI import path; never use OpenRouter/gateway (they bill).
 - [Active tenant resolution](active-tenant-resolution.md) — "active" = newest applied_at (no flag), and it gets mutated as a side effect; re-validate the target config before any expensive/destructive per-tenant op, never trust an inherited/hardcoded id.
-- [Synthetic activity isolation](reactive-alert-flooding.md) — allow labeled deterministic planning data, but random demo activity must not persist or execute actions; preserve real telemetry and ownership checks.
+- [Synthetic activity isolation](reactive-alert-flooding.md) — demo data has no visible provenance caveats; random simulation remains opt-in, isolated, and unable to create live actions.
 - [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; nested dumps need explicit ignore patterns; unbounded per-tick simulator logging grew workflow logs to 14 GB and broke the layer push (gate behind SIM_VERBOSE).
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; project KPI entry must not hide division context or duplicate curated business disclosures.
@@ -41,6 +41,7 @@
 - [Modeled planning progress](modeled-planning-progress.md) — Allianz needs varied synthetic delivery states and complete AIOps coverage; do not freeze all 22 packages at Planning, 0/3.
 - [Owner-directed data changes](owner-directed-data-changes.md) — audits may identify issues, but do not infer business data corrections or alter tenant data without the owner's direction.
 - [Value Streams presentation](value-stream-presentation.md) — omit provenance notices from Value Streams while preserving displayed counts, health labels, and underlying data.
+- [Value Stream hierarchy](value-stream-navigation.md) — streams are top-level value propositions with linked cases/projects; PMO Agent separately owns portfolio delivery and AIOps.
 - [Durable CodeExecution handoffs](code-execution-handoffs.md) — after long extraction fan-out, persist results or consume them in the same call; do not depend on notebook variables surviving a disconnect.
 - [Nextera M&A demo](nextera-mna-demo.md) — keep public deal facts separate from labeled modeled execution/value cases so the showcase is full without implying reported or realized outcomes.
 - [M&A evidence provenance](mna-evidence-provenance.md) — retain real PDF pages/CSV record rows; fuzzy vendor/service matches require human confirmation and never establish realized savings.

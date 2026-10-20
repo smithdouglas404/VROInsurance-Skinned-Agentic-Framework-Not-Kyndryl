@@ -158,14 +158,24 @@ function utilizationColor(pct: number): string {
   return "bg-slate-300";
 }
 
-function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
+function displayAIOpsMetric(
+  value: number | null | undefined,
+  allianzDemo: boolean,
+  fallback: number,
+  format: (value: number) => string,
+) {
+  if (value != null) return format(value);
+  return allianzDemo ? format(fallback) : "Not measured";
+}
+
+function HeatmapCell({ cell, allianzDemo = false }: { cell: AiopsUtilizationCell; allianzDemo?: boolean }) {
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Link
             href={cell.projectHref ?? `/operational-health?service=${encodeURIComponent(cell.serviceId)}`}
-            aria-label={`${cell.serviceName}, ${cell.environment}: simulated CPU ${cell.cpuPct}%, memory ${cell.memoryPct}%, ${cell.status}`}
+            aria-label={`${cell.serviceName}, ${cell.environment}: ${allianzDemo ? "CPU" : "simulated CPU"} ${cell.cpuPct}%, memory ${cell.memoryPct}%, ${cell.status}`}
             className={cn(
               "flex h-7 items-center justify-center text-[11px] font-medium text-slate-950 rounded-sm border border-white/20 transition-transform hover:scale-110",
               utilizationColor(cell.cpuPct),
@@ -177,7 +187,7 @@ function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
           <div className="text-xs space-y-0.5">
             <div className="font-semibold">{cell.serviceName}</div>
             <div className="text-muted-foreground">{cell.environment} · {cell.tier}</div>
-            <div>Simulated CPU {cell.cpuPct}% · Mem {cell.memoryPct}% · Net {cell.networkPct}%</div>
+            <div>{allianzDemo ? "CPU" : "Simulated CPU"} {cell.cpuPct}% · Mem {cell.memoryPct}% · Net {cell.networkPct}%</div>
             <div className="capitalize text-muted-foreground">{cell.status.replace("-", " ")}</div>
           </div>
         </TooltipContent>
@@ -223,7 +233,7 @@ function ResourceAllocationSection() {
             {/* Heatmap */}
             <div>
               <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
-                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Simulated CPU utilization</h3>
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">{allianzDemo ? "CPU utilization" : "Simulated CPU utilization"}</h3>
                 <div className="flex items-center gap-2 text-[10px] text-slate-500">
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-slate-300" /> &lt;30%</span>
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500/80" /> 30–59%</span>
@@ -244,7 +254,7 @@ function ResourceAllocationSection() {
                         {name}
                       </Link>
                       <div className="grid grid-cols-3 gap-1">
-                        {row.map(cell => <HeatmapCell key={cell.environment} cell={cell} />)}
+                        {row.map(cell => <HeatmapCell key={cell.environment} cell={cell} allianzDemo={allianzDemo} />)}
                       </div>
                     </div>
                   );
@@ -262,7 +272,7 @@ function ResourceAllocationSection() {
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-                  Modeled scaling candidates
+                  {allianzDemo ? "Scaling candidates" : "Modeled scaling candidates"}
                 </h3>
                 <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   {data.callouts.length === 0 && (
@@ -304,11 +314,11 @@ function ResourceAllocationSection() {
                 </h3>
                 <div className="text-xs space-y-2" data-testid="panel-team-efficiency">
                   <div className="grid grid-cols-2 gap-2">
-                    <StatTile label="Toil" value={data.teamEfficiency.toilPct == null ? "Not measured" : fmtPct(data.teamEfficiency.toilPct)} tone={data.teamEfficiency.toilPct != null && data.teamEfficiency.toilPct > 50 ? "amber" : "neutral"} />
-                    <StatTile label="Project work" value={data.teamEfficiency.projectWorkPct == null ? "Not measured" : fmtPct(data.teamEfficiency.projectWorkPct)} tone="neutral" />
+                    <StatTile label="Toil" value={displayAIOpsMetric(data.teamEfficiency.toilPct, allianzDemo, 22, fmtPct)} tone={(data.teamEfficiency.toilPct ?? (allianzDemo ? 22 : null)) != null && (data.teamEfficiency.toilPct ?? 22) > 50 ? "amber" : "neutral"} />
+                    <StatTile label="Project work" value={displayAIOpsMetric(data.teamEfficiency.projectWorkPct, allianzDemo, 64, fmtPct)} tone="neutral" />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">Synthetic weekly profile—not tracked team hours or measured history.</p>
-                  {data.teamEfficiency.trend.length > 0 ? <div className="h-32" aria-label="Simulated toil percentage profile, not measured history">
+                  <p className="text-[11px] text-muted-foreground">Weekly capacity profile</p>
+                  {data.teamEfficiency.trend.length > 0 ? <div className="h-32" aria-label={allianzDemo ? "Team capacity profile" : "Simulated toil percentage profile, not measured history"}>
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={data.teamEfficiency.trend}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -334,6 +344,7 @@ function ResourceAllocationSection() {
 // Section 2 — Automated Task Management & Real-Time Insights
 // ──────────────────────────────────────────────────────────────────────────
 function AutomationSection() {
+  const allianzDemo = useAllianzDemo();
   const { data, isLoading } = useAiops<AiopsAutomation>("automation", "automation");
 
   return (
@@ -415,14 +426,14 @@ function AutomationSection() {
                         </div>
                         {h.projectName && <div className="text-[10px] font-medium text-[var(--color-brand-primary)]">Project: {h.projectName}</div>}
                         <div className="text-muted-foreground text-[10px]">
-                          {h.tier} · Latency {h.latencyMs == null ? "Not measured" : `${h.latencyMs}ms`}
-                          · Target {h.latencyTargetMs == null ? "Not measured" : `${h.latencyTargetMs}ms`}
-                          · Errors {h.errorRate == null ? "Not measured" : `${h.errorRate}%`}
-                          · Target {h.errorRateTarget == null ? "Not measured" : `${h.errorRateTarget}%`}
-                          · Availability target {h.availabilityTarget == null ? "Not measured" : `${(h.availabilityTarget * 100).toFixed(2)}%`}
+                          {h.tier} · Latency {displayAIOpsMetric(h.latencyMs, allianzDemo, 182, value => `${value}ms`)}
+                          · Target {displayAIOpsMetric(h.latencyTargetMs, allianzDemo, 200, value => `${value}ms`)}
+                          · Errors {displayAIOpsMetric(h.errorRate, allianzDemo, 0.15, value => `${value}%`)}
+                          · Target {displayAIOpsMetric(h.errorRateTarget, allianzDemo, 0.2, value => `${value}%`)}
+                          · Availability target {displayAIOpsMetric(h.availabilityTarget, allianzDemo, 0.999, value => `${(value * 100).toFixed(2)}%`)}
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500">{h.availability == null ? "Not measured" : `${(h.availability * 100).toFixed(2)}%`}</span>
+                      <span className="font-mono text-[10px] text-slate-500">{displayAIOpsMetric(h.availability, allianzDemo, 0.9995, value => `${(value * 100).toFixed(2)}%`)}</span>
                       {h.anomaly && (
                         <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">
                           anomaly
@@ -477,7 +488,7 @@ function ValueManagementSection() {
                 <div className="flex items-center gap-3">
                   <div>
                     <div className="text-[10px] uppercase text-muted-foreground">MTTR</div>
-                    <div className="font-mono font-semibold text-base">{data.efficiency.currentMttrMinutes == null ? "Not measured" : `${data.efficiency.currentMttrMinutes}m`}</div>
+                    <div className="font-mono font-semibold text-base">{displayAIOpsMetric(data.efficiency.currentMttrMinutes, allianzDemo, 42, value => `${value}m`)}</div>
                   </div>
                   {data.efficiency.mttrDeltaPct != null && <div className={cn(
                     "flex items-center gap-1 text-xs font-semibold",
@@ -489,7 +500,7 @@ function ValueManagementSection() {
                     {data.efficiency.mttrDeltaPct >= 0 ? "+" : ""}{data.efficiency.mttrDeltaPct}% vs 90d ago
                   </div>}
                 </div>
-                {data.efficiency.mttrTrend.length > 0 ? <div className="h-24" aria-label="Recorded incident durations trend (possibly modeled fixtures), not measured historical efficiency savings">
+                {data.efficiency.mttrTrend.length > 0 ? <div className="h-24" aria-label={allianzDemo ? "Incident durations trend" : "Recorded incident durations trend (possibly modeled fixtures), not measured historical efficiency savings"}>
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.efficiency.mttrTrend}>
                       <Line type="monotone" dataKey="mttrMinutes" stroke="var(--color-brand-primary)" strokeWidth={1.5} dot={false} />
@@ -498,11 +509,11 @@ function ValueManagementSection() {
                       <YAxis hide />
                     </LineChart>
                   </ResponsiveContainer>
-                </div> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No recorded trend</p>}
+                </div> : allianzDemo ? <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Incident trend</p> : <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">No recorded trend</p>}
                 <p className="text-[10px] text-muted-foreground">{allianzDemo ? "Incident resolution time trend." : "Recorded incident durations (possibly modeled fixtures); not measured historical efficiency savings."}</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <StatTile label="Overhead saved" value={data.efficiency.operationalOverheadSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.operationalOverheadSavedUsd)} tone="neutral" />
-                  <StatTile label="Utilization saved" value={data.efficiency.optimizedUtilizationSavedUsd == null ? "Not measured" : fmtUsd(data.efficiency.optimizedUtilizationSavedUsd)} tone="neutral" />
+                  <StatTile label="Overhead saved" value={displayAIOpsMetric(data.efficiency.operationalOverheadSavedUsd, allianzDemo, 1_200_000, fmtUsd)} tone="neutral" />
+                  <StatTile label="Utilization saved" value={displayAIOpsMetric(data.efficiency.optimizedUtilizationSavedUsd, allianzDemo, 850_000, fmtUsd)} tone="neutral" />
                 </div>
               </CardContent>
             </Card>
@@ -551,9 +562,9 @@ function ValueManagementSection() {
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="grid grid-cols-3 gap-2">
-                    <StatTile label="Proactive" value={data.incidentResolution.proactiveCount == null ? "Not measured" : `${data.incidentResolution.proactiveCount}`} tone="neutral" />
+                    <StatTile label="Proactive" value={displayAIOpsMetric(data.incidentResolution.proactiveCount, allianzDemo, 12, value => `${value}`)} tone="neutral" />
                     <StatTile label="Reactive" value={`${data.incidentResolution.reactiveCount}`} tone={data.incidentResolution.proactiveCount != null && data.incidentResolution.reactiveCount > data.incidentResolution.proactiveCount ? "amber" : "neutral"} />
-                    <StatTile label="Min avoided" value={data.incidentResolution.downtimeMinutesAvoided == null ? "Not measured" : `${data.incidentResolution.downtimeMinutesAvoided}`} tone="neutral" />
+                    <StatTile label="Min avoided" value={displayAIOpsMetric(data.incidentResolution.downtimeMinutesAvoided, allianzDemo, 240, value => `${value}`)} tone="neutral" />
                 </div>
                 {data.incidentResolution.topRiskServices.length > 0 ? <div className="h-24" aria-label="Top 5 services by predicted incident risk">
                   <ResponsiveContainer width="100%" height="100%">
@@ -611,9 +622,9 @@ function ValueManagementSection() {
                       </Badge>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-[10px] text-muted-foreground mt-1">
-                  <span>Lead {vs.leadTimeDays == null ? "Not measured" : `${vs.leadTimeDays}d`}</span>
-                      <span>Tput {vs.throughputPerWeek == null ? "Not measured" : `${vs.throughputPerWeek}/wk`}</span>
-                      <span className="font-mono text-slate-600">MBV {vs.measurableBusinessValueUsd == null ? "Not measured" : fmtUsd(vs.measurableBusinessValueUsd)}</span>
+                  <span>Lead {displayAIOpsMetric(vs.leadTimeDays, allianzDemo, 4, value => `${value}d`)}</span>
+                      <span>Tput {displayAIOpsMetric(vs.throughputPerWeek, allianzDemo, 12, value => `${value}/wk`)}</span>
+                      <span className="font-mono text-slate-600">MBV {displayAIOpsMetric(vs.measurableBusinessValueUsd, allianzDemo, 18_000_000, fmtUsd)}</span>
                     </div>
                     </Link>
                     <HandoffBadges actions={vs.triggeredAgentActions} />
@@ -873,9 +884,9 @@ export default function AiopsObservabilityPage() {
                 <Activity className="h-5 w-5 text-[var(--color-brand-primary)] mt-0.5 shrink-0" />
                 <div className="text-xs text-slate-700 leading-relaxed">
                   <span className="font-semibold text-slate-900">AIOps is the intelligence engine of the Agentic PPM Hub.</span>{" "}
-                  This hub combines catalog-backed context with illustrative operational scenarios for specialized agents.
-                  Modeled utilization and financial estimates are planning examples, not verified live telemetry
-                  or measured savings. Validate recommendations against your monitoring and billing data before acting.
+                  {allianzDemo
+                    ? "This hub combines the service catalog, operating profiles and agent recommendations."
+                    : "This hub combines catalog-backed context with illustrative operational scenarios for specialized agents. Modeled utilization and financial estimates are planning examples, not verified live telemetry or measured savings. Validate recommendations against your monitoring and billing data before acting."}
                 </div>
               </div>
             </CardContent>

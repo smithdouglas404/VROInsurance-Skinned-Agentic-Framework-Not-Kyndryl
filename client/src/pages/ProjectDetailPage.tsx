@@ -1,3 +1,4 @@
+import { displayValueText } from "@/lib/valuePresentation";
 import { ReportOkrContributions } from "@/components/ReportOkrContributions";
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { tenantFetch } from '@/lib/queryClient';
@@ -102,13 +103,26 @@ export default function ProjectDetailPage() {
   const [drilldownEntityId, setDrilldownEntityId] = useState('');
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
-  const { currencySymbol: cSym, isDefault, companySlug } = useCompanyConfig();
+  const { currencySymbol: cSym, isDefault, companySlug, id: configId } = useCompanyConfig();
   const allianzDemo = useAllianzDemo();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
   const financialScenario = fullProject?.financialScenario;
+  const linkedBusinessCase = (fullProject as any)?.businessCase || (fullProject as any)?.bc || null;
+  const projectValueStreamId = (fullProject?.project as any)?.valueStreamId || "";
+  const { data: projectValueStreams } = useQuery<{ valueStreams: Array<{ id: string; name: string }> }>({
+    queryKey: ["value-streams-dashboard", configId, "group-predictability-v3-scopes"],
+    queryFn: async () => {
+      const response = await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": configId } });
+      if (!response.ok) throw new Error(`Failed to load value streams (${response.status})`);
+      return response.json();
+    },
+    enabled: Boolean(configId && projectValueStreamId),
+    staleTime: 30_000,
+  });
+  const linkedValueStream = projectValueStreams?.valueStreams.find(stream => stream.id === projectValueStreamId);
   const { data: divisionData } = useDivision(fullProject?.project?.divisionId || '');
   const returnModel = useMemo(
     () => fullProject?.project ? getPacificLifeReturnModel(fullProject.project) : null,
@@ -241,10 +255,10 @@ export default function ProjectDetailPage() {
       projectDependencyCount: fullProject.projectDependencyCount ?? fullProject.dependencyCount ?? 0,
       externalFactorCount: fullProject.externalFactorCount ?? 0,
       unresolvedDependencyCount: fullProject.unresolvedDependencyCount ?? 0,
-      riskFlags: (fullProject.risks || []).map((r: any) => r.description || r.name),
+      riskFlags: (fullProject.risks || []).map((r: any) => displayValueText(r.description || r.name)).filter(Boolean),
       aiRecommendations: [
         financialScenario
-          ? `Modeled 5-year ROI: ${formatRoiPercent(financialScenario.roiPercent)} (EUR planning scenario)`
+          ? `5-year ROI estimate: ${formatRoiPercent(financialScenario.roiPercent)}`
           : `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
       ],
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
@@ -492,10 +506,12 @@ export default function ProjectDetailPage() {
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+            <div className="flex min-w-0 items-start gap-3 lg:flex-1">
             <Button 
               variant="ghost" 
               size="icon" 
+              className="mt-1 shrink-0"
               onClick={() => {
                 const divIdToSegmentSlug: Record<string, string> = {
                   'div-motor': 'motor',
@@ -522,7 +538,7 @@ export default function ProjectDetailPage() {
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-2xl font-bold text-gray-900" data-testid="text-project-name">
                   {project.name}
@@ -548,7 +564,9 @@ export default function ProjectDetailPage() {
                 </div>
               ) : null}
             </div>
-            <div className="text-right">
+            </div>
+            <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center lg:shrink-0">
+            <div className="col-span-2 text-left sm:col-span-1 sm:text-right">
               <p className="text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
               {financialScenario ? <>
                 <p className={`text-2xl font-bold ${financialScenario.roiPercent < 0 ? "text-red-700" : "text-[var(--color-brand-primary)]"}`}>
@@ -565,16 +583,18 @@ export default function ProjectDetailPage() {
             </div>
             <Button 
               onClick={generateExecutiveSummary}
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
+              className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 sm:w-auto"
               data-testid="button-executive-summary"
             >
               <Sparkles className="h-4 w-4 mr-2" />
               AI Summary
             </Button>
             <Link href={`/value-operations?project=${encodeURIComponent(params.id || "")}`}
-              className="inline-flex h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100">
-              Value operations
+              data-testid="project-value-link"
+              className="inline-flex h-9 w-full items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 sm:w-auto">
+              Value
             </Link>
+            </div>
           </div>
         </div>
       </header>
@@ -689,10 +709,10 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        <ReportOkrContributions projectId={project.id} />
         <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") || "overview"} className="space-y-6">
           <TabsList className="bg-white shadow-sm flex-wrap">
-            <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
+            <TabsTrigger value="value" data-testid="tab-value">Value</TabsTrigger>
+            <TabsTrigger value="overview" data-testid="tab-overview">Delivery</TabsTrigger>
             <TabsTrigger value="features" data-testid="tab-features">Features & Stories</TabsTrigger>
             <TabsTrigger value="resources" data-testid="tab-resources">Resources</TabsTrigger>
             <TabsTrigger value="milestones" data-testid="tab-milestones">Milestones</TabsTrigger>
@@ -702,11 +722,69 @@ export default function ProjectDetailPage() {
             <TabsTrigger value="external-forces" data-testid="tab-external-forces">External Forces</TabsTrigger>
           </TabsList>
 
+          <TabsContent value="value" className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card data-testid="project-value-business-case">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Business Case</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {linkedBusinessCase?.id ? (
+                    <Link
+                      href={`/dashboard?tab=business-cases&case=${encodeURIComponent(linkedBusinessCase.id)}`}
+                      className="block rounded-md border border-slate-200 p-3 transition hover:border-[var(--color-brand-primary)] hover:bg-slate-50"
+                      data-testid="project-linked-business-case"
+                    >
+                      <div className="font-semibold text-slate-900">{linkedBusinessCase.name || linkedBusinessCase.title || project.name}</div>
+                      <div className="mt-1 text-sm text-slate-600">
+                        {[linkedBusinessCase.status, linkedBusinessCase.sponsor && `Sponsor: ${linkedBusinessCase.sponsor}`].filter(Boolean).join(" · ")}
+                      </div>
+                    </Link>
+                  ) : (
+                    <Link href="/dashboard?tab=business-cases" className="text-sm font-semibold text-[var(--color-brand-primary)]">
+                      View Business Cases
+                    </Link>
+                  )}
+                </CardContent>
+              </Card>
+              <Card data-testid="project-value-stream">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Value Stream</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {projectValueStreamId ? (
+                    <Link
+                      href={`/dashboard/vro?stream=${encodeURIComponent(projectValueStreamId)}`}
+                      className="block rounded-md border border-slate-200 p-3 transition hover:border-[var(--color-brand-primary)] hover:bg-slate-50"
+                      data-testid="project-linked-value-stream"
+                    >
+                      <div className="font-semibold text-slate-900">{linkedValueStream?.name || project.portfolioTheme || "Explore assigned Value Stream"}</div>
+                      <div className="mt-1 text-sm text-slate-600">Open the stream’s value proposition, linked work and outcomes.</div>
+                    </Link>
+                  ) : (
+                    <Link href="/dashboard" className="text-sm font-semibold text-[var(--color-brand-primary)]">
+                      Browse Value Streams
+                    </Link>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+            <ReportOkrContributions projectId={project.id} />
+            {financialScenario && <ProjectFinancialScenario scenario={financialScenario} savedReference={fullProject?.project?.expectedRoi} />}
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/value-operations?project=${encodeURIComponent(project.id)}`} className="inline-flex h-9 items-center rounded-md bg-[var(--color-brand-primary)] px-3 text-xs font-semibold text-white transition hover:opacity-90" data-testid="project-value-workspace-link">
+                Open Value monitoring
+              </Link>
+              <Link href={`/project/${encodeURIComponent(project.id)}?tab=financials`} className="inline-flex h-9 items-center rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" data-testid="project-value-financials-link">
+                Financial details
+              </Link>
+            </div>
+          </TabsContent>
+
           <TabsContent value="overview" className="space-y-6">
             <DoraTelemetryStrip projectId={project.id} />
             <PreDeployGateCard projectId={project.id} projectName={project.name} />
             <OperationalHealthCard projectId={project.id} />
-            {financialScenario && <ProjectFinancialScenario scenario={financialScenario} savedReference={fullProject?.project?.expectedRoi} />}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
                 <CardHeader>
@@ -717,7 +795,7 @@ export default function ProjectDetailPage() {
                 </CardHeader>
                 <CardContent>
                   {(() => {
-                    const desc = project.description || '';
+                    const desc = displayValueText(project.description);
                     // Split off the rich PMO Plan / Phases section so the description card
                     // stays a short executive summary (typically 1-3 lines) and the long
                     // delivery plan with phase tables renders in its own collapsible card.
@@ -1319,7 +1397,7 @@ export default function ProjectDetailPage() {
 
               {financialScenario ? (
                 <details className="rounded-lg border bg-white p-4 text-sm">
-                  <summary className="cursor-pointer font-semibold text-slate-700">Saved ROI reference details · not the current modeled expectation</summary>
+                  <summary className="cursor-pointer font-semibold text-slate-700">Saved ROI reference details</summary>
                   <div className="mt-3"><ProjectRoiAnalysis roi={project.financials.roi} model={null} /></div>
                 </details>
               ) : <ProjectRoiAnalysis roi={project.financials.roi} model={returnModel} />}

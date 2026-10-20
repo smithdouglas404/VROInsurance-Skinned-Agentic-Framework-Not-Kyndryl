@@ -15,6 +15,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { vroPortfolioTotals } from "@shared/vroPortfolio";
 import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import ValueSimulationPanel from "@/components/value/ValueSimulationPanel";
+import { exactValueTrackedProjectIds } from "@/lib/valueTracking";
 
 type CaseRecord = { businessCase: { id: string; name: string }; lifecycle: BusinessCaseLifecycle };
 type CasesResponse = { cases: CaseRecord[] };
@@ -93,6 +94,13 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
 
   const cases = casesQuery.data?.cases ?? [];
   const legacyCases = catalogQuery.data?.businessCases ?? [];
+  const lifecycleProjectReferences = cases.map(item => ({
+    linkedProjects: [item.lifecycle.projectId, item.lifecycle.intake.existingProjectId],
+  }));
+  const valueTrackedProjectIds = useMemo(
+    () => exactValueTrackedProjectIds(projects, [...legacyCases, ...lifecycleProjectReferences]),
+    [cases, legacyCases, projects],
+  );
   const casesByStream = useMemo(() => {
     const lifecycleById = new Map(cases.map(item => [item.lifecycle.caseId, item]));
     const allProjects = new Map(projects.map(project => [project.id, project]));
@@ -155,7 +163,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
       });
     }
     return linked;
-  }, [cases, legacyCases, nameMatches, projects, streams]);
+  }, [cases, legacyCases, projects, streams]);
   const pipeline = useMemo(() => ({
     draft: cases.filter(item => item.lifecycle.stage === "draft" || item.lifecycle.stage === "returned").length,
     assessment: cases.filter(item => item.lifecycle.stage === "assessment-approved").length,
@@ -176,11 +184,12 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   };
   const totals = isAllianz && vro.state ? vroPortfolioTotals(vro.state) : null;
   const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 1 });
+  const outcomeValue = (id: string, fallback: string) => vro.outcomes.find(outcome => outcome.id === id)?.value ?? fallback;
   const metrics = isAllianz && totals ? [
-    { label: "Forecast value", value: formatter.format(totals.forecast), note: `${totals.period} model`, icon: Coins },
-    { label: "Finance validated", value: formatter.format(totals.delivered), note: "Approved benefit versions", icon: Target },
-    { label: "Value at risk", value: formatter.format(totals.atRisk), note: "Open conversion dependencies", icon: ShieldAlert },
-    { label: "Adopted benefits", value: String(totals.adoptedBenefits), note: `${totals.openActions} open actions`, icon: BriefcaseBusiness },
+    { label: "Planning scenario", value: outcomeValue("business-planning-scenario", formatter.format(totals.forecast)), note: "Portfolio outlook", icon: Coins },
+    { label: "Benefits realization", value: outcomeValue("business-benefits", "0%"), note: "Current outcome measure", icon: Target },
+    { label: "Investment return", value: outcomeValue("business-return", "0%"), note: "Portfolio return scenario", icon: ShieldAlert },
+    { label: "Finance validated", value: formatter.format(totals.delivered), note: "Approved benefit versions", icon: BriefcaseBusiness },
   ] : [];
 
   if (compact) {
@@ -193,8 +202,11 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
         <div className="av-summary-counts">
           <Link href="/dashboard?tab=opportunities"><strong>{opportunityIds.size}</strong> Opportunities</Link>
           <Link href="/dashboard?tab=business-cases"><strong>{caseIds.size}</strong> Business Cases</Link>
-          <Link href="/dashboard?tab=projects"><strong>{projects.length}</strong> Portfolio projects</Link>
+          {isAllianz
+            ? <span data-testid="value-tracked-project-count"><strong>{valueTrackedProjectIds.size}</strong> Value-linked projects</span>
+            : <Link href="/dashboard?tab=projects"><strong>{projects.length}</strong> Portfolio projects</Link>}
         </div>
+        {isAllianz && <p className="text-[10px] text-slate-500">{projects.length - valueTrackedProjectIds.size} projects without a Business Case link remain in Segments and PMO ({projects.length} total projects).</p>}
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
           <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small>
         </div>)}</div>

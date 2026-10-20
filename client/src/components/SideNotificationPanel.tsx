@@ -146,7 +146,7 @@ export function SideNotificationPanel() {
         ref={toggleRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`
-          fixed right-0 top-24 z-40 md:z-50 p-2 rounded-l-lg shadow-lg transition-all
+          hidden md:block fixed right-0 top-24 z-40 md:z-50 p-2 rounded-l-lg shadow-lg transition-all
           ${criticalCount > 0 
             ? 'bg-red-500 hover:bg-red-600' 
             : 'bg-amber-500 hover:bg-amber-600'}

@@ -313,7 +313,9 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <div className="space-y-3">
         <Card><CardHeader><CardTitle className="text-base">Assessment pipeline <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="space-y-2">
           {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "Create a Business Case directly, or continue an opportunity after assessment." : "Create an opportunity to begin its assessment."}</p>}
-          {casesList.map(item => <button key={item.lifecycle.caseId} onClick={() => { setSelectedId(item.lifecycle.caseId); setScenarioInputs(item.lifecycle.intake.financials); }}
+          {casesList.map(item => <button key={item.lifecycle.caseId} data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
+            aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
+            onClick={() => { setSelectedId(item.lifecycle.caseId); setScenarioInputs(item.lifecycle.intake.financials); }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.businessCase.name}</span><Badge variant="outline">{labelForStage(item.lifecycle.stage)}</Badge></div>
             <span className="mt-1 block text-xs text-muted-foreground">{divisionName(item.lifecycle.intake.divisionId)} · {item.lifecycle.intake.accountingType.toUpperCase()}</span>

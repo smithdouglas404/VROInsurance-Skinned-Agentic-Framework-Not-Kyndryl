@@ -106,7 +106,7 @@ export function useVroPortfolio() {
   return {
     enabled, state, projects: query.data?.projects || [], streams: query.data?.streams || [],
     storageMode: query.data?.canPersist ? "team" as const : "device" as const,
-    isLoading: query.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
+    isLoading: query.isLoading || outcomes.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
     error: localError || (mutation.error || skillMutation.error || askMutation.error || query.error || outcomes.error)?.message || null,
     outcomes: enabled ? outcomes.data?.cards || [] : [],
     command: mutation.mutateAsync,

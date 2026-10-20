@@ -1,8 +1,9 @@
+import { displayValueText } from "@/lib/valuePresentation";
 import { getActiveCurrencySymbol, getActiveCurrencyConfig, cn } from '../lib/utils';
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCase";
 import { tenantFetch } from "@/lib/queryClient";
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCompanyConfig } from '../lib/company-config-context';
 import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
 import { isOpportunityRecord, type BusinessCaseLifecycle as LifecycleRecord } from "@shared/businessCaseLifecycle";
@@ -561,6 +562,7 @@ export function BusinessCaseAssessment() {
   const [detailTab, setDetailTab] = useState('investment');
   const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
   const [votes, setVotes] = useState<Record<string, Record<number, 'up' | 'down'>>>({});
+  const deepLinkedCaseId = new URLSearchParams(window.location.search).get("case");
   const lifecycleClassification = useQuery<{ cases: { lifecycle: LifecycleRecord }[] }>({
     queryKey: ["/api/business-case-lifecycle", { configId: companyConfig.id }],
     enabled: companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
@@ -603,6 +605,15 @@ export function BusinessCaseAssessment() {
   });
   const aiopsByCase: Record<string, BusinessCaseAiops> = {};
   for (const a of (aiopsSummaryData?.summary || [])) aiopsByCase[a.businessCaseId] = a;
+
+  useEffect(() => {
+    if (companyConfig.id !== ALLIANZ_VRO_CONFIG_ID || !deepLinkedCaseId || !tenantBcData?.businessCases) return;
+    const row = tenantBcData.businessCases.find((item: any) => item.id === deepLinkedCaseId);
+    if (!row) return;
+    setSelectedCase(normalizeDbBusinessCase(row));
+    setActiveTab("cases");
+    setDetailTab("investment");
+  }, [companyConfig.id, deepLinkedCaseId, tenantBcData]);
 
   if (!isDefault && isLoadingBc) {
     return (
@@ -760,6 +771,7 @@ export function BusinessCaseAssessment() {
                   whileHover={{ scale: 1.01 }}
                   className="cursor-pointer"
                   onClick={() => { setSelectedCase(bc); setDetailTab('investment'); }}
+                  data-selected={selectedCase?.id === bc.id ? "true" : "false"}
                   data-testid={`card-business-case-${bc.id}`}
                 >
                   <Card className={`border-2 transition-all h-full ${selectedCase?.id === bc.id ? 'border-[var(--color-brand-primary)] shadow-lg' : 'border-transparent hover:border-gray-200'}`}>
@@ -778,7 +790,7 @@ export function BusinessCaseAssessment() {
                         </div>
                       </div>
 
-                      <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{bc.description}</p>
+                      <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{displayValueText(bc.description)}</p>
 
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3 text-xs">
                         <div className="flex items-center gap-1">
@@ -887,7 +899,7 @@ export function BusinessCaseAssessment() {
                           <Brain className="text-[var(--color-brand-primary)]" />
                           {selectedCase.name}
                         </CardTitle>
-                        <p className="text-sm text-muted-foreground mt-1">{selectedCase.description}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{displayValueText(selectedCase.description)}</p>
                         <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
                           <Briefcase size={12} /> Sponsor: {selectedCase.sponsor}
                           <span className="mx-1">|</span>
@@ -895,9 +907,6 @@ export function BusinessCaseAssessment() {
                           <span className="mx-1">|</span>
                           Strategic Alignment: <span className="font-medium text-foreground">{selectedCase.strategicAlignment == null ? "Not assessed" : `${selectedCase.strategicAlignment}%`}</span>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          ROI and payback are planning estimates, not realized outcomes.
-                        </p>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => setSelectedCase(null)} data-testid="button-close-detail">x</Button>
                     </div>

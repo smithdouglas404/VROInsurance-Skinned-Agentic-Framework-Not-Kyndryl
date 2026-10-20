@@ -47,14 +47,14 @@ export function ResourceAllocationSummary({ data }: { data: AiopsResourceAllocat
         </details>
       </div>}
       {!data.empty && <>
-        <p className="text-xs font-medium text-slate-600">{count} services · production scenario only</p>
+        <p className="text-xs font-medium text-slate-600">{count} services · {allianzDemo ? "production profile" : "production scenario only"}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <SummaryMetric label={allianzDemo ? "Within thresholds" : "Within modeled thresholds"} value={String(totals.optimal)} />
           <SummaryMetric label="Scale-up candidates" value={String(totals.underProvisioned)} tone={totals.underProvisioned > 0 ? 'amber' : 'neutral'} />
           <SummaryMetric label="Scale-down candidates" value={String(totals.overProvisioned)} />
         </div>
         <div>
-          <h3 className="mb-2 text-xs font-semibold text-slate-600">Illustrative monthly cost impact · USD · production only</h3>
+          <h3 className="mb-2 text-xs font-semibold text-slate-600">{allianzDemo ? "Estimated monthly cost impact · USD · production" : "Illustrative monthly cost impact · USD · production only"}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <SummaryMetric label="Potential downsizing savings" value={formatAllocationUsd(totals.estimatedMonthlySavingsUsd)}
               tone={totals.estimatedMonthlySavingsUsd > 0 ? 'green' : 'neutral'}

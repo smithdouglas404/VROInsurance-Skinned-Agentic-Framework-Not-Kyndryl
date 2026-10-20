@@ -50,7 +50,7 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   const items = coreNavItems.filter((item) => !hidden.has(item.id));
   if (configId === ALLIANZ_VRO_CONFIG_ID) {
     return [
-      { id: "overview", label: "Value overview", icon: BarChart3 },
+      { id: "overview", label: "Portfolios", icon: BarChart3 },
       { id: "value-inbox", label: "Action Inbox", icon: Shield },
       { id: "opportunities", label: "Opportunities", icon: Sparkles },
       { id: "business-cases", label: "Business Cases", icon: Briefcase },
@@ -93,7 +93,7 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const order = items.some(item => item.id === "value-inbox")
-    ? ["overview", "value-inbox", "opportunities", "business-cases", "value-projects", "value-pmo", "value-agents", "portfolios", "value-skills", "mna", "kpi-tracking", "vro-framework", "value-notifications"]
+    ? ["overview", "value-inbox", "value-pmo", "mna", "kpi-tracking", "vro-framework"]
     : primaryNavOrder;
   return {
     primary: order.flatMap((id) => {

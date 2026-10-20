@@ -1,11 +1,11 @@
-import { type JSX, useState } from "react";
+import { type JSX, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "wouter";
 import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity, ChevronDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { formatBudgetAggregate, type aggregateProjectBudgets } from "@shared/projectBudget";
+import { aggregateProjectBudgets, formatBudgetAggregate } from "@shared/projectBudget";
 import { valueStreamDivisionLabel } from "@shared/valueStreamScope";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
@@ -13,6 +13,10 @@ import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config
 import { tenantFetch } from "@/lib/queryClient";
 import { useSectionLayout } from "@/hooks/useSectionLayout";
 import { SectionLayoutControls } from "@/components/SectionLayoutControls";
+import { isOpportunityRecord, type BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { displayValueProposition, displayValueStreamName } from "@/lib/valuePresentation";
+import { exactValueTrackedProjectIds } from "@/lib/valueTracking";
 
 interface ImpactedMetric {
   id: string;
@@ -30,9 +34,21 @@ interface StreamProject {
   status: string;
   divisionId?: string | null;
   divisionName?: string | null;
+  budgetTotal?: unknown;
+  budgetSpent?: unknown;
+  budgetUnit?: unknown;
 }
 
 type Grouping = "division" | "theme";
+type LinkedValueCase = {
+  id: string;
+  name: string;
+  kind: "Opportunity" | "Business Case";
+  stage: string;
+  href: string;
+};
+type LegacyCaseRef = { id: string; name: string; status?: string | null; linkedProjects?: string[] | null };
+type LifecycleCaseRef = { businessCase: { id: string; name: string }; lifecycle: BusinessCaseLifecycle };
 
 interface ValueStreamCard {
   id: string;
@@ -132,11 +148,11 @@ function MetricChip({ m }: { m: ImpactedMetric }) {
   );
 }
 
-function StreamProjectList({ streamId, projects }: { streamId: string; projects: StreamProject[] }) {
+function StreamProjectList({ streamId, projects, emptyText = "No projects in this grouping" }: { streamId: string; projects: StreamProject[]; emptyText?: string }) {
   if (projects.length === 0) {
     return (
       <p className="text-[11px] text-muted-foreground italic px-1 py-1.5" data-testid={`vs-projects-empty-${streamId}`}>
-        No projects in this grouping
+        {emptyText}
       </p>
     );
   }
@@ -168,38 +184,106 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
   );
 }
 
-export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = false }: { vs: ValueStreamCard; grouping: Grouping; widgets?: string[] | null; emphasizeValue?: boolean }) {
+function StreamCaseList({ streamId, cases, loading, error, onRetry }: {
+  streamId: string;
+  cases: LinkedValueCase[];
+  loading: boolean;
+  error: Error | null;
+  onRetry: () => void;
+}) {
+  return <section className="mt-2 border-t border-slate-100 pt-2" data-testid={`vs-linked-cases-${streamId}`}>
+    <div className="flex items-center justify-between gap-2">
+      <h5 className="text-[11px] font-semibold text-slate-700">Linked opportunities &amp; Business Cases</h5>
+      <span className="text-[10px] text-slate-500">{cases.length}</span>
+    </div>
+    {loading ? <p className="px-1 py-2 text-[11px] text-slate-500">Loading linked cases…</p> :
+      error ? <p role="alert" className="px-1 py-2 text-[11px] text-red-700">Linked cases could not be loaded. <button type="button" className="underline" onClick={event => { event.stopPropagation(); onRetry(); }}>Retry</button></p> :
+        cases.length ? <div className="mt-1 space-y-1">
+          {cases.map(item => <Link key={item.id} href={item.href} onClick={event => event.stopPropagation()}
+            className="flex items-center justify-between gap-2 rounded px-2 py-1.5 hover:bg-slate-50"
+            data-testid={`vs-case-link-${item.id}`}>
+            <span className="min-w-0"><span className="block truncate text-xs text-slate-700">{item.name}</span><span className="text-[11px] text-slate-500">{item.kind} · {item.stage}</span></span>
+            <ExternalLink className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+          </Link>)}
+        </div> : <p className="px-1 py-2 text-[11px] text-slate-500">No opportunity or Business Case is explicitly linked to this stream’s projects yet.</p>}
+  </section>;
+}
+
+export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = false, linkedCases = [], valueLinkedProjectIds = [], showBusinessCases = false, casesLoading = false, casesError = null, retryCases = () => {} }: {
+  vs: ValueStreamCard;
+  grouping: Grouping;
+  widgets?: string[] | null;
+  emphasizeValue?: boolean;
+  linkedCases?: LinkedValueCase[];
+  valueLinkedProjectIds?: string[];
+  showBusinessCases?: boolean;
+  casesLoading?: boolean;
+  casesError?: Error | null;
+  retryCases?: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const company = useCompanyConfig();
+  const valueProposition = displayValueProposition(
+    vs.name,
+    vs.valueProposition,
+    vs.description,
+    company.id === ALLIANZ_VRO_CONFIG_ID,
+  );
   const h = HEALTH_STYLES[vs.health];
   const allMetrics = [...vs.impactedMetrics.vro, ...vs.impactedMetrics.pmo];
   const primaryMetrics = allMetrics.filter(m => m.role === "primary");
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
+  const valueLinkedIds = new Set(valueLinkedProjectIds);
+  const valueLinkedProjects = groupedProjects.filter(project => valueLinkedIds.has(project.id));
+  const showAllDuringLinkLoad = casesLoading || !!casesError;
+  const projectsForDisplay = showBusinessCases
+    ? showAllDuringLinkLoad ? groupedProjects : valueLinkedProjects
+    : groupedProjects;
+  const displayedProjectCount = showBusinessCases
+    ? showAllDuringLinkLoad ? "—" : valueLinkedProjects.length
+    : groupedProjects.length;
+  const hiddenProjectCount = showBusinessCases && !showAllDuringLinkLoad
+    ? Math.max(0, groupedProjects.length - valueLinkedProjects.length)
+    : 0;
   const divisionLabel = valueStreamDivisionLabel(groupedProjects);
-  const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
+  const budgetSummary = showBusinessCases
+    ? showAllDuringLinkLoad ? null : aggregateProjectBudgets(valueLinkedProjects, "total")
+    : grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
+  const budgetText = showBusinessCases
+    ? showAllDuringLinkLoad
+      ? "—"
+      : valueLinkedProjects.length === 0
+        ? `${company.currencySymbol}0`
+        : budgetSummary
+          ? formatBudgetAggregate(budgetSummary, "total", { compactCurrency: true })
+          : "—"
+    : budgetSummary
+      ? formatBudgetAggregate(budgetSummary, "total", { compactCurrency: true })
+      : "Awaiting entry";
   const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
 
   const summary = <div className="grid grid-cols-3 gap-1.5 text-center" key="stream-summary" data-testid={`vs-summary-${vs.id}`}>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
             <FolderKanban className="h-2.5 w-2.5" />
-            Projects
+            {showBusinessCases ? "Value projects" : "Projects"}
           </div>
-          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{groupedProjects.length}</p>
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{displayedProjectCount}</p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
             <Coins className="h-2.5 w-2.5" />
-            Budget
+            {showBusinessCases ? "Value budget" : "Budget"}
           </div>
           <p className="text-xs leading-snug break-words font-semibold text-slate-800" data-testid={`vs-budget-${vs.id}`}>
-            {budgetSummary ? formatBudgetAggregate(budgetSummary, "total", { compactCurrency: true }) : "Awaiting entry"}
+            {budgetText}
           </p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
             <Activity className="h-2.5 w-2.5" />
-            Pred.
+            {showBusinessCases ? "Stream pred." : "Pred."}
           </div>
           <p className="text-sm font-bold text-slate-800" data-testid={`vs-predictability-${vs.id}`}>
             {typeof predictability === "number" && Number.isFinite(predictability) ? `${predictability.toFixed(1)}%` : "—"}
@@ -208,8 +292,8 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
       </div>;
   const drivers = <div className="space-y-1" key="stream-drivers" data-testid={`vs-drivers-${vs.id}`}>
         <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-500 flex items-center gap-1">
-          Key Drivers
-          <span className="text-slate-400 normal-case font-normal">— computed from linked project records</span>
+          {showBusinessCases ? "Stream signals" : "Key Drivers"}
+          <span className="text-slate-400 normal-case font-normal">— computed across assigned project records</span>
         </p>
         <div className="space-y-1">
           {primaryMetrics.map(m => <MetricChip key={m.id} m={m} />)}
@@ -245,7 +329,7 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 mb-0.5">
             <span className={cn("w-2 h-2 rounded-full shrink-0", h.dot)} />
-            <h4 className="text-sm font-semibold truncate">{vs.name}</h4>
+            <h4 className="text-sm font-semibold truncate">{displayValueStreamName(vs.name)}</h4>
             <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 shrink-0 transition-transform", expanded && "rotate-180")} />
           </div>
           {divisionLabel && (
@@ -261,7 +345,7 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <OpsHealthChip valueStreamId={vs.id} name={vs.name} />
+            <OpsHealthChip valueStreamId={vs.id} name={displayValueStreamName(vs.name)} />
           <Badge variant="outline" className={cn("text-[10px] capitalize gap-1", h.chip)}>
             {h.icon}
             {h.label}
@@ -269,7 +353,7 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
         </div>
       </div>
 
-      {emphasizeValue && (vs.valueProposition || vs.description) && <p className="text-sm leading-relaxed text-slate-600"><strong className="mb-1 block text-xs uppercase tracking-wide text-[#183a56]">Value proposition</strong>{vs.valueProposition || vs.description}</p>}
+      {emphasizeValue && valueProposition && <p className="text-sm leading-relaxed text-slate-600"><strong className="mb-1 block text-xs uppercase tracking-wide text-[#183a56]">Value proposition</strong>{valueProposition}</p>}
       {(widgets ?? ["stream-summary", "stream-drivers"]).map(id => id === "stream-summary" ? summary : id === "stream-drivers" ? drivers : null)}
 
       <AnimatePresence initial={false}>
@@ -281,7 +365,16 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <StreamProjectList streamId={vs.id} projects={groupedProjects} />
+            {showBusinessCases && <StreamCaseList streamId={vs.id} cases={linkedCases} loading={casesLoading} error={casesError} onRetry={retryCases} />}
+            <StreamProjectList streamId={vs.id} projects={projectsForDisplay}
+              emptyText={showBusinessCases ? "No Business Case-linked projects in this stream yet" : "No projects in this grouping"} />
+            {hiddenProjectCount > 0 && <p className="px-2 text-[10px] text-slate-500">{hiddenProjectCount} projects without a Business Case link remain available in Segments and PMO.</p>}
+            {showBusinessCases && <Link href={`/dashboard/vro?stream=${encodeURIComponent(vs.id)}`}
+              onClick={event => event.stopPropagation()}
+              data-testid={`vs-open-agent-${vs.id}`}
+              className="mt-2 inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-xs font-semibold text-[#234b66] hover:bg-slate-50">
+              Open this stream in VRO Agent <ExternalLink className="h-3 w-3" />
+            </Link>}
           </motion.div>
         )}
       </AnimatePresence>
@@ -289,7 +382,7 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
   );
 }
 
-export function ValueStreamsColumn({ layout = "column" }: { layout?: "column" | "grid" } = {}) {
+export function ValueStreamsColumn({ layout = "column", showBusinessCases = false }: { layout?: "column" | "grid"; showBusinessCases?: boolean } = {}) {
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
   const { widgets } = useSectionLayout("value-streams");
@@ -304,6 +397,111 @@ export function ValueStreamsColumn({ layout = "column" }: { layout?: "column" | 
     },
     refetchInterval: 30000,
   });
+  const includeBusinessCases = showBusinessCases && config.id === ALLIANZ_VRO_CONFIG_ID;
+  const businessCasesQuery = useQuery<{ businessCases: LegacyCaseRef[] }>({
+    queryKey: ["value-command-catalog", config.id],
+    enabled: resolved && includeBusinessCases,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/business-cases", { headers: { "x-config-id": config.id } });
+      if (!response.ok) throw new Error(`Business Cases request failed (${response.status})`);
+      return response.json();
+    },
+    staleTime: 30000,
+  });
+  const lifecycleQuery = useQuery<{ cases: LifecycleCaseRef[] }>({
+    queryKey: ["value-command-cases", config.id],
+    enabled: resolved && includeBusinessCases,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/business-case-lifecycle", { headers: { "x-config-id": config.id } });
+      if (!response.ok) throw new Error(`Opportunity pipeline request failed (${response.status})`);
+      return response.json();
+    },
+    staleTime: 30000,
+  });
+  const linkedCasesByStream = useMemo(() => {
+    const streams = data?.valueStreams ?? [];
+    const legacyCases = businessCasesQuery.data?.businessCases ?? [];
+    const lifecycleCases = lifecycleQuery.data?.cases ?? [];
+    const lifecycleById = new Map(lifecycleCases.map(item => [item.lifecycle.caseId, item.lifecycle]));
+    const allProjects = streams.flatMap(stream => [
+      ...(stream.projects?.division ?? []),
+      ...(stream.projects?.theme ?? []),
+    ]).reduce<StreamProject[]>((unique, project) => {
+      if (!unique.some(item => item.id === project.id)) unique.push(project);
+      return unique;
+    }, []);
+    const projectIdsByName = new Map<string, string[]>();
+    for (const project of allProjects) {
+      projectIdsByName.set(project.name, [...(projectIdsByName.get(project.name) ?? []), project.id]);
+    }
+    const result = new Map<string, LinkedValueCase[]>();
+    for (const stream of streams) {
+      const streamProjects = stream.projects?.[grouping] ?? [];
+      const streamProjectIds = new Set(streamProjects.map(project => project.id));
+      const linked = new Map<string, LinkedValueCase>();
+      for (const businessCase of legacyCases) {
+        const hasExactLink = (businessCase.linkedProjects ?? []).some(reference => {
+          if (streamProjectIds.has(reference)) return true;
+          const matchingIds = projectIdsByName.get(reference) ?? [];
+          return matchingIds.length === 1 && streamProjectIds.has(matchingIds[0]);
+        });
+        if (!hasExactLink) continue;
+        const lifecycle = lifecycleById.get(businessCase.id);
+        const opportunity = lifecycle ? isOpportunityRecord(lifecycle) : false;
+        linked.set(businessCase.id, {
+          id: businessCase.id,
+          name: businessCase.name,
+          kind: opportunity ? "Opportunity" : "Business Case",
+          stage: lifecycle?.stage.replaceAll("-", " ") || businessCase.status || "Saved",
+          href: lifecycle
+            ? opportunity
+              ? `/dashboard?tab=opportunities&case=${encodeURIComponent(businessCase.id)}`
+              : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(businessCase.id)}`
+            : `/dashboard?tab=business-cases&case=${encodeURIComponent(businessCase.id)}`,
+        });
+      }
+      for (const item of lifecycleCases) {
+        const lifecycle = item.lifecycle;
+        const directLink = lifecycle.intake.valueStreamId === stream.id ||
+          (!!lifecycle.projectId && streamProjectIds.has(lifecycle.projectId)) ||
+          (!!lifecycle.intake.existingProjectId && streamProjectIds.has(lifecycle.intake.existingProjectId));
+        if (!directLink || linked.has(lifecycle.caseId)) continue;
+        const opportunity = isOpportunityRecord(lifecycle);
+        linked.set(lifecycle.caseId, {
+          id: lifecycle.caseId,
+          name: item.businessCase.name,
+          kind: opportunity ? "Opportunity" : "Business Case",
+          stage: lifecycle.stage.replaceAll("-", " "),
+          href: opportunity
+            ? `/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.caseId)}`
+            : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(lifecycle.caseId)}`,
+        });
+      }
+      result.set(stream.id, [...linked.values()]);
+    }
+    return result;
+  }, [businessCasesQuery.data, data?.valueStreams, grouping, lifecycleQuery.data]);
+  const valueLinkedProjectIdsByStream = useMemo(() => {
+    const streams = data?.valueStreams ?? [];
+    const legacyCases = businessCasesQuery.data?.businessCases ?? [];
+    const lifecycleCases = lifecycleQuery.data?.cases ?? [];
+    const result = new Map<string, string[]>();
+    for (const stream of streams) {
+      const streamProjects = stream.projects?.[grouping] ?? [];
+      const streamIds = new Set(streamProjects.map(project => project.id));
+      const linkedIds = exactValueTrackedProjectIds(streamProjects, legacyCases);
+      for (const item of lifecycleCases) {
+        const lifecycle = item.lifecycle;
+        for (const projectId of [lifecycle.projectId, lifecycle.intake.existingProjectId]) {
+          if (projectId && streamIds.has(projectId)) linkedIds.add(projectId);
+        }
+      }
+      result.set(stream.id, [...linkedIds]);
+    }
+    return result;
+  }, [businessCasesQuery.data, data?.valueStreams, grouping, lifecycleQuery.data]);
+  const casesError = businessCasesQuery.error || lifecycleQuery.error;
+  const retryCases = () => { void businessCasesQuery.refetch(); void lifecycleQuery.refetch(); };
 
   return (
     <div className="space-y-3">
@@ -347,7 +545,13 @@ export function ValueStreamsColumn({ layout = "column" }: { layout?: "column" | 
 
       {data && data.valueStreams.length > 0 && (
         <div className={layout === "grid" ? "av-stream-grid" : "space-y-2.5"}>
-          {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} emphasizeValue={layout === "grid"} />)}
+          {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} emphasizeValue={layout === "grid"}
+            showBusinessCases={includeBusinessCases}
+            linkedCases={linkedCasesByStream.get(vs.id) ?? []}
+            valueLinkedProjectIds={valueLinkedProjectIdsByStream.get(vs.id) ?? []}
+            casesLoading={includeBusinessCases && (businessCasesQuery.isLoading || lifecycleQuery.isLoading)}
+            casesError={includeBusinessCases && casesError ? casesError as Error : null}
+            retryCases={retryCases} />)}
         </div>
       )}
 

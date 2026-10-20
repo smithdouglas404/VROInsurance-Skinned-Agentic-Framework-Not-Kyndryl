@@ -16,6 +16,7 @@ import { ValueReviewInbox } from "@/components/ValueReviewInbox";
 import { ValueNotificationCenter } from "@/components/ValueNotificationCenter";
 import { valueReviewHref } from "@shared/valueReviewInbox";
 import { GovernedSkillsCatalog } from "@/components/value/GovernedSkillsCatalog";
+import { ValueScenarioNotificationHistory, ValueScenarioReviewQueue } from "@/components/value/ValueScenarioActivity";
 import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import "@/components/value/allianz-value-workspace.css";
 
@@ -228,7 +229,8 @@ export default function ValueOperationsPage() {
           <div className="grid gap-4 lg:grid-cols-2"><Panel className="p-5"><div className="mb-3 flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#608477]" /><h3 className="text-sm font-semibold text-[#354c41]">Actuals & source history</h3></div>{selectedObservations.length ? <div className="space-y-2">{selectedObservations.map(item => <div key={item.id} className="border-t border-[#e7ece5] pt-2 text-xs"><div className="flex flex-wrap justify-between gap-2"><b>{selected.intake.measures.find(m => m.id === item.measureId)?.kpi}: {item.previous} → {item.value}</b><span className="text-[#839087]">{dateText(item.observedAt)}</span></div><p className="mt-1 text-[#78877e]">{item.actor} · {item.source} · {item.note}</p>{item.evidence && <p className="mt-1 break-all text-[#718078]">{item.evidence}</p>}</div>)}</div> : <p className="text-xs text-[#829087]">No actuals have been recorded for this case.</p>}</Panel><Panel className="p-5"><div className="mb-3 flex items-center gap-2"><FileClock className="h-4 w-4 text-[#608477]" /><h3 className="text-sm font-semibold text-[#354c41]">Audit history</h3></div>{[...selectedEvents].slice(0, 12).map(event => <div key={event.id} className="border-t border-[#e7ece5] py-2"><div className="flex flex-wrap justify-between gap-2 text-xs"><b className="capitalize text-[#43594d]">{event.type.replaceAll("_", " ")}</b><span className="text-[#839087]">{dateText(event.at)}</span></div><p className="mt-1 text-[11px] text-[#748279]">{event.actor} · {event.summary}</p>{event.material && <Tag tone="amber">Material</Tag>}{event.aiStatus !== "not-required" && <span className="ml-2"><Tag tone={statusTone(event.aiStatus)}>AI {event.aiStatus}</Tag></span>}</div>)}{!selectedEvents.length && <p className="text-xs text-[#829087]">No value events recorded yet.</p>}</Panel></div>
         </div> : <Panel className="p-8 text-sm text-[#738178]">No approved or converted cases are available for monitoring.</Panel>}
       </div>}
-        {tab === "inbox" && <ValueReviewInbox reply={reply} busy={commandMutation.isPending || gateMutation.isPending} onCommand={submitCommand} selectedReviewId={selectedReviewId} selectedCaseId={initialCase} onSelect={review => { setSelectedCase(review.caseId); setLocation(valueReviewHref(review.caseId, review.id)); }} onDecision={(review, decision, notes) => {
+        {tab === "inbox" && <>
+          <ValueReviewInbox reply={reply} busy={commandMutation.isPending || gateMutation.isPending} onCommand={submitCommand} selectedReviewId={selectedReviewId} selectedCaseId={initialCase} onSelect={review => { setSelectedCase(review.caseId); setLocation(valueReviewHref(review.caseId, review.id)); }} onDecision={(review, decision, notes) => {
           const record = cases.find(item => item.caseId === review.caseId);
           if (!record) { setLocalError("The live business-case record for this review is unavailable."); return; }
           setLocalError("");
@@ -237,8 +239,13 @@ export default function ValueOperationsPage() {
           } else {
             submitCommand({ type: "decide", reviewId: review.id, decision, note: notes });
           }
-        }} />}
-      {tab === "notifications" && <ValueNotificationCenter reply={reply} busy={commandMutation.isPending} onCommand={submitCommand} />}
+         }} />
+          <ValueScenarioReviewQueue configId={company.id} />
+        </>}
+      {tab === "notifications" && <>
+        <ValueNotificationCenter reply={reply} busy={commandMutation.isPending} onCommand={submitCommand} />
+        <ValueScenarioNotificationHistory configId={company.id} />
+      </>}
       {tab === "skills" && <GovernedSkillsCatalog
         skills={state.skills}
         activeVersions={state.activeSkills}

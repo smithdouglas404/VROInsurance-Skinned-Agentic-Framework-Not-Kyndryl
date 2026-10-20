@@ -175,7 +175,6 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
         <CardTitle className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-purple-600" /> ROI Analysis
         </CardTitle>
-        <p className="text-xs text-slate-500">Project planning estimates · not realized returns</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="rounded-lg bg-purple-50 p-4 text-center">

@@ -36,10 +36,11 @@ test("tenant-specific destinations remain available in More", () => {
 test("Allianz leads with the approved value lifecycle while preserving other destinations", () => {
   const { primary, more } = splitNavigation(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID));
   assert.deepEqual(primary.map(item => item.id), [
-    "overview", "value-inbox", "opportunities", "business-cases", "value-projects",
-    "value-pmo", "value-agents", "portfolios", "value-skills", "mna",
-    "kpi-tracking", "vro-framework", "value-notifications",
+    "overview", "value-inbox", "value-pmo", "mna", "kpi-tracking", "vro-framework",
   ]);
+  for (const id of ["opportunities", "business-cases", "value-projects", "value-agents", "portfolios", "value-skills", "value-notifications"]) {
+    assert.ok(more.some(item => item.id === id), `${id} stays available in More`);
+  }
   assert.ok(more.some(item => item.id === "vro-agent"));
   assert.ok(more.some(item => item.id === "aiops-observability"));
 });
