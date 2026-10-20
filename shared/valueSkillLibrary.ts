@@ -39,6 +39,16 @@ export function validateValueSkillBundle(state: ValueOperationsState, intake: Bu
   for (const skill of skills) {
     if (skill.dependencies.some(dep => !skills.some(item => item.skillId === dep))) throw new Error(`Include all dependencies of ${skill.name}.`);
   }
+  const hasMeasurementControl = skills.some(skill => skill.triggers.includes("measurement"));
+  const sameSavedBundle = previous !== undefined &&
+    previous.skillBundle.length === intake.skillBundle.length &&
+    previous.skillBundle.every(pin => intake.skillBundle.some(item =>
+      item.skillId === pin.skillId && Number(item.version) === Number(pin.version)));
+  const previousHadMeasurementControl = previous?.skillBundle.some(pin =>
+    state.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) ?? false;
+  if (!hasMeasurementControl && !(sameSavedBundle && !previousHadMeasurementControl)) {
+    throw new Error("Add an active measurement skill so the case can evaluate its KPIs and route material changes for review.");
+  }
   return skills;
 }
 
@@ -58,4 +68,13 @@ export function activeSkillPins(skills: ValueSkill[], activeSkills: Record<strin
   };
   ids.forEach(add);
   return bundle;
+}
+
+/** Seed a new case with the active KPI assurance skill, even if its default profile was retired. */
+export function defaultValueSkillPins(skills: ValueSkill[], activeSkills: Record<string, string>) {
+  const preferred = ["opportunity-discovery", "benefit-assurance"].filter(id => Boolean(activeSkills[id]));
+  const measurement = skills.find(skill =>
+    activeSkills[skill.skillId] === skill.id && skill.triggers.includes("measurement"));
+  if (measurement && !preferred.includes(measurement.skillId)) preferred.push(measurement.skillId);
+  return activeSkillPins(skills, activeSkills, preferred);
 }

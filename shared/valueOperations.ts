@@ -137,7 +137,8 @@ export function createValueOperations(configId: string): ValueOperationsState {
     name: "Opportunity discovery", description: "Collect the decision inputs, alternatives, investment criteria and owned measurement plan.",
     triggers: ["investment"], instructions: "Ask focused questions about scope, do-nothing and alternatives, evidence, risks, investment criteria and measurement. Reuse answers already recorded. Do not fabricate a business case or approve its investment." };
   const policy: ValueSkill = { ...structuredClone(skill), id: "policy-review:1", skillId: "policy-review", name: "Policy and control alignment",
-    description: "Connect policy requirements and business controls to investment evidence and measurement.",
+    description: "Connect policy requirements and business controls to investment evidence.",
+    triggers: ["investment"],
     instructions: "Identify the policy and control requirements supplied with this case, explain gaps, and recommend human review of missing evidence. Instructions are advisory and cannot bypass application authorization or provide investment approval." };
   return { schemaVersion: 1, configId, version: 1, skills: [skill, discovery, policy],
     activeSkills: { [skill.skillId]: skill.id, [discovery.skillId]: discovery.id, [policy.skillId]: policy.id },

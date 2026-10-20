@@ -123,9 +123,9 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
         <div className="av-summary-counts">
           <Link href="/dashboard?tab=opportunities"><strong>{opportunityIds.size}</strong> Opportunities</Link>
           <Link href="/dashboard?tab=business-cases"><strong>{caseIds.size}</strong> Business Cases</Link>
-          <Link href="/dashboard?tab=lifecycle"><strong>{projects.length}</strong> Linked projects</Link>
+          <Link href="/dashboard?tab=projects"><strong>{projects.length}</strong> Portfolio projects</Link>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
           <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small>
         </div>)}</div>
       </>}

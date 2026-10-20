@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle, canPrepareInvestment, hasCompletedGuidedDiscovery } from "../shared/businessCaseLifecycle";
 import { createValueOperations, selectedValueSkills, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
-import { activeSkillPins, validateValueSkillBundle, valueSkillProfile, valueSkillStatus } from "../shared/valueSkillLibrary";
+import { activeSkillPins, defaultValueSkillPins, validateValueSkillBundle, valueSkillProfile, valueSkillStatus } from "../shared/valueSkillLibrary";
 import { GovernedSkillsCatalog } from "../client/src/components/value/GovernedSkillsCatalog";
 import { SkillProfileEditor } from "../client/src/components/value/SkillProfileEditor";
 
@@ -50,6 +50,37 @@ test("removing or retiring the discovery skill does not strand a case after appl
     state.revision++;
     assert.equal(hasCompletedGuidedDiscovery(state), false, "An earlier revision cannot satisfy discovery or prevent a fresh run.");
   }
+});
+test("new cases keep an active KPI measurement skill; unchanged legacy pins remain editable", () => {
+  let library = createValueOperations(configId);
+  const fresh = caseRecord(library).intake;
+  assert.ok(defaultValueSkillPins(library.skills, library.activeSkills).some(pin =>
+    library.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")));
+  fresh.skillBundle = activeSkillPins(library.skills, library.activeSkills, ["opportunity-discovery"]);
+  assert.throws(() => validateValueSkillBundle(library, fresh), /active measurement skill/);
+
+  const legacy = structuredClone(fresh);
+  legacy.skillBundle = activeSkillPins(library.skills, library.activeSkills, ["opportunity-discovery"]);
+  assert.doesNotThrow(() => validateValueSkillBundle(library, legacy, structuredClone(legacy)),
+    "a historical bundle with no measurement skill is preserved only when the pins are unchanged");
+  const amended = structuredClone(legacy);
+  amended.skillBundle = activeSkillPins(library.skills, library.activeSkills, ["policy-review"]);
+  assert.throws(() => validateValueSkillBundle(library, amended, legacy), /active measurement skill/);
+
+  library = run(library, { type: "retire-skill", versionId: "benefit-assurance:1", note: "Retire the old default" }, admin).state;
+  const retiredDefaults = defaultValueSkillPins(library.skills, library.activeSkills);
+  assert.equal(retiredDefaults.some(pin =>
+    library.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")), false,
+  "the UI never pretends there is an active measurement skill when none exists");
+  const unprotectedNewCase = structuredClone(legacy);
+  unprotectedNewCase.skillBundle = retiredDefaults;
+  assert.throws(() => validateValueSkillBundle(library, unprotectedNewCase), /active measurement skill/);
+
+  library = draft(library);
+  library = release(library, "benefit-assurance:2");
+  const replacementPins = defaultValueSkillPins(library.skills, library.activeSkills);
+  assert.ok(replacementPins.some(pin => pin.skillId === "benefit-assurance" && pin.version === "2"),
+    "new cases use an active replacement instead of a retired default");
 });
 function run(state: ValueOperationsState, command: ValueOperationsCommand, actor = editor, record?: ReturnType<typeof caseRecord>) {
   return applyValueOperation(state, { id: randomUUID(), expectedVersion: state.version, command }, actor, record ? { record } : {});

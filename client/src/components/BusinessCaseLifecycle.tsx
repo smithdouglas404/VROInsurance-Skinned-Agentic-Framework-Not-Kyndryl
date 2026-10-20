@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { activeSkillPins } from "@shared/valueSkillLibrary";
+import { activeSkillPins, defaultValueSkillPins } from "@shared/valueSkillLibrary";
 import type { ValueSkill } from "@shared/valueOperations";
 import { isOpportunityRecord, hasCompletedGuidedDiscovery } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,8 +50,7 @@ function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" |
       owner: "", cadence: "quarterly", formula: "Define the numerator, denominator and reporting population.",
     }],
     financials: null,
-    skillBundle: library ? activeSkillPins(library.skills, library.activeSkills,
-      ["opportunity-discovery", "benefit-assurance"].filter(id => library.activeSkills[id])) : [
+    skillBundle: library ? defaultValueSkillPins(library.skills, library.activeSkills) : [
       { skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment", dependsOn: [], responsibility: "Guided opportunity questions and answer history" },
       { skillId: "benefit-assurance", version: "1", trigger: "Prepare the investment packet", dependsOn: ["opportunity-discovery"], responsibility: "Baseline, benefits and financial bridge" },
     ],
@@ -76,10 +75,12 @@ function labelForStage(stage: string) {
   } as Record<string, string>)[stage] || stage;
 }
 
-async function requestJson(url: string, body?: unknown) {
+async function requestJson(url: string, body?: unknown, configId?: string) {
+  const headers = new Headers(body ? { "Content-Type": "application/json" } : undefined);
+  if (configId) headers.set("x-config-id", configId);
   const response = await tenantFetch(url, {
     method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
@@ -93,7 +94,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const key = ["/api/business-case-lifecycle", { configId: company.id }];
   const data = useQuery<LifecycleReply>({
     queryKey: key,
-    queryFn: () => requestJson("/api/business-case-lifecycle"),
+    queryFn: () => requestJson("/api/business-case-lifecycle", undefined, company.id),
     enabled: company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
   });
@@ -114,7 +115,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [classificationConfirmed, setClassificationConfirmed] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState("");
   const operation = useMutation({
-    mutationFn: ({ url, body }: { url: string; body?: unknown }) => requestJson(url, body),
+    mutationFn: ({ url, body }: { url: string; body?: unknown }) => requestJson(url, body, company.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
     onError: () => queryClient.invalidateQueries({ queryKey: key }),
   });
@@ -146,7 +147,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const result = await requestJson(method, editing && lifecycle
       ? { expectedVersion: lifecycle.version, intake: form }
-      : form);
+      : form, company.id);
     setEditing(false);
     setSelectedId(result.lifecycle?.caseId || result.caseId);
     await queryClient.invalidateQueries({ queryKey: key });
@@ -255,6 +256,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle>Proposed expertise bundle</CardTitle></CardHeader><CardContent className="space-y-3">
+      {!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) &&
+        <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          Add an active measurement skill before creating or amending this case. It connects KPI changes to review; unchanged legacy pins stay intact.
+        </p>}
       <div className="grid gap-3 md:grid-cols-2">{form.skillBundle.map((item, index) => <div key={item.skillId} className="rounded-md border p-3">
         <div className="flex items-center justify-between"><strong className="capitalize">{item.skillId.replaceAll("-", " ")}</strong><Badge variant="outline">v{item.version}</Badge></div>
         <p className="mt-1 text-sm">{item.responsibility}</p><p className="mt-2 text-xs text-muted-foreground">{item.trigger} · Depends on: {item.dependsOn.join(", ") || "none"}</p>
@@ -288,7 +293,9 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>
     </CardContent></Card>
-    <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || !classificationConfirmed} onClick={() => void submit()}>{operation.isPending ? "Saving…" : lifecycle ? "Save revised assessment" : "Create opportunity"}</Button><Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button></div>
+    <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || !classificationConfirmed ||
+      (!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) && !lifecycle)}
+      onClick={() => void submit()}>{operation.isPending ? "Saving…" : lifecycle ? "Save revised assessment" : "Create opportunity"}</Button><Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button></div>
   </div>;
 
   const casesList = cases;
