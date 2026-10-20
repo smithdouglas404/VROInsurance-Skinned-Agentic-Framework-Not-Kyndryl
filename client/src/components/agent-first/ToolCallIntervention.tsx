@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { interventionTokens, motionTokens } from '@/lib/designTokens';
 import { AutonomyBadge, type AutonomyBadgeInput } from '@/components/AutonomyBadge';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { useCapabilities } from '@/hooks/use-capabilities';
 
 export type ToolCallStatus = 'pending' | 'approved' | 'executing' | 'dismissed' | 'failed';
 
@@ -120,6 +121,7 @@ export function ToolCallIntervention({
   detailsLabel = 'Tool input',
 }: ToolCallInterventionProps) {
   const { autonomyMode } = useCompanyConfig();
+  const { canEdit } = useCapabilities();
   const isDecision = variant === 'decision';
   const [showInput, setShowInput] = useState(false);
   const [working, setWorking] = useState<'approve' | 'dismiss' | null>(null);
@@ -307,7 +309,7 @@ export function ToolCallIntervention({
           </div>
         )}
 
-        {(isPending || isExecuting) && (onApprove || onDismiss) && (
+        {canEdit && (isPending || isExecuting) && (onApprove || onDismiss) && (
           <div className="flex gap-2 pt-1">
             {onDismiss && (
               <Button

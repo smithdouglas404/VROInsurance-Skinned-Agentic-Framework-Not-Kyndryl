@@ -36,12 +36,13 @@ test("intervention UI scopes editor approve/dismiss requests and hides viewer ac
 
   const React = await import("react");
   globals.React = React;
-  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider, DEFAULT_COMPANY_CONFIG }, { PendingInterventionsSidecar }] =
+  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider, DEFAULT_COMPANY_CONFIG }, { PendingInterventionsSidecar }, { ToolCallIntervention }] =
     await Promise.all([
       import("react-dom/client"),
       import("@tanstack/react-query"),
       import("../client/src/lib/company-config-context"),
       import("../client/src/components/PendingInterventionsSidecar"),
+      import("../client/src/components/agent-first/ToolCallIntervention"),
     ]);
 
   const intervention = {
@@ -86,20 +87,35 @@ test("intervention UI scopes editor approve/dismiss requests and hides viewer ac
           root.render(
             React.createElement(QueryClientProvider, { client },
               React.createElement(CompanyConfigProvider, null,
-                React.createElement(PendingInterventionsSidecar, { agent: "FinOps" }))),
+                React.createElement(React.Fragment, null,
+                  React.createElement(PendingInterventionsSidecar, { agent: "FinOps" }),
+                  React.createElement(ToolCallIntervention, {
+                    toolName: "proposeIntervention",
+                    headline: "Direct action card",
+                    status: "pending",
+                    onApprove: () => undefined,
+                    onDismiss: () => undefined,
+                    testId: "direct-intervention",
+                  })))),
           );
           await new Promise((resolve) => setTimeout(resolve, 30));
         });
 
         const approve = document.querySelector("[data-testid='tool-intervention-iv-1-approve']") as HTMLButtonElement | null;
         const dismiss = document.querySelector("[data-testid='tool-intervention-iv-1-dismiss']") as HTMLButtonElement | null;
+        const directApprove = document.querySelector("[data-testid='direct-intervention-approve']") as HTMLButtonElement | null;
+        const directDismiss = document.querySelector("[data-testid='direct-intervention-dismiss']") as HTMLButtonElement | null;
         if (role === "viewer") {
           assert.equal(approve, null);
           assert.equal(dismiss, null);
+          assert.equal(directApprove, null);
+          assert.equal(directDismiss, null);
           assert.equal(posts.length, 2, "viewer rendered no shared mutation requests");
         } else {
           assert.ok(approve);
           assert.ok(dismiss);
+          assert.ok(directApprove);
+          assert.ok(directDismiss);
           await React.act(async () => {
             approve.click();
             await new Promise((resolve) => setTimeout(resolve, 30));
