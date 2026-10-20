@@ -5,7 +5,7 @@ import {
   Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot, Activity,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
-  LayoutGrid, Pin, Plus, ChartNoAxesCombined, ChevronDown, MoreHorizontal
+  LayoutGrid, Pin, Plus, ChartNoAxesCombined, ChevronDown, MoreHorizontal, BookOpen as BookIcon
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -49,7 +49,20 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   );
   const items = coreNavItems.filter((item) => !hidden.has(item.id));
   if (configId === ALLIANZ_VRO_CONFIG_ID) {
-    items.push({ id: "vro-agent", label: "VRO Agent", icon: Activity });
+    return [
+      { id: "overview", label: "Value overview", icon: BarChart3 },
+      { id: "value-inbox", label: "Action Inbox", icon: Shield },
+      { id: "opportunities", label: "Opportunities", icon: Sparkles },
+      { id: "business-cases", label: "Business Cases", icon: Briefcase },
+      { id: "value-projects", label: "Projects", icon: LayoutGrid },
+      { id: "value-pmo", label: "PMO Agent", icon: Activity },
+      { id: "value-agents", label: "Value Agents", icon: Bot },
+      { id: "portfolios", label: "Segments", icon: Building2 },
+      { id: "value-skills", label: "Skills Library", icon: BookIcon },
+      ...items.filter(item => !["overview", "business-cases", "portfolios"].includes(item.id)),
+      { id: "value-notifications", label: "Notification Center", icon: Activity },
+      { id: "vro-agent", label: "VRO Agent workspace", icon: Activity },
+    ];
   }
   if (slug.includes("intact")) {
     items.splice(1, 0, { id: "delivery-executive", label: "Delivery Executive", icon: ChartNoAxesCombined });
@@ -58,15 +71,36 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
 }
 
 const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios", "vro-agent"];
+const valueNavRoutes: Record<string, string> = {
+  "value-inbox": "/value-operations?tab=inbox",
+  "opportunities": "/dashboard?tab=opportunities",
+  "value-projects": "/dashboard?tab=lifecycle",
+  "value-pmo": "/dashboard?tab=pmo",
+  "value-agents": "/value-operations?tab=monitoring",
+  "value-skills": "/value-operations?tab=skills",
+  "value-notifications": "/value-operations?tab=notifications",
+};
+
+export function isValueNavActive(id: string, pathname: string, search = typeof window === "undefined" ? "" : window.location.search) {
+  const target = valueNavRoutes[id];
+  if (!target) return false;
+  const [path, query = ""] = target.split("?");
+  if (pathname !== path) return false;
+  const current = new URLSearchParams(search);
+  return [...new URLSearchParams(query)].every(([key, value]) => (current.get(key) ?? (key === "tab" ? "monitoring" : "")) === value);
+}
 
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
+  const order = items.some(item => item.id === "value-inbox")
+    ? ["overview", "value-inbox", "opportunities", "business-cases", "value-projects", "value-pmo", "value-agents", "portfolios", "value-skills", "mna", "kpi-tracking", "vro-framework", "value-notifications"]
+    : primaryNavOrder;
   return {
-    primary: primaryNavOrder.flatMap((id) => {
+    primary: order.flatMap((id) => {
       const item = byId.get(id);
       return item ? [item] : [];
     }),
-    more: items.filter((item) => !primaryNavOrder.includes(item.id)),
+    more: items.filter((item) => !order.includes(item.id)),
   };
 }
 
@@ -196,6 +230,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   };
 
   const handleNavClick = (itemId: string) => {
+    if (valueNavRoutes[itemId]) {
+      setLocation(valueNavRoutes[itemId]);
+      closeMobile();
+      return;
+    }
     if (itemId === 'ingestion') {
       setLocation('/ingestion');
       closeMobile();
@@ -246,7 +285,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
     const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'vro-agent': '/dashboard/vro', 'mna': '/mna' };
-    const isItemActive = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard);
+    const isItemActive = isValueNavActive(item.id, location) || (routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard));
     const activeClass = "bg-[var(--color-brand-primary)] text-white";
     
     const button = (
@@ -316,7 +355,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
             "mx-2 mb-1 w-[calc(100%-1rem)] px-3 py-2 rounded-lg transition-colors text-left flex items-center gap-3",
             moreOpen || moreNavItems.some((item) => {
               const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
-              return routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+              return isValueNavActive(item.id, location) || (routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard);
             }) || agents.some((agent) => isActive(agent.href))
               ? "bg-gray-50 text-gray-700"
               : "text-gray-500 hover:bg-gray-100 hover:text-gray-700",
@@ -610,6 +649,11 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
   };
 
   const handleNavClick = (itemId: string) => {
+    if (valueNavRoutes[itemId]) {
+      setLocation(valueNavRoutes[itemId]);
+      closeMobile();
+      return;
+    }
     if (itemId === 'ingestion') {
       setLocation('/ingestion');
       closeMobile();
@@ -670,7 +714,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
           {primaryNavItems.map((item) => {
             const Icon = item.icon;
             const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework', 'vro-agent': '/dashboard/vro', 'mna': '/mna' };
-            const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
+            const isItemActive = isValueNavActive(item.id, location) || (mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard));
             return (
               <button
                 key={item.id}
@@ -699,7 +743,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
             "mx-2 mb-1 w-[calc(100%-1rem)] px-3 py-2 rounded-lg transition-colors text-left flex items-center gap-3",
             moreOpen || moreNavItems.some((item) => {
               const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
-              return routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+              return isValueNavActive(item.id, location) || (routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard);
             }) || agents.some((agent) => isActive(agent.href))
               ? "bg-gray-50 text-gray-700"
               : "text-gray-500 hover:bg-gray-100 hover:text-gray-700",
@@ -723,7 +767,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
             {moreNavItems.map((item) => {
               const Icon = item.icon;
               const routeMap: Record<string, string> = { ingestion: "/ingestion", "agent-command": "/command-center", "operational-health": "/operational-health", "aiops-observability": "/aiops-observability", "delivery-executive": "/delivery-executive" };
-              const active = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard;
+              const active = isValueNavActive(item.id, location) || (routeMap[item.id] ? location.startsWith(routeMap[item.id]) : activeTab === item.id && isOnDashboard);
               return (
                 <button
                   key={item.id}

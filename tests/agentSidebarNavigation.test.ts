@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitNavigation, visibleNavItems } from "../client/src/components/AgentSidebar";
+import { isValueNavActive, splitNavigation, visibleNavItems } from "../client/src/components/AgentSidebar";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 
 test("M&A, KPIs, VRO Framework, and Portfolios are the ordered primary destinations", () => {
@@ -33,11 +33,24 @@ test("tenant-specific destinations remain available in More", () => {
   assert.ok(more.some((item) => item.id === "delivery-executive"));
 });
 
-test("Allianz gets a distinct operational VRO Agent without replacing the pitch or other primary links", () => {
-  const { primary } = splitNavigation(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID));
+test("Allianz leads with the approved value lifecycle while preserving other destinations", () => {
+  const { primary, more } = splitNavigation(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID));
   assert.deepEqual(primary.map(item => item.id), [
-    "mna", "kpi-tracking", "vro-framework", "portfolios", "vro-agent",
+    "overview", "value-inbox", "opportunities", "business-cases", "value-projects",
+    "value-pmo", "value-agents", "portfolios", "value-skills", "mna",
+    "kpi-tracking", "vro-framework", "value-notifications",
   ]);
+  assert.ok(more.some(item => item.id === "vro-agent"));
+  assert.ok(more.some(item => item.id === "aiops-observability"));
+});
+
+test("value navigation respects each operational tab and same-dashboard query navigation", () => {
+  assert.ok(isValueNavActive("value-skills", "/value-operations", "?tab=skills"));
+  assert.equal(isValueNavActive("value-inbox", "/value-operations", "?tab=skills"), false);
+  assert.ok(isValueNavActive("value-inbox", "/value-operations", "?tab=inbox&case=case-1"));
+  assert.ok(isValueNavActive("value-agents", "/value-operations", ""));
+  assert.ok(isValueNavActive("value-pmo", "/dashboard", "?tab=pmo"));
+  assert.equal(isValueNavActive("value-pmo", "/dashboard", "?tab=overview"), false);
 });
 
 test("a company name alone never exposes the Allianz operational VRO Agent", () => {

@@ -43,7 +43,7 @@ function StreamHealth({ health }: { health: string }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}><CircleDot className="h-3 w-3" />{health || "Health not reported"}</span>;
 }
 
-export function ValueCommandCenter() {
+export function ValueCommandCenter({ compact = false }: { compact?: boolean } = {}) {
   const company = useCompanyConfig();
   const isAllianz = company.id === ALLIANZ_VRO_CONFIG_ID;
   const vro = useVroPortfolio();
@@ -104,7 +104,7 @@ export function ValueCommandCenter() {
   ] : [];
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-[#d6e0d9] bg-[#f3f5ef] shadow-sm" data-testid="value-command-center">
+    <section className={`relative overflow-hidden rounded-2xl border border-[#d6e0d9] shadow-sm ${compact ? "bg-white" : "bg-[#f3f5ef]"}`} data-testid="value-command-center">
       <div className="absolute inset-y-0 right-0 hidden w-[36%] bg-[radial-gradient(ellipse_at_top_right,_rgba(185,205,186,.45),_transparent_68%)] lg:block" />
       <div className="relative p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">

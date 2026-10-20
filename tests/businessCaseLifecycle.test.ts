@@ -2,11 +2,31 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   businessCaseIntakeSchema,
+  isOpportunityRecord,
   canPrepareInvestment,
   calculateCaseFinancials,
   newBusinessCaseLifecycle,
   snapshotInvestmentDecision,
 } from "../shared/businessCaseLifecycle";
+
+test("direct Business Case entry is distinct from opportunity intake without skipping investment controls", () => {
+  const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
+  assert.equal(isOpportunityRecord(normal), true);
+  assert.equal(Object.hasOwn(normal.intake, "entryPoint"), false);
+  const direct = newBusinessCaseLifecycle({ caseId: "direct-case", configId: "tenant-1", actorId: "owner-1", intake: { ...intake(), entryPoint: "business-case" }, now: "2026-10-20T12:00:00Z" });
+  assert.equal(direct.stage, "draft");
+  assert.equal(isOpportunityRecord(direct), false);
+  assert.ok(canPrepareInvestment(direct).length > 0);
+});
+
+test("a returned Business Case retains its identity after a recorded sponsor GO", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "case-1", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
+  state.stage = "returned";
+  assert.equal(isOpportunityRecord(state), true);
+  state.decisions.push({ id: "sponsor-go", gate: "sponsor", decision: "approve-for-assessment", actorId: "sponsor-1", actorRole: "sponsor", notes: "Recorded assessment approval", at: "2026-10-20T12:01:00Z", revision: state.revision, snapshot: structuredClone(state.intake) });
+  assert.equal(isOpportunityRecord(state), false);
+  assert.ok(canPrepareInvestment(state).length > 0);
+});
 
 function intake() {
   return businessCaseIntakeSchema.parse({

@@ -61,6 +61,10 @@ import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { ValueCommandCenter } from "@/components/value/ValueCommandCenter";
+import { AllianzValueHome } from "@/components/value/AllianzValueHome";
+import { AllianzPmoWorkspace } from "@/components/value/AllianzPmoWorkspace";
+import { BusinessCaseLifecycle } from "@/components/BusinessCaseLifecycle";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 import { cssVar } from "@/lib/designTokens";
 import { shouldRedirectLegacyPmo } from "@/lib/legacyRoutes";
@@ -165,7 +169,8 @@ function DashboardContent() {
   const [location, navigate] = useLocation();
   const search = useSearch();
   const { setPageContext } = usePageContext();
-  const { isDefault, companyName } = useCompanyConfig();
+  const { isDefault, companyName, id: configId } = useCompanyConfig();
+  const isAllianz = configId === ALLIANZ_VRO_CONFIG_ID;
   const scenarios = isDefault ? defaultScenarios : [];
   const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
   const [selectedScenario] = useState<Scenario | null>(isDefault ? defaultScenarios[0] : null);
@@ -223,7 +228,7 @@ function DashboardContent() {
       setActiveTab(TAB_ALIASES[tabParam] ?? tabParam);
       // Keep nested views (such as KPI project mapping) available while their
       // components mount, and preserve shareable dashboard links.
-    } else setActiveTab("overview");
+    } else setActiveTab(isAllianz && window.location.pathname === "/dashboard/pmo" ? "pmo" : "overview");
   }, [search]);
 
   // Legacy /dashboard/pmo URLs redirect to the project list (Ingestion).
@@ -323,6 +328,7 @@ function DashboardContent() {
         }} className="mt-8">
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {isAllianz ? <AllianzValueHome /> : <>
             <ValueCommandCenter />
             <CollapsibleSection
               storageKey="overview-executive-insights"
@@ -485,7 +491,11 @@ function DashboardContent() {
               </Sheet>
             </div>
             
+            </>}
           </TabsContent>
+
+          {isAllianz && <TabsContent value="pmo"><AllianzPmoWorkspace onDrillDown={handleDrillDown} /></TabsContent>}
+          {isAllianz && <TabsContent value="opportunities"><div className="allianz-value-workspace"><header className="av-heading"><div><p className="av-eyebrow">Allianz Group · Opportunity intake</p><h1>Opportunities</h1><p>Capture the investment, sponsor, segment and measures; use the saved assessment and human review before progressing.</p></div><Link className="av-button" href="/dashboard?tab=business-cases&view=value-pipeline">Continue to Business Cases</Link></header><BusinessCaseLifecycle view="opportunities" /></div></TabsContent>}
 
           {/* Portfolios Tab - BU Programs */}
           <TabsContent value="portfolios" className="space-y-6">

@@ -253,9 +253,10 @@ function MetricCard({
 
 interface UnifiedMetricsSectionProps {
   onDrillDown?: (type: string, id: string) => void;
+  deliveryOnly?: boolean;
 }
 
-export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProps) {
+export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: UnifiedMetricsSectionProps) {
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
   const { widgets } = useSectionLayout("delivery");
@@ -391,8 +392,8 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
         )}
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ValueStreamsColumn key={config.id} />
+      <div className={deliveryOnly ? "grid grid-cols-1 gap-6" : "grid grid-cols-1 lg:grid-cols-2 gap-6"}>
+        {!deliveryOnly && <ValueStreamsColumn key={config.id} />}
 
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-purple-200">

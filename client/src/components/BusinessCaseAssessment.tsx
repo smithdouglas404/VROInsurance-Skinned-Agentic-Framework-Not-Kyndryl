@@ -5,6 +5,8 @@ import { tenantFetch } from "@/lib/queryClient";
 import { useState } from 'react';
 import { useCompanyConfig } from '../lib/company-config-context';
 import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
+import { isOpportunityRecord, type BusinessCaseLifecycle as LifecycleRecord } from "@shared/businessCaseLifecycle";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -555,10 +557,20 @@ export function BusinessCaseAssessment() {
   const isDefault = (companyConfig as any)?.isDefault ?? true;
   const [dbSelectedCase, setDbSelectedCase] = useState<any | null>(null);
   const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);
-  const [activeTab, setActiveTab] = useState('cases');
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get("view") === "value-pipeline" ? "value-pipeline" : "cases");
   const [detailTab, setDetailTab] = useState('investment');
   const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
   const [votes, setVotes] = useState<Record<string, Record<number, 'up' | 'down'>>>({});
+  const lifecycleClassification = useQuery<{ cases: { lifecycle: LifecycleRecord }[] }>({
+    queryKey: ["/api/business-case-lifecycle", { configId: companyConfig.id }],
+    enabled: companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/business-case-lifecycle");
+      if (!response.ok) throw new Error("Case classification could not be loaded.");
+      return response.json();
+    },
+    staleTime: 10_000,
+  });
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
@@ -611,7 +623,10 @@ export function BusinessCaseAssessment() {
 
   const BUSINESS_CASES: BusinessCase[] = isDefault
     ? getBusinessCases(divisions)
-    : ((tenantBcData?.businessCases || []) as any[]).map(normalizeDbBusinessCase) as BusinessCase[];
+    : ((tenantBcData?.businessCases || []) as any[])
+      .filter(row => companyConfig.id !== ALLIANZ_VRO_CONFIG_ID ||
+        !lifecycleClassification.data?.cases.some(item => item.lifecycle.caseId === row.id && isOpportunityRecord(item.lifecycle)))
+      .map(normalizeDbBusinessCase) as BusinessCase[];
 
   const handleVote = (caseId: string, recIdx: number, direction: 'up' | 'down') => {
     setVotes(prev => ({
@@ -1683,7 +1698,7 @@ export function BusinessCaseAssessment() {
         </TabsContent>
         {!isDefault && companyConfig?.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && (
           <TabsContent value="value-pipeline" className="mt-4">
-            <BusinessCaseLifecycle />
+            <BusinessCaseLifecycle view="business-cases" />
           </TabsContent>
         )}
       </Tabs>

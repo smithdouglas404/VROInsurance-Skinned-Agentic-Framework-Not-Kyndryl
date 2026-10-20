@@ -168,7 +168,7 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
   );
 }
 
-export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCard; grouping: Grouping; widgets?: string[] | null }) {
+export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = false }: { vs: ValueStreamCard; grouping: Grouping; widgets?: string[] | null; emphasizeValue?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const h = HEALTH_STYLES[vs.health];
   const allMetrics = [...vs.impactedMetrics.vro, ...vs.impactedMetrics.pmo];
@@ -231,6 +231,13 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
       )}
       onClick={() => setExpanded(v => !v)}
       role="button"
+      tabIndex={0}
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          setExpanded(value => !value);
+        }
+      }}
       aria-expanded={expanded}
       data-testid={`value-stream-${vs.id}`}
     >
@@ -262,6 +269,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
         </div>
       </div>
 
+      {emphasizeValue && (vs.valueProposition || vs.description) && <p className="text-sm leading-relaxed text-slate-600"><strong className="mb-1 block text-xs uppercase tracking-wide text-[#183a56]">Value proposition</strong>{vs.valueProposition || vs.description}</p>}
       {(widgets ?? ["stream-summary", "stream-drivers"]).map(id => id === "stream-summary" ? summary : id === "stream-drivers" ? drivers : null)}
 
       <AnimatePresence initial={false}>
@@ -281,7 +289,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   );
 }
 
-export function ValueStreamsColumn() {
+export function ValueStreamsColumn({ layout = "column" }: { layout?: "column" | "grid" } = {}) {
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
   const { widgets } = useSectionLayout("value-streams");
@@ -338,8 +346,8 @@ export function ValueStreamsColumn() {
       )}
 
       {data && data.valueStreams.length > 0 && (
-        <div className="space-y-2.5">
-          {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} />)}
+        <div className={layout === "grid" ? "av-stream-grid" : "space-y-2.5"}>
+          {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} emphasizeValue={layout === "grid"} />)}
         </div>
       )}
 

@@ -39,6 +39,7 @@ export const businessCaseFinancialsSchema = z.object({
 export type BusinessCaseFinancials = z.infer<typeof businessCaseFinancialsSchema>;
 
 export const businessCaseIntakeSchema = z.object({
+  entryPoint: z.enum(["opportunity", "business-case"]).optional(),
   name: z.string().trim().min(3).max(180),
   problem: z.string().trim().min(10).max(4000),
   intendedOutcome: z.string().trim().min(5).max(2000),
@@ -84,6 +85,13 @@ export const businessCaseIntakeSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["existingBenefitId"], message: "Select the project's existing value benefit too." });
 });
 export type BusinessCaseIntake = z.infer<typeof businessCaseIntakeSchema>;
+
+/** Presentation classification, never an approval or authorization shortcut. */
+export function isOpportunityRecord(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
+  if (record.intake.entryPoint === "business-case") return false;
+  if (["assessment-approved", "investment-ready", "approved", "converted"].includes(record.stage)) return false;
+  return !record.decisions.some(decision => decision.gate === "sponsor" && decision.decision === "approve-for-assessment");
+}
 
 export type BusinessCaseLifecycle = {
   schemaVersion: 1;

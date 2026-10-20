@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -81,7 +82,7 @@ async function requestJson(url: string, body?: unknown) {
   return result;
 }
 
-export function BusinessCaseLifecycle() {
+export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opportunities" | "business-cases" } = {}) {
   const company = useCompanyConfig();
   const queryClient = useQueryClient();
   const key = ["/api/business-case-lifecycle", { configId: company.id }];
@@ -91,8 +92,8 @@ export function BusinessCaseLifecycle() {
     enabled: company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
   });
-  const [form, setForm] = useState<BusinessCaseIntake>(() => emptyIntake(data.data?.currency || "EUR"));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [form, setForm] = useState<BusinessCaseIntake>(() => ({ ...emptyIntake(data.data?.currency || "EUR"), entryPoint: view === "business-cases" ? "business-case" : "opportunity" }));
+  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
   const [editing, setEditing] = useState(false);
   const [addLink, setAddLink] = useState({ title: "", url: "", note: "" });
   const [scenarioInputs, setScenarioInputs] = useState<BusinessCaseIntake["financials"]>(null);
@@ -105,7 +106,8 @@ export function BusinessCaseLifecycle() {
     onError: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 
-  const cases = data.data?.cases || [];
+  const cases = (data.data?.cases || []).filter(item => view === "all" ||
+    (view === "opportunities" ? isOpportunityRecord(item.lifecycle) : !isOpportunityRecord(item.lifecycle)));
   const selected = cases.find(c => c.lifecycle.caseId === selectedId) || cases[0];
   const lifecycle = selected?.lifecycle;
   const canEdit = data.data?.canEdit === true;
@@ -140,7 +142,7 @@ export function BusinessCaseLifecycle() {
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
   const startNew = () => {
     setSelectedId(null);
-    setForm(emptyIntake(data.data?.currency || "EUR"));
+    setForm({ ...emptyIntake(data.data?.currency || "EUR"), entryPoint: view === "business-cases" ? "business-case" : "opportunity" });
     setClassificationConfirmed(false);
     setScenarioInputs(null);
     setEditing(false);
@@ -165,7 +167,7 @@ export function BusinessCaseLifecycle() {
     </div>
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <Card><CardHeader><CardTitle>Opportunity, ownership and placement</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
-      <label className="space-y-1.5"><Label>Opportunity name</Label><Input value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
+      <label className="space-y-1.5"><Label>{view === "business-cases" ? "Business Case name" : "Opportunity name"}</Label><Input value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Sponsor</Label><Input value={form.sponsor} onChange={e => updateForm("sponsor", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Business owner</Label><Input value={form.businessOwner} onChange={e => updateForm("businessOwner", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Business segment</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.divisionId} onChange={e => updateForm("divisionId", e.target.value)}>
@@ -263,14 +265,14 @@ export function BusinessCaseLifecycle() {
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → assessment → investment decision → existing project → outcomes and value review. Routine projects remain in the standard portfolio unless explicitly enrolled.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
         <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
-        {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />New opportunity</Button>}</div>
+        {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />{view === "business-cases" ? "New Business Case" : "New opportunity"}</Button>}</div>
     </div>
     {!canEdit && <div className="rounded-md border p-3 text-sm text-muted-foreground">Read-only company view. Sign in with an editor account to create or change cases; investment approval requires a separate company administrator.</div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">
       <div className="space-y-3">
         <Card><CardHeader><CardTitle className="text-base">Assessment pipeline <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="space-y-2">
-          {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">No strategic opportunities have been entered yet.</p>}
+          {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "Create a Business Case directly, or continue an opportunity after assessment." : "Create an opportunity to begin its assessment."}</p>}
           {casesList.map(item => <button key={item.lifecycle.caseId} onClick={() => { setSelectedId(item.lifecycle.caseId); setScenarioInputs(item.lifecycle.intake.financials); }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.businessCase.name}</span><Badge variant="outline">{labelForStage(item.lifecycle.stage)}</Badge></div>
