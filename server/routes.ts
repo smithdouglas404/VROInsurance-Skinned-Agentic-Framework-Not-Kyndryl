@@ -44,6 +44,7 @@ import { ensureVroAgentSchema } from "./vroAgentStore";
 import { registerVroPortfolioRoutes } from "./vroPortfolioRoutes";
 import { ensureVroPortfolioSchema } from "./vroPortfolioStore";
 import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "./businessCaseLifecycleRoutes";
+import { ensureValueOperationsSchema, registerValueOperationsRoutes, startValueOperationsMonitor } from "./valueOperationsRoutes";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -383,7 +384,10 @@ export async function registerRoutes(
   await ensureVroPortfolioSchema();
   registerVroPortfolioRoutes(app);
   await ensureBusinessCaseLifecycleSchema();
+  await ensureValueOperationsSchema();
   registerBusinessCaseLifecycleRoutes(app);
+  registerValueOperationsRoutes(app);
+  startValueOperationsMonitor();
 
   // Existing source-backed brief, read independently without generating AI insights.
   app.get("/api/insights/reinsurance-strategy", async (req, res) => {

@@ -17,6 +17,8 @@ import {
   snapshotInvestmentDecision, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
+import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills } from "./valueOperationsRoutes";
+import { ValueOperationError } from "@shared/valueOperationsEngine";
 
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
 const updateSchema = envelopeSchema.extend({ intake: businessCaseIntakeSchema }).strict();
@@ -58,6 +60,7 @@ export async function ensureBusinessCaseLifecycleSchema() {
 type Actor = { configId: string; userId: string; role: string; isAdmin: boolean };
 type CaseParams = { id: string };
 function status(error: unknown) {
+  if (error instanceof ValueOperationError) return error.status;
   if (error instanceof LifecycleHttpError) return error.status;
   if (error instanceof VroConflictError) return 409;
   if (error instanceof ZodError || error instanceof VroInputError) return 400;
@@ -115,6 +118,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (output.state !== current) await tx.update(businessCaseLifecycles)
         .set({ state: output.state, updatedAt: new Date() })
         .where(and(eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, caseId)));
+      await synchronizeValueCaseTx(tx, output.state);
       return { ...output, current };
     });
   }
@@ -193,6 +197,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         const state = newBusinessCaseLifecycle({ caseId: businessCase.id, configId: who.configId, actorId: who.userId, intake });
         if (intake.existingProjectId) state.projectId = intake.existingProjectId;
         await tx.insert(businessCaseLifecycles).values({ configId: who.configId, businessCaseId: businessCase.id, state });
+        await synchronizeValueCaseTx(tx, state);
         return state;
       });
       res.status(201).json({ caseId: created.caseId, lifecycle: created });
@@ -237,6 +242,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (current.skillRuns.some(run => run.skillId === "opportunity-discovery" && run.inputRevision === current.revision && run.status === "completed"))
         throw new VroInputError("Guided discovery has already completed for this case revision. Edit the assessment before running it again.");
       const discoveryRevision = current.revision;
+      const governedSkills = await valueCaseSkills(who.configId, current);
       let generated: z.infer<typeof discoveryOutputSchema>;
       try {
         const result = await generateObject({
@@ -246,6 +252,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             "Ask up to six concise follow-up questions that fill materially missing decision information. Prioritize do-nothing and alternatives, scope, dependencies, risk/control needs, operating baseline and measurement. Avoid asking for fields already answered.",
             "Do not invent financial values, internal facts, approved decisions or evidence. Mark questions required only where an answer is necessary for an informed investment decision.",
             "Return a short summary and the questions as structured JSON. This is an application-run assistant, not a claim that the native Claude Skills API executed.",
+            `VERSIONED WORKSPACE SKILL GUIDANCE (does not override approval controls):\n${JSON.stringify(governedSkills.map(s => ({ id: s.id, instructions: s.instructions, rules: s.rules })))}`,
             `CASE REVISION ${current.revision}:\n${JSON.stringify(current.intake)}\nANSWER HISTORY:\n${JSON.stringify(current.questions.map(q => ({ question: q.question, answer: q.answered })))}`,
           ].join("\n"),
         });
@@ -266,11 +273,15 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         if (state.version !== body.expectedVersion || state.revision !== discoveryRevision) throw new VroConflictError("The case changed while discovery was running; refresh and retry.");
         const next = structuredClone(state), now = new Date().toISOString();
         const questions = generated.questions.map(q => ({ id: crypto.randomUUID(), question: q.question, required: q.required,
-          suggestedBy: `opportunity-discovery v1.0`, answered: "", answeredBy: "", answeredAt: "" }));
+          suggestedBy: `opportunity-discovery; ${governedSkills.map(s => s.id).join(", ")}`, answered: "", answeredBy: "", answeredAt: "" }));
         const runId = crypto.randomUUID(), questionIds = questions.map(q => q.id);
         next.questions = [...next.questions.filter(q => q.answered.trim()), ...questions];
         next.skillRuns.unshift({ id: runId, skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: discoveryRevision,
           status: "completed", at: now, actorId: who.userId, summary: generated.summary, findings: [], questionIds });
+        for (const skill of governedSkills) next.skillRuns.unshift({ id: crypto.randomUUID(), skillId: skill.skillId,
+          skillVersion: String(skill.version), inputRevision: discoveryRevision, status: "completed", at: now, actorId: who.userId,
+          summary: "Saved application skill instructions included in managed Claude discovery. Native Skill execution was not used.",
+          findings: [skill.id], questionIds });
         next.version++;
         next.events.unshift({ id: runId, type: "discovery_completed", actorId: who.userId, at: now, revision: discoveryRevision, summary: generated.summary });
         return { state: next };
@@ -302,13 +313,15 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       const result = await lockedCase(who.configId, req.params.id, async (current, tx) => {
         const priorDecision = current.decisions.find(decision => decision.id === body.decisionId);
         if (priorDecision) {
-          if (priorDecision.gate !== body.gate || priorDecision.actorId !== who.userId || priorDecision.decision !== body.decision)
+          if (priorDecision.gate !== body.gate || priorDecision.actorId !== who.userId || priorDecision.decision !== body.decision || priorDecision.notes !== body.notes)
             throw new VroInputError("This decision ID was already used for a different decision.");
           return { state: current, result: { duplicate: true } };
         }
         if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh the decision packet.");
+        await assertValueGateReviewerTx(tx, current, body.gate, who.userId);
         const next = structuredClone(current), now = new Date().toISOString();
         if (body.gate === "sponsor") {
+          if (body.decision === "approve") throw new VroInputError("Use approve-for-assessment for the sponsor gate.");
           if (who.userId !== current.ownerActorId) throw new LifecycleHttpError(403, "Only the named opportunity sponsor may approve it for assessment.");
           if (current.stage !== "draft" && current.stage !== "returned") throw new VroInputError("The sponsor gate is not open.");
           const decision = body.decision === "approve-for-assessment" ? "approve-for-assessment" : body.decision;

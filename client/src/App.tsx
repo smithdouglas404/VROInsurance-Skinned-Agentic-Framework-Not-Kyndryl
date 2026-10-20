@@ -53,6 +53,7 @@ import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
 import MnaWorkspacePage from "@/pages/MnaWorkspacePage";
+import ValueOperationsPage from "@/pages/ValueOperationsPage";
 import { legacyProjectRedirectPath } from "@/lib/projectNavigation";
 
 function Router() {
@@ -71,6 +72,7 @@ function Router() {
       <Route path="/dashboard/planning" component={PlanningDashboard} />
       <Route path="/dashboard/ocm" component={OCMDashboard} />
       <Route path="/dashboard/vro" component={VROAgentDashboard} />
+      <Route path="/value-operations" component={ValueOperationsPage} />
       <Route path="/dashboard/vro/policy-amendment" component={VROPolicyAmendment} />
       <Route path="/dashboard/risk" component={RiskDashboard} />
       <Route path="/value-proposition" component={ValueProposition} />

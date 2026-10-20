@@ -9,6 +9,8 @@ import { useWebSocketContext } from "@/contexts/WebSocketContext";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "wouter";
+import { useCompanyConfig } from "@/lib/company-config-context";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 function getSeverityIcon(severity: string | null) {
   switch (severity) {
@@ -110,6 +112,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: {
 }
 
 export function NotificationsDropdown() {
+  const company = useCompanyConfig();
   const { data: notifications = [], isLoading, isError: isNotifError, refetch: refetchNotifs } = useNotifications(true);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
@@ -200,6 +203,20 @@ export function NotificationsDropdown() {
           )}
         </ScrollArea>
         
+        {company.id === ALLIANZ_VRO_CONFIG_ID && (
+          <div className="border-t p-2">
+            <Link href="/value-operations?tab=notifications">
+              <Button variant="ghost" size="sm" className="w-full justify-start text-xs">
+                <Bell className="mr-2 h-3.5 w-3.5" /> Value Notification Center
+              </Button>
+            </Link>
+            <Link href="/value-operations?tab=inbox">
+              <Button variant="ghost" size="sm" className="w-full justify-start text-xs">
+                <Check className="mr-2 h-3.5 w-3.5" /> Shared value review inbox
+              </Button>
+            </Link>
+          </div>
+        )}
         {notifications.length > 0 && (
           <>
             <DropdownMenuSeparator />

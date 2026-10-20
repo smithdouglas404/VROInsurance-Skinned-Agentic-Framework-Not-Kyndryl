@@ -62,3 +62,9 @@ Value simulations should demonstrate a causal loop, not a stream of unrelated ag
 **Why:** The owner explicitly wants agents to respond to changed data, human approve/reject decisions to have tracked consequences, and a Notification Center showing sent and waiting actions.
 
 **How to apply:** Use opt-in isolated scenarios, preserve original source data and approved baselines, and retain a replayable chain from data event through rule/recommendation to human decision. Recalculate on saved changes; reserve AI analysis for material events.
+
+Pin skill versions to individual value cases; activating or rolling back the repository default must not silently relabel existing cases or historical analyses.
+
+**Why:** The owner's governed-skills story needs a demonstrable connection between the exact rule version, the evidence reviewed and the human decision. A changing default would make that history ambiguous.
+
+**How to apply:** Bind explicit versions when a case is initialized or its skills are changed. Preserve originating versions on observations and analyses; changes to a pre-investment bundle renew assessment rather than inheriting old approvals.

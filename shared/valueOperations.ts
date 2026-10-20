@@ -1,0 +1,163 @@
+import { z } from "zod";
+import { businessCaseFinancialsSchema, businessCaseMeasureSchema, type BusinessCaseIntake, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
+
+export const valueRuleSchema = z.object({
+  materialChangePct: z.number().finite().min(1).max(100),
+  minimumProgressPct: z.number().finite().min(0).max(100),
+  notifyOnDeliveryRisk: z.boolean(),
+}).strict();
+export const skillFixtureSchema = z.object({
+  name: z.string().trim().min(2).max(160), baseline: z.number().finite(), target: z.number().finite(),
+  previous: z.number().finite(), current: z.number().finite(), material: z.boolean(), atRisk: z.boolean(),
+}).strict();
+export type ValueRules = z.infer<typeof valueRuleSchema>;
+export type ValueSkill = {
+  id: string; skillId: string; version: number; name: string; description: string; instructions: string;
+  segmentIds: string[]; projectTypes: string[]; triggers: string[]; dependencies: string[];
+  rules: ValueRules; fixtures: z.infer<typeof skillFixtureSchema>[];
+  author: string; createdAt: string; changeReason: string;
+};
+export type ValueObservation = {
+  id: string; caseId: string; measureId: string; value: number; previous: number; observedAt: string;
+  savedAt: string; actor: string; source: "owner" | "source"; evidence: string; note: string;
+};
+export type ValueEvent = {
+  id: string; caseId: string; projectId: string | null; at: string; type: string; actor: string;
+  summary: string; material: boolean; snapshot: unknown; skillVersionIds: string[];
+  aiStatus: "not-required" | "queued" | "running" | "completed" | "failed";
+};
+export type ValueReview = {
+  id: string; caseId: string; kind: "sponsor" | "investment" | "amendment" | "correction" | "recommendation";
+  status: "pending" | "approved" | "rejected" | "returned" | "deferred" | "superseded" | "resolved";
+  caseVersion: number; revision: number; sender: string; recipient: string | null; recipientRole: string;
+  at: string; dueAt: string | null; title: string; notes: string; snapshot: BusinessCaseIntake;
+  sourceEventId: string | null; payload?: unknown;
+  decisions: { id: string; actor: string; role: string; decision: string; reason: string; at: string }[];
+};
+export type ValueNotice = {
+  id: string; caseId: string; reviewId: string | null; eventId: string | null; sender: string; recipient: string;
+  at: string; title: string; message: string; status: "waiting" | "completed" | "information";
+  readBy: string[]; href: string;
+};
+export type ValueOperationsState = {
+  schemaVersion: 1; configId: string; version: number; skills: ValueSkill[]; activeSkills: Record<string, string>;
+  tests: { id: string; versionId: string; actor: string; at: string; passed: boolean; results: { name: string; passed: boolean; material: boolean; atRisk: boolean }[] }[];
+  attachments: Record<string, string[]>; baselines: { caseId: string; at: string; actor: string; decisionId: string; intake: BusinessCaseIntake }[];
+  observations: ValueObservation[]; events: ValueEvent[]; reviews: ValueReview[]; notifications: ValueNotice[];
+  analyses: { id: string; eventId: string; at: string; text: string; error: string | null }[];
+  closedCases: Record<string, { at: string; actor: string; notes: string }>;
+  sourceFingerprints: Record<string, string>; caseVersions: Record<string, number>; commands: { id: string; actor: string; fingerprint: string }[];
+  skillHistory: { id: string; type: string; versionId: string; actor: string; at: string; notes: string }[];
+};
+const id = z.string().trim().min(1).max(160);
+const reason = z.string().trim().min(5).max(3000);
+export const valueOperationsCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("actual"), caseId: id, measureId: id, value: z.number().finite(),
+    observedAt: z.string().datetime(), evidence: z.string().max(2000), note: reason }).strict(),
+  z.object({ type: z.literal("correction"), caseId: id, measureId: id, value: z.number().finite(), observedAt: z.string().datetime(),
+    evidence: z.string().url().max(2000), note: reason }).strict(),
+  z.object({ type: z.literal("amendment"), caseId: id, investment: z.number().finite().min(0).max(1e12),
+    financials: businessCaseFinancialsSchema.nullable(), measures: z.array(businessCaseMeasureSchema).min(1).max(20), note: reason }).strict(),
+  z.object({ type: z.literal("assign"), caseId: id, gate: z.enum(["sponsor", "investment"]), reviewerId: id, dueAt: z.string().datetime(), note: reason }).strict(),
+  z.object({ type: z.literal("decide"), reviewId: id, decision: z.enum(["approve", "reject", "return", "defer"]), note: reason }).strict(),
+  z.object({ type: z.literal("resume"), reviewId: id, note: reason }).strict(),
+  z.object({ type: z.literal("close"), caseId: id, note: reason }).strict(),
+  z.object({ type: z.literal("reopen"), caseId: id, note: reason }).strict(),
+  z.object({ type: z.literal("read"), notificationId: id }).strict(),
+  z.object({ type: z.literal("attach"), caseId: id, versionIds: z.array(id).min(1).max(8), note: reason }).strict(),
+  z.object({ type: z.literal("draft-skill"), skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/), name: z.string().trim().min(3).max(160),
+    description: z.string().trim().min(10).max(2000), instructions: z.string().trim().min(20).max(12000),
+    segmentIds: z.array(id).max(30), projectTypes: z.array(id).max(20), triggers: z.array(z.enum(["measurement", "delivery", "investment"])).min(1).max(3),
+    dependencies: z.array(id).max(8), rules: valueRuleSchema, fixtures: z.array(skillFixtureSchema).min(2).max(20), note: reason }).strict(),
+  z.object({ type: z.literal("test-skill"), versionId: id }).strict(),
+  z.object({ type: z.literal("activate-skill"), versionId: id, note: reason }).strict(),
+]);
+export type ValueOperationsCommand = z.infer<typeof valueOperationsCommandSchema>;
+export const valueOperationsEnvelopeSchema = z.object({
+  id: z.string().uuid(), expectedVersion: z.number().int().positive(), command: valueOperationsCommandSchema,
+}).strict();
+export type ValueOperationsReply = {
+  state: ValueOperationsState; cases: BusinessCaseLifecycle[];
+  projects: { id: string; name: string; status: string; divisionId: string | null }[];
+  reviewers: { id: string; name: string; role: string }[];
+  actorId: string | null; role: string; canEdit: boolean; canAdmin: boolean;
+  sourceManaged: Record<string, string[]>;
+};
+export function evaluateValueRule(rules: ValueRules, input: { baseline: number; target: number; previous: number; current: number }) {
+  const span = input.target - input.baseline;
+  const progress = span === 0 ? (input.current === input.target ? 100 : 0) : (input.current - input.baseline) / span * 100;
+  const previousProgress = span === 0 ? (input.previous === input.target ? 100 : 0) : (input.previous - input.baseline) / span * 100;
+  const changePct = Math.abs(input.current - input.previous) / (Math.abs(span) || Math.abs(input.baseline) || 1) * 100;
+  return { progress, previousProgress, changePct, material: changePct >= rules.materialChangePct ||
+    (previousProgress >= rules.minimumProgressPct) !== (progress >= rules.minimumProgressPct),
+    atRisk: progress < rules.minimumProgressPct };
+}
+export function createValueOperations(configId: string): ValueOperationsState {
+  const rules = { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true };
+  const skill: ValueSkill = {
+    id: "benefit-assurance:1", skillId: "benefit-assurance", version: 1, name: "Value realization assurance",
+    description: "Trace operating measurements to approved value commitments and route material leakage to a human owner.",
+    instructions: "Compare saved actuals against the approved baseline and targets. Explain material changes and recommend an accountable action. Never invent achieved benefits or approve investments. Preserve source values and require human review for baseline amendments.",
+    segmentIds: [], projectTypes: [], triggers: ["measurement", "delivery", "investment"], dependencies: [], rules,
+    fixtures: [
+      { name: "Material loss of outcome", baseline: 0, target: 100, previous: 80, current: 50, material: true, atRisk: true },
+      { name: "Small healthy movement", baseline: 0, target: 100, previous: 80, current: 82, material: false, atRisk: false },
+      { name: "Lower is better recovery", baseline: 100, target: 0, previous: 50, current: 20, material: true, atRisk: false },
+    ], author: "Application governance", createdAt: "2026-10-20T00:00:00.000Z", changeReason: "Shipped assurance controls; human approval authority is enforced separately.",
+  };
+  const discovery: ValueSkill = { ...structuredClone(skill), id: "opportunity-discovery:1", skillId: "opportunity-discovery",
+    name: "Opportunity discovery", description: "Collect the decision inputs, alternatives, investment criteria and owned measurement plan.",
+    triggers: ["investment"], instructions: "Ask focused questions about scope, do-nothing and alternatives, evidence, risks, investment criteria and measurement. Reuse answers already recorded. Do not fabricate a business case or approve its investment." };
+  const policy: ValueSkill = { ...structuredClone(skill), id: "policy-review:1", skillId: "policy-review", name: "Policy and control alignment",
+    description: "Connect policy requirements and business controls to investment evidence and measurement.",
+    instructions: "Identify the policy and control requirements supplied with this case, explain gaps, and recommend human review of missing evidence. Instructions are advisory and cannot bypass application authorization or provide investment approval." };
+  return { schemaVersion: 1, configId, version: 1, skills: [skill, discovery, policy],
+    activeSkills: { [skill.skillId]: skill.id, [discovery.skillId]: discovery.id, [policy.skillId]: policy.id },
+    tests: [], attachments: {}, baselines: [], observations: [], events: [], reviews: [], notifications: [], analyses: [],
+    closedCases: {}, sourceFingerprints: {}, caseVersions: {}, commands: [], skillHistory: [] };
+}
+export function selectedValueSkills(state: ValueOperationsState, record: BusinessCaseLifecycle) {
+  const ids = state.attachments[record.caseId] || [state.activeSkills["benefit-assurance"]];
+  return ids.map(id => state.skills.find(s => s.id === id)).filter((s): s is ValueSkill => !!s);
+}
+export function addValueNotice(state: ValueOperationsState, notice: ValueNotice) {
+  if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift(notice);
+}
+export function recordValueObservation(state: ValueOperationsState, record: BusinessCaseLifecycle, observation: ValueObservation) {
+  if (state.observations.some(o => o.id === observation.id)) return;
+  const measure = record.intake.measures.find(m => m.id === observation.measureId);
+  if (!measure) throw new Error("The measure is not in this case.");
+  const latest = state.observations.find(o => o.caseId === record.caseId && o.measureId === observation.measureId);
+  if (latest && Date.parse(observation.observedAt) < Date.parse(latest.observedAt)) throw new Error("The observation predates the latest accepted measurement.");
+  const skills = selectedValueSkills(state, record).filter(s => s.triggers.includes("measurement"));
+  const results = skills.map(s => ({ skill: s, result: evaluateValueRule(s.rules, { baseline: measure.baseline, target: measure.target,
+    previous: observation.previous, current: observation.value }) }));
+  const material = results.some(r => r.result.material), atRisk = results.some(r => r.result.atRisk);
+  state.observations.unshift(structuredClone(observation));
+  const event: ValueEvent = { id: observation.id, caseId: record.caseId, projectId: record.projectId, at: observation.savedAt,
+    type: "measurement", actor: observation.actor, summary: `${measure.kpi}: ${observation.previous} → ${observation.value} ${measure.unit}`,
+    material, snapshot: { measure: structuredClone(measure), observation: structuredClone(observation), evaluations: results.map(r => ({
+      skillVersionId: r.skill.id, ...r.result })), financials: record.intake.financials ? structuredClone(record.intake.financials) : null },
+    skillVersionIds: skills.map(s => s.id), aiStatus: material ? "queued" : "not-required" };
+  state.events.unshift(event);
+  for (const review of state.reviews.filter(r => r.caseId === record.caseId && r.kind === "recommendation" &&
+    (r.payload as { measureId?: string })?.measureId === observation.measureId && ["pending", "deferred", "returned", "approved"].includes(r.status))) {
+    if (!material && atRisk) continue;
+    review.status = !atRisk && review.status === "approved" ? "resolved" : "superseded";
+    state.notifications.filter(n => n.reviewId === review.id).forEach(n => { n.status = "completed"; });
+  }
+  if (material && atRisk && !state.closedCases[record.caseId]) {
+    const review: ValueReview = { id: observation.id + ":review", caseId: record.caseId, kind: "recommendation", status: "pending",
+      caseVersion: record.version, revision: record.revision, sender: "Value assurance agent", recipient: record.ownerActorId,
+      recipientRole: "owner", at: observation.savedAt, dueAt: null, title: `Recover ${measure.kpi}`, notes:
+        `${measure.kpi} changed from ${observation.previous} to ${observation.value} ${measure.unit}, against baseline ${measure.baseline} and target ${measure.target}. Record a recovery plan, then submit a follow-up measurement.`,
+      snapshot: structuredClone(record.intake), sourceEventId: event.id,
+      payload: { measureId: measure.id, observation: structuredClone(observation), evaluations: structuredClone(results.map(r => ({ skillVersionId: r.skill.id, ...r.result }))) }, decisions: [] };
+    state.reviews.unshift(review);
+    addValueNotice(state, { id: review.id, caseId: record.caseId, reviewId: review.id, eventId: event.id, sender: review.sender,
+      recipient: record.ownerActorId, at: observation.savedAt, title: review.title, message: review.notes,
+      status: "waiting", readBy: [], href: `/value-operations?tab=inbox&case=${record.caseId}` });
+  } else if (material) addValueNotice(state, { id: event.id, caseId: record.caseId, reviewId: null, eventId: event.id,
+    sender: "Value assurance agent", recipient: record.ownerActorId, at: event.at, title: `Measurement changed: ${measure.kpi}`,
+    message: event.summary, status: "information", readBy: [], href: `/value-operations?case=${record.caseId}` });
+}

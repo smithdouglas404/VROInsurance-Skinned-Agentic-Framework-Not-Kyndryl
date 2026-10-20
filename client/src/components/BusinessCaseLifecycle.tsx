@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { Link } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, FilePlus2, RefreshCw, Sparkles, Workflow } from "lucide-react";
@@ -261,6 +262,7 @@ export function BusinessCaseLifecycle() {
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → assessment → investment decision → existing project → outcomes and value review. Routine projects remain in the standard portfolio unless explicitly enrolled.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
+        <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
         {canEdit && <Button onClick={startNew}><FilePlus2 className="mr-2 h-4 w-4" />New opportunity</Button>}</div>
     </div>
     {!canEdit && <div className="rounded-md border p-3 text-sm text-muted-foreground">Read-only company view. Sign in with an editor account to create or change cases; investment approval requires a separate company administrator.</div>}

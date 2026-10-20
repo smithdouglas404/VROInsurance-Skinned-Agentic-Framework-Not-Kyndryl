@@ -63,7 +63,7 @@ export const businessCaseIntakeSchema = z.object({
   measures: z.array(businessCaseMeasureSchema).min(1).max(20),
   financials: businessCaseFinancialsSchema.nullable(),
   skillBundle: z.array(z.object({
-    skillId: z.enum(["opportunity-discovery", "benefit-assurance", "policy-review"]),
+    skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/),
     version: z.string().trim().min(1).max(40),
     trigger: z.string().trim().min(1).max(200),
     dependsOn: z.array(z.string().trim().min(1).max(80)).max(5),

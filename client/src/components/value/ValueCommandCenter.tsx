@@ -124,6 +124,9 @@ export function ValueCommandCenter() {
             <Link href="/dashboard?tab=business-cases" className="inline-flex h-9 items-center gap-2 rounded-md bg-[#27594f] px-3 text-xs font-semibold text-white transition hover:bg-[#1f4940]">
               Value cases <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            {isAllianz && <Link href="/value-operations" className="inline-flex h-9 items-center gap-2 rounded-md border border-[#c8d6ce] bg-[#fbfcf8] px-3 text-xs font-semibold text-[#31584e] transition hover:bg-[#e8f1ec]">
+              Operations <ArrowRight className="h-3.5 w-3.5" />
+            </Link>}
           </div>
         </div>
 

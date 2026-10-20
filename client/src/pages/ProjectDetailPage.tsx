@@ -9,7 +9,7 @@ import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { ProjectReturnScenarios } from "@/components/ProjectReturnScenarios";
 import { ProjectFinancialScenario } from "@/components/ProjectFinancialScenario";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
@@ -570,6 +570,10 @@ export default function ProjectDetailPage() {
               <Sparkles className="h-4 w-4 mr-2" />
               AI Summary
             </Button>
+            <Link href={`/value-operations?project=${encodeURIComponent(params.id || "")}`}
+              className="inline-flex h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100">
+              Value operations
+            </Link>
           </div>
         </div>
       </header>
