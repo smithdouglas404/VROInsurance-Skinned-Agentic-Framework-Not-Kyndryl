@@ -27,6 +27,10 @@ function inboxHtml(reply: ValueOperationsReply, reviewId = reply.state.reviews[0
 test("production inbox exposes frozen sponsor packet, separate oversight and exact-role controls", () => {
   const r = record(); r.stage = "draft"; r.decisions = []; r.projectId = null; r.intake.investment = 18_000_000;
   const state = createValueOperations("tenant-1"); synchronizeValueCase(state, r, now);
+  const unassignedHtml = inboxHtml(inboxReply(state, r));
+  assert.match(unassignedHtml, /Assign reviewer/);
+  assert.doesNotMatch(unassignedHtml, /Approve for assessment/, "a sponsor decision must not appear before review assignment");
+  state.reviews[0].recipient = owner.id;
   const html = inboxHtml(inboxReply(state, r));
   assert.match(html, /Action Inbox/);
   assert.match(html, /Approvals/);

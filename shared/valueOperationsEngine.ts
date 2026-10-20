@@ -123,7 +123,7 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     const sponsorId = sponsorApprovalActorId(r);
     if (c.gate === "sponsor" ? !["admin", "editor"].includes(reviewer.role) :
       reviewer.role !== "admin" || reviewer.id === sponsorId)
-      fail(403, "Assign the sponsor gate to a company editor or administrator; funding must go to a different company administrator.");
+      fail(403, "Assign the sponsor gate to a company editor or administrator; funding must go to a different company administrator for independent approval.");
     const review = state.reviews.find(x => x.caseId === r.caseId && x.kind === c.gate && x.status === "pending" && x.caseVersion === r.version)
       || fail(409, "The requested decision gate is not open.");
     state.notifications.filter(n => n.reviewId === review.id && n.status === "waiting").forEach(n => { n.status = "completed"; });
