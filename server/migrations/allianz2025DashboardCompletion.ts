@@ -183,7 +183,8 @@ function sourceForFact(fact: FinancialFact): string {
     || fact.section.startsWith("Life/Health")
     ? FINANCIAL_SUPPLEMENT_SOURCE
     : ANNUAL_REPORT_SOURCE;
-  return `${source}; “${fact.section}”; FY2024/FY2025. ${fact.scopeNote ?? "No segment-level target is stated in this source."}`;
+  const scopeNote = fact.scopeNote?.replace(/No segment-level target is stated in this source\.?/gi, "").trim();
+  return `${source}; “${fact.section}”; FY2024/FY2025${scopeNote ? `; ${scopeNote}` : ""}`;
 }
 
 function makeDivisionKpiRows(configId: string, divisionIds: Map<string, string>) {

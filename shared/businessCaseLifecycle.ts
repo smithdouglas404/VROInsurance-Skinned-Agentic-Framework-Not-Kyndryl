@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VALUE_PROJECT_PLAN_TEMPLATE_IDS } from "./valueProjectPlanTemplates";
 
 export const investmentCriterionSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -72,6 +73,7 @@ export const businessCaseIntakeSchema = z.object({
   }).strict()).min(1).max(6),
   existingProjectId: z.string().trim().max(120).nullable(),
   existingBenefitId: z.string().trim().max(160).nullable(),
+  projectTemplateId: z.enum(VALUE_PROJECT_PLAN_TEMPLATE_IDS).nullable().default(null),
 }).strict().superRefine((value, ctx) => {
   const total = value.criteria.reduce((sum, item) => sum + item.weight, 0);
   if (total !== 100) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["criteria"], message: "Investment-criteria weights must total 100%." });
@@ -165,6 +167,8 @@ export function canPrepareInvestment(state: BusinessCaseLifecycle) {
   if (state.questions.some(q => q.required && !q.answered.trim())) issues.push("Answer all required discovery questions.");
   if (state.intake.criteria.some(c => c.score === null || !c.evidence.trim())) issues.push("Evaluate each investment criterion and attach its rationale.");
   if (!state.intake.measures.length) issues.push("Add at least one owned outcome and KPI.");
+  if (!state.projectId && !state.intake.existingProjectId && !state.intake.projectTemplateId)
+    issues.push("Choose a project plan template before preparing funding approval for a new project.");
   return issues;
 }
 

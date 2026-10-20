@@ -39,6 +39,13 @@ import { parseSegmentKeyResults as parseKeyResults, type ParsedKeyResult } from 
 
 function cs() { return getActiveCurrencySymbol(); }
 
+function displayKpiSource(source: string): string {
+  return source
+    .replace(/(?:^|[.;]\s*)No segment-level target is stated in this source\.?/gi, "")
+    .replace(/;?\s*Demo operating target\b/gi, "")
+    .replace(/[;,.]\s*$/, "")
+    .trim();
+}
 
 function hasKpiValue(value: string | number | null | undefined): boolean {
   if (value === null || value === undefined) return false;
@@ -632,7 +639,7 @@ export default function SegmentPage() {
                             <p className="text-[10px] text-gray-400 mt-3 pt-2 border-t border-gray-100 truncate">
                               {isVerifiedFY2025Profit
                                 ? "Source: Prudential Financial, Inc. 2025 Annual Report, printed p. 18 (non-GAAP; USD millions)."
-                                : kpi.source}
+                                : displayKpiSource(kpi.source)}
                             </p>
                           )}
                         </DashboardSurface>
@@ -1193,7 +1200,7 @@ export default function SegmentPage() {
                               <span className="text-[9px] text-gray-400 italic truncate" data-testid={`kpi-source-${i}`}>
                                 {isVerifiedFY2025Profit
                                   ? "Source: Prudential Financial, Inc. 2025 Annual Report, printed p. 18 (non-GAAP; USD millions)."
-                                  : kpi.source}
+                                  : displayKpiSource(kpi.source)}
                               </span>
                             </div>
                           )}

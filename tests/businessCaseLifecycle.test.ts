@@ -11,6 +11,7 @@ import {
 } from "../shared/businessCaseLifecycle";
 import { canDecideValueReview, eligibleValueGateReviewers } from "../shared/valueReviewInbox";
 import type { ValueReview } from "../shared/valueOperations";
+import { instantiateValueProjectPlan, VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
 
 test("direct Business Case entry is distinct from opportunity intake without skipping investment controls", () => {
   const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
@@ -89,6 +90,32 @@ test("intake rejects invalid criteria weights, incomplete risk notes and orphane
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, existingBenefitId: "benefit-without-project" }));
 });
 
+test("new approved projects require a selected workplan template; existing projects do not", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "template-gate", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes("project plan template")));
+  state.intake.existingProjectId = "existing-project";
+  assert.equal(canPrepareInvestment(state).some(issue => issue.includes("project plan template")), false);
+});
+
+test("each project plan template instantiates segment-ready milestones, features, stories, tasks, resources and risks", () => {
+  assert.deepEqual(VALUE_PROJECT_PLAN_TEMPLATES.map(template => template.name), [
+    "Business project delivery",
+    "SAP / ERP transformation",
+    "AI / data delivery",
+  ]);
+  for (const template of VALUE_PROJECT_PLAN_TEMPLATES) {
+    const plan = instantiateValueProjectPlan(template.id, intake(), new Date("2026-10-20T12:00:00Z"));
+    assert.equal(plan.features.length, 3);
+    assert.equal(plan.milestones.length, 4);
+    assert.ok(plan.features.every(feature => feature.stories.length === 2 && feature.stories.every(story => story.tasks.length === 2)));
+    assert.ok(plan.resources.length >= 3);
+    assert.ok(plan.resources.every(resource => Number.isInteger(resource.allocation) && resource.allocation > 0 && resource.allocation <= 100));
+    assert.ok(plan.risks.length >= 2);
+    assert.ok(plan.endDate > plan.startDate);
+    assert.ok(plan.milestones.every(milestone => milestone.targetDate >= plan.startDate && milestone.targetDate <= plan.endDate));
+  }
+});
+
 test("an existing project can be assigned to a segment only when unassigned or already in that segment", () => {
   assert.equal(canMapProjectToBusinessSegment(null, "segment-1"), true);
   assert.equal(canMapProjectToBusinessSegment("segment-1", "segment-1"), true);
@@ -139,6 +166,7 @@ test("Action Inbox allows an assigned Admin to approve a case they sponsored and
 
 test("investment readiness requires current-revision sponsor approval and completed discovery", () => {
   const state = newBusinessCaseLifecycle({ caseId: "case-1", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-19T12:00:00.000Z" });
+  state.intake.projectTemplateId = "standard-delivery";
   assert.ok(canPrepareInvestment(state).some(issue => issue.includes("guided opportunity discovery")));
   state.stage = "assessment-approved";
   state.decisions.push({

@@ -778,6 +778,21 @@ export const businessCaseLifecycles = pgTable("business_case_lifecycles", {
   tenant: index("business_case_lifecycles_tenant_idx").on(table.configId, table.updatedAt),
 }));
 
+export const businessCaseDocuments = pgTable("business_case_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  businessCaseId: varchar("business_case_id").notNull().references(() => businessCases.id, { onDelete: "cascade" }),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  fileSize: integer("file_size").notNull(),
+  pageCount: integer("page_count"),
+  extractedText: text("extracted_text").notNull(),
+  uploadedBy: text("uploaded_by").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  caseDocuments: index("business_case_documents_case_idx").on(table.configId, table.businessCaseId, table.createdAt),
+}));
+
 // Agent Discussions - Multi-agent collaboration threads
 export const agentDiscussions = pgTable("agent_discussions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

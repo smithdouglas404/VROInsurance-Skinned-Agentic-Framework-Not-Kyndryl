@@ -719,7 +719,7 @@ export function BusinessCaseAssessment() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2" data-testid="text-business-case-title">
             <Brain className="text-[var(--color-brand-primary)]" />
@@ -727,7 +727,7 @@ export function BusinessCaseAssessment() {
           </h2>
           <p className="text-muted-foreground">Investment analysis, go/no-go decisions, stakeholder feedback, and pipeline scheduling</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1">
             <Sparkles size={12} className="text-purple-500" />
             AI-Powered Analysis
@@ -739,7 +739,7 @@ export function BusinessCaseAssessment() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="cases" className="gap-2" data-testid="tab-business-cases">
             <FileText size={16} />
             Business Cases
@@ -780,7 +780,7 @@ export function BusinessCaseAssessment() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                             <Badge className={`${getStatusColor(bc.status)} text-xs`}>{bc.status.toUpperCase()}</Badge>
-                            <Badge variant="outline" className="text-xs">{bc.division}</Badge>
+                            <Badge variant="outline" className="max-w-full whitespace-normal break-words text-xs leading-tight">{bc.division}</Badge>
                           </div>
                           <h3 className="font-semibold text-sm leading-tight">{bc.name}</h3>
                         </div>
@@ -900,7 +900,7 @@ export function BusinessCaseAssessment() {
                           {selectedCase.name}
                         </CardTitle>
                         <p className="text-sm text-muted-foreground mt-1">{displayValueText(selectedCase.description)}</p>
-                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted-foreground">
                           <Briefcase size={12} /> Sponsor: {selectedCase.sponsor}
                           <span className="mx-1">|</span>
                           <Building2 size={12} /> {selectedCase.division}
@@ -913,7 +913,7 @@ export function BusinessCaseAssessment() {
                   </CardHeader>
                   <CardContent>
                     <Tabs value={detailTab} onValueChange={setDetailTab}>
-                      <TabsList className="mb-4">
+                      <TabsList className="mb-4 max-w-full overflow-x-auto">
                         <TabsTrigger value="investment" className="gap-1 text-xs" data-testid="tab-investment">
                           <PieChart size={14} />
                           Investment
@@ -1661,7 +1661,7 @@ export function BusinessCaseAssessment() {
                       <div className="flex items-center gap-2">
                         <Badge className={`${getStatusColor(bc.status)} text-xs`}>{bc.status.toUpperCase()}</Badge>
                         <span className="font-medium text-sm">{bc.name}</span>
-                        <Badge variant="outline" className="text-xs">{bc.division}</Badge>
+                        <Badge variant="outline" className="max-w-full whitespace-normal break-words text-xs leading-tight">{bc.division}</Badge>
                       </div>
                       <div className="flex items-center gap-2 text-xs">
                         <span className="text-muted-foreground">{bc.totalInvestment == null ? bc.totalInvestmentLabel : formatCurrency(bc.totalInvestment)}</span>

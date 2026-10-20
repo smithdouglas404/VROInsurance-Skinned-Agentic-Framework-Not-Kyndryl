@@ -72,7 +72,7 @@ export async function reconcileAllianzDemoResults(configId = ALLIANZ_DEMO_ID): P
       if (target === null) continue;
       const source = String(kpi.source || "").replace(/;\s*no (?:segment-level )?(?:FY2025 )?target[^;.]*(?:\.|$)/gi, "");
       await client.query("UPDATE division_kpis SET target_2025=$1,source=$2 WHERE id=$3 AND config_id=$4",
-        [String(target), `${source}; Demo operating target`, kpi.id, configId]);
+        [String(target), source.replace(/;?\s*Demo operating target\b/gi, "").trim(), kpi.id, configId]);
       targetCount++;
     }
     const companyOkrs = await client.query("SELECT id,objective FROM okrs WHERE config_id=$1", [configId]);

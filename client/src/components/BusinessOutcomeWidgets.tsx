@@ -98,9 +98,14 @@ function ComparisonDetail({ comparison }: { comparison: NonNullable<BusinessOutc
 
 function SourceLink({ source }: { source: NonNullable<BusinessOutcomeRow["source"]> }) {
   const className = "mt-2 inline-flex text-xs font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:text-violet-900";
+  const label = source.label
+    .replace(/(?:^|[.;]\s*)No segment-level target is stated in this source\.?/gi, "")
+    .replace(/;?\s*Demo operating target\b/gi, "")
+    .replace(/[;,.]\s*$/, "")
+    .trim();
   return source.href
-    ? <a href={source.href} className={className} data-testid="business-outcome-source-link">{source.label}</a>
-    : <p className="mt-2 text-xs text-slate-500">{source.label}</p>;
+    ? <a href={source.href} className={className} data-testid="business-outcome-source-link">{label}</a>
+    : <p className="mt-2 text-xs text-slate-500">{label}</p>;
 }
 
 function OutcomeRow({ row, depth = 0 }: { row: BusinessOutcomeRow; depth?: number }) {

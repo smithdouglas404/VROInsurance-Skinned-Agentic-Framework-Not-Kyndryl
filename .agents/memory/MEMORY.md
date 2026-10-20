@@ -56,3 +56,4 @@
 - [VRO Framework scope](vro-framework-scope.md) — keep the pitch/presentation page separate from operational VRO workflows and calculators.
 - [Review fingerprints](json-review-fingerprints.md) — canonicalize JSON keys before hashing saved previews; JSONB round trips can reorder equivalent content.
 - [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live queue state with the acceptance checklist; “merged” alone never proves completion.
+- [Opportunity-to-project value flow](opportunity-project-value-flow.md) — require a segment for opportunity or direct Business Case; only approved cases create/link segment-ready projects.

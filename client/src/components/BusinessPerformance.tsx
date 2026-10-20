@@ -122,7 +122,11 @@ function CorporateKPIs() {
               </div>
             </div>
             <div className="mt-2 pt-2 border-t border-gray-200">
-              <p className="text-[10px] font-semibold text-[var(--color-brand-primary)]">{kpi.source}</p>
+              <p className="text-[10px] font-semibold text-[var(--color-brand-primary)]">{kpi.source
+                .replace(/(?:^|[.;]\s*)No segment-level target is stated in this source\.?/gi, "")
+                .replace(/;?\s*Demo operating target\b/gi, "")
+                .replace(/[;,.]\s*$/, "")
+                .trim()}</p>
             </div>
           </div>
         ))}
