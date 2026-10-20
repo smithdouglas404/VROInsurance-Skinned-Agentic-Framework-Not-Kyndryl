@@ -15,6 +15,12 @@ VRO Framework is a pitch/presentation page, not the home for operational VRO wor
 
 **How to apply:** Preserve that page's presentation role. Plan a separate operational entry point for VRO capabilities rather than embedding them or their launch card in the pitch page.
 
+Keep this VRO delivery effort Allianz-only. Other queued company tasks do not authorize work on those tenants.
+
+**Why:** On October 20, 2026, the owner explicitly said "we are only dealing with Allianz" and directed unrelated Prudential sustainability work to stop.
+
+**How to apply:** Keep implementation, demonstration data and verification scoped to Allianz. Do not start another company's queued work without a new explicit request; do not claim that a separate running task was stopped unless its cancellation is confirmed.
+
 Keep the operational demo usable without sign-in, but distinguish device-local exploration from authenticated, tenant-authorized team activity. Never silently redirect a failed shared save into a personal copy.
 
 **Why:** The workflow needs to work during public demonstrations without making visitors' edits into shared underwriting decisions or attributing them to a verified person. A failed shared save must stay visible.
