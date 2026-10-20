@@ -58,14 +58,14 @@ The agent-change radio choice was not supplied. The exact additional comment is 
 | Q09 | How should project benefits roll into value streams, and what constitutes realized, converted or Finance-validated value? | Avoid double-counting or inventing a financial aggregation policy. | OPEN |
 | Q10 | Which earlier conversation/export or canvas wording is missing from the available record? | Needed before certifying historical verbatim completeness. | OPEN |
 | Q11 | Which runtime will execute native Claude Skills, given the previously reported HTTP 405? | Verify capability through an actual supported request; do not rename prompt execution as native Skills. | OPEN |
-| Q12 | Should Skills Library retain Allianz colors with the reference catalog structure, or match the dark SkillsMP reference? | The owner requested the reference appearance and also preservation of the application's existing colors. Do not silently infer which takes precedence for this module. | OPEN |
+| Q12 | Skills Library visual treatment | V53: Allianz colors with the reference catalog layout. Retain the application's palette; use the supplied catalog/detail organization rather than the external site's dark theme. | ANSWERED |
 
 ## Task implementation breakdown
 
 These are implementation work packages in the handoff, **not newly created project-queue records**. All remain unaccepted as production completion. The existing prototype evidence is listed separately in the coverage contract.
 
 ### T01 — Source preservation, traceability and decisions
-Sources: V01–V52; all original attachments.
+Sources: V01–V53; all original attachments.
 
 - [ ] Preserve every available source section unchanged; keep images alongside it.
 - [ ] Record the historical/export gaps and ask Q10.
@@ -308,7 +308,7 @@ The current Design sandbox demonstrates parts of the connected journey. It has a
 Do not check these tasks as complete until the implemented behavior and the owner's relevant answers support that conclusion.
 
 ### T18 — Value overview metrics and accessible, working preview
-Sources: V45–V52.
+Sources: V45–V53.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
 - Show overall value measures and return outlook from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
@@ -349,3 +349,5 @@ Source: V52 and the original screenshots, not an invitation to invent another re
 - Match the Skills Library catalog/card/detail/source-file organization from the supplied references, while retaining the owner's explicit requirement for business narrative, value, consuming agents, ownership, usage and technical information.
 - Preserve existing application colors, readable type and connected behavior. Ask the owner if an unresolved reference conflicts with that direction; do not silently globally restyle the application.
 - Record the image-to-component mapping and actual verified interactions in the coverage document. A thumbnail or a heading that resembles the reference does not establish functional equivalence.
+
+Confirmed visual decision, V53: Skills Library uses Allianz colors with the reference catalog layout. The dark SkillsMP palette is not the requested implementation. This resolves Q12; it does not approve every current visual detail or close unrelated workflow/runtime questions.

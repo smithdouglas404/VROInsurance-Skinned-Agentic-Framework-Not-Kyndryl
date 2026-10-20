@@ -132,3 +132,13 @@ previously requested value summary, repeating the loss-of-context problem.
 **How to apply:** Preserve the value calculations and their record links while
 changing layout. Use compact summaries or expandable analysis for space rather
 than deleting required value information.
+
+Skills Library uses Allianz colors with the supplied catalog/detail layout,
+not the external SkillsMP dark palette.
+
+**Why:** The owner explicitly selected this treatment when asked to resolve the
+conflict between exact reference appearance and preserving application colors.
+
+**How to apply:** Preserve Allianz styling while using the reference browsing,
+skill detail and technical-information organization. Do not reopen this palette
+question unless the owner changes the direction.

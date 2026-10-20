@@ -475,6 +475,20 @@ Editorial source note: this user-issued canvas request was relayed by the platfo
 I uploaded a bunch of images, skill library, et cetera, and I said to make it look exactly like that. So where's all of this stuff? I want you to look at every screen that I gave. Where's the accordion views on some of the screens? Where's all of that logical flow?
 ```
 
+### V53 — Confirmed Skills Library appearance
+
+Editorial source note: the following form response is retained as delivered; platform query metadata is omitted.
+
+```text
+User responded to AskQuestion.
+
+Question: Which appearance should the Skills Library use?
+
+Answers:
+- [skill_catalog_style] Skills Library appearance: Allianz colors with the reference catalog layout (raw: "allianz")
+- [skill_catalog_style_comment] Additional comments: (not provided)
+```
+
 ## External catalog reference
 
 - Requested catalog: https://skillsmp.com/skills
