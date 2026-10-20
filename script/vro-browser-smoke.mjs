@@ -81,7 +81,7 @@ try {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await navigate(`${origin}/dashboard/vro?tenant=${tenant}`);
+  await navigate(`${origin}/dashboard/vro/policy-amendment?tenant=${tenant}`);
   assert.ok(await evaluate(`!!document.querySelector('[data-testid="nav-vro-agent"]')`));
   if (!process.env.VRO_MOBILE_ONLY) {
   await setInput('input[aria-label="Annual policy volume"]', 2100000);
@@ -94,7 +94,7 @@ try {
   await wait(`document.querySelector('input[aria-label="Annual policy volume"]').value==='450000'`, "commercial preset");
   await tab("Retail Motor");
   assert.equal(await evaluate(`document.querySelector('input[aria-label="Annual policy volume"]').value`), "2200000");
-  await navigate(`${origin}/dashboard/vro?tenant=${tenant}`);
+  await navigate(`${origin}/dashboard/vro/policy-amendment?tenant=${tenant}`);
   await wait(`document.querySelector('input[aria-label="Annual policy volume"]').value==='2100000'`, "reload persistence");
   console.log("PASS scenario save/reload, cash slider and independent area drafts");
 
@@ -138,7 +138,7 @@ try {
   }
 
   await send("Emulation.setDeviceMetricsOverride", { width: 402, height: 874, deviceScaleFactor: 1, mobile: true });
-  await navigate(`${origin}/dashboard/vro?tenant=${tenant}`);
+  await navigate(`${origin}/dashboard/vro/policy-amendment?tenant=${tenant}`);
   if (!await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`))
     console.log("Mobile overflow:", await evaluate(`({width:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>document.documentElement.clientWidth+1&&getComputedStyle(e).position!=='fixed'}).slice(0,12).map(e=>({tag:e.tagName,classes:e.className,text:e.textContent.slice(0,80),right:e.getBoundingClientRect().right}))})`));
   assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), "mobile must not overflow");

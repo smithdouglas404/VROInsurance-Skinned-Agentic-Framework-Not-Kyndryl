@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { createAccessPolicy } from "../server/accessPolicy";
+import { registerVroPortfolioRoutes } from "../server/vroPortfolioRoutes";
+import { appendVroSkillRun } from "../server/vroPortfolioStore";
+import { ALLIANZ_VRO_CONFIG_ID as tenant } from "../shared/vroAgent";
+import { applyVroPortfolio, createVroPortfolio } from "../shared/vroPortfolio";
+
+test("VRO portfolio API protects shared state, validates links, scopes AI and records versioned executions", async t => {
+  let state = createVroPortfolio(), reads = 0, writes = 0, calls = 0, context = "";
+  const resolveTenant = async (req: express.Request) => {
+    const id = req.get("x-config-id");
+    if (!id) throw new Error("A valid x-config-id tenant header is required");
+    return id;
+  };
+  const policy = createAccessPolicy({ resolveTenant, platformRole: async () => null,
+    tenantRole: async (id, cfg) => cfg === tenant && id === "editor" ? "editor" : cfg === tenant && id === "viewer" ? "viewer" : null });
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const id = req.get("x-test-user");
+    if (id) { (req as any).user = { claims: { sub: id }, expires_at: Date.now() / 1000 + 3600 }; (req as any).isAuthenticated = () => true; }
+    next();
+  });
+  registerVroPortfolioRoutes(app, {
+    resolveTenant, companyAllowed: async id => id === tenant, capabilities: req => policy.capabilities(req), writeGuard: policy.requireRoles("admin", "editor"),
+    projects: async () => [{ id: "allianz-project", name: "Claims AI", status: "active", divisionId: null, divisionName: "Allianz P&C", valueStreamId: "stream", owner: "Claims owner", description: "Claims service automation" }],
+    store: {
+      load: async () => { reads++; return structuredClone(state); },
+      command: async (_id, envelope, actor) => { writes++; state = applyVroPortfolio(state, envelope, actor); return structuredClone(state); },
+      recordRun: async (_id, version, run, actor) => { writes++; state = appendVroSkillRun(state, version, run, actor); return structuredClone(state); },
+    },
+    nativeSkill: async () => { calls++; return { output: "Skill read and validator invoked.", providerSkillId: "skill-test", providerVersionId: "pinned-v1" }; },
+    ask: async (input, question) => { context = input; return `Answer for: ${question}`; },
+  });
+  const server = createServer(app);
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise<void>((r, j) => server.close(e => e ? j(e) : r())));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}/api/vro-portfolio`;
+  const headers = (user?: string, id = tenant) => ({ "Content-Type": "application/json", "x-config-id": id, ...(user ? { "x-test-user": user } : {}) });
+  const post = (path: string, body: unknown, user?: string, id = tenant) => fetch(base + path, { method: "POST", headers: headers(user, id), body: JSON.stringify(body) });
+  const envelope = () => ({ id: randomUUID(), expectedVersion: state.version, command: { type: "adopt_benefit", benefitId: "policy-amendment", projectId: "allianz-project" } });
+  await t.test("missing and foreign scopes are rejected before storage access", async () => {
+    assert.equal((await fetch(base)).status, 400);
+    assert.equal((await fetch(base, { headers: headers(undefined, "nextera") })).status, 403);
+    assert.equal(reads, 0);
+  });
+  await t.test("public demo reads and writes never disclose or mutate shared data", async () => {
+    const response = await (await fetch(base, { headers: headers() })).json();
+    assert.equal(response.canPersist, false); assert.equal(reads, 0);
+    for (const [user, expected] of [[undefined, 401], ["viewer", 403], ["outsider", 403]] as const)
+      assert.equal((await post("/commands", envelope(), user)).status, expected);
+    assert.equal(writes, 0);
+  });
+  await t.test("foreign project links cannot be adopted; valid writes persist with actor and immutable snapshots", async () => {
+    const foreign = envelope(); foreign.command.projectId = "nextera-project";
+    assert.equal((await post("/commands", foreign, "editor")).status, 403);
+    const response = await post("/commands", envelope(), "editor");
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).state.events[0].actor, "editor");
+    const viewer = await (await fetch(base, { headers: headers("viewer") })).json();
+    assert.equal(viewer.state.benefits[0].adopted, true); assert.equal(viewer.canPersist, false);
+    const visitor = await (await fetch(base, { headers: headers() })).json();
+    assert.equal(visitor.state.benefits[0].adopted, false);
+  });
+  await t.test("application validators do not claim native Claude execution; native pinned results replay without a second provider call", async () => {
+    const runBody = () => ({ id: randomUUID(), expectedVersion: state.version, versionId: "policy-review:1", benefitId: "policy-amendment", mode: "validate" });
+    const validated = await post("/skills/run", runBody(), "editor");
+    assert.equal(validated.status, 200);
+    assert.equal((await validated.json()).state.skillRuns[0].runtime, "application-validation");
+    assert.equal(calls, 0);
+    for (let i = 0; i < 2; i++) {
+      const native = await post("/skills/run", { ...runBody(), mode: "claude" }, "editor");
+      assert.equal(native.status, 200);
+      assert.equal((await native.json()).state.skillRuns[0].providerVersionId, "pinned-v1");
+    }
+    assert.equal(calls, 1);
+    const stale = await post("/skills/run", { ...runBody(), expectedVersion: 1 }, "editor");
+    assert.equal(stale.status, 409);
+  });
+  await t.test("anonymous validator tests remain device-local and foreign snapshot IDs are rejected", async () => {
+    const before = writes, local = createVroPortfolio();
+    const body = { id: randomUUID(), expectedVersion: 1, versionId: "benefit-assurance:1", benefitId: "policy-amendment", mode: "validate", state: local };
+    const response = await post("/skills/run", body);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).state.skillRuns[0].runtime, "application-validation");
+    assert.equal(writes, before);
+    assert.equal((await post("/skills/run", { ...body, state: { ...local, configId: "nextera" } })).status, 400);
+  });
+  await t.test("Ask VRO is scoped to the selected projects and rejects foreign project scope", async () => {
+    assert.equal((await post("/ask", { question: "What actions matter?", projectIds: ["foreign"] })).status, 403);
+    const response = await post("/ask", { question: "What actions matter?", projectIds: ["allianz-project"] }, "editor");
+    assert.equal(response.status, 200);
+    const answer = await response.json();
+    assert.ok(answer.answer.includes("What actions"));
+    assert.ok(answer.references.some((r: any) => r.href === "/project/allianz-project"));
+    const data = JSON.parse(context);
+    assert.equal(data.projects[0].id, "allianz-project");
+    assert.equal(data.benefits[0].projectId, "allianz-project");
+    assert.equal(data.totals, undefined);
+  });
+});

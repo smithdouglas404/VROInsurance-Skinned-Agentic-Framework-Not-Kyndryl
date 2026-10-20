@@ -1,0 +1,50 @@
+import { eq, sql } from "drizzle-orm";
+import { db } from "./db";
+import { vroPortfolioWorkspaces } from "@shared/schema";
+import { ALLIANZ_VRO_CONFIG_ID, VroConflictError } from "@shared/vroAgent";
+import { applyVroPortfolio, createVroPortfolio, parseVroPortfolio, type VroPortfolioEnvelope, type VroPortfolioState, type VroSkillRun } from "@shared/vroPortfolio";
+
+export interface VroPortfolioStore {
+  load(configId: string): Promise<VroPortfolioState>;
+  command(configId: string, envelope: VroPortfolioEnvelope, actor: string): Promise<VroPortfolioState>;
+  recordRun(configId: string, expectedVersion: number, run: VroSkillRun, actor: string): Promise<VroPortfolioState>;
+}
+export async function ensureVroPortfolioSchema() {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_portfolio_workspaces (
+    config_id text PRIMARY KEY REFERENCES white_label_configs(id) ON DELETE CASCADE,
+    state jsonb NOT NULL, updated_at timestamp NOT NULL DEFAULT now()
+  )`);
+}
+export function createVroPortfolioStore(database: typeof db = db): VroPortfolioStore {
+  const scope = (id: string) => { if (id !== ALLIANZ_VRO_CONFIG_ID) throw new Error("Allianz workspace required."); };
+  async function change(configId: string, update: (state: VroPortfolioState) => VroPortfolioState) {
+    scope(configId);
+    return database.transaction(async tx => {
+      await tx.insert(vroPortfolioWorkspaces).values({ configId, state: createVroPortfolio() }).onConflictDoNothing();
+      const [row] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId)).for("update");
+      const next = update(parseVroPortfolio(row.state, configId));
+      await tx.update(vroPortfolioWorkspaces).set({ state: next, updatedAt: new Date() }).where(eq(vroPortfolioWorkspaces.configId, configId));
+      return next;
+    });
+  }
+  return {
+    async load(configId) {
+      scope(configId);
+      const [row] = await database.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+      return row ? parseVroPortfolio(row.state, configId) : createVroPortfolio();
+    },
+    command: (id, envelope, actor) => change(id, state => applyVroPortfolio(state, envelope, actor)),
+    recordRun: (id, expectedVersion, run, actor) => change(id, state => appendVroSkillRun(state, expectedVersion, run, actor)),
+  };
+}
+export function appendVroSkillRun(raw: VroPortfolioState, expectedVersion: number, run: VroSkillRun, actor: string) {
+  const state = structuredClone(raw);
+  if (state.skillRuns.some(r => r.id === run.id)) return state;
+  if (state.version !== expectedVersion) throw new VroConflictError("The workspace changed while the skill ran. Refresh and revalidate; no result was written over newer edits.");
+  if (!state.skills.some(s => s.id === run.skillVersionId) || !state.benefits.some(b => b.id === run.benefitId))
+    throw new VroConflictError("This skill or benefit is no longer in the workspace.");
+  state.skillRuns.unshift(run); state.version++;
+  state.events.unshift({ id: run.id, command: run.id, type: "skill_run", actor, at: run.at, summary: `${run.runtime}: ${run.status}` });
+  return state;
+}
+export const databaseVroPortfolioStore = createVroPortfolioStore();

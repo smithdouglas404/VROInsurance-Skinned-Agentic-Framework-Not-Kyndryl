@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { parseVroPortfolio } from "@shared/vroPortfolio";
 import {
   ALLIANZ_VRO_CONFIG_ID, applyVroCommand, parseVroWorkspace,
   type VroAreaId, type VroCommand, type VroDecisionAction, type VroInputs,
@@ -64,7 +65,9 @@ export function useVroAgent() {
       const write = () => {
         const saved = localStorage.getItem(key);
         const base = saved ? parseVroWorkspace(JSON.parse(saved), configId) : query.data!.workspace;
-        const next = applyVroCommand(base, command, "Personal reviewer");
+        const savedPortfolio = localStorage.getItem(`vro-portfolio:v1:${configId}:${query.data!.actorId || "visitor"}`);
+        const rule = savedPortfolio ? parseVroPortfolio(JSON.parse(savedPortfolio), configId).skills.find(s => s.skill === "policy-review" && s.active) : undefined;
+        const next = applyVroCommand(base, command, "Personal reviewer", undefined, rule);
         localStorage.setItem(key, JSON.stringify(next));
         setPersonal({ key, workspace: next });
         return next;
@@ -85,9 +88,9 @@ export function useVroAgent() {
     refresh: async () => { mutation.reset(); await query.refetch(); },
     saveScenario: (area: VroAreaId, inputs: VroInputs, actions: boolean[], expectedVersion: number) =>
       mutation.mutateAsync({ type: "save_scenario", area, inputs, actions, expectedVersion }),
-    createRun: async (area: VroAreaId, risk: "low" | "high", fields: Record<string, string>) => {
+    createRun: async (area: VroAreaId, risk: "low" | "high", fields: Record<string, string>, profile?: "fleet" | "property") => {
       const id = crypto.randomUUID();
-      const next = await mutation.mutateAsync({ type: "create_run", area, risk, fields, id });
+      const next = await mutation.mutateAsync({ type: "create_run", area, risk, fields, id, ...(profile ? { profile } : {}) });
       return next.runs.find(r => r.id === id)!;
     },
     decideRun: async (run: VroRun, action: VroDecisionAction, notes: string, surchargePct?: number) => {

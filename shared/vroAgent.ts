@@ -75,25 +75,42 @@ export const vroAreas: VroAreaDefinition[] = [
     defaults: defaults(600_000, 14, 12, 18, 2.2),
   },
 ];
-export const getVroArea = (area: VroAreaId) => vroAreas.find(a => a.id === area)!;
+export type VroProfile = "fleet" | "property";
+export const getVroArea = (area: VroAreaId, profile?: VroProfile): VroAreaDefinition => {
+  const base = vroAreas.find(a => a.id === area)!;
+  if (area !== "commercial" || profile !== "property") return base;
+  return { ...base, label: "Commercial Property & Business Interruption",
+    scenarios: { low: "Correct Administrative Contact", high: "Increase Property and Business Interruption Cover" },
+    fields: fields(["policy", "Policy #", "AZ-PROP-60218"], ["business", "Business Name", "Central Distribution"],
+      ["location", "Insured Location", "Munich distribution centre"],
+      ["currentSumInsured", "Current Sum Insured", "5000000"], ["requestedSumInsured", "Requested Sum Insured", "5000000"],
+      ["effectiveDate", "Effective Date", "2026-11-01"], ["reason", "Business Reason", "Correct administrative contact"]),
+    steps: ["Request and Policy Intake", "Location and Cover Check", "Exposure and Underwriting Review", "Pro-Rata Rating", "Endorsement Record Update"],
+    guardrail: "Increased insured exposure requires an underwriter's explicit decision before the in-app endorsement can proceed." };
+};
 
-export function defaultVroRequestFields(area: VroAreaId, risk: "low" | "high"): Record<string, string> {
-  const values = Object.fromEntries(getVroArea(area).fields.map(f => [f.key, f.defaultValue]));
+export function defaultVroRequestFields(area: VroAreaId, risk: "low" | "high", profile?: VroProfile): Record<string, string> {
+  const values = Object.fromEntries(getVroArea(area, profile).fields.map(f => [f.key, f.defaultValue]));
   if (risk === "high") {
     if (area === "retail") Object.assign(values, { vehicle: "Porsche 911 Turbo — young driver", license: "DL-YOUNG-20817" });
-    if (area === "commercial") Object.assign(values, { gvwr: "26000 kg", radius: "750 km", cargo: "Hazardous chemicals" });
+    if (area === "commercial") {
+      if (profile === "property") Object.assign(values, { requestedSumInsured: "7500000", reason: "Additional warehouse equipment and increased stock" });
+      else Object.assign(values, { gvwr: "26000 kg", radius: "750 km", cargo: "Hazardous chemicals" });
+    }
     if (area === "health") Object.assign(values, { dependent: "Out-of-country medical rider", benefit: "Worldwide medical cover" });
     if (area === "life") Object.assign(values, { limit: "1000000" });
   }
   return values;
 }
 /** In-app exposure checks supplement the chosen request scenario. */
-export function evaluateVroRisk(area: VroAreaId, requested: "low" | "high", values: Record<string, string>): "low" | "high" {
+export function evaluateVroRisk(area: VroAreaId, requested: "low" | "high", values: Record<string, string>, propertyThreshold = 0): "low" | "high" {
   if (requested === "high") return "high";
   const exposure = Object.values(values).join(" ").toLowerCase();
   if (area === "retail" && /young|high.performance|porsche|ferrari|lamborghini/.test(exposure)) return "high";
   if (area === "commercial" && (/hazard|flammable|chemical/.test(exposure) ||
       Number((values.gvwr || "").replace(/[^0-9.]/g, "")) > 7500)) return "high";
+  if (area === "commercial" && values.requestedSumInsured &&
+      Number(values.requestedSumInsured.replace(/[^0-9.]/g, "")) - Number((values.currentSumInsured || "").replace(/[^0-9.]/g, "")) > propertyThreshold) return "high";
   if (area === "health" && /out.of.country|cross.border|worldwide|international.*rider/.test(exposure)) return "high";
   if (area === "life" && Number((values.limit || "").replace(/[^0-9.]/g, "")) > 250_000) return "high";
   return "low";
@@ -136,6 +153,8 @@ export interface VroRun {
   area: VroAreaId;
   risk: "low" | "high";
   requestedRisk?: "low" | "high";
+  profile?: VroProfile;
+  ruleVersionId?: string;
   scenario: string;
   fields: Record<string, string>;
   status: VroRunStatus;
@@ -162,6 +181,7 @@ export const vroCommandSchema = z.discriminatedUnion("type", [
   }).strict(),
   z.object({
     type: z.literal("create_run"), area: areaIdSchema, risk: z.enum(["low", "high"]),
+    profile: z.enum(["fleet", "property"]).optional(),
     fields: z.record(z.string().max(80), z.string().trim().max(300)),
     id: z.string().min(8).max(100),
   }).strict(),
@@ -177,17 +197,27 @@ export class VroConflictError extends Error {}
 export class VroInputError extends Error {}
 
 function makeRun(state: VroWorkspace, area: VroAreaId, risk: "low" | "high", id: string,
-  supplied: Record<string, string>, actor: string, now: string): VroRun {
-  const definition = getVroArea(area);
+  supplied: Record<string, string>, actor: string, now: string, profile?: VroProfile, rule?: { id: string; threshold: number }): VroRun {
+  if (profile && area !== "commercial") throw new VroInputError("Request profiles apply only to Commercial.");
+  const definition = getVroArea(area, profile);
   const values: Record<string, string> = {};
   for (const field of definition.fields) {
     if (!supplied[field.key]?.trim()) throw new VroInputError(`${field.label} is required`);
     values[field.key] = supplied[field.key].trim();
   }
   const requestedRisk = risk;
-  risk = evaluateVroRisk(area, risk, values);
+  if (profile === "property") {
+    for (const field of ["currentSumInsured", "requestedSumInsured"]) {
+      if (!/^\d+(\.\d+)?$/.test(values[field]) || !Number.isFinite(Number(values[field])) || Number(values[field]) > 1e12)
+        throw new VroInputError("Sum insured must be a valid non-negative monetary amount.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.effectiveDate) || !Number.isFinite(Date.parse(values.effectiveDate)))
+      throw new VroInputError("A valid effective date is required.");
+  }
+  risk = evaluateVroRisk(area, risk, values, rule?.threshold);
   return {
-    id, area, risk, requestedRisk, scenario: definition.scenarios[requestedRisk], fields: values,
+    id, area, risk, requestedRisk, ...(profile ? { profile } : {}), scenario: definition.scenarios[requestedRisk], fields: values,
+    ...(profile === "property" ? { ruleVersionId: rule?.id || "policy-review:1" } : {}),
     status: risk === "high" ? "awaiting_review" : "completed", version: 1,
     createdAt: now, updatedAt: now,
     memo: risk === "high" ? definition.guardrail
@@ -223,7 +253,7 @@ export function createVroWorkspace(configId = ALLIANZ_VRO_CONFIG_ID, now = new D
 
 /** One shared state machine for the authenticated team workspace and personal sandbox. */
 export function applyVroCommand(original: VroWorkspace, raw: VroCommand, actor: string,
-  now = new Date().toISOString()): VroWorkspace {
+  now = new Date().toISOString(), policyRule?: { id: string; threshold: number }): VroWorkspace {
   const command = vroCommandSchema.parse(raw);
   const state = structuredClone(original);
   if (command.type === "save_scenario") {
@@ -238,13 +268,13 @@ export function applyVroCommand(original: VroWorkspace, raw: VroCommand, actor: 
   if (command.type === "create_run") {
     const existing = state.runs.find(r => r.id === command.id);
     if (existing) {
-      const normalized = Object.fromEntries(getVroArea(command.area).fields.map(f => [f.key, command.fields[f.key]?.trim()]));
+      const normalized = Object.fromEntries(getVroArea(command.area, command.profile).fields.map(f => [f.key, command.fields[f.key]?.trim()]));
       if (existing.area !== command.area || (existing.requestedRisk ?? existing.risk) !== command.risk ||
-          JSON.stringify(existing.fields) !== JSON.stringify(normalized))
+          existing.profile !== command.profile || JSON.stringify(existing.fields) !== JSON.stringify(normalized))
         throw new VroConflictError("This request ID has already been used for a different request.");
       return state;
     }
-    state.runs.unshift(makeRun(state, command.area, command.risk, command.id, command.fields, actor, now));
+    state.runs.unshift(makeRun(state, command.area, command.risk, command.id, command.fields, actor, now, command.profile, policyRule));
     return state;
   }
   const run = state.runs.find(r => r.id === command.runId);

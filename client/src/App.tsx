@@ -32,6 +32,7 @@ import SustainabilityPage from "@/pages/SustainabilityPage";
 import RiskCenter from "@/pages/RiskCenter";
 import VROFramework from "@/pages/vro-framework";
 import VROAgentDashboard from "@/pages/dashboard-vro";
+import VROPolicyAmendment from "@/pages/vro-policy-amendment";
 import TMODashboard from "@/pages/dashboard-tmo";
 import FinOpsDashboard from "@/pages/dashboard-finops";
 import OKRDashboard from "@/pages/dashboard-okr";
@@ -70,6 +71,7 @@ function Router() {
       <Route path="/dashboard/planning" component={PlanningDashboard} />
       <Route path="/dashboard/ocm" component={OCMDashboard} />
       <Route path="/dashboard/vro" component={VROAgentDashboard} />
+      <Route path="/dashboard/vro/policy-amendment" component={VROPolicyAmendment} />
       <Route path="/dashboard/risk" component={RiskDashboard} />
       <Route path="/value-proposition" component={ValueProposition} />
       <Route path="/segment/:id" component={SegmentPage} />

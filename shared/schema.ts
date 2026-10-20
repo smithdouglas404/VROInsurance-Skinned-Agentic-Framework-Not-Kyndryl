@@ -3335,3 +3335,9 @@ export const vroAgentWorkspaces = pgTable("vro_agent_workspaces", {
   state: jsonb("state").$type<import("./vroAgent").VroWorkspace>().notNull(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const vroPortfolioWorkspaces = pgTable("vro_portfolio_workspaces", {
+  configId: text("config_id").primaryKey().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  state: jsonb("state").$type<import("./vroPortfolio").VroPortfolioState>().notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

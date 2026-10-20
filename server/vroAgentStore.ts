@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "./db";
-import { vroAgentWorkspaces, whiteLabelConfigs } from "@shared/schema";
+import { vroAgentWorkspaces, vroPortfolioWorkspaces, whiteLabelConfigs } from "@shared/schema";
 import {
   ALLIANZ_VRO_CONFIG_ID, applyVroCommand, createVroWorkspace, parseVroWorkspace,
   type VroCommand, type VroWorkspace,
@@ -44,7 +44,12 @@ export function createDatabaseVroAgentStore(database: typeof db = db): VroAgentS
       }).onConflictDoNothing();
       const [row] = await tx.select().from(vroAgentWorkspaces)
         .where(eq(vroAgentWorkspaces.configId, configId)).for("update");
-      const state = applyVroCommand(parseVroWorkspace(row.state, configId), command, actor);
+      let rule: { id: string; threshold: number } | undefined;
+      if (command.type === "create_run" && command.profile === "property") {
+        const [portfolio] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId)).limit(1);
+        rule = portfolio?.state.skills.find(s => s.skill === "policy-review" && s.active);
+      }
+      const state = applyVroCommand(parseVroWorkspace(row.state, configId), command, actor, undefined, rule);
       await tx.update(vroAgentWorkspaces).set({ state, updatedAt: new Date() })
         .where(eq(vroAgentWorkspaces.configId, configId));
       return state;

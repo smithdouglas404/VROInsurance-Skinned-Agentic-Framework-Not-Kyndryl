@@ -14,3 +14,39 @@ Keep the operational demo usable without sign-in, but distinguish device-local e
 **Why:** The workflow needs to work during public demonstrations without making visitors' edits into shared underwriting decisions or attributing them to a verified person. A failed shared save must stay visible.
 
 **How to apply:** Preserve the explicit device/team workspace distinction when extending operational VRO capabilities. Apply the same workflow rules in both modes, and test shared persistence separately from public browser exploration.
+
+The operational VRO Agent represents company-wide value streams and their contributing projects; policy amendment automation is one drill-down capability, not the whole VRO.
+
+**Why:** On October 19, 2026, the owner clarified that VRO should reflect the broader value view on the main screen and approved planning that structure, with policy automation underneath it.
+
+**How to apply:** Reuse the main dashboard's value-stream/project relationships. Make the agent focus on investigation, recommendations and tracked actions rather than inventing a second inventory or replacing the executive dashboard.
+
+Position the Allianz VRO demonstration around the operating-metric → capacity → cash → Finance-review chain, with enterprise, function and Finance perspectives. Policy servicing is the first worked example; the ongoing operating model is the goal, not another agent catalog or replacement platform.
+
+**Why:** The owner's October 19, 2026 call materials emphasize an outcome-led service operating on the client's existing Anthropic stack, named conversion/leakage actions and ongoing value reporting.
+
+**How to apply:** Keep portable domain expertise and versioned Claude Skills subordinate to that business story. Distinguish insurance contracts, enforced business controls and skill instructions; never label an ordinary model prompt as an executed native Skill.
+
+Treat managed Claude message support and native Claude Skills support as separate capabilities.
+
+**Why:** On October 19, 2026, ordinary VRO questions succeeded through the configured Replit-managed provider, while its native Skills API returned HTTP 405. Successful model responses did not establish support for custom Skill uploads or code execution.
+
+**How to apply:** Re-probe native capabilities after provider configuration changes. Keep application validator results distinct from native executions, surface unsupported operations explicitly, and obtain owner approval before selecting a different endpoint or provider. Never silently reuse the onboarding CLI or a direct API credential.
+
+The owner's desired Value Intelligence Hub story begins with a business-case opportunity and follows it through human investment approval, project/segment placement, delivery and ongoing value measurement.
+
+**Why:** On October 19, 2026, the owner described a cradle-to-grave flow with guided Claude Skill questions, CFO/business-lead review, outcomes/OKRs/KPIs, project-level questions, simulations and continuing value-leak assessment.
+
+**How to apply:** Treat these as one connected business lifecycle when planning extensions, rather than independent intake, project and VRO demos. This product direction does not authorize automatic investment approval or unrelated tenant-data changes.
+
+The focused Business Cases/Value Intelligence experience should contain strategic, value-tracked investments, not every project.
+
+**Why:** The owner clarified that routine capital or expense projects unrelated to value-realization tracking should not appear there, while strategic projects must connect to business units, investment criteria, OKRs and KPIs.
+
+**How to apply:** Preserve the complete project inventory and business-unit placement. Use explicit strategic/value-tracking eligibility for the focused experience; CapEx/OpEx is a separate accounting dimension, not an automatic exclusion rule. Do not silently reclassify existing projects or invent retrospective approvals.
+
+The owner wants reusable skills to be inspectable business capabilities, with skill information, schematic, rules and governance, and multiple skills attachable to a business case.
+
+**Why:** The owner proposed a skills-repository experience with editable value-realization expertise for business segments and capital, expense or IT project contexts.
+
+**How to apply:** Keep skill details and applicability visible rather than presenting opaque agent badges. Distinguish reusable skill instructions from enforced controls and human authority; keep this repository connected to the same business-case/project lifecycle.
