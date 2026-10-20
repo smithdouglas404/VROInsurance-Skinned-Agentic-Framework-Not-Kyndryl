@@ -9,6 +9,8 @@ import {
   newBusinessCaseLifecycle,
   snapshotInvestmentDecision,
 } from "../shared/businessCaseLifecycle";
+import { canDecideValueReview, eligibleValueGateReviewers } from "../shared/valueReviewInbox";
+import type { ValueReview } from "../shared/valueOperations";
 
 test("direct Business Case entry is distinct from opportunity intake without skipping investment controls", () => {
   const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
@@ -91,6 +93,37 @@ test("an existing project can be assigned to a segment only when unassigned or a
   assert.equal(canMapProjectToBusinessSegment(null, "segment-1"), true);
   assert.equal(canMapProjectToBusinessSegment("segment-1", "segment-1"), true);
   assert.equal(canMapProjectToBusinessSegment("segment-2", "segment-1"), false);
+});
+
+test("Action Inbox assigns the sponsor gate and keeps funding approval with a different company administrator", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "case-roles", configId: "tenant-1", actorId: "author", intake: intake(), now: "2026-10-20T12:00:00Z" });
+  const sponsorReview: ValueReview = {
+    id: "sponsor-review", caseId: state.caseId, kind: "sponsor" as const, status: "pending" as const,
+    caseVersion: state.version, revision: state.revision, sender: "author", recipient: null, recipientRole: "editor",
+    at: state.classification.at, dueAt: null, title: "Business sponsor review", notes: "",
+    snapshot: state.intake, sourceEventId: null, decisions: [],
+  };
+  const members = [
+    { id: "author", role: "editor", name: "Opportunity author" },
+    { id: "sponsor", role: "editor", name: "Assigned sponsor" },
+    { id: "finance", role: "admin", name: "Finance administrator" },
+  ];
+  assert.equal(canDecideValueReview(sponsorReview, state, { actorId: "author", role: "editor" }), false,
+    "an unassigned gate cannot be decided");
+  assert.deepEqual(eligibleValueGateReviewers(sponsorReview, state, members).map(person => person.id), ["author", "sponsor", "finance"]);
+  const assignedSponsorReview = { ...sponsorReview, recipient: "sponsor" };
+  assert.equal(canDecideValueReview(assignedSponsorReview, state, { actorId: "sponsor", role: "editor" }), true);
+
+  state.decisions.push({
+    id: "sponsor-decision", gate: "sponsor", decision: "approve-for-assessment", actorId: "sponsor",
+    actorRole: "editor", notes: "Proceed to assessment.", at: state.classification.at,
+    revision: state.revision, snapshot: structuredClone(state.intake),
+  });
+  const investmentReview = { ...assignedSponsorReview, id: "investment-review", kind: "investment" as const,
+    recipient: "finance", recipientRole: "admin" };
+  assert.equal(canDecideValueReview(investmentReview, state, { actorId: "finance", role: "admin" }), true);
+  assert.equal(canDecideValueReview(investmentReview, state, { actorId: "sponsor", role: "admin" }), false,
+    "the sponsor cannot approve their own funding gate");
 });
 
 test("investment readiness requires current-revision sponsor approval and completed discovery", () => {

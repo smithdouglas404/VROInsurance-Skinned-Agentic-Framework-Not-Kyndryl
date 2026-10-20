@@ -346,12 +346,13 @@ export async function registerRoutes(
 
   // Setup authentication (must be before other routes)
   await setupAuth(app);
-  registerAuthRoutes(app);
 
   // Company data is public to browse, but all persisted API writes require an
   // authenticated tenant role. routeAccessPolicy keeps stateless AI responses
   // and the explicitly public client-management workflow separate.
   app.use("/api", accessPolicy.writeBoundary);
+
+  registerAuthRoutes(app);
 
   app.get("/api/auth/capabilities", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

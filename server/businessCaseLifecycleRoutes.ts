@@ -13,9 +13,10 @@ import {
 } from "@shared/schema";
 import { getModel } from "./aiModels";
 import {
-  businessCaseFinancialsSchema, businessCaseIntakeSchema, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
+  businessCaseFinancialsSchema, businessCaseIntakeSchema, canMapProjectToBusinessSegment, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
   snapshotInvestmentDecision, lifecycleCaseSummary, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
+import { sponsorApprovalActorId } from "@shared/valueReviewInbox";
 import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
 import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills, valueCaseSkillLibrary, validateValueCaseSkillsTx } from "./valueOperationsRoutes";
 import { ValueOperationError } from "@shared/valueOperationsEngine";
@@ -180,6 +181,8 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           const [project] = await tx.select({ id: projects.id, name: projects.name, divisionId: projects.divisionId }).from(projects)
             .where(and(eq(projects.id, intake.existingProjectId), eq(projects.configId, who.configId))).limit(1);
           if (!project) throw new VroInputError("The selected project does not belong to this company.");
+          if (!canMapProjectToBusinessSegment(project.divisionId, intake.divisionId))
+            throw new VroInputError("Choose the linked project's current business segment; an assigned project cannot be silently moved.");
           existingProjectName = project.name;
         }
         if (intake.existingBenefitId) {
@@ -222,9 +225,13 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           throw new VroInputError("Use the selected company's reporting currency.");
         if (!(await tx.select({ id: divisions.id }).from(divisions).where(and(eq(divisions.id, intake.divisionId), eq(divisions.configId, who.configId))).limit(1))[0])
           throw new VroInputError("Select a business segment in the current company.");
-        if (intake.existingProjectId && !(await tx.select({ id: projects.id }).from(projects)
-          .where(and(eq(projects.id, intake.existingProjectId), eq(projects.configId, who.configId))).limit(1))[0])
-          throw new VroInputError("The linked project does not belong to this company.");
+        if (intake.existingProjectId) {
+          const [project] = await tx.select({ id: projects.id, divisionId: projects.divisionId }).from(projects)
+            .where(and(eq(projects.id, intake.existingProjectId), eq(projects.configId, who.configId))).limit(1);
+          if (!project) throw new VroInputError("The linked project does not belong to this company.");
+          if (!canMapProjectToBusinessSegment(project.divisionId, intake.divisionId))
+            throw new VroInputError("Choose the linked project's current business segment; an assigned project cannot be silently moved.");
+        }
         const state = structuredClone(current);
         state.intake = intake; state.version++; state.revision++; state.stage = "draft";
         state.events.unshift({ id: crypto.randomUUID(), type: "intake_revised", actorId: who.userId, at: new Date().toISOString(), revision: state.revision, summary: "Opportunity details revised; prior approvals remain in history and require renewal." });
@@ -329,14 +336,14 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         const next = structuredClone(current), now = new Date().toISOString();
         if (body.gate === "sponsor") {
           if (body.decision === "approve") throw new VroInputError("Use approve-for-assessment for the sponsor gate.");
-          if (who.userId !== current.ownerActorId) throw new LifecycleHttpError(403, "Only the named opportunity sponsor may approve it for assessment.");
           if (current.stage !== "draft" && current.stage !== "returned") throw new VroInputError("The sponsor gate is not open.");
           const decision = body.decision === "approve-for-assessment" ? "approve-for-assessment" : body.decision;
           next.decisions.unshift({ id: body.decisionId, reviewId: gateReviewId, gate: "sponsor", decision, actorId: who.userId, actorRole: who.role,
             notes: body.notes, at: now, revision: current.revision, snapshot: structuredClone(current.intake) });
           next.stage = decision === "approve-for-assessment" ? "assessment-approved" : decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected";
         } else {
-          if (current.ownerActorId === who.userId) throw new LifecycleHttpError(403, "The opportunity sponsor cannot approve its investment decision.");
+          if (sponsorApprovalActorId(current) === who.userId)
+            throw new LifecycleHttpError(403, "The business sponsor cannot approve the separate investment funding decision.");
           if (body.decision === "approve-for-assessment") throw new VroInputError("Use the sponsor gate to approve assessment.");
           if (current.stage !== "investment-ready") throw new VroInputError("The investment gate is not open. Complete assessment and the decision packet first.");
           if (body.decision === "approve") {
@@ -362,6 +369,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           if (projectId) {
             const [existing] = await tx.select().from(projects).where(and(eq(projects.id, projectId), eq(projects.configId, who.configId))).limit(1);
             if (!existing) throw new VroInputError("The linked existing project is no longer available in this company.");
+            if (!canMapProjectToBusinessSegment(existing.divisionId, current.intake.divisionId))
+              throw new VroInputError("The linked project belongs to another business segment. Reconcile the case mapping before funding approval.");
+            if (!existing.divisionId) {
+              await tx.update(projects).set({ divisionId: current.intake.divisionId })
+                .where(and(eq(projects.id, projectId), eq(projects.configId, who.configId)));
+            }
           } else {
             const [created] = await tx.insert(projects).values({
               name: current.intake.name, description: `${current.intake.problem}\n\nIntended outcome: ${current.intake.intendedOutcome}`,

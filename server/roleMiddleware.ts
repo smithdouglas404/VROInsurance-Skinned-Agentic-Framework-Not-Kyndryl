@@ -3,6 +3,7 @@ import {
   authenticatedUserId,
   createAccessPolicy,
   PERMISSIONS,
+  routeAccessPolicy,
   rolePermissions,
   type Role,
 } from "./accessPolicy";
@@ -45,18 +46,20 @@ export async function getUserRole(userId: string): Promise<{ role: Role | null; 
   return { role, permissions: rolePermissions(role) };
 }
 
-function setAnonymousAdmin(req: Request) {
-  // Legacy public-demo routes use a synthetic role, but must not replace a
-  // verified account identity needed by tenant checks and audit attribution.
+function setAnonymousDemoRole(req: Request) {
+  // Legacy public reads may still expect a role object, but company data is
+  // read-only to guests. Preserve the documented public client-management
+  // exception without granting its synthetic role to the company workspace.
   if (authenticatedUserId(req)) return;
+  const role: Role = routeAccessPolicy(req) === "public-client-management" ? "admin" : "viewer";
   (req as Request & { user?: { id: string; role: Role; permissions: string[] } }).user = {
     id: "anonymous",
-    role: "admin",
-    permissions: Object.values(PERMISSIONS),
+    role,
+    permissions: rolePermissions(role),
   };
 }
 const allow: RequestHandler = (req, _res, next) => {
-  setAnonymousAdmin(req);
+  setAnonymousDemoRole(req);
   next();
 };
 export const requireRole = (..._roles: Role[]) => allow;

@@ -64,6 +64,9 @@ export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | 
   if (/^\/api\/kpis\/[^/]+\/history$/.test(path)) return "tenant-member";
   if (safe) return "public";
   if (req.method === "POST" && path === "/api/ai/chat") return "public";
+  // Case questions are response-only: the handler reads the selected case,
+  // applies per-IP quotas for guests, and does not persist a case mutation.
+  if (req.method === "POST" && path === "/api/value-operations/ask") return "public";
   // These compose a response only; they do not save layouts or mutate data.
   // Their route handlers still require explicit, validated tenant context.
   if (req.method === "POST" && ["/api/agent/widget", "/api/agent/insight", "/api/agent/ui"].includes(path)) return "public";

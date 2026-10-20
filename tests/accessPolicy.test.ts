@@ -231,6 +231,9 @@ test("safe reads and the one stateless chat POST exception stay public", async t
   assert.equal((await request("POST", "/api/ai/chat", {
     identity: "anonymous", tenant: null,
   })).status, 200);
+  assert.equal((await request("POST", "/api/value-operations/ask", {
+    identity: "anonymous", tenant: "a",
+  })).status, 200, "read-only case questions remain available to company viewers");
   assert.equal((await request("PUT", "/api/ai/chat", {
     identity: "anonymous", tenant: null,
   })).status, 401);
