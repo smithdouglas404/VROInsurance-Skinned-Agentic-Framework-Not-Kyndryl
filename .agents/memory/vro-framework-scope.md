@@ -3,6 +3,12 @@ name: VRO Framework presentation scope
 description: Keep the VRO Framework pitch page separate from operational VRO capabilities.
 ---
 
+VRO completion requires a visible, requirement-by-requirement acceptance checklist with evidence. A merged task, implemented control or passing domain test is not proof that the full browser workflow works.
+
+**Why:** On October 20, 2026, the owner explicitly required an extensive checklist and individually checked results after repeated completion overstatements.
+
+**How to apply:** Keep implementation, API/persistence verification, browser verification and task close-out distinct. Check only the exact claim supported by evidence; any blocked mandatory requirement prevents a 100% completion claim.
+
 VRO Framework is a pitch/presentation page, not the home for operational VRO workflows, simulators or calculators.
 
 **Why:** On October 19, 2026, the owner explicitly corrected a proposal to put the Allianz policy-amendment workflow there: "The current VRO framework is a pitch slide so it cant go there."
