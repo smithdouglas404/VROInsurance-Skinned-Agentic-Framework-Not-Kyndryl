@@ -1,0 +1,470 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useCompanyConfig } from "@/lib/company-config-context";
+import { tenantFetch } from "@/lib/queryClient";
+import { aggregateVroObjectives, calculateVroObjectiveProject, type VroObjectiveProject } from "@shared/vroObjectives";
+import { formatCompactCurrency } from "@shared/compactCurrency";
+import "./vro-objectives-panel.css";
+
+type VroObjectivesResponse = {
+  configId: string;
+  currency: "EUR";
+  period: "Annual run-rate";
+  projects: VroObjectiveProject[];
+  coverage: { totalProjects: number; modeledProjects: number };
+  inputBasis: {
+    financial: string;
+    operating: string;
+    capitalizationYears: number;
+    formula: string;
+  };
+};
+
+type ObjectiveId = "financial" | "governance" | "quality" | "roi" | "strategy";
+
+function readPercent(value: number | null | undefined) {
+  if (value == null) return "—";
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)}%`;
+}
+
+function readRate(value: number) {
+  return readPercent(value * 100);
+}
+
+function readCurrency(value: number | null | undefined, currency: string) {
+  if (value == null) return "—";
+  return formatCompactCurrency(value, currency);
+}
+
+function readNumber(value: number, digits = 1) {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
+}
+
+async function loadObjectives(configId: string): Promise<VroObjectivesResponse> {
+  const response = await tenantFetch("/api/vro-objectives", {
+    headers: { "x-config-id": configId },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+  if (body.configId !== configId) throw new Error("The VRO objectives belong to another company.");
+  if (!body || !Array.isArray(body.projects)) throw new Error("The VRO objectives response was incomplete.");
+  return body as VroObjectivesResponse;
+}
+
+export function VroObjectivesPanel() {
+  const company = useCompanyConfig();
+  const configId = company.id;
+  const [openObjective, setOpenObjective] = useState<ObjectiveId | null>(null);
+  const [scenarioProjectId, setScenarioProjectId] = useState("");
+  const [scenarioAutomation, setScenarioAutomation] = useState<number | null>(null);
+  const [scenarioCashConversion, setScenarioCashConversion] = useState<number | null>(null);
+
+  const objectivesQuery = useQuery({
+    queryKey: ["vro-objectives", configId],
+    enabled: !!configId,
+    queryFn: () => loadObjectives(configId),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+  });
+  const projects = objectivesQuery.data?.projects ?? [];
+  const currency = objectivesQuery.data?.currency ?? "EUR";
+  const totals = useMemo(() => aggregateVroObjectives(projects), [projects]);
+  const aiProjects = useMemo(() => projects.filter(p => p.aiEnabled), [projects]);
+  const aiTotals = useMemo(() => aggregateVroObjectives(aiProjects), [aiProjects]);
+
+  useEffect(() => {
+    setOpenObjective(null);
+    setScenarioProjectId("");
+    setScenarioAutomation(null);
+    setScenarioCashConversion(null);
+  }, [configId, objectivesQuery.data]);
+
+  const selectedScenarioProject = projects.find(project => project.projectId === scenarioProjectId) ?? projects[0];
+  const scenarioProject = useMemo(() => {
+    if (!selectedScenarioProject) return null;
+    return {
+      ...selectedScenarioProject,
+      automationRate: scenarioAutomation ?? selectedScenarioProject.automationRate,
+      cashConversionRate: scenarioCashConversion ?? selectedScenarioProject.cashConversionRate,
+    };
+  }, [selectedScenarioProject, scenarioAutomation, scenarioCashConversion]);
+  const scenarioTotals = useMemo(() => scenarioProject
+    ? aggregateVroObjectives(projects.map(project => project.projectId === scenarioProject.projectId ? scenarioProject : project))
+    : null, [projects, scenarioProject]);
+
+  const objectives = useMemo(() => {
+    const linkedProjects = projects.filter(project => project.cases.length > 0).length;
+    const caseCount = new Set(projects.flatMap(project => project.cases.map((item: { id: string }) => item.id))).size;
+    const totalProjects = objectivesQuery.data?.coverage.totalProjects ?? projects.length;
+    const coverage = totalProjects ? (linkedProjects / totalProjects) * 100 : 0;
+    return [
+      {
+        id: "financial" as const,
+        index: "01",
+        title: "Financial Benefit Delivery",
+        description: "Cash savings, released capacity and contracted-rate variance.",
+        value: readCurrency(totals.cashSavingsEuros + totals.vendorSavingsEuros, currency),
+        secondary: `${readNumber(totals.capacityFte)} FTE capacity · ${readCurrency(totals.contractDeviationEuros, currency)} rate-card deviation`,
+        footnote: "Cash and vendor savings are shown separately in the drill-down.",
+      },
+      {
+        id: "governance" as const,
+        index: "02",
+        title: "Business Case Governance",
+        description: "Project coverage against linked cases.",
+        value: `${readPercent(coverage)} coverage`,
+        secondary: `${linkedProjects} of ${totalProjects} projects linked · ${caseCount} distinct cases`,
+        footnote: "Open any linked case to review its current record.",
+      },
+      {
+        id: "quality" as const,
+        index: "03",
+        title: "Operational Quality Oversight",
+        description: "SLA and quality performance across service operations.",
+        value: readPercent(totals.slaAchievementPercent),
+        secondary: `${readPercent(totals.qualityAchievementPercent)} quality achievement`,
+        footnote: "Achievement values are calculated from the objective project inputs.",
+      },
+      {
+        id: "roi" as const,
+        index: "04",
+        title: "AI & Digital Technology ROI",
+        description: "Technology investment, automation and unit economics.",
+        value: readPercent(aiTotals.roiPercent),
+        secondary: `Year 1 cash ROI · ${readCurrency(aiTotals.unitCostEuros, currency)} per work unit · baseline ${readCurrency(aiTotals.baselineUnitCostEuros, currency)}`,
+        footnote: `${aiProjects.length} AI and digital projects · first-year run-rate cash ROI.`,
+      },
+      {
+        id: "strategy" as const,
+        index: "05",
+        title: "Group Strategy Alignment",
+        description: "Operating-profit contribution and capital deployed.",
+        value: readCurrency(totals.netContributionEuros, currency),
+        secondary: `${readCurrency(totals.investmentEuros, currency)} investment · ${readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} technology and amortization`,
+        footnote: "Margin contribution after technology costs and amortization.",
+      },
+    ];
+  }, [projects, totals, aiProjects, aiTotals, currency, objectivesQuery.data?.coverage.totalProjects]);
+
+  const resetScenario = () => {
+    setScenarioAutomation(null);
+    setScenarioCashConversion(null);
+  };
+
+  return (
+    <section className="vro-objectives" aria-labelledby="vro-objectives-heading" data-testid="vro-objectives-panel">
+      <header className="vro-objectives__header">
+        <div>
+          <p className="vro-objectives__eyebrow">VRO governance · {objectivesQuery.data?.period ?? "Annual run-rate"}</p>
+          <h2 id="vro-objectives-heading">Five objectives, one value view</h2>
+          <p>Review the project inputs behind each objective, then test a local operating scenario.</p>
+        </div>
+        {objectivesQuery.data && <span className="vro-objectives__scope">
+          {objectivesQuery.data.coverage.modeledProjects} of {objectivesQuery.data.coverage.totalProjects} projects modeled
+        </span>}
+      </header>
+
+      {objectivesQuery.isLoading ? (
+        <div className="vro-objectives__skeleton" role="status" aria-label="Loading VRO objectives">
+          {[0, 1, 2, 3, 4].map(item => <div className="vro-objectives__skeleton-item" key={item} />)}
+        </div>
+      ) : objectivesQuery.isError ? (
+        <div className="vro-objectives__error" role="alert">
+          <div><strong>VRO objectives could not be loaded.</strong><p>{objectivesQuery.error.message}</p></div>
+          <button type="button" onClick={() => void objectivesQuery.refetch()}>Retry</button>
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="vro-objectives__empty">
+          <strong>No objective projects are available for this tenant.</strong>
+          <p>The governance view will appear when project inputs are available.</p>
+        </div>
+      ) : (
+        <>
+          <div className="vro-objectives__grid">
+            {objectives.map(objective => {
+              const expanded = openObjective === objective.id;
+              const detailId = `vro-objective-detail-${objective.id}`;
+              return <article className={`vro-objective${expanded ? " is-open" : ""}`} key={objective.id}>
+                <button
+                  type="button"
+                  className="vro-objective__trigger"
+                  aria-expanded={expanded}
+                  aria-controls={detailId}
+                  onClick={() => setOpenObjective(expanded ? null : objective.id)}
+                >
+                  <span className="vro-objective__topline"><span>{objective.index} / 05</span><ChevronDown size={16} /></span>
+                  <span className="vro-objective__title">{objective.title}</span>
+                  <span className="vro-objective__description">{objective.description}</span>
+                  <strong className="vro-objective__value">{objective.value}</strong>
+                  <span className="vro-objective__secondary">{objective.secondary}</span>
+                  <span className="vro-objective__footnote">{objective.footnote}</span>
+                </button>
+              </article>;
+            })}
+          </div>
+
+          {openObjective && <ObjectiveDetail
+            objectiveId={openObjective}
+            projects={openObjective === "roi" ? aiProjects : projects}
+            currency={currency}
+            totals={openObjective === "roi" ? aiTotals : totals}
+            inputBasis={objectivesQuery.data!.inputBasis}
+            period={objectivesQuery.data!.period}
+            id={`vro-objective-detail-${openObjective}`}
+          />}
+
+          <ValueDriverTree totals={totals} currency={currency} />
+          <details className="vro-scenario-toggle">
+            <summary><SlidersHorizontal size={16} /><strong>What-if scenario</strong><span>Vary automation and cash conversion</span><ChevronDown size={16} /></summary>
+          <section className="vro-scenario" aria-labelledby="vro-scenario-heading">
+            <div className="vro-scenario__heading">
+              <div className="vro-scenario__icon"><SlidersHorizontal size={17} /></div>
+              <div>
+                <p className="vro-objectives__eyebrow">Local scenario · not saved</p>
+                <h3 id="vro-scenario-heading">Test one project’s operating assumptions</h3>
+                <p>Only the selected project is changed. This is an analytical what-if, not Finance validation.</p>
+              </div>
+            </div>
+            <div className="vro-scenario__controls">
+              <label className="vro-scenario__select">
+                <span>Project</span>
+                <select
+                  value={selectedScenarioProject?.projectId ?? ""}
+                  onChange={event => {
+                    setScenarioProjectId(event.target.value);
+                    setScenarioAutomation(null);
+                    setScenarioCashConversion(null);
+                  }}
+                >
+                  {projects.map(project => <option key={project.projectId} value={project.projectId}>{project.name}</option>)}
+                </select>
+              </label>
+              <ScenarioSlider
+                label="Automation rate"
+                value={(scenarioAutomation ?? selectedScenarioProject?.automationRate ?? 0) * 100}
+                min={0}
+                max={100}
+                onChange={value => setScenarioAutomation(value / 100)}
+              />
+              <ScenarioSlider
+                label="Cash conversion rate"
+                value={(scenarioCashConversion ?? selectedScenarioProject?.cashConversionRate ?? 0) * 100}
+                min={0}
+                max={100}
+                onChange={value => setScenarioCashConversion(value / 100)}
+              />
+            </div>
+            {scenarioProject && scenarioTotals && <div className="vro-scenario__result">
+              <div>
+                <span>Project net contribution</span>
+                <strong>{readCurrency(calculateVroObjectiveProject(scenarioProject).netContributionEuros, currency)}</strong>
+              </div>
+              <div>
+                <span>Portfolio net contribution</span>
+                <strong>{readCurrency(scenarioTotals.netContributionEuros, currency)}</strong>
+              </div>
+              <div>
+                <span>Project capacity</span>
+                <strong>{readNumber(calculateVroObjectiveProject(scenarioProject).capacityFte)} FTE</strong>
+              </div>
+              <button type="button" className="vro-scenario__reset" onClick={resetScenario}>
+                <RotateCcw size={14} /> Reset sliders
+              </button>
+            </div>}
+          </section>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ObjectiveDetail({
+  objectiveId,
+  projects,
+  currency,
+  totals,
+  inputBasis,
+  period,
+  id,
+}: {
+  objectiveId: ObjectiveId;
+  projects: VroObjectiveProject[];
+  currency: string;
+  totals: ReturnType<typeof aggregateVroObjectives>;
+  inputBasis: VroObjectivesResponse["inputBasis"];
+  period: string;
+  id: string;
+}) {
+  const heading = {
+    financial: "Financial benefit inputs and contributors",
+    governance: "Project and case coverage",
+    quality: "Operational quality inputs",
+    roi: "Return and unit-cost inputs",
+    strategy: "Contribution and investment inputs",
+  }[objectiveId];
+  const formulas: Record<ObjectiveId, string[]> = {
+    financial: [
+      `Cash savings: ${readCurrency(totals.cashSavingsEuros, currency)}`,
+      `Vendor savings: ${readCurrency(totals.vendorSavingsEuros, currency)}`,
+      `Capacity value: ${readCurrency(totals.capacityValueEuros, currency)} across ${readNumber(totals.capacityFte)} FTE`,
+      `Contract deviation: ${readCurrency(totals.contractDeviationEuros, currency)}`,
+    ],
+    governance: [
+      `Project coverage: projects with linked cases ÷ all company projects`,
+      `Distinct linked cases: ${totals.caseCount} across ${totals.projectCount} projects`,
+    ],
+    quality: [
+      `SLA achievement: ${readPercent(totals.slaAchievementPercent)}`,
+      `Quality achievement: ${readPercent(totals.qualityAchievementPercent)}`,
+    ],
+    roi: [
+      `First-year full-run-rate cash ROI: ${readPercent(totals.roiPercent)}; upfront investment is charged once.`,
+      `Unit cost: ${readCurrency(totals.unitCostEuros, currency)} per work unit (mixed work) · baseline: ${readCurrency(totals.baselineUnitCostEuros, currency)}`,
+    ],
+    strategy: [
+      `Net operating contribution: ${readCurrency(totals.netContributionEuros, currency)}`,
+      `Investment: ${readCurrency(totals.investmentEuros, currency)} · technology run: ${readCurrency(totals.techRunEuros, currency)} · amortization: ${readCurrency(totals.amortizationEuros, currency)}`,
+    ],
+  };
+
+  return <section className="vro-objective-detail" id={id} aria-labelledby={`${id}-heading`}>
+    <div className="vro-objective-detail__header">
+      <div><p className="vro-objectives__eyebrow">Calculation detail</p><h3 id={`${id}-heading`}>{heading}</h3></div>
+      <p>{period} · All project values below are inputs to the shared objective calculation.</p>
+    </div>
+    <div className="vro-objective-detail__formula">
+      <strong>Objective roll-up</strong>
+      <p>Each total is calculated from the contributing projects below. A project and a linked Business Case are counted once, even when they appear in several views.</p>
+      <p><strong>Financial inputs:</strong> {inputBasis.financial}. <strong>Operating inputs:</strong> {inputBasis.operating}. Capitalization period: {inputBasis.capitalizationYears} years.</p>
+      <p><strong>Contribution formula:</strong> {inputBasis.formula}. Unconverted capacity is not counted as cash contribution.</p>
+      <ul>{formulas[objectiveId].map(item => <li key={item}>{item}</li>)}</ul>
+      <details className="vro-objective-detail__equations">
+        <summary>Project calculation formulas</summary>
+        <ul>
+          <li>Capacity FTE = baseline FTE − required FTE; required FTE = annual volume × (1 − automation rate) × manual minutes ÷ 60 ÷ hours per FTE.</li>
+          <li>Capacity value = capacity FTE × FTE cost; cash savings = capacity value × cash conversion rate.</li>
+          <li>Vendor savings = vendor baseline − vendor spend; contract deviation = vendor spend − contracted vendor.</li>
+          <li>Net contribution = cash savings + vendor savings − technology run cost − amortization.</li>
+          <li>Unit cost = operating expense ÷ annual volume (€/work unit, mixed work).</li>
+          <li>First-year full-run-rate cash ROI = (cash savings + vendor savings − technology run cost − upfront investment) ÷ upfront investment.</li>
+        </ul>
+      </details>
+    </div>
+    <div className="vro-objective-detail__projects">
+      {projects.map(project => {
+        const result = calculateVroObjectiveProject(project);
+        return <article className="vro-project" key={project.projectId}>
+          <header className="vro-project__header">
+            <div><Link href={`/project/${encodeURIComponent(project.projectId)}`} className="vro-project__link">{project.name}<ArrowUpRight size={14} /></Link>
+              <p>{project.divisionId
+                ? <Link href={`/division/${encodeURIComponent(project.divisionId)}`}>{project.divisionName || "View business segment"}</Link>
+                : "Enterprise"}{project.valueStreamId ? " · Value stream linked" : ""}</p>
+            </div>
+            <span>{project.cases.length} linked {project.cases.length === 1 ? "case" : "cases"}</span>
+          </header>
+          {project.cases.length > 0 && <ul className="vro-project__cases" aria-label={`Cases linked to ${project.name}`}>
+            {project.cases.map((item: { id: string; name: string }) => <li key={item.id}>
+              <Link href={`/dashboard?tab=business-cases&case=${encodeURIComponent(item.id)}`}>{item.name}<ArrowUpRight size={12} /></Link>
+            </li>)}
+          </ul>}
+          {project.cases.length === 0 && <p className="vro-project__no-cases">Managed as a segment project.</p>}
+          <details className="vro-project__inputs">
+            <summary>Project inputs and calculated outputs</summary>
+            <div className="vro-project__input-grid">
+              <InputGroup title="Operating assumptions" items={[
+                ["Annual volume", readNumber(project.annualVolume, 2)],
+                ["Automation rate", readRate(project.automationRate)],
+                ["Baseline automation", readRate(project.baselineAutomationRate)],
+                ["Minutes per manual unit", readNumber(project.minutesPerManualUnit, 2)],
+                ["Hours per FTE", readNumber(project.hoursPerFte, 2)],
+                ["Cost per FTE", readCurrency(project.costPerFte, currency)],
+                ["Cash conversion", readRate(project.cashConversionRate)],
+              ]} />
+              <InputGroup title="Financial and delivery inputs" items={[
+                ["Investment", readCurrency(project.investmentEuros, currency)],
+                ["Annual technology run", readCurrency(project.annualTechRunEuros, currency)],
+                ["Annual amortization", readCurrency(project.annualAmortizationEuros, currency)],
+                ["Vendor baseline", readCurrency(project.vendorBaselineEuros, currency)],
+                ["Vendor spend", readCurrency(project.vendorSpendEuros, currency)],
+                ["Contracted vendor", readCurrency(project.contractedVendorEuros, currency)],
+                ["SLA actual / target", `${readNumber(project.slaHours, 2)} / ${readNumber(project.slaTargetHours, 2)} hours`],
+                ["Quality actual / target", `${readPercent(project.qualityPercent)} / ${readPercent(project.qualityTargetPercent)}`],
+              ]} />
+            </div>
+            <InputGroup title="Project outputs from the objective model" items={[
+              ["Capacity", `${readNumber(result.capacityFte)} FTE`],
+              ["Capacity value", readCurrency(result.capacityValueEuros, currency)],
+              ["Cash savings", readCurrency(result.cashSavingsEuros, currency)],
+              ["Vendor savings", readCurrency(result.vendorSavingsEuros, currency)],
+              ["Contract deviation", readCurrency(result.contractDeviationEuros, currency)],
+              ["Net contribution", readCurrency(result.netContributionEuros, currency)],
+              ["ROI", readPercent(result.roiPercent)],
+              ["Unit cost / baseline (€/work unit, mixed work)", `${readCurrency(result.unitCostEuros, currency)} / ${readCurrency(result.baselineUnitCostEuros, currency)}`],
+              ["FTE required", readNumber(result.fteRequired)],
+              ["Operating expense", readCurrency(result.opexEuros, currency)],
+            ]} />
+          </details>
+        </article>;
+      })}
+    </div>
+    <p className="vro-objective-detail__finance-note">Review operating inputs above. <Link href="/value-operations">Open Value monitoring for benefit adoption and Finance reviews.</Link></p>
+  </section>;
+}
+
+function InputGroup({ title, items }: { title: string; items: [string, string][] }) {
+  return <section className="vro-input-group">
+    <h5>{title}</h5>
+    <dl>{items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </section>;
+}
+
+function ScenarioSlider({ label, value, min, max, onChange }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  return <label className="vro-scenario__slider">
+    <span><span>{label}</span><strong>{readPercent(value)}</strong></span>
+    <input type="range" min={min} max={max} step="0.5" value={value} onChange={event => onChange(Number(event.target.value))} />
+  </label>;
+}
+
+function ValueDriverTree({ totals, currency }: { totals: ReturnType<typeof aggregateVroObjectives>; currency: string }) {
+  return <details className="vro-driver-tree">
+    <summary><span><span className="vro-objectives__eyebrow">Value driver tree</span><strong>Operating-profit contribution model</strong></span><ChevronDown size={17} /></summary>
+    <div className="vro-driver-tree__body">
+      <p className="vro-driver-tree__caveat">Follow operating drivers through cash conversion and expenses to the portfolio’s operating-profit contribution.</p>
+      <div className="vro-driver-tree__root">
+        <span>Top operating-profit contribution</span>
+        <strong>{readCurrency(totals.netContributionEuros, currency)}</strong>
+      </div>
+      <div className="vro-driver-tree__branch">
+        <article className="vro-driver-tree__node">
+          <strong>Personnel cash conversion</strong>
+          <span>{readCurrency(totals.cashSavingsEuros, currency)} cash savings · {readCurrency(totals.capacityValueEuros, currency)} capacity value</span>
+          <ul><li>Automation rate and baseline automation</li><li>Annual work volume and manual minutes per unit</li><li>Hours per FTE and FTE cost</li><li>Cash conversion rate</li></ul>
+        </article>
+        <article className="vro-driver-tree__node">
+          <strong>Vendor pricing</strong>
+          <span>{readCurrency(totals.vendorSavingsEuros, currency)} savings · {readCurrency(totals.contractDeviationEuros, currency)} contract deviation</span>
+          <ul><li>Vendor baseline and current spend</li><li>Contracted vendor pricing</li></ul>
+        </article>
+        <article className="vro-driver-tree__node">
+          <strong>Technology costs</strong>
+          <span>{readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} annual cost</span>
+          <ul><li>Annual technology run cost</li><li>Annual amortization</li><li>Investment and annual operating expense</li></ul>
+        </article>
+      </div>
+      <div className="vro-driver-tree__leaves">
+        <span>SLA attainment: {readPercent(totals.slaAchievementPercent)}</span>
+        <span>Quality attainment: {readPercent(totals.qualityAchievementPercent)}</span>
+        <span>Annual volume: project-level input</span>
+      </div>
+    </div>
+  </details>;
+}

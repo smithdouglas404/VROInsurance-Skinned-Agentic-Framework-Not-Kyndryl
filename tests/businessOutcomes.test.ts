@@ -364,8 +364,7 @@ test("business outcomes request resolves and passes one tenant scope to every re
   let handler: ((req: any, res: any) => Promise<void>) | undefined;
   const app = {
     get(path: string, callback: typeof handler) {
-      assert.equal(path, "/api/business-outcomes");
-      handler = callback;
+      if (path === "/api/business-outcomes") handler = callback;
     },
   };
   const calls: unknown[][] = [];
@@ -424,7 +423,7 @@ test("business outcomes request resolves and passes one tenant scope to every re
 
 test("business outcomes rejects missing or invalid tenant scope before all data reads", async () => {
   let handler: ((req: any, res: any) => Promise<void>) | undefined;
-  const app = { get(_path: string, callback: typeof handler) { handler = callback; } };
+  const app = { get(path: string, callback: typeof handler) { if (path === "/api/business-outcomes") handler = callback; } };
   let reads = 0;
   const storage = {
     async getVroMetrics() { reads++; return []; },

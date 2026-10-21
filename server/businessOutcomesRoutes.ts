@@ -9,6 +9,8 @@ import { z } from "zod";
 import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
 import type { Project } from "../shared/schema";
 import type { PlanningScenario } from "@shared/planningAssumptions";
+import { buildVroObjectiveProjects } from "@shared/vroObjectives";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 interface BusinessOutcomesRouteDependencies {
   storage: Pick<
@@ -93,6 +95,38 @@ export function registerBusinessOutcomesRoutes(
   app: Express,
   dependencies: BusinessOutcomesRouteDependencies,
 ): void {
+  app.get("/api/vro-objectives", async (req, res) => {
+    try {
+      const configId = await dependencies.getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID) {
+        res.status(404).json({ error: "The VRO objective model is available in the Allianz workspace." });
+        return;
+      }
+      const [projects, cases, divisions] = await Promise.all([
+        dependencies.storage.getProjects(configId),
+        dependencies.storage.getBusinessCases(configId),
+        dependencies.storage.getDivisions(configId),
+      ]);
+      const scenarios = await dependencies.loadFinancialScenarios?.(configId, projects) ?? [];
+      const objectiveProjects = buildVroObjectiveProjects(configId, projects, cases, scenarios);
+      const divisionNames = new Map(divisions.filter(d => d.configId === configId).map(d => [d.id, d.name]));
+      res.json({
+        configId, currency: "EUR", period: "Annual run-rate",
+        projects: objectiveProjects.map(p => ({ ...p, divisionName: p.divisionId ? divisionNames.get(p.divisionId) : undefined })),
+        coverage: { totalProjects: projects.length, modeledProjects: objectiveProjects.length },
+        inputBasis: {
+          financial: "Saved project return assumptions",
+          operating: "Operating model defaults; inspect and vary in the Value Driver Tree",
+          capitalizationYears: 5,
+          formula: "Cash-converted FTE efficiency + third-party spend reduction − tech run costs − amortization",
+        },
+      });
+    } catch (error) {
+      const invalidScope = error instanceof Error && /valid x-config-id tenant header is required/i.test(error.message);
+      if (!invalidScope) console.error("VRO objective model failed:", error);
+      res.status(invalidScope ? 400 : 500).json({ error: invalidScope ? "A valid tenant scope is required" : "Failed to load VRO objectives" });
+    }
+  });
   app.get("/api/business-outcomes", async (req, res) => {
     try {
       const configId = await dependencies.getExplicitRequestConfigId(req);

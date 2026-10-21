@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { ArrowRight, Bell, BriefcaseBusiness, Plus } from "lucide-react";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { ValueCommandCenter } from "./ValueCommandCenter";
+import { VroObjectivesPanel } from "./VroObjectivesPanel";
 import "./allianz-value-workspace.css";
 
 /** Production composition: preserve the tenant-backed widgets and their actions. */
@@ -21,6 +22,7 @@ export function AllianzValueHome() {
       <Link href="/value-operations">Value monitoring</Link>
       <Link href="/value-operations?tab=inbox" className="av-inbox"><Bell size={15} />Action Inbox</Link>
     </nav>
+    <VroObjectivesPanel />
     <ValueCommandCenter compact />
     <ValueStreamsColumn layout="grid" showBusinessCases />
     <details className="av-analysis"><summary>Portfolio value, outcomes &amp; simulations</summary><ValueCommandCenter /></details>
