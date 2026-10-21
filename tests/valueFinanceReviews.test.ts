@@ -37,6 +37,14 @@ test("a saved Finance return publishes one scoped receipt and one analysis event
   portfolio = applyVroPortfolio(portfolio, { id: randomUUID(), expectedVersion: portfolio.version,
     command: { type: "review", benefitId: b.id, kind: "finance", decision: "return", amount: 999999, notes: "Provide the cash-conversion records." } }, "finance");
   assert.equal(portfolio.reviews[0].amount, 0);
+  const beforeFinanceReplay = structuredClone(portfolio);
+  assert.throws(() => applyVroPortfolio(portfolio, { id: randomUUID(), expectedVersion: portfolio.version,
+    command: { type: "review", benefitId: b.id, kind: "finance", decision: "approve", amount: 1, notes: "Approve cash after review." } }, "finance"),
+    /Finance returned this benefit version/);
+  assert.throws(() => applyVroPortfolio(portfolio, { id: randomUUID(), expectedVersion: portfolio.version,
+    command: { type: "review", benefitId: b.id, kind: "finance", decision: "return", amount: 0, notes: "Return this version again." } }, "finance"),
+    /Finance returned this benefit version/);
+  assert.deepEqual(portfolio, beforeFinanceReplay, "A returned version cannot be re-reviewed or approved without a revised baseline.");
   assert.ok(vroRecommendations(portfolio).some(r => r.id.endsWith(":finance-return")));
   const state = createValueOperations(ALLIANZ_VRO_CONFIG_ID), skill = state.skills[0];
   const record = { configId: ALLIANZ_VRO_CONFIG_ID, caseId: "case-1", projectId: "project-1", ownerActorId: "owner",

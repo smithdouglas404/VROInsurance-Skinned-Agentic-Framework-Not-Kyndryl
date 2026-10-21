@@ -99,22 +99,24 @@ function ReviewDesk({ benefit, state, pending, canEdit, canReviewFinance, onRevi
   const openActions = state.actions.filter(a => a.benefitId === benefit.id && a.status !== "done" && a.cadence !== "quarterly");
   const latestFinance = state.reviews.find(r => r.benefitId === benefit.id && r.benefitVersion === benefit.version && r.kind === "finance");
   const financeApproved = latestFinance?.decision === "approve" ? latestFinance : undefined;
+  const financeReturned = latestFinance?.decision === "return";
   const canChangeBaseline = canEdit && !benefit.id.startsWith("business-case:");
   return <Panel>
     <div className="flex items-start justify-between gap-3"><div><Eyebrow>Decision record</Eyebrow><h3 className="mt-1 text-lg font-semibold">Baseline & Finance review</h3></div><FileCheck2 className="h-5 w-5 text-[var(--teal)]" /></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-3">
       <div className="rounded-lg bg-[var(--mist)] p-3"><div className="text-xs text-[var(--muted)]">Baseline · v{benefit.version}</div><StatusPill tone={baselineApproved ? "green" : "amber"}>{baselineApproved ? "Approved" : "Needs review"}</StatusPill></div>
       <div className="rounded-lg bg-[var(--mist)] p-3"><div className="text-xs text-[var(--muted)]">Conversion work</div><strong className="mt-1 block text-sm">{openActions.length} unresolved actions</strong></div>
-      <div className="rounded-lg bg-[var(--mist)] p-3"><div className="text-xs text-[var(--muted)]">Finance validation</div><strong className="mt-1 block text-sm">{financeApproved ? euro(financeApproved.amount) : "Awaiting sign-off"}</strong></div>
+      <div className="rounded-lg bg-[var(--mist)] p-3"><div className="text-xs text-[var(--muted)]">Finance validation</div><strong className="mt-1 block text-sm">{financeReturned ? "Returned · revision required" : financeApproved ? euro(financeApproved.amount) : "Awaiting sign-off"}</strong></div>
     </div>
+    {financeReturned && <p role="status" className="mt-3 rounded-md border border-[var(--line)] bg-[var(--wash)] px-3 py-2 text-sm text-[var(--muted)]">Finance returned this benefit version. Revise the value record and baseline before submitting it to Finance again.</p>}
     <label className="mt-4 block"><span className="mb-1 block text-xs font-semibold">Review notes (5 characters minimum)</span><textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={3000} className="vro-input w-full resize-y" placeholder="Record the basis, evidence and reviewer context…" /></label>
     <div className="mt-3 flex flex-wrap gap-2">
       <Button tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onReview("baseline","approve",0,notes.trim())}>Approve baseline</Button>
       <Button tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onReview("baseline","return",0,notes.trim())}>Return baseline</Button>
     </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-      <Field label="Finance reviewed cash amount" type="number" value={amount} onChange={setAmount} suffix="EUR" />
-      <div className="flex items-end gap-2"><Button disabled={!canReviewFinance || pending || !baselineApproved || openActions.length > 0 || notes.trim().length < 5 || !Number.isFinite(Number(amount)) || Number(amount) < 0} onClick={() => void onReview("finance","approve",Number(amount),notes.trim())}>Approve cash</Button><Button tone="outline" disabled={!canReviewFinance || pending || notes.trim().length < 5} onClick={() => void onReview("finance","return",0,notes.trim())}>Return</Button></div>
+      <Field label="Finance reviewed cash amount" type="number" value={amount} onChange={setAmount} suffix="EUR" disabled={!canReviewFinance || pending || financeReturned} />
+      <div className="flex items-end gap-2"><Button disabled={!canReviewFinance || pending || financeReturned || !baselineApproved || openActions.length > 0 || notes.trim().length < 5 || !Number.isFinite(Number(amount)) || Number(amount) < 0} onClick={() => void onReview("finance","approve",Number(amount),notes.trim())}>Approve cash</Button><Button tone="outline" disabled={!canReviewFinance || pending || financeReturned || notes.trim().length < 5} onClick={() => void onReview("finance","return",0,notes.trim())}>Return</Button></div>
     </div>
     <div className="mt-5 border-t border-[var(--line)] pt-4"><Eyebrow>Portfolio stage gate</Eyebrow><div className="mt-2 flex flex-wrap gap-2">{(["invest","scale","adjust","stop"] as const).map(d => <Button key={d} tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onGate(d,notes.trim())}>{d[0].toUpperCase()+d.slice(1)}</Button>)}</div></div>
     <div className="mt-4 space-y-2">

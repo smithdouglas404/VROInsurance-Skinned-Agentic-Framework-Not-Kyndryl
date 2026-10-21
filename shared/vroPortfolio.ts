@@ -176,6 +176,9 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
     benefitFor(c.action.benefitId).version++;
   } else if (c.type === "review") {
     const b = benefitFor(c.benefitId);
+    const latestFinance = state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "finance");
+    if (c.kind === "finance" && latestFinance?.decision === "return")
+      throw new VroInputError("Finance returned this benefit version. Revise the record and obtain a new baseline review before requesting Finance again.");
     if (c.kind === "finance" && c.decision === "approve") {
       if (!approvedVroBaseline(state, b))
         throw new VroInputError("Approve the current baseline before Finance sign-off.");

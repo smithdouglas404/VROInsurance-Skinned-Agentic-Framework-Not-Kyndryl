@@ -41,10 +41,10 @@ export function Button({ children, onClick, disabled, tone = "solid", className 
   return <button type={type} onClick={onClick} disabled={disabled} className={`vro-button vro-button-${tone} ${className}`}>{children}</button>;
 }
 
-export function Field({ label, value, onChange, type = "text", suffix, min, max, step }: {
-  label: string; value: string; onChange: (value: string) => void; type?: string; suffix?: string; min?: number; max?: number; step?: number;
+export function Field({ label, value, onChange, type = "text", suffix, min, max, step, disabled = false }: {
+  label: string; value: string; onChange: (value: string) => void; type?: string; suffix?: string; min?: number; max?: number; step?: number; disabled?: boolean;
 }) {
-  return <label className="block min-w-0"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.1em] text-[var(--muted)]">{label}</span><span className="flex items-center rounded-md border border-[var(--line)] bg-[var(--panel)] focus-within:border-[var(--teal)]">{type === "textarea" ? <textarea value={value} onChange={e=>onChange(e.target.value)} className="vro-input w-full resize-y border-0" rows={3} /> : <input type={type} value={value} min={min} max={max} step={step} onChange={e=>onChange(e.target.value)} className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm outline-none" />}{suffix && <span className="pr-3 text-xs text-[var(--muted)]">{suffix}</span>}</span></label>;
+  return <label className="block min-w-0"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.1em] text-[var(--muted)]">{label}</span><span className={`flex items-center rounded-md border border-[var(--line)] bg-[var(--panel)] focus-within:border-[var(--teal)] ${disabled ? "opacity-60" : ""}`}>{type === "textarea" ? <textarea disabled={disabled} value={value} onChange={e=>onChange(e.target.value)} className="vro-input w-full resize-y border-0" rows={3} /> : <input disabled={disabled} type={type} value={value} min={min} max={max} step={step} onChange={e=>onChange(e.target.value)} className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm outline-none" />}{suffix && <span className="pr-3 text-xs text-[var(--muted)]">{suffix}</span>}</span></label>;
 }
 
 export function StatusPill({ children, tone = "neutral" }: { children: ReactNode; tone?: "green" | "amber" | "red" | "neutral" }) {
