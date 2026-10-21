@@ -172,7 +172,8 @@ export async function reconcileValueCaseTx(tx: Tx, configId: string, caseId: str
       state.sourceFingerprints[key] = status;
       if (old !== undefined && old !== status) {
         const skills = selectedValueSkills(state, record).filter(s => s.triggers.includes("delivery"));
-        const material = skills.some(s => s.rules.notifyOnDeliveryRisk) && /red|risk|block|delay|complet|done/i.test(status);
+        const material = skills.some(s => s.rules.notifyOnDeliveryRisk)
+          && /red|risk|block|delay|complet|done|stop|cancel|reject|terminat|suspend/i.test(status);
         const eventId = randomUUID();
         state.events.unshift({ id: eventId, caseId: record.caseId, projectId: project.id, at: now, type: "delivery",
           actor: "Delivery measurement adapter", summary: `Delivery changed from ${old} to ${status}. Outcome measurement remains ${state.closedCases[record.caseId] ? "closed" : "open"}.`,

@@ -90,23 +90,31 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
         assert.equal(approved.state.baselines.find(b => b.caseId === record.caseId)!.intake.measures[0].target, 0);
          await tx.insert(businessCaseLifecycles).values({ configId, businessCaseId: record.caseId, state: approved.record! });
          await tx.update(valueOperationsWorkspaces).set({ state: approved.state }).where(eq(valueOperationsWorkspaces.configId, configId));
-         // Establish fingerprints, then simulate a committed source import after delivery has completed.
+          // Establish fingerprints after delivery is complete. Outcome measurement
+          // remains available after completion, stop, and rejection of delivery.
          await reconcileValueCaseTx(tx, configId, record.caseId);
+          await tx.execute("SAVEPOINT stopped_delivery");
+          await tx.update(projects).set({ status: "stopped" }).where(eq(projects.id, project.id));
          await tx.update(kpis).set({ currentValue: "90", dataSource: "Finance warehouse", dataSourceUrl: "https://example.test/finance",
            lastMeasuredDate: new Date().toISOString().slice(0, 10) }).where(eq(kpis.id, metric.id));
-         await tx.execute("SAVEPOINT source_observation");
          await reconcileValueCaseTx(tx, configId, record.caseId);
          const [observed] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
          const observation = observed.state.observations.find(o => o.caseId === record.caseId)!;
          assert.equal(observation.value, 90); assert.equal(observation.source, "source");
          assert.equal(observed.state.closedCases[record.caseId], undefined);
          assert.ok(observed.state.reviews.some(r => r.caseId === record.caseId && r.status === "pending" && r.sourceEventId === observation.id));
+          const stopEvent = observed.state.events.find(event => event.caseId === record.caseId && event.type === "delivery");
+          assert.ok(stopEvent?.material);
+          assert.match(stopEvent!.summary, /stopped/i);
          const [sourceKr] = await tx.select().from(keyResults).where(eq(keyResults.id, kr.id));
          assert.equal(Number(sourceKr.currentValue), 90);
          const [sourceVro] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
          assert.equal(sourceVro.state.benefits.find(b => b.id === marker)!.current, 90);
-         // Rollback removes both the fingerprint/event and dependent view updates.
-         await tx.execute("ROLLBACK TO SAVEPOINT source_observation");
+          const [savedCase] = await tx.select().from(businessCaseLifecycles).where(eq(businessCaseLifecycles.businessCaseId, record.caseId));
+          assert.equal(savedCase.state.decisions.find(decision => decision.id === marker)?.decision, "approve");
+          assert.equal(savedCase.state.decisions.find(decision => decision.id === marker)?.actorId, "validation-finance");
+          // Rollback removes the delivery event, fingerprint, measurement, and derived views.
+          await tx.execute("ROLLBACK TO SAVEPOINT stopped_delivery");
          const [rolledKr] = await tx.select().from(keyResults).where(eq(keyResults.id, kr.id));
          assert.equal(Number(rolledKr.currentValue), 50);
          const [rolledWorkspace] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
@@ -120,6 +128,14 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
          await reconcileValueCaseTx(tx, "another-tenant", record.caseId);
          const [scoped] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
          assert.deepEqual(scoped.state, twice.state);
+          await tx.execute("SAVEPOINT rejected_delivery");
+          await tx.update(projects).set({ status: "rejected" }).where(eq(projects.id, project.id));
+          await tx.update(kpis).set({ currentValue: "80", lastMeasuredDate: new Date().toISOString().slice(0, 10) }).where(eq(kpis.id, metric.id));
+          await reconcileValueCaseTx(tx, configId, record.caseId);
+          const [rejectedDelivery] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+          assert.equal(rejectedDelivery.state.observations.find(o => o.caseId === record.caseId)?.value, 80);
+          assert.ok(rejectedDelivery.state.events.some(event => event.caseId === record.caseId && event.type === "delivery" && event.material && /rejected/i.test(event.summary)));
+          await tx.execute("ROLLBACK TO SAVEPOINT rejected_delivery");
         throw rollback;
       });
     } catch (error) { if (error !== rollback) throw error; }
