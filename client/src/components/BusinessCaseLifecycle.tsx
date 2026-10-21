@@ -1,16 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { activeSkillPins, defaultValueSkillPins } from "@shared/valueSkillLibrary";
+import { activeSkillPins, defaultValueSkillPins, suggestValueSkills, valueSkillProfile } from "@shared/valueSkillLibrary";
 import type { ValueSkill } from "@shared/valueOperations";
-import { isOpportunityRecord, hasCompletedGuidedDiscovery } from "@shared/businessCaseLifecycle";
+import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { Link } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import type { BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
+import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
+
+type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
+  "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
+const scenarioBaseInputs = (financials: BusinessCaseFinancials): ScenarioInputs => ({
+  ...financials,
+  adoptionPct: financials.adoptionPct ?? 100,
+  containmentPct: financials.containmentPct ?? 0,
+  handlingReductionPct: financials.handlingReductionPct ?? 100,
+  aiRunCostPerUnit: financials.aiRunCostPerUnit ?? 0,
+  monthsToLaunch: financials.monthsToLaunch ?? 0,
+});
+const scenarioFieldGroups = [
+  { title: "Financial assumptions", fields: [
+    { key: "volume", label: "Annual eligible volume", min: 0, max: 1e9, step: 1 },
+    { key: "unitCost", label: "Value per unit", min: 0, max: 1e6, step: 0.01 },
+    { key: "expectedBenefitPct", label: "Expected benefit rate (%)", min: 0, max: 100, step: 1 },
+    { key: "operatingCost", label: "Annual operating cost", min: 0, max: 1e12, step: 1 },
+    { key: "cashConversionPct", label: "Cash conversion (%)", min: 0, max: 100, step: 1 },
+    { key: "implementationCost", label: "Implementation investment", min: 0, max: 1e12, step: 1 },
+  ] as const },
+  { title: "Delivery and adoption", fields: [
+    { key: "adoptionPct", label: "Adoption at scale (%)", min: 0, max: 100, step: 1 },
+    { key: "containmentPct", label: "Contained / automated volume (%)", min: 0, max: 100, step: 1 },
+    { key: "handlingReductionPct", label: "Handling reduction on remaining volume (%)", min: 0, max: 100, step: 1 },
+    { key: "aiRunCostPerUnit", label: "AI run cost per contained unit", min: 0, max: 1e6, step: 0.01 },
+    { key: "monthsToLaunch", label: "Months to go-live", min: 0, max: 60, step: 1 },
+  ] as const },
+];
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,16 +82,16 @@ function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" |
   return {
     name: "", problem: "", intendedOutcome: "", sponsor: "", businessOwner: "", divisionId: "",
     portfolioId: null, valueStreamId: null, scope: "", alternatives: "Do nothing: maintain the current operating model.",
-    dependencies: "", risksAndMitigations: "", accountingType: "undecided", investment: 0, currency, documents: [],
+    dependencies: "", risksAndMitigations: "", regulatoryContext: [], accountingType: "undecided", investment: 0, currency, documents: [],
     criteria: [
-      { id: "strategic", name: "Strategic fit and investment objective", weight: 35, score: null, evidence: "" },
-      { id: "economics", name: "Financial and total-cost case", weight: 35, score: null, evidence: "" },
-      { id: "outcomes", name: "Customer, resilience or regulatory outcomes", weight: 30, score: null, evidence: "" },
+      { id: "strategic", name: "Strategic fit and investment objective", weight: 35, score: null, minimumScore: null, evidence: "" },
+      { id: "economics", name: "Financial and total-cost case", weight: 35, score: null, minimumScore: null, evidence: "" },
+      { id: "outcomes", name: "Customer, resilience or regulatory outcomes", weight: 30, score: null, minimumScore: null, evidence: "" },
     ],
     measures: [{
       id: newId(), objective: "", keyResult: "", kpi: "", category: "strategic",
       improvementDirection: "higher",
-      baseline: 0, current: 0, target: 1, unit: "%", period: "Annual", targetDate: new Date().toISOString().slice(0, 10),
+      baseline: 0, baselinePeriod: "", baselineReference: "", current: 0, target: 1, unit: "%", period: "Annual", targetDate: new Date().toISOString().slice(0, 10),
       owner: "", cadence: "quarterly", formula: "Define the numerator, denominator and reporting population.",
     }],
     financials: null,
@@ -71,6 +99,7 @@ function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" |
       { skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment", dependsOn: [], responsibility: "Guided opportunity questions and answer history" },
       { skillId: "benefit-assurance", version: "1", trigger: "Prepare the investment packet", dependsOn: ["opportunity-discovery"], responsibility: "Baseline, benefits and financial bridge" },
     ],
+    primarySkillId: null,
     existingProjectId: null, existingBenefitId: null, projectTemplateId: null,
   };
 }
@@ -128,13 +157,21 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     const reply = data.data;
     if (!reply || initialPinsLoaded.current) return;
     initialPinsLoaded.current = true;
-    if (!selectedId) setForm(current => ({ ...current, skillBundle: emptyIntake(reply.currency, reply).skillBundle }));
+    if (!selectedId) {
+      setForm(current => ({ ...current, skillBundle: emptyIntake(reply.currency, reply).skillBundle }));
+      setSkillBundleConfirmed(false);
+    }
   }, [data.data, selectedId]);
   const [addLink, setAddLink] = useState({ title: "", url: "", note: "" });
-  const [scenarioInputs, setScenarioInputs] = useState<BusinessCaseIntake["financials"]>(null);
+  const [scenarioInputs, setScenarioInputs] = useState<ScenarioInputs | null>(null);
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
+  const [answerEvidenceDrafts, setAnswerEvidenceDrafts] = useState<Record<string, string>>({});
+  const [answerSourceDrafts, setAnswerSourceDrafts] = useState<Record<string, string>>({});
   const [bundleError, setBundleError] = useState("");
   const [classificationConfirmed, setClassificationConfirmed] = useState(false);
+  const [classificationError, setClassificationError] = useState("");
+  const [selectedMeasureId, setSelectedMeasureId] = useState("");
+  const [skillBundleConfirmed, setSkillBundleConfirmed] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState("");
   const operation = useMutation({
     mutationFn: ({ url, body }: { url: string; body?: unknown }) => requestJson(url, body, company.id),
@@ -156,6 +193,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const lifecycle = selected?.lifecycle;
   const canEdit = data.data?.canEdit === true;
   const discoveryComplete = lifecycle ? hasCompletedGuidedDiscovery(lifecycle) : false;
+  const canContinueDiscovery = lifecycle ? canContinueGuidedDiscovery(lifecycle) : false;
   const error = data.error?.message || operation.error?.message;
   const divisionName = (id: string) => data.data?.divisions.find(d => d.id === id)?.name || id;
   const valueStreamName = (id: string | null) => id ? data.data?.valueStreams.find(stream => stream.id === id)?.name || id : "";
@@ -164,10 +202,38 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   [data.data?.projects, lifecycle?.projectId]);
   const editingAllowed = !lifecycle || (lifecycle.ownerActorId === data.data?.actorId &&
     !["approved", "converted"].includes(lifecycle.stage));
-  const selectedMeasure = form.measures[0];
+  const selectedMeasure = form.measures.find(measure => measure.id === selectedMeasureId) || form.measures[0];
+  const updateSelectedMeasure = (changes: Partial<BusinessCaseIntake["measures"][number]>) => {
+    if (!selectedMeasure) return;
+    updateForm("measures", form.measures.map(measure => measure.id === selectedMeasure.id ? { ...measure, ...changes } : measure));
+  };
   const financials = form.financials;
-  const updateForm = <K extends keyof BusinessCaseIntake>(field: K, value: BusinessCaseIntake[K]) =>
-    setForm(previous => ({ ...previous, [field]: value }));
+  const skillSuggestions = data.data ? suggestValueSkills(data.data.skills, data.data.activeSkills, form) : [];
+  const updateForm = <K extends keyof BusinessCaseIntake>(field: K, value: BusinessCaseIntake[K]) => {
+    setForm(previous => {
+      const next = { ...previous, [field]: value };
+      if (field === "skillBundle" && next.primarySkillId &&
+          !(value as BusinessCaseIntake["skillBundle"]).some(pin => pin.skillId === next.primarySkillId)) next.primarySkillId = null;
+      return next;
+    });
+    if (["divisionId", "accountingType", "regulatoryContext", "skillBundle", "primarySkillId"].includes(String(field))) setSkillBundleConfirmed(false);
+  };
+  const moveSkill = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= form.skillBundle.length) return;
+    const moving = form.skillBundle[index], crossed = form.skillBundle[targetIndex];
+    const breaksDependencyOrder = direction < 0
+      ? moving.dependsOn.includes(crossed.skillId)
+      : crossed.dependsOn.includes(moving.skillId);
+    if (breaksDependencyOrder) {
+      setBundleError("Keep each required skill dependency before the skill that depends on it.");
+      return;
+    }
+    const next = [...form.skillBundle];
+    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    updateForm("skillBundle", next);
+    setBundleError("");
+  };
   const uploadSourceDocument = async (file: File) => {
     setSourceUploadError("");
     if (pendingSourceDocuments.length >= 3) {
@@ -204,16 +270,31 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const editCase = (item: BusinessCaseLifecycle) => {
     setSelectedId(item.caseId);
     setForm(structuredClone(item.intake));
+    setSelectedMeasureId(item.intake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
     setSourceUploadError("");
     setClassificationConfirmed(true);
+    setClassificationError("");
+    setSkillBundleConfirmed(true);
     setEditing(true);
   };
   const submit = async () => {
+    if (!classificationConfirmed) {
+      setClassificationError("Confirm that this case belongs in strategic value tracking before saving.");
+      return;
+    }
+    if (!skillBundleConfirmed) {
+      setBundleError("Review and confirm the pinned skill bundle before saving this assessment.");
+      return;
+    }
+    if (!form.primarySkillId || !form.skillBundle.some(pin => pin.skillId === form.primarySkillId)) {
+      setBundleError("Select the primary responsibility from the pinned skill bundle.");
+      return;
+    }
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
-      ? { expectedVersion: lifecycle.version, intake: form, sourceDocuments: pendingSourceDocuments }
-      : { intake: form, sourceDocuments: pendingSourceDocuments };
+      ? { expectedVersion: lifecycle.version, intake: form, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true }
+      : { intake: form, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
     setPendingSourceDocuments([]);
@@ -223,10 +304,14 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
   const startNew = (entryPoint: "opportunity" | "business-case" = view === "business-cases" ? "business-case" : "opportunity") => {
     setSelectedId(null);
-    setForm({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint });
+    const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
+    setForm(nextIntake);
+    setSelectedMeasureId(nextIntake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
     setSourceUploadError("");
     setClassificationConfirmed(false);
+    setClassificationError("");
+    setSkillBundleConfirmed(false);
     setScenarioInputs(null);
     setEditing(false);
   };
@@ -268,6 +353,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <label className="space-y-1.5 md:col-span-2"><Label>Alternatives, including do nothing</Label><Textarea rows={2} value={form.alternatives} onChange={e => updateForm("alternatives", e.target.value)} /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Dependencies</Label><Textarea rows={2} value={form.dependencies} onChange={e => updateForm("dependencies", e.target.value)} /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Key risks and mitigation approach</Label><Textarea rows={2} value={form.risksAndMitigations} onChange={e => updateForm("risksAndMitigations", e.target.value)} /></label>
+      <label className="space-y-1.5 md:col-span-2"><Label>Applicable regulations and control areas · comma separated</Label><Textarea rows={2} value={(form.regulatoryContext || []).join(", ")} onChange={e => updateForm("regulatoryContext", e.target.value.split(",").map(tag => tag.trim()).filter(Boolean))} placeholder="Enter the applicable regulations or control areas" /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Attach an existing project, if this opportunity assesses work already underway</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.existingProjectId || ""} onChange={e => { const projectId = e.target.value || null; updateForm("existingProjectId", projectId); updateForm("existingBenefitId", null); if (projectId) updateForm("projectTemplateId", null); }}>
         <option value="">Create exactly one project after approval</option>{data.data?.projects.filter(p => !form.divisionId || p.divisionId === form.divisionId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
        {!form.existingProjectId && <label className="space-y-1.5 md:col-span-2"><Label>Project plan template</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.projectTemplateId || ""} onChange={e => updateForm("projectTemplateId", (e.target.value || null) as BusinessCaseIntake["projectTemplateId"])}>
@@ -276,32 +362,60 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       {form.existingProjectId && <label className="space-y-1.5 md:col-span-2"><Label>Existing adopted VRO benefit (optional)</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.existingBenefitId || ""} onChange={e => updateForm("existingBenefitId", e.target.value || null)}>
         <option value="">Create a new value case for this project and period</option>{data.data?.existingBenefits.filter(b => b.projectId === form.existingProjectId).map(b => <option key={b.id} value={b.id}>{b.name} · {b.baselinePeriod}</option>)}</select></label>}
       <div className="md:col-span-2 rounded-md border p-3 text-sm">
-        <label className="flex items-start gap-2"><input type="checkbox" checked={classificationConfirmed} onChange={e => setClassificationConfirmed(e.target.checked)} aria-label="Strategic and value-tracked" />
+        <label className="flex items-start gap-2"><input type="checkbox" checked={classificationConfirmed} onChange={e => { setClassificationConfirmed(e.target.checked); setClassificationError(""); }} aria-label="Strategic and value-tracked" />
           <span><strong>Strategic and value-tracked</strong><span className="block text-muted-foreground">This explicit intake decision includes the case in the focused value pipeline. Accounting treatment does not determine eligibility.</span></span></label>
+        {classificationError && <p role="alert" className="mt-2 text-sm text-destructive">{classificationError}</p>}
       </div>
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle>Investment criteria and measurement contract</CardTitle></CardHeader><CardContent className="space-y-5">
-      <div className="space-y-3">{form.criteria.map((criterion, index) => <div key={criterion.id} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1.5fr_100px_130px_2fr]">
+      <div className="space-y-3">{form.criteria.map((criterion, index) => <div key={criterion.id} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1.4fr_100px_120px_2fr]">
         <div className="text-sm font-medium">{criterion.name}<div className="text-xs text-muted-foreground">Weight {criterion.weight}%</div></div>
         <label className="space-y-1 text-xs"><Label>Score / 100</Label><Input type="number" min="0" max="100" value={criterion.score ?? ""} onChange={e => updateForm("criteria", form.criteria.map((item, i) => i === index ? { ...item, score: e.target.value === "" ? null : Number(e.target.value) } : item))} /></label>
-        <span className="pt-6 text-xs text-muted-foreground">{criterion.weight}% weighting</span>
+        <label className="space-y-1 text-xs"><Label>Minimum score</Label><Input type="number" min="0" max="100" placeholder="Optional" value={criterion.minimumScore ?? ""} onChange={e => updateForm("criteria", form.criteria.map((item, i) => i === index ? { ...item, minimumScore: e.target.value === "" ? null : Number(e.target.value) } : item))} /></label>
         <label className="space-y-1 text-xs"><Label>Rationale and evidence</Label><Input value={criterion.evidence} onChange={e => updateForm("criteria", form.criteria.map((item, i) => i === index ? { ...item, evidence: e.target.value } : item))} /></label>
       </div>)}</div>
       {selectedMeasure && <div className="grid gap-3 rounded-md border p-4 md:grid-cols-3">
-        <div className="md:col-span-3"><p className="font-medium">Primary objective and key result</p><p className="text-xs text-muted-foreground">You can add and revise measures before approval; they are pinned with the decision.</p></div>
-        <label className="space-y-1"><Label>Objective</Label><Input value={selectedMeasure.objective} onChange={e => updateForm("measures", [{ ...selectedMeasure, objective: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Key result</Label><Input value={selectedMeasure.keyResult} onChange={e => updateForm("measures", [{ ...selectedMeasure, keyResult: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>KPI</Label><Input value={selectedMeasure.kpi} onChange={e => updateForm("measures", [{ ...selectedMeasure, kpi: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Baseline</Label><Input type="number" value={selectedMeasure.baseline} onChange={e => updateForm("measures", [{ ...selectedMeasure, baseline: Number(e.target.value) }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Current</Label><Input type="number" value={selectedMeasure.current} onChange={e => updateForm("measures", [{ ...selectedMeasure, current: Number(e.target.value) }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Target</Label><Input type="number" value={selectedMeasure.target} onChange={e => updateForm("measures", [{ ...selectedMeasure, target: Number(e.target.value) }, ...form.measures.slice(1)])} /></label>
-         <label className="space-y-1"><Label>Target direction</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedMeasure.improvementDirection} onChange={e => updateForm("measures", [{ ...selectedMeasure, improvementDirection: e.target.value as "higher" | "lower" }, ...form.measures.slice(1)])}><option value="higher">Higher is better</option><option value="lower">Lower is better</option></select></label>
-        <label className="space-y-1"><Label>Unit</Label><Input value={selectedMeasure.unit} onChange={e => updateForm("measures", [{ ...selectedMeasure, unit: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Target date</Label><Input type="date" value={selectedMeasure.targetDate} onChange={e => updateForm("measures", [{ ...selectedMeasure, targetDate: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1"><Label>Measure owner</Label><Input value={selectedMeasure.owner} onChange={e => updateForm("measures", [{ ...selectedMeasure, owner: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <label className="space-y-1 md:col-span-3"><Label>Calculation rule</Label><Input value={selectedMeasure.formula} onChange={e => updateForm("measures", [{ ...selectedMeasure, formula: e.target.value }, ...form.measures.slice(1)])} /></label>
-        <Button variant="outline" onClick={() => updateForm("measures", [...form.measures, { ...selectedMeasure, id: newId(), objective: "", keyResult: "", kpi: "" }])}>Add another KPI / key result</Button>
+        <div className="md:col-span-3"><p className="font-medium">Objectives, key results and measurement contract</p><p className="text-sm text-muted-foreground">Each measure keeps its own baseline period, source, owner and target history.</p></div>
+        {form.measures.length > 1 && <label className="space-y-1"><Label>Measure</Label><select data-testid="measure-selector" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedMeasure.id} onChange={e => setSelectedMeasureId(e.target.value)}>
+          {form.measures.map((measure, index) => <option key={measure.id} value={measure.id}>{measure.kpi || measure.keyResult || `Measure ${index + 1}`}</option>)}
+        </select></label>}
+        <label className="space-y-1"><Label>Objective</Label><Input value={selectedMeasure.objective} onChange={e => updateSelectedMeasure({ objective: e.target.value })} /></label>
+        <label className="space-y-1"><Label>Key result</Label><Input value={selectedMeasure.keyResult} onChange={e => updateSelectedMeasure({ keyResult: e.target.value })} /></label>
+        <label className="space-y-1"><Label>KPI</Label><Input value={selectedMeasure.kpi} onChange={e => updateSelectedMeasure({ kpi: e.target.value })} /></label>
+        <label className="space-y-1"><Label>Baseline</Label><Input type="number" value={selectedMeasure.baseline} onChange={e => updateSelectedMeasure({ baseline: Number(e.target.value) })} /></label>
+        <label className="space-y-1"><Label>Baseline period / version</Label><Input value={selectedMeasure.baselinePeriod || ""} onChange={e => updateSelectedMeasure({ baselinePeriod: e.target.value })} placeholder="For example, FY2025 close" /></label>
+        <label className="space-y-1"><Label>Baseline source reference</Label><Input value={selectedMeasure.baselineReference || ""} onChange={e => updateSelectedMeasure({ baselineReference: e.target.value })} placeholder="Document and page, report section or owner record" /></label>
+        <label className="space-y-1"><Label>Current</Label><Input type="number" value={selectedMeasure.current} onChange={e => updateSelectedMeasure({ current: Number(e.target.value) })} /></label>
+        <label className="space-y-1"><Label>Target</Label><Input type="number" value={selectedMeasure.target} onChange={e => updateSelectedMeasure({ target: Number(e.target.value) })} /></label>
+        <label className="space-y-1"><Label>Target direction</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedMeasure.improvementDirection} onChange={e => updateSelectedMeasure({ improvementDirection: e.target.value as "higher" | "lower" })}><option value="higher">Higher is better</option><option value="lower">Lower is better</option></select></label>
+        <label className="space-y-1"><Label>Unit</Label><Input value={selectedMeasure.unit} onChange={e => updateSelectedMeasure({ unit: e.target.value })} /></label>
+        <label className="space-y-1"><Label>Target date</Label><Input type="date" value={selectedMeasure.targetDate} onChange={e => updateSelectedMeasure({ targetDate: e.target.value })} /></label>
+        <label className="space-y-1"><Label>Measure owner</Label><Input value={selectedMeasure.owner} onChange={e => updateSelectedMeasure({ owner: e.target.value })} /></label>
+        <label className="space-y-1"><Label>Measurement period</Label><Input value={selectedMeasure.period} onChange={e => updateSelectedMeasure({ period: e.target.value })} placeholder="FY2026" /></label>
+        <label className="space-y-1"><Label>Update cadence</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedMeasure.cadence} onChange={e => updateSelectedMeasure({ cadence: e.target.value as typeof selectedMeasure.cadence })}>
+          <option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="annual">Annual</option>
+        </select></label>
+        <label className="space-y-1"><Label>Measure category</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={selectedMeasure.category} onChange={e => updateSelectedMeasure({ category: e.target.value as typeof selectedMeasure.category })}>
+          {["financial", "capacity", "customer", "regulatory", "resilience", "strategic", "delivery"].map(category => <option key={category} value={category}>{category}</option>)}
+        </select></label>
+        <label className="space-y-1 md:col-span-3"><Label>Calculation rule</Label><Input value={selectedMeasure.formula} onChange={e => updateSelectedMeasure({ formula: e.target.value })} /></label>
+        <div className="flex flex-wrap gap-2 md:col-span-3">
+          <Button variant="outline" onClick={() => {
+            const measure: BusinessCaseIntake["measures"][number] = {
+              ...selectedMeasure, id: newId(), objective: "", keyResult: "", kpi: "", baseline: 0,
+              baselinePeriod: "", baselineReference: "", current: 0, target: 1, unit: "", period: "",
+              targetDate: "", owner: "", formula: "",
+            };
+            updateForm("measures", [...form.measures, measure]);
+            setSelectedMeasureId(measure.id);
+          }}>Add another KPI / key result</Button>
+          {form.measures.length > 1 && <Button variant="outline" onClick={() => {
+            const remaining = form.measures.filter(measure => measure.id !== selectedMeasure.id);
+            updateForm("measures", remaining);
+            setSelectedMeasureId(remaining[0]?.id || "");
+          }}>Remove this measure</Button>}
+        </div>
       </div>}
     </CardContent></Card>
 
@@ -357,14 +471,47 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle>Proposed expertise bundle</CardTitle></CardHeader><CardContent className="space-y-3">
+      {skillSuggestions.length > 0 && <div className="rounded-md border border-[#dce7dc] bg-[#f5f8f3] p-3" data-testid="business-case-skill-suggestions">
+        <h3 className="text-sm font-semibold">Suggested from this case</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Suggestions use the selected segment, work type and regulation tags. They are not attached until you add them.</p>
+        <div className="mt-2 space-y-2">{skillSuggestions.map(({ skill, reasons }) => <div key={skill.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{skill.name} · v{skill.version}</span><span className="text-xs text-muted-foreground">{reasons.join(" · ")}</span>
+        </div>)}</div>
+        <Button type="button" className="mt-3" variant="outline" onClick={() => {
+          if (!data.data) return;
+          try {
+            const additions = activeSkillPins(data.data.skills, data.data.activeSkills, skillSuggestions.map(item => item.skill.skillId));
+            const next = [...form.skillBundle, ...additions.filter(pin => !form.skillBundle.some(item => item.skillId === pin.skillId))];
+            if (next.length > 6) throw new Error("A case supports up to six pinned skills, including dependencies.");
+            updateForm("skillBundle", next); setBundleError("");
+          } catch (error) { setBundleError(error instanceof Error ? error.message : "Check the suggested skill dependencies."); }
+        }}>Add suggested skills</Button>
+      </div>}
       {!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) &&
         <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Add an active measurement skill before creating or amending this case. It connects KPI changes to review; unchanged legacy pins stay intact.
         </p>}
-      <div className="grid gap-3 md:grid-cols-2">{form.skillBundle.map((item, index) => <div key={item.skillId} className="rounded-md border p-3">
-        <div className="flex items-center justify-between"><strong className="capitalize">{item.skillId.replaceAll("-", " ")}</strong><Badge variant="outline">v{item.version}</Badge></div>
-        <p className="mt-1 text-sm">{item.responsibility}</p><p className="mt-2 text-xs text-muted-foreground">{item.trigger} · Depends on: {item.dependsOn.join(", ") || "none"}</p>
-      </div>)}</div>
+      <div className="grid gap-3 md:grid-cols-2">{form.skillBundle.map((item, index) => {
+        const skill = data.data?.skills.find(candidate => candidate.id === `${item.skillId}:${Number(item.version)}`);
+        const profile = skill ? valueSkillProfile(skill) : null;
+        return <div key={item.skillId} data-testid={`skill-bundle-item-${item.skillId}`} className="rounded-md border p-3">
+          <div className="flex items-center justify-between gap-2"><strong className="capitalize">{index + 1}. {item.skillId.replaceAll("-", " ")}</strong><div className="flex items-center gap-2">{form.primarySkillId === item.skillId && <Badge>Primary</Badge>}<Badge variant="outline">v{item.version}</Badge></div></div>
+          <p className="mt-1 text-sm"><strong>Responsibility:</strong> {item.responsibility}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Trigger: {item.trigger} · Depends on: {item.dependsOn.join(", ") || "none"}</p>
+          {profile && <div className="mt-2 grid gap-2 border-t pt-2 text-xs text-muted-foreground">
+            <p><strong>Inputs:</strong> {profile.inputs.join(" · ")}</p>
+            <p><strong>Outputs:</strong> {profile.outputs.join(" · ")}</p>
+          </div>}
+          <div className="mt-2 flex gap-2"><Button type="button" size="sm" variant="ghost" aria-label={`Move ${item.skillId} earlier`} disabled={index === 0} onClick={() => moveSkill(index, -1)}>Move earlier</Button>
+            <Button type="button" size="sm" variant="ghost" aria-label={`Move ${item.skillId} later`} disabled={index === form.skillBundle.length - 1} onClick={() => moveSkill(index, 1)}>Move later</Button></div>
+        </div>;
+      })}</div>
+      <label className="block text-sm">Primary skill responsibility
+        <select aria-label="Primary skill responsibility" data-testid="primary-skill-responsibility" className="mt-1 w-full rounded border bg-white p-2" value={form.primarySkillId || ""} onChange={event => updateForm("primarySkillId", event.target.value || null)}>
+          <option value="">Choose the primary responsibility</option>
+          {form.skillBundle.map(pin => <option key={pin.skillId} value={pin.skillId}>{pin.skillId} · {pin.responsibility}</option>)}
+        </select>
+      </label>
       <label className="block text-sm">Add an active skill
         <select className="mt-1 w-full rounded border bg-white p-2" value="" onChange={event => {
           if (!data.data || !event.target.value) return;
@@ -380,7 +527,11 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           (!skill.projectTypes.length || skill.projectTypes.includes(form.accountingType))
         ).map(skill => <option key={skill.id} value={skill.skillId}>{skill.name} · v{skill.version}</option>)}</select>
       </label>
-      <div className="flex flex-wrap gap-2">{form.skillBundle.map(pin => <Button type="button" variant="outline" size="sm" key={pin.skillId} onClick={() => updateForm("skillBundle", form.skillBundle.filter(item => item.skillId !== pin.skillId))}>Remove {pin.skillId}</Button>)}</div>
+      <div className="flex flex-wrap gap-2">{form.skillBundle.map(pin => <Button type="button" variant="outline" size="sm" key={pin.skillId} onClick={() => {
+        const next = form.skillBundle.filter(item => item.skillId !== pin.skillId);
+        updateForm("skillBundle", next);
+        if (form.primarySkillId === pin.skillId) updateForm("primarySkillId", null);
+      }}>Remove {pin.skillId}</Button>)}</div>
       <Button type="button" variant="outline" onClick={() => {
         if (data.data) try {
           const next = activeSkillPins(data.data.skills, data.data.activeSkills, form.skillBundle.map(pin => pin.skillId));
@@ -388,13 +539,17 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           updateForm("skillBundle", next); setBundleError("");
         } catch (error) { setBundleError(error instanceof Error ? error.message : "Choose active skill versions."); }
       }}>Explicitly adopt current active versions</Button>
+      <Button type="button" disabled={!form.skillBundle.length} variant={skillBundleConfirmed ? "secondary" : "default"} onClick={() => { setSkillBundleConfirmed(true); setBundleError(""); }} data-testid="confirm-skill-bundle">
+        {skillBundleConfirmed ? "Skill bundle confirmed" : "Confirm selected skill bundle"}
+      </Button>
       {bundleError && <p role="alert" className="text-sm text-red-700">{bundleError}</p>}
       <a className="inline-flex items-center gap-2 text-sm underline" href="/value-operations?tab=skills"><BookOpen className="h-4 w-4" />Inspect VRO skill versions and validation history</a>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>
+      <p className="text-sm text-muted-foreground">Create the opportunity with the details available now. Guided discovery and reviewer feedback can fill gaps; incomplete measures and evidence block funding approval.</p>
     </CardContent></Card>
-     <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource || !classificationConfirmed ||
+     <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource || !classificationConfirmed || !skillBundleConfirmed || !form.primarySkillId ||
       (!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) && !lifecycle)}
        onClick={() => void submit()}>{operation.isPending ? "Saving…" : lifecycle ? "Save revised assessment" : form.entryPoint === "business-case" ? "Create Business Case" : "Create opportunity"}</Button><Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Cancel</Button></div>
   </div>;
@@ -413,7 +568,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     />}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → assessment → investment decision → existing project → outcomes and value review. Routine projects remain in the standard portfolio unless explicitly enrolled.</p></div>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. A Business Case can also be entered directly. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></div>
        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
         <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
          <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link>
@@ -434,10 +589,13 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "Create a Business Case directly, or continue an opportunity after assessment." : "Create an opportunity to begin its assessment."}</p>}
           {casesList.map(item => <button key={item.lifecycle.caseId} data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
             aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
-            onClick={() => { setSelectedId(item.lifecycle.caseId); setScenarioInputs(item.lifecycle.intake.financials); }}
+            onClick={() => {
+              setSelectedId(item.lifecycle.caseId);
+              setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
+            }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.businessCase.name}</span><Badge variant="outline">{labelForStage(item.lifecycle.stage)}</Badge></div>
-             <span className="mt-1 block text-xs text-muted-foreground">{item.lifecycle.intake.entryPoint === "business-case" ? "Business Case" : "Opportunity"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""} · {item.lifecycle.intake.accountingType.toUpperCase()}</span>
+             <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""} · {item.lifecycle.intake.accountingType.toUpperCase()}</span>
           </button>)}
         </CardContent></Card>
       </div>
@@ -452,11 +610,15 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Value Stream</p><p className="mt-1 text-sm">{valueStreamName(lifecycle.intake.valueStreamId) || "Choose a Value Stream"}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Investment estimate</p><p className="mt-1 text-sm">{compactMoney(lifecycle.intake.investment, lifecycle.intake.currency)}</p></div>
-             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">{lifecycle.projectId ? "Project plan" : "Project plan template"}</p><p className="mt-1 text-sm">{lifecycle.projectId ? getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Existing project" : getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Choose before funding approval"}</p></div>
+             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">{lifecycle.projectId ? "Approved project" : lifecycle.intake.existingProjectId ? "Proposed existing project" : "Project plan template"}</p><p className="mt-1 text-sm">{lifecycle.projectId
+               ? data.data?.projects.find(project => project.id === lifecycle.projectId)?.name || getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Approved project"
+               : lifecycle.intake.existingProjectId
+                 ? `${data.data?.projects.find(project => project.id === lifecycle.intake.existingProjectId)?.name || "Selected existing project"} · linked after funding approval`
+                 : getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Choose before funding approval"}</p></div>
           </div>
-          <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Problem:</strong> {lifecycle.intake.problem}<p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "None listed"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p></div>
-          <div className="grid gap-2 md:grid-cols-2"><div className="rounded border p-3"><h3 className="text-sm font-semibold">Investment criteria</h3>{lifecycle.intake.criteria.map(c => <div key={c.id} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.name} <span className="text-xs text-muted-foreground">({c.weight}%)</span></span><span>{c.score === null ? "Pending" : `${c.score}/100`}</span></div>)}</div>
-            <div className="rounded border p-3"><h3 className="text-sm font-semibold">Outcome and measures</h3>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: {m.current}{m.unit} → {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p></div>)}</div></div>
+          <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Problem:</strong> {lifecycle.intake.problem}<p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "None listed"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p>{lifecycle.intake.regulatoryContext?.length ? <p className="mt-1"><strong>Applicable regulations:</strong> {lifecycle.intake.regulatoryContext.join(", ")}</p> : null}</div>
+          <div className="grid gap-2 md:grid-cols-2"><div className="rounded border p-3"><h3 className="text-sm font-semibold">Investment criteria</h3>{lifecycle.intake.criteria.map(c => <div key={c.id} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.name} <span className="text-xs text-muted-foreground">({c.weight}%{c.minimumScore != null ? ` · minimum ${c.minimumScore}` : ""})</span></span><span className={c.minimumScore != null && c.score != null && c.score < c.minimumScore ? "font-medium text-red-700" : ""}>{c.score === null ? "Pending" : `${c.score}/100${c.minimumScore != null && c.score < c.minimumScore ? " · below minimum" : ""}`}</span></div>)}</div>
+            <div className="rounded border p-3"><h3 className="text-sm font-semibold">Outcome and measures</h3>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: baseline {m.baseline}{m.unit} → current {m.current}{m.unit} → target {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p>{m.baselinePeriod && <p className="text-xs text-muted-foreground">Baseline period: {m.baselinePeriod}</p>}{m.baselineReference && <p className="text-xs text-muted-foreground">Baseline reference: {m.baselineReference}</p>}</div>)}</div></div>
           <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Decision gates</h3></div>
              <div className="grid gap-3 md:grid-cols-2"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                  {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Assign and decide this gate in the Action Inbox so the reviewer, due date, and rationale are recorded together.</p>
@@ -464,7 +626,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                    : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "sponsor")?.decision || "Pending"}</Badge>}</div>
                <div className="rounded border p-3 text-sm"><strong>2. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">An assigned company Admin or CFO reviews the version-bound funding packet. An Admin may approve the same case they sponsored.</p>
                 {lifecycle.stage === "assessment-approved" && !discoveryComplete && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/discover`, { expectedVersion: lifecycle.version })}><Sparkles className="mr-1 h-4 w-4" />Run guided discovery</Button>}
-                {lifecycle.stage === "assessment-approved" && discoveryComplete && <p className="text-xs text-muted-foreground">Guided discovery completed for this revision. Edit the assessment to request a fresh run.</p>}
+                 {lifecycle.stage === "assessment-approved" && discoveryComplete && canContinueDiscovery && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/discover`, { expectedVersion: lifecycle.version })}><Sparkles className="mr-1 h-4 w-4" />Continue guided discovery</Button>}
+                 {lifecycle.stage === "assessment-approved" && discoveryComplete && !canContinueDiscovery && <p className="text-xs text-muted-foreground">Save a new answer, correction or supporting source to enable another discovery pass.</p>}
                 {lifecycle.stage === "assessment-approved" && lifecycle.questions.some(q => q.required && !q.answered.trim()) && <p className="mt-2 text-xs text-amber-700">Answer the required discovery questions below before preparing a decision packet.</p>}
                  {lifecycle.stage === "assessment-approved" && !lifecycle.projectId && !lifecycle.intake.existingProjectId && !lifecycle.intake.projectTemplateId && <p className="mt-2 text-xs text-amber-700">Choose a project plan template in the assessment inputs before preparing this funding packet.</p>}
                 {lifecycle.stage === "assessment-approved" && canEdit && <div className="mt-2"><Textarea className="mb-2" placeholder="Assessment findings and investment rationale" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/ready`, { expectedVersion: lifecycle.version })}>Prepare investment packet</Button></div>}
@@ -474,13 +637,67 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
               </div></div>
           </div>
           {lifecycle.questions.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Discovery questions and answers</h3>
-            {lifecycle.questions.map(q => <div key={q.id} className="mb-3 grid gap-2 md:grid-cols-[1fr_1fr_auto]"><div className="text-sm">{q.question}{q.required && <span className="ml-1 text-amber-700">Required</span>}</div><Textarea aria-label="Answer" disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Record the owner's response" onChange={e => {
-              const target = e.target.value;
-              setAnswerDrafts(previous => ({ ...previous, [q.id]: target }));
-             }} value={answerDrafts[q.id] ?? q.answered} /><Button size="sm" variant="outline" disabled={!canEdit || operation.isPending || lifecycle.stage !== "assessment-approved"} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/answer`, { expectedVersion: lifecycle.version, questionId: q.id, answer: answerDrafts[q.id] ?? q.answered })}>Save answer</Button></div>)}
+            {lifecycle.questions.map(q => {
+              const answerEvents = lifecycle.events.filter(event => event.type === "discovery_answered" &&
+                (event.snapshot as { questionId?: string } | undefined)?.questionId === q.id);
+              return <div key={q.id} className="mb-4 rounded border p-3">
+                <p className="text-sm font-medium">{q.question}{q.required && <span className="ml-2 text-xs font-normal text-muted-foreground">Required for funding review</span>}</p>
+                <div className="mt-2 grid gap-3 md:grid-cols-2">
+                  <label className="block text-sm">Answer
+                    <Textarea className="mt-1" aria-label={`Answer: ${q.question}`} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Record the owner's response" onChange={e => setAnswerDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerDrafts[q.id] ?? q.answered} />
+                  </label>
+                  <label className="block text-sm">Supporting evidence
+                    <Textarea className="mt-1" aria-label={`Evidence: ${q.question}`} rows={2} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Add the evidence or correction that supports the answer" onChange={e => setAnswerEvidenceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerEvidenceDrafts[q.id] ?? q.evidence ?? ""} />
+                  </label>
+                  <label className="block text-sm md:col-span-2">Source details
+                    <Input className="mt-1" aria-label={`Source details: ${q.question}`} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Document, page, owner or link" onChange={e => setAnswerSourceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerSourceDrafts[q.id] ?? q.sourceDetails ?? ""} />
+                  </label>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">Saved by {q.answeredBy || "—"}{q.answeredAt ? ` · ${new Date(q.answeredAt).toLocaleString()}` : ""}</p>
+                  <Button size="sm" variant="outline" disabled={!canEdit || operation.isPending || lifecycle.stage !== "assessment-approved" || !(answerDrafts[q.id] ?? q.answered).trim()}
+                    onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/answer`, { expectedVersion: lifecycle.version, questionId: q.id,
+                      answer: answerDrafts[q.id] ?? q.answered, evidence: answerEvidenceDrafts[q.id] ?? q.evidence ?? "",
+                      sourceDetails: answerSourceDrafts[q.id] ?? q.sourceDetails ?? "" })}>Save answer and evidence</Button>
+                </div>
+                {answerEvents.length > 0 && <details className="mt-2 rounded border p-2">
+                  <summary className="cursor-pointer text-xs font-medium">Answer history ({answerEvents.length})</summary>
+                  {answerEvents.map(event => {
+                    const snapshot = event.snapshot as { current?: { answer?: string; evidence?: string; sourceDetails?: string } } | undefined;
+                    return <div key={event.id} className="border-t py-2 text-xs">
+                      <p className="font-medium">{new Date(event.at).toLocaleString()} · {event.summary}</p>
+                      <p><strong>Answer:</strong> {snapshot?.current?.answer || "—"}</p>
+                      {!!snapshot?.current?.evidence && <p><strong>Evidence:</strong> {snapshot.current.evidence}</p>}
+                      {!!snapshot?.current?.sourceDetails && <p><strong>Source:</strong> {snapshot.current.sourceDetails}</p>}
+                    </div>;
+                  })}
+                </details>}
+              </div>;
+            })}
           </div>}
-          {lifecycle.skillRuns.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Skill execution history</h3>{lifecycle.skillRuns.map(run => <div key={run.id} className="border-t py-2 text-sm"><div className="flex items-center gap-2"><Badge variant="outline">{run.skillId} v{run.skillVersion}</Badge><span>{run.status}</span><span className="text-xs text-muted-foreground">{new Date(run.at).toLocaleString()}</span></div><p className="mt-1">{run.summary}</p></div>)}</div>}
-          {lifecycle.scenarios.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Saved what-if scenarios · do not change the approval</h3>{lifecycle.scenarios.map(s => <div key={s.id} className="border-t py-2 text-sm">{s.name}: cash {compactMoney(s.result.annualCashBenefit, s.inputs.currency)} · capacity {compactMoney(s.result.netAnnualCapacity, s.inputs.currency)} · payback {s.result.paybackMonths == null ? "—" : `${s.result.paybackMonths.toFixed(1)} months`}</div>)}</div>}
+          {lifecycle.skillRuns.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Skill execution history</h3>{lifecycle.skillRuns.map(run => <div key={run.id} className="border-t py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{run.skillId} v{run.skillVersion}</Badge><span>{run.status}</span><span className="text-xs text-muted-foreground">{new Date(run.at).toLocaleString()}</span></div>
+            <p className="mt-1">{run.summary}</p>
+            {(run.inputSnapshot || run.controlIds?.length || run.toolsInvoked?.length || run.findings.length || run.recommendations?.length) && <details className="mt-2 rounded border p-2">
+              <summary className="cursor-pointer text-xs font-medium">Execution evidence · revision {run.inputRevision}</summary>
+              <div className="mt-2 space-y-2 text-xs">
+                {!!run.controlIds?.length && <p><strong>Controls:</strong> {run.controlIds.join(" · ")}</p>}
+                {!!run.toolsInvoked?.length && <p><strong>Tools and validators:</strong> {run.toolsInvoked.join(" · ")}</p>}
+                {!!run.findings.length && <p><strong>Findings:</strong> {run.findings.join(" · ")}</p>}
+                {!!run.recommendations?.length && <p><strong>Recommendations:</strong> {run.recommendations.join(" · ")}</p>}
+                {run.inputSnapshot && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted/50 p-2">{JSON.stringify(run.inputSnapshot, null, 2)}</pre>}
+              </div>
+            </details>}
+          </div>)}</div>}
+          {lifecycle.scenarios.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Saved what-if scenarios · approval unchanged</h3>{lifecycle.scenarios.map(s => {
+            const base = lifecycle.intake.financials ? calculateCaseFinancials(lifecycle.intake.financials) : null;
+            const cashDelta = base ? s.result.annualCashBenefit - base.annualCashBenefit : null;
+            return <div key={s.id} className="border-t py-2 text-sm">
+              <b>{s.name}</b> · annual cash {compactMoney(s.result.annualCashBenefit, s.inputs.currency)}
+              {cashDelta !== null && <> · vs case {cashDelta >= 0 ? "+" : ""}{compactMoney(cashDelta, s.inputs.currency)}</>}
+              <div className="mt-1 text-xs text-muted-foreground">Capacity {compactMoney(s.result.netAnnualCapacity, s.inputs.currency)} · year-one net {compactMoney(s.result.firstYearNetCash, s.inputs.currency)} · payback {s.result.paybackMonths == null ? "—" : `${s.result.paybackMonths.toFixed(1)} months`}</div>
+            </div>;
+          })}</div>}
           {linkedProject && <div className="flex flex-wrap gap-2 rounded-md bg-primary/5 p-3">
             <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/project/${encodeURIComponent(linkedProject.id)}`}>Open linked project <ArrowUpRight className="h-4 w-4" /></a>
             <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/segment/${encodeURIComponent(lifecycle.intake.divisionId)}`}>Open business segment <ArrowUpRight className="h-4 w-4" /></a>
@@ -509,10 +726,26 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           </div>
         </CardContent></Card>
 
-        {lifecycle.intake.financials && <Card><CardHeader><CardTitle>Scenario comparison</CardTitle></CardHeader><CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Adjust the stored case assumptions in a separate what-if. Saving a scenario never changes the approved investment packet.</p>
-          <div className="grid gap-3 md:grid-cols-3">{(["volume", "unitCost", "expectedBenefitPct", "operatingCost", "cashConversionPct", "implementationCost"] as const).map(key => <label key={key} className="space-y-1 text-sm"><Label>{key.replaceAll(/([A-Z])/g, " $1")}</Label><Input type="number" value={(scenarioInputs || lifecycle.intake.financials)![key]} onChange={e => setScenarioInputs(previous => ({ ...(previous || lifecycle.intake.financials!), [key]: Number(e.target.value) }))} /></label>)}</div>
-          {scenarioInputs && <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/scenarios`, { expectedVersion: lifecycle.version, id: newId(), name: `Scenario ${lifecycle.scenarios.length + 1}`, inputs: scenarioInputs })}>Save comparison</Button><Button variant="outline" onClick={() => setScenarioInputs(lifecycle.intake.financials)}>Reset to case assumptions</Button></div>}
+        {lifecycle.intake.financials && <Card><CardHeader><CardTitle>Scenario comparison</CardTitle></CardHeader><CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Change adoption, containment, handling, AI run cost and go-live timing to compare value outcomes. Saving records a separate what-if and never changes the approved case.</p>
+          {scenarioFieldGroups.map(group => <section key={group.title} className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
+            <div className="grid gap-3 md:grid-cols-3">{group.fields.map(field => <label key={field.key} className="space-y-1 text-sm">
+              <Label>{field.label}</Label>
+              <Input type="number" min={field.min} max={field.max} step={field.step}
+                value={scenarioInputs?.[field.key] ?? scenarioBaseInputs(lifecycle.intake.financials!)[field.key]}
+                onChange={event => setScenarioInputs(previous => ({
+                  ...scenarioBaseInputs(previous ?? lifecycle.intake.financials!), [field.key]: Number(event.target.value),
+                }))} />
+            </label>)}</div>
+          </section>)}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/scenarios`, {
+              expectedVersion: lifecycle.version, id: newId(), name: `Scenario ${lifecycle.scenarios.length + 1}`,
+              inputs: scenarioInputs ?? scenarioBaseInputs(lifecycle.intake.financials!),
+            })}>Save comparison</Button>
+            <Button variant="outline" onClick={() => setScenarioInputs(null)}>Reset to case assumptions</Button>
+          </div>
         </CardContent></Card>}
 
         <Card><CardHeader><CardTitle className="text-base">Case activity and decision history</CardTitle></CardHeader><CardContent className="space-y-2">

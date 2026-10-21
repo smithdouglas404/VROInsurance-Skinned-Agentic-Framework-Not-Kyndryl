@@ -14,7 +14,7 @@ export interface VroProjectSummary {
 export interface VroBenefit {
   id: string; name: string; projectId: string | null; owner: string; route: string; phase: number;
   baselinePeriod: string; version: number; inputs: VroInputs; adopted: boolean;
-  metric: string; baseline: number; target: number; current: number; unit: string;
+  metric: string; baseline: number; target: number; current: number; unit: string; baselineReference?: string;
 }
 export interface VroAction {
   id: string; benefitId: string; title: string; owner: string; dueDate: string;
@@ -46,6 +46,7 @@ export const portfolioCommandSchema = z.discriminatedUnion("type", [
     id: text, name: text, projectId: z.string().nullable(), owner: text, route: text,
     phase: z.number().int().min(0).max(4), baselinePeriod: text, inputs: vroInputsSchema,
     metric: text, baseline: z.number().finite(), target: z.number().finite(), current: z.number().finite(), unit: text,
+    baselineReference: z.string().trim().max(1000).optional(),
   }).strict() }).strict(),
   z.object({ type: z.literal("adopt_benefit"), benefitId: text, projectId: text }).strict(),
   z.object({ type: z.literal("save_action"), action: z.object({
@@ -72,6 +73,7 @@ const benefitSchema = z.object({
   phase: z.number().int().min(0).max(4), baselinePeriod: text, version: z.number().int().positive(),
   inputs: vroInputsSchema, adopted: z.boolean(), metric: text,
   baseline: z.number().finite(), target: z.number().finite(), current: z.number().finite(), unit: text,
+  baselineReference: z.string().trim().max(1000).optional(),
 });
 const findingSchema = z.object({ controlId: text, requirement: text, passed: z.boolean(), message: z.string().max(6000) });
 const stateSchema = z.object({
@@ -147,7 +149,8 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
   };
   if (c.type === "save_benefit") {
     const old = state.benefits.find(b => b.id === c.benefit.id);
-    const next = { ...c.benefit, version: (old?.version || 0) + 1, adopted: old?.adopted || false };
+    const next = { ...c.benefit, baselineReference: c.benefit.baselineReference ?? old?.baselineReference,
+      version: (old?.version || 0) + 1, adopted: old?.adopted || false };
     state.benefits = [next, ...state.benefits.filter(b => b.id !== next.id)];
   } else if (c.type === "adopt_benefit") {
     const b = benefitFor(c.benefitId);

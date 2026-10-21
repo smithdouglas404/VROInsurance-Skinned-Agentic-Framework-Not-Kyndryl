@@ -11,16 +11,109 @@ export function valueSkillStatus(state: Pick<ValueOperationsState, "activeSkills
 
 /** Legacy versions expose the application contract without rewriting their saved metadata. */
 export function valueSkillProfile(skill: ValueSkill): ValueSkillProfile {
-  return skill.profile || {
+  const defaults: ValueSkillProfile = {
     owner: skill.author, agent: "Value assessment agent", value: skill.description,
     inputs: skill.triggers.map(trigger => trigger === "measurement" ? "Owned baseline, target, current measurement and reporting period"
       : trigger === "delivery" ? "Linked project delivery status and operational signals"
       : "Business Case scope, investment criteria, answers and evidence"),
     outputs: ["Version-linked findings and rule evaluations", "Recommendations and accountable human follow-up"],
     controls: ["Tenant and reviewer authorization", "Separate sponsor and investment approval", "Explicit amendment of approved baselines"],
+    tools: [
+      ...(skill.triggers.includes("investment") ? ["Business Case intake and gate-eligibility validators"] : []),
+      ...(skill.triggers.includes("measurement") ? ["Baseline, target and material-change evaluator"] : []),
+      ...(skill.triggers.includes("delivery") ? ["Linked project status and saved change-event context"] : []),
+      "Versioned deterministic fixture runner",
+    ],
+    references: [],
+    regulatoryTags: [],
+    reviewerResponsibilities: [
+      "The assigned business sponsor reviews scope and evidence; this review does not authorize funding.",
+      "A company Admin or CFO decides the investment gate; an assigned owner responds to material follow-up.",
+      "Approved-baseline amendments require a separate authorized Admin review.",
+    ],
     strengths: ["Reusable, version-pinned assessment", "Testable deterministic controls"],
     limitations: ["Recommendations do not authorize investment", "Native provider execution is configured separately"],
   };
+  const saved = skill.profile;
+  return {
+    ...defaults,
+    ...saved,
+    tools: saved?.tools?.length ? saved.tools : defaults.tools,
+    references: saved?.references ?? defaults.references,
+    regulatoryTags: saved?.regulatoryTags ?? defaults.regulatoryTags,
+    reviewerResponsibilities: saved?.reviewerResponsibilities?.length ? saved.reviewerResponsibilities : defaults.reviewerResponsibilities,
+  };
+}
+
+const valueSkillProfileFields: Array<keyof ValueSkillProfile> = [
+  "owner", "agent", "value", "inputs", "outputs", "controls", "tools", "references",
+  "regulatoryTags", "reviewerResponsibilities", "strengths", "limitations",
+];
+
+/** Shows how a saved version inherits application defaults and which fields its version explicitly overrides. */
+export function valueSkillProfileLineage(skill: ValueSkill) {
+  const inherited = valueSkillProfile({ ...skill, profile: undefined });
+  const effective = valueSkillProfile(skill);
+  const overriddenFields = valueSkillProfileFields.filter(field =>
+    JSON.stringify(effective[field]) !== JSON.stringify(inherited[field]));
+  return {
+    base: "Application-managed core profile",
+    origin: skill.profile ? `Saved profile on ${skill.skillId} v${skill.version} · ${skill.author}` : `Application defaults for ${skill.skillId}`,
+    inheritedFields: valueSkillProfileFields.filter(field => !overriddenFields.includes(field)),
+    overriddenFields,
+  };
+}
+
+export type ValueSkillCatalogFilters = {
+  segmentId?: string;
+  stage?: string;
+  projectType?: string;
+  status?: string;
+  search?: string;
+};
+
+export function filterValueSkillCatalog(
+  skills: ValueSkill[],
+  state: Pick<ValueOperationsState, "activeSkills" | "skillHistory">,
+  filters: ValueSkillCatalogFilters,
+) {
+  const search = (filters.search || "").trim().toLowerCase();
+  return skills.filter(skill => {
+    const status = valueSkillStatus(state, skill);
+    const active = state.activeSkills[skill.skillId] === skill.id;
+    const matchesSegment = !filters.segmentId || skill.segmentIds.length === 0 || skill.segmentIds.includes(filters.segmentId);
+    const matchesStage = !filters.stage || skill.triggers.includes(filters.stage);
+    const matchesProjectType = !filters.projectType || skill.projectTypes.length === 0 || skill.projectTypes.includes(filters.projectType);
+    const matchesStatus = !filters.status || filters.status === "all" ||
+      (filters.status === "active" ? active && status === "active" : status === filters.status);
+    const matchesSearch = !search || `${skill.name} ${skill.description} ${skill.triggers.join(" ")}`.toLowerCase().includes(search);
+    return matchesSegment && matchesStage && matchesProjectType && matchesStatus && matchesSearch;
+  });
+}
+
+/** Suggest only active, applicable skills with explicit metadata matches; a person still chooses the bundle. */
+export function suggestValueSkills(
+  skills: ValueSkill[],
+  activeVersions: Record<string, string>,
+  intake: BusinessCaseIntake,
+) {
+  const normalize = (value: string) => value.trim().toLowerCase();
+  const requestedRegulations = new Set((intake.regulatoryContext ?? []).map(normalize));
+  return skills.flatMap(skill => {
+    if (activeVersions[skill.skillId] !== skill.id) return [];
+    if (intake.skillBundle.some(pin => pin.skillId === skill.skillId)) return [];
+    const profile = valueSkillProfile(skill);
+    const matchedRegulations = (profile.regulatoryTags ?? []).filter(tag => requestedRegulations.has(normalize(tag)));
+    if (skill.segmentIds.length && !skill.segmentIds.includes(intake.divisionId)) return [];
+    if (skill.projectTypes.length && !skill.projectTypes.includes(intake.accountingType)) return [];
+    if ((profile.regulatoryTags ?? []).length && !matchedRegulations.length) return [];
+    const reasons = [
+      ...(skill.segmentIds.includes(intake.divisionId) ? ["Segment match"] : []),
+      ...(skill.projectTypes.includes(intake.accountingType) ? ["Work type match"] : []),
+      ...matchedRegulations.map(tag => `Regulation: ${tag}`),
+    ];
+    return reasons.length ? [{ skill, reasons }] : [];
+  }).sort((a, b) => b.reasons.length - a.reasons.length || a.skill.name.localeCompare(b.skill.name)).slice(0, 6);
 }
 
 export function validateValueSkillBundle(state: ValueOperationsState, intake: BusinessCaseIntake, previous?: BusinessCaseIntake) {
@@ -36,8 +129,13 @@ export function validateValueSkillBundle(state: ValueOperationsState, intake: Bu
     return skill;
   });
   if (new Set(skills.map(skill => skill.skillId)).size !== skills.length) throw new Error("Attach one version per skill.");
-  for (const skill of skills) {
-    if (skill.dependencies.some(dep => !skills.some(item => item.skillId === dep))) throw new Error(`Include all dependencies of ${skill.name}.`);
+  const indexBySkillId = new Map(skills.map((skill, index) => [skill.skillId, index]));
+  for (const [index, skill] of skills.entries()) {
+    for (const dependency of skill.dependencies) {
+      const dependencyIndex = indexBySkillId.get(dependency);
+      if (dependencyIndex === undefined) throw new Error(`Include all dependencies of ${skill.name}.`);
+      if (dependencyIndex > index) throw new Error(`${dependency} must appear before ${skill.skillId} in the skill bundle.`);
+    }
   }
   const hasMeasurementControl = skills.some(skill => skill.triggers.includes("measurement"));
   const sameSavedBundle = previous !== undefined &&

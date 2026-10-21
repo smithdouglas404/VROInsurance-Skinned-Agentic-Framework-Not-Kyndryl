@@ -19,6 +19,10 @@ export const valueSkillProfileSchema = z.object({
   inputs: z.array(z.string().trim().min(2).max(400)).min(1).max(20),
   outputs: z.array(z.string().trim().min(2).max(400)).min(1).max(20),
   controls: z.array(z.string().trim().min(2).max(500)).min(1).max(20),
+  tools: z.array(z.string().trim().min(2).max(500)).min(1).max(20).optional(),
+  references: z.array(z.string().trim().min(2).max(1000)).max(30).optional(),
+  regulatoryTags: z.array(z.string().trim().min(2).max(120)).max(30).optional(),
+  reviewerResponsibilities: z.array(z.string().trim().min(2).max(500)).min(1).max(20).optional(),
   strengths: z.array(z.string().trim().min(2).max(400)).max(12),
   limitations: z.array(z.string().trim().min(2).max(400)).max(12),
 }).strict();

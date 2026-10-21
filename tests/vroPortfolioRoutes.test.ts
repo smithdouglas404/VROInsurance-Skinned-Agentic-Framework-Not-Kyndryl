@@ -10,7 +10,7 @@ import { ALLIANZ_VRO_CONFIG_ID as tenant } from "../shared/vroAgent";
 import { applyVroPortfolio, createVroPortfolio } from "../shared/vroPortfolio";
 
 test("VRO portfolio API protects shared state, validates links, scopes AI and records versioned executions", async t => {
-  let state = createVroPortfolio(), reads = 0, writes = 0, calls = 0, context = "";
+  let state = createVroPortfolio(), reads = 0, writes = 0, calls = 0, context = "", failAsk = false, failNative = false;
   const resolveTenant = async (req: express.Request) => {
     const id = req.get("x-config-id");
     if (!id) throw new Error("A valid x-config-id tenant header is required");
@@ -33,8 +33,8 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
       command: async (_id, envelope, actor) => { writes++; state = applyVroPortfolio(state, envelope, actor); return structuredClone(state); },
       recordRun: async (_id, version, run, actor) => { writes++; state = appendVroSkillRun(state, version, run, actor); return structuredClone(state); },
     },
-    nativeSkill: async () => { calls++; return { output: "Skill read and validator invoked.", providerSkillId: "skill-test", providerVersionId: "pinned-v1" }; },
-    ask: async (input, question) => { context = input; return `Answer for: ${question}`; },
+    nativeSkill: async () => { calls++; if (failNative) throw new Error("HTTP 405: native Skills execution is not supported"); return { output: "Skill read and validator invoked.", providerSkillId: "skill-test", providerVersionId: "pinned-v1" }; },
+    ask: async (input, question) => { if (failAsk) throw new Error("provider unavailable"); context = input; return `Answer for: ${question}`; },
   });
   const server = createServer(app);
   await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
@@ -80,6 +80,17 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     assert.equal(calls, 1);
     const stale = await post("/skills/run", { ...runBody(), expectedVersion: 1 }, "editor");
     assert.equal(stale.status, 409);
+    failNative = true;
+    const failedBody = { ...runBody(), mode: "claude", sample: { policy: "AZ-PROP-60218", location: "Berlin", requestedCover: "Property",
+      currentSumInsured: 5_000_000, requestedSumInsured: 8_000_000, effectiveDate: "2026-11-01", reason: "Verify the unsupported provider result" } };
+    const providerFailure = await post("/skills/run", failedBody, "editor");
+    failNative = false;
+    assert.equal(providerFailure.status, 200);
+    const failureRun = (await providerFailure.json()).state.skillRuns.find((run: any) => run.id === failedBody.id);
+    assert.equal(failureRun.runtime, "claude-native");
+    assert.equal(failureRun.status, "failed");
+    assert.match(failureRun.error, /HTTP 405/);
+    assert.equal((await fetch(base, { headers: headers("editor") })).status, 200, "A blocked native run must not disable ordinary VRO reads.");
   });
   await t.test("anonymous validator tests remain device-local and foreign snapshot IDs are rejected", async () => {
     const before = writes, local = createVroPortfolio();
@@ -101,6 +112,11 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     assert.equal(data.projects[0].id, "allianz-project");
     assert.equal(data.benefits[0].projectId, "allianz-project");
     assert.equal(data.totals, undefined);
+    failAsk = true;
+    const failed = await post("/ask", { question: "What actions matter?", projectIds: ["allianz-project"] }, "editor");
+    failAsk = false;
+    assert.equal(failed.status, 502);
+    assert.match((await failed.json()).error, /configured Claude provider could not answer/i);
   });
   await t.test("scenario AI receives material event context without writing operating records", async () => {
     const beforeWrites = writes;

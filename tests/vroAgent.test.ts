@@ -27,6 +27,8 @@ test("all four annual presets reproduce the supplied capacity and cash formulas"
 test("additional levers use residual pools and cannot duplicate the baseline cost", () => {
   const inputs = { ...vroAreas[0].defaults, containmentPct: 20, ahtCutPct: 50, afterCallReductionPct: 50, qualityAvoidancePct: 50 };
   const value = calculateVroValue(inputs);
+  assert.throws(() => calculateVroValue({ ...inputs, afterCallReductionPct: undefined as unknown as number }));
+  assert.throws(() => calculateVroValue({ ...inputs, qualityAvoidancePct: undefined as unknown as number }));
   closeTo(value.selfService, 2_400_000);
   closeTo(value.agentAssist, 4_800_000);
   closeTo(value.afterCall, 2_400_000);

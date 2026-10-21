@@ -14,6 +14,9 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
   const [filter, setFilter] = useState<"all" | "sent" | "waiting" | "completed">("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const notices = reply.state.notifications ?? [];
+  const reviews = reply.state.reviews ?? [];
+  const overdueReviews = reviews.filter(review => review.status === "pending" && !!review.dueAt &&
+    Date.parse(review.dueAt) < Date.now() && (reply.role === "admin" || review.recipient === reply.actorId));
   const filtered = useMemo(() => notices.filter(notice => {
     if (filter === "sent" && (!reply.actorId || notice.sender !== reply.actorId)) return false;
     if (filter === "waiting" && notice.status !== "waiting") return false;
@@ -21,7 +24,6 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
     if (unreadOnly && (!reply.actorId || notice.readBy.includes(reply.actorId))) return false;
     return true;
   }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [notices, filter, reply.actorId, unreadOnly]);
-  const reviews = reply.state.reviews ?? [];
   const cases = reply.cases ?? [];
   const tabs = [["all", "All"], ["sent", "Sent"], ["waiting", "Waiting"], ["completed", "Completed"]] as const;
   return <div className="space-y-3">
@@ -29,6 +31,13 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
       <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#638174]">Traceable correspondence</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#30483d]">Notifications</h2><p className="mt-1 text-[11px] text-[#7c8980]">Persistent message history, linked to the exact value review when available.</p></div>
       <Link href="/dashboard?tab=business-cases" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#426c5e] hover:underline"><ArrowLeft size={13} /> Business cases</Link>
     </div>
+    {overdueReviews.length > 0 && <section className="rounded-xl border border-[#e8cfbd] bg-[#fff9f2] p-4" data-testid="overdue-review-alerts" aria-label="Overdue reviews">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#704a2e]">Overdue reviews</h3><span className="rounded-full bg-[#f7e6d4] px-2 py-1 text-[10px] font-semibold text-[#704a2e]">{overdueReviews.length}</span></div>
+      <div className="mt-2 divide-y divide-[#efdfcf]">{overdueReviews.map(review => <article key={review.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+        <div><p className="text-xs font-semibold text-[#4c4237]">{review.title}</p><p className="mt-1 text-[10px] text-[#796f64]">Due {when(review.dueAt!)} · Assigned to {review.recipient}</p></div>
+        <Link href={valueReviewHref(review.caseId, review.id)} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#765331] hover:underline">Open review <ArrowUpRight size={12} /></Link>
+      </article>)}</div>
+    </section>}
     <section className={`${panel} overflow-hidden`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ebe4] p-3">
         <div className="flex flex-wrap gap-1 rounded-lg bg-[#f0f4ef] p-1" role="tablist" aria-label="Notification filter">{tabs.map(([id, title]) => <button key={id} role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`rounded-md px-3 py-1.5 text-[10px] font-semibold transition ${filter === id ? "bg-[#fbfcf8] text-[#315d50] shadow-sm" : "text-[#748279] hover:text-[#36594e]"}`}>{title}</button>)}</div>

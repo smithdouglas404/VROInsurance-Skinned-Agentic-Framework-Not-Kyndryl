@@ -18,6 +18,21 @@ test("a completed current-version skill finding produces stable actionable advic
   state.benefits[0].version++;
   assert.equal(vroRecommendations(state, now).filter(r => r.id.includes(":skill:")).length, 0);
 });
+test("recommendations connect current KPI evidence to linked project delivery risk and a next action", () => {
+  const state = createVroPortfolio(now);
+  state.benefits[0].projectId = "delayed-project";
+  const recommendations = vroRecommendations(state, now, [{
+    id: "delayed-project", name: "Claims Service Modernization", status: "Delayed", divisionId: "pc", divisionName: "Property-Casualty",
+    valueStreamId: "claims-stream", owner: "Delivery lead", description: "Claims operating model",
+  }]);
+  const kpi = recommendations.find(r => r.id === "policy-amendment:kpi");
+  const delivery = recommendations.find(r => r.id === "policy-amendment:delivery");
+  assert.match(kpi?.reason ?? "", /Self-service containment: 12% against 15%/);
+  assert.match(kpi?.action ?? "", /servicing owner/);
+  assert.equal(delivery?.projectId, "delayed-project");
+  assert.match(delivery?.reason ?? "", /Claims Service Modernization: Delayed/);
+  assert.match(delivery?.action ?? "", /delivery dependencies/);
+});
 test("returning a previously approved baseline raises the review recommendation again", () => {
   const h = harness(), benefit = h.state.benefits[0];
   h.run({ type: "review", benefitId: benefit.id, kind: "baseline", decision: "approve", amount: 0, notes: "Review complete." });
@@ -51,6 +66,49 @@ test("the call's annual bridge is €2.97M capacity and €1.782M cash, with inv
   assert.equal(calculateVroValue({ ...b.inputs, cashConversionPct: 30 }).annualCashValue, 891_000);
   assert.equal(calculateVroValue({ ...b.inputs, implementationCost: 0 }).paybackMonths, null);
 });
+test("enterprise totals separate forecast, Finance-validated cash, value at risk, attention and baseline period", () => {
+  const state = createVroPortfolio(now);
+  const benefit = state.benefits[0];
+  state.benefits[0] = { ...benefit, adopted: true, projectId: "annual-project" };
+  state.benefits.push({ ...benefit, id: "prior-period-benefit", adopted: true, projectId: "prior-period-project", baselinePeriod: "FY2025" });
+  state.actions = [{ id: "open-conversion", benefitId: benefit.id, title: "Convert capacity", owner: "Operations", dueDate: "2026-11-01", status: "open", evidence: "", cause: "Conversion dependency", cadence: "once" }];
+  state.reviews = [];
+
+  const forecast = calculateVroValue(benefit.inputs).annualCashValue;
+  const pending = vroPortfolioTotals(state);
+  assert.equal(pending.period, "Annual");
+  assert.equal(pending.forecast, forecast);
+  assert.equal(pending.delivered, 0);
+  assert.equal(pending.atRisk, forecast);
+  assert.equal(pending.adoptedBenefits, 1);
+  assert.equal(pending.openActions, 1);
+
+  state.actions[0].status = "done";
+  state.reviews.unshift({ id: "finance-review", benefitId: benefit.id, benefitVersion: benefit.version, kind: "finance", decision: "approve",
+    amount: 1_250_000, notes: "Evidence reviewed.", actor: "CFO", at: now, snapshot: structuredClone(state.benefits[0]) });
+  const validated = vroPortfolioTotals(state);
+  assert.equal(validated.forecast, forecast);
+  assert.equal(validated.delivered, 1_250_000);
+  assert.equal(validated.atRisk, 0);
+  assert.equal(validated.adoptedBenefits, 1);
+  assert.equal(validated.openActions, 0);
+});
+test("saved VRO financial inputs retain precision beyond their compact display", () => {
+  const h = harness();
+  const source = h.state.benefits[0];
+  const updated = h.run({ type: "save_benefit", benefit: {
+    id: source.id, name: source.name, projectId: source.projectId, owner: source.owner, route: source.route, phase: source.phase,
+    baselinePeriod: source.baselinePeriod, baselineReference: "Benefit baseline workbook, tab 4",
+    inputs: { ...source.inputs, implementationCost: 12_345.6789, baselineCost: 123.4567 },
+    metric: source.metric, baseline: 1.234567, target: 9.876543, current: 4.567891, unit: source.unit,
+  } });
+  assert.equal(updated.benefits[0].inputs.implementationCost, 12_345.6789);
+  assert.equal(updated.benefits[0].inputs.baselineCost, 123.4567);
+  assert.equal(updated.benefits[0].baseline, 1.234567);
+  assert.equal(updated.benefits[0].target, 9.876543);
+  assert.equal(updated.benefits[0].current, 4.567891);
+  assert.equal(updated.benefits[0].baselineReference, "Benefit baseline workbook, tab 4");
+});
 test("opportunities do not inflate enterprise totals before explicit adoption, and duplicate project benefits are blocked", () => {
   const h = harness();
   assert.equal(vroPortfolioTotals(h.state).forecast, 0);
@@ -67,6 +125,17 @@ test("commands are idempotent and reject stale versions or reused IDs", () => {
   assert.deepEqual(applyVroPortfolio(next, e, "owner", now), next);
   assert.throws(() => applyVroPortfolio(next, { ...e, id: randomUUID() }, "owner", now), VroConflictError);
   assert.throws(() => applyVroPortfolio(next, { ...e, command: { ...e.command, decision: "scale" } }, "owner", now), VroConflictError);
+});
+test("accepting and dismissing recommendations persist distinct reviewer decisions", () => {
+  const h = harness();
+  const [first, second] = vroRecommendations(h.state, now);
+  h.run({ type: "recommendation", recommendationId: first.id, status: "accepted" });
+  h.run({ type: "recommendation", recommendationId: second.id, status: "dismissed" });
+  assert.equal(h.state.recommendationReviews.find(r => r.id === first.id)?.status, "accepted");
+  assert.equal(h.state.recommendationReviews.find(r => r.id === second.id)?.status, "dismissed");
+  assert.ok(vroRecommendations(h.state, now).some(r => r.id === first.id));
+  assert.ok(!vroRecommendations(h.state, now).some(r => r.id === second.id));
+  assert.equal(h.state.events.filter(e => e.type === "recommendation").length, 2);
 });
 test("Finance approval requires resolved actions and a current approved baseline; edits invalidate old approval without changing history", () => {
   const h = harness();

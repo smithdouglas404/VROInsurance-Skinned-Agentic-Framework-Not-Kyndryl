@@ -251,8 +251,9 @@ test("capabilities fail closed through fetch errors and tenant changes", async (
           React.createElement(React.Fragment, null, React.createElement(AuthAccessNotice), React.createElement(Probe)))),
     ));
     await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "editor capability did not load");
-    assert.equal(document.querySelector("[data-testid='is-authenticated']")?.textContent, "false");
-    assert.equal(document.querySelector("[data-testid='role']")?.textContent, "null");
+    assert.equal(document.querySelector("[data-testid='is-authenticated']")?.textContent, "true",
+      "the mocked editor capability represents an authenticated tenant editor");
+    assert.equal(document.querySelector("[data-testid='role']")?.textContent, "editor");
     assert.equal(document.querySelector("[data-testid='can-admin']")?.textContent, "false");
     assert.equal(document.querySelector("[data-testid='can-platform']")?.textContent, "false");
 

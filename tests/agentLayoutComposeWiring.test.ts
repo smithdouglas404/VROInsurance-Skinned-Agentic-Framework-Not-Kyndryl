@@ -113,7 +113,7 @@ after(async () => {
     .where(inArray(dashboardLayouts.userId, seededUserIds));
 });
 
-test('POST /api/agent/layout wires user pinned layouts (and excludes the active template) into the system prompt', async (t) => {
+test('POST /api/agent/layout rejects an anonymous caller before reading private layouts or invoking the agent', async (t) => {
   if (!dbAvailable) {
     t.skip('DATABASE_URL not set; skipping live compose-wiring test');
     return;
@@ -135,7 +135,7 @@ test('POST /api/agent/layout wires user pinned layouts (and excludes the active 
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        // chat_uid cookie is the anonymous-user fallback inside getRequestUserId.
+        // An anonymous chat identity must not grant access to private pinned layouts.
         cookie: `chat_uid=${encodeURIComponent(callerUserId)}`,
       },
       body: JSON.stringify({
@@ -143,43 +143,11 @@ test('POST /api/agent/layout wires user pinned layouts (and excludes the active 
         templateId,
       }),
     });
-    assert.equal(res.status, 200, `expected 200 from /api/agent/layout, got ${res.status}`);
+    assert.equal(res.status, 401, `expected anonymous access to be rejected, got ${res.status}`);
     await res.text();
   } finally {
     layoutComposeRunner.run = originalRunnerRun;
   }
 
-  assert.equal(captured.length, 1, 'layoutComposeRunner.run should have been called exactly once');
-  const { system, prompt } = captured[0];
-  assert.equal(prompt, 'Compose a board pack inspired by my pinned layouts');
-
-  // Preferences envelope is present.
-  assert.match(system, /USER DASHBOARD PREFERENCES/);
-  assert.match(system, /<user_pinned_layouts>/);
-  assert.match(system, /<\/user_pinned_layouts>/);
-
-  // Anchor on the bare-line tags — the description line above the block also
-  // mentions "<user_pinned_layouts>…</user_pinned_layouts>".
-  const openIdx = system.indexOf('\n<user_pinned_layouts>\n');
-  const closeIdx = system.indexOf('\n</user_pinned_layouts>');
-  assert.ok(openIdx >= 0 && closeIdx > openIdx, 'preferences delimiters not in expected order');
-  const prefsBlock = system.slice(openIdx, closeIdx);
-
-  assert.ok(prefsBlock.includes(SIBLING_NAME));
-  assert.ok(prefsBlock.includes(SIBLING_INTENT));
-  assert.ok(prefsBlock.includes(SIBLING_SECTION_TITLE));
-
-  assert.ok(!prefsBlock.includes(TEMPLATE_NAME), 'template name leaked into preferences block');
-  assert.ok(!prefsBlock.includes(TEMPLATE_INTENT), 'template intent leaked into preferences block');
-  assert.ok(!prefsBlock.includes(TEMPLATE_SECTION_TITLE), 'template section title leaked into preferences block');
-
-  // Template still wired into its own <user_template> arm.
-  assert.match(system, /<user_template>/);
-  assert.match(system, /<\/user_template>/);
-  const tplOpenIdx = system.indexOf('\n<user_template>\n');
-  const tplCloseIdx = system.indexOf('\n</user_template>');
-  assert.ok(tplOpenIdx >= 0 && tplCloseIdx > tplOpenIdx, 'template delimiters not in expected order');
-  const tplBlock = system.slice(tplOpenIdx, tplCloseIdx);
-  assert.ok(tplBlock.includes(TEMPLATE_NAME));
-  assert.ok(tplBlock.includes(TEMPLATE_INTENT));
+  assert.equal(captured.length, 0, 'the agent must not run for an unauthenticated caller');
 });

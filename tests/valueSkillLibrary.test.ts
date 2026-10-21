@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle, canPrepareInvestment, hasCompletedGuidedDiscovery } from "../shared/businessCaseLifecycle";
 import { createValueOperations, selectedValueSkills, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
-import { activeSkillPins, defaultValueSkillPins, validateValueSkillBundle, valueSkillProfile, valueSkillStatus } from "../shared/valueSkillLibrary";
+import { activeSkillPins, defaultValueSkillPins, filterValueSkillCatalog, suggestValueSkills, validateValueSkillBundle, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "../shared/valueSkillLibrary";
+import { renderValueSkillPackage } from "../shared/valueSkillPackage";
 import { GovernedSkillsCatalog } from "../client/src/components/value/GovernedSkillsCatalog";
 import { SkillProfileEditor } from "../client/src/components/value/SkillProfileEditor";
 
@@ -109,7 +110,9 @@ function caseRecord(state = createValueOperations(configId)) {
       { id: "value", name: "Operating value", weight: 50, score: 80, evidence: "Owned baseline" },
       { id: "delivery", name: "Delivery feasibility", weight: 50, score: 80, evidence: "Delivery review" },
     ], measures: [{ id: "efficiency", objective: "Improve operating efficiency", keyResult: "Reach the owned target",
-      kpi: "Efficiency", category: "capacity", improvementDirection: "higher", baseline: 0, current: 80, target: 100,
+      kpi: "Efficiency", category: "capacity", improvementDirection: "higher", baseline: 0,
+      baselinePeriod: "FY2025", baselineReference: "Owner-approved baseline, file 1",
+      current: 80, target: 100,
       unit: "%", period: "Annual", targetDate: "2027-12-31", owner: "Operating lead", cadence: "monthly", formula: "Completed work / total work" }],
     financials: null, skillBundle: activeSkillPins(state.skills, state.activeSkills, ["opportunity-discovery", "benefit-assurance"]),
     existingProjectId: null, existingBenefitId: null,
@@ -230,6 +233,23 @@ test("structured metadata is validated and permissions cannot be supplied in a s
   assert.equal(valueOperationsCommandSchema.safeParse({ type: "retire-skill", versionId: skill.id, note: "Safe reason", role: "admin" }).success, false);
 });
 
+test("scoped skill profiles expose inherited core defaults, versioned overrides and their origin", () => {
+  const state = createValueOperations(configId);
+  const source = state.skills.find(skill => skill.skillId === "benefit-assurance")!;
+  const base = valueSkillProfileLineage(source);
+  assert.equal(base.base, "Application-managed core profile");
+  assert.ok(base.inheritedFields.includes("controls"));
+  assert.deepEqual(base.overriddenFields, []);
+
+  const scoped = { ...structuredClone(source), segmentIds: ["segment-one"], projectTypes: ["capex"],
+    profile: { ...valueSkillProfile(source), owner: "Segment value lead", value: "A segment-specific value and control assessment profile." } };
+  const lineage = valueSkillProfileLineage(scoped);
+  assert.match(lineage.origin, /benefit-assurance v1/);
+  assert.ok(lineage.overriddenFields.includes("owner"));
+  assert.ok(lineage.overriddenFields.includes("value"));
+  assert.ok(lineage.inheritedFields.includes("controls"), "the mandatory governance baseline remains inherited");
+});
+
 test("advanced rule-only revisions retain the maintained profile and JSON storage preserves its audit trail", () => {
   let state = createValueOperations(configId);
   const profile = { ...valueSkillProfile(state.skills[0]), owner: "Portfolio skill owner" };
@@ -245,15 +265,105 @@ test("advanced rule-only revisions retain the maintained profile and JSON storag
 
 test("the catalog exposes the maintained business contract and viewer-safe governance controls", () => {
   const state = createValueOperations(configId);
+  const usage = [{ id: "case-skilled", name: "AI claims opportunity", versionIds: ["benefit-assurance:1"],
+    measures: ["Claim handling time"],
+    executions: [{ id: "event-skilled", versionIds: ["benefit-assurance:1"], at: "2026-10-20T11:00:00.000Z",
+      type: "measurement_saved", summary: "Reviewed the latest KPI change.", status: "completed" }] }];
+  state.tests.push({ id: "test-skilled", versionId: "benefit-assurance:1", actor: "reviewer", at: "2026-10-20T11:01:00.000Z",
+    passed: true, results: [{ name: "Material drop", passed: true, material: true, atRisk: true }] });
   const html = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
-    usage: [], governance: state, canEdit: false, canAdmin: false, pending: false, onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));
-  for (const text of ["Required inputs", "Expected outputs", "Owner / contact", "Dependencies", "Skill schematic", "Record review", "Retire version"])
+    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));
+  for (const text of ["Required inputs", "Expected outputs", "Owner / contact", "Application tools and validators", "Reference files and source links", "Reviewer responsibilities", "execution history", "Dependencies", "Skill schematic", "Record review", "Retire version", "Filter skills", "Lifecycle stage", "Project type", "Status"])
     assert.ok(html.includes(text), text);
   assert.match(html, /disabled=""[^>]*>Record review/);
   assert.match(html, /disabled=""[^>]*>Activate version/);
+  assert.ok(html.includes("AI claims opportunity"));
+  assert.ok(html.includes("Reviewed the latest KPI change."));
+  const schematicHtml = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
+    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, initialTab: "schematic",
+    onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));
+  for (const text of ["Inputs", "Tools &amp; controls", "Human review", "Outputs &amp; measures", "Fixture results", "Affected measures",
+    "Claim handling time", "Recorded execution results", "Reviewed the latest KPI change."])
+    assert.ok(schematicHtml.includes(text), text);
   const editorHtml = renderToStaticMarkup(React.createElement(SkillProfileEditor, {
     source: state.skills[0], pending: false, onCommand: () => {}, onCancel: () => {},
   }));
-  for (const label of ["Owner / contact", "Expected outputs", "Agent instructions", "Reason for this version", "Save new draft version"])
+  for (const label of ["Owner / contact", "Expected outputs", "Application tools and validators", "Reference files or source links",
+    "Regulations and control areas", "Reviewer responsibilities", "Agent instructions", "Reason for this version", "Save new draft version"])
     assert.ok(editorHtml.includes(label), label);
+});
+
+test("versioned skill export is reviewable and contains no case or project records", () => {
+  const skill = createValueOperations(configId).skills[0];
+  const exported = renderValueSkillPackage(skill);
+  assert.match(exported, new RegExp(`name: ${skill.skillId}`));
+  assert.match(exported, new RegExp(`version: ${skill.version}`));
+  assert.ok(exported.includes(skill.instructions));
+  assert.ok(exported.includes("Application tools and validators"));
+  assert.ok(exported.includes("Reviewer responsibilities"));
+  assert.ok(exported.includes("Test fixtures"));
+  assert.ok(exported.includes("does not claim native Claude Skills execution"));
+  assert.doesNotMatch(exported, /"caseId"|"projectId"|"customerId"/);
+});
+
+test("skills catalog filters preserve global defaults while narrowing lifecycle, type and version status", () => {
+  const state = createValueOperations(configId);
+  const source = structuredClone(state.skills[0]);
+  const global = { ...structuredClone(source), id: "global-coverage:1", skillId: "global-coverage", name: "Global coverage", triggers: ["delivery"], segmentIds: [], projectTypes: [] };
+  const scoped = { ...structuredClone(source), id: "segment-assessment:1", skillId: "segment-assessment", triggers: ["investment"], segmentIds: ["property-casualty"], projectTypes: ["AI"] };
+  const draft = { ...structuredClone(scoped), id: "segment-assessment:2", version: 2 };
+  state.skills.push(global, scoped, draft);
+  state.activeSkills[global.skillId] = global.id;
+  state.activeSkills[scoped.skillId] = scoped.id;
+
+  const scopedList = filterValueSkillCatalog(state.skills, state, { segmentId: "property-casualty", status: "active" });
+  assert.ok(scopedList.some(skill => skill.id === global.id), "global skills apply to a selected segment");
+  assert.ok(scopedList.some(skill => skill.id === scoped.id), "segment-specific skills remain available");
+  assert.ok(!scopedList.some(skill => skill.id === draft.id), "active status excludes non-active versions");
+  const aiList = filterValueSkillCatalog(state.skills, state, { projectType: "AI", status: "active" });
+  assert.ok(aiList.some(skill => skill.id === global.id), "unrestricted skills apply to a selected project type");
+  assert.ok(aiList.some(skill => skill.id === scoped.id));
+  assert.deepEqual(filterValueSkillCatalog(state.skills, state, { stage: "delivery", search: "global coverage", status: "active" }).map(skill => skill.id), [global.id]);
+  assert.ok(filterValueSkillCatalog(state.skills, state, { status: "draft" }).some(skill => skill.id === draft.id));
+});
+
+test("skill suggestions match active segment, project type and explicit regulation tags without auto-attaching", () => {
+  let state = createValueOperations(configId);
+  const source = state.skills.find(skill => skill.skillId === "benefit-assurance")!;
+  state = draft(state, {
+    skillId: "dora-value-assessment", name: "DORA value assessment",
+    description: "Assess regulated operational value controls.",
+    instructions: `${source.instructions}\nCheck the declared regulatory context.`,
+    segmentIds: ["segment-one"], projectTypes: ["capex"], triggers: ["investment"],
+    dependencies: [], profile: { ...valueSkillProfile(source), regulatoryTags: ["DORA"] },
+  });
+  state = release(state, "dora-value-assessment:1");
+  const intake = caseRecord(state).intake;
+  intake.accountingType = "capex";
+  intake.regulatoryContext = ["DORA"];
+
+  const suggestions = suggestValueSkills(state.skills, state.activeSkills, intake);
+  assert.deepEqual(suggestions.map(item => item.skill.skillId), ["dora-value-assessment"]);
+  assert.deepEqual(suggestions[0].reasons, ["Segment match", "Work type match", "Regulation: DORA"]);
+  assert.ok(!intake.skillBundle.some(pin => pin.skillId === "dora-value-assessment"), "suggesting never attaches the skill");
+
+  const mismatchedRegulation = { ...intake, regulatoryContext: ["Solvency II"] };
+  assert.deepEqual(suggestValueSkills(state.skills, state.activeSkills, mismatchedRegulation), []);
+  const alreadyAttached = { ...intake, skillBundle: [...intake.skillBundle, {
+    skillId: "dora-value-assessment", version: "1", trigger: "investment", dependsOn: [], responsibility: "Review",
+  }] };
+  assert.deepEqual(suggestValueSkills(state.skills, state.activeSkills, alreadyAttached), []);
+});
+
+test("multi-skill bundles preserve dependency order and reject dependencies placed after consumers", () => {
+  let state = draft(createValueOperations(configId), {
+    skillId: "dependent-assessment", name: "Dependent assessment",
+    triggers: ["measurement"], dependencies: ["benefit-assurance"],
+  });
+  state = release(state, "dependent-assessment:1");
+  const intake = caseRecord(state).intake;
+  intake.skillBundle = activeSkillPins(state.skills, state.activeSkills, ["dependent-assessment"]);
+  assert.doesNotThrow(() => validateValueSkillBundle(state, intake));
+  const reversed = { ...intake, skillBundle: [...intake.skillBundle].reverse() };
+  assert.throws(() => validateValueSkillBundle(state, reversed), /must appear before/);
 });

@@ -152,6 +152,10 @@ test("real KPI handlers persist scoped PostgreSQL edits and retain division cont
   assert.equal((await request("PATCH", `/api/kpis/${id}`, {
     currentValue: null, changeReason: "Result withdrawn pending validation",
   })).status, 200);
+  const [unchangedSegmentTarget] = await db.select({ target: divisionKpis.target2025 })
+    .from(divisionKpis).where(eq(divisionKpis.id, reportedId));
+  assert.equal(unchangedSegmentTarget.target, "Not disclosed",
+    "editing a project observation must never rewrite the source-owned segment target");
 
   history = (await request("GET", `/api/kpis/${id}/history`)).body.history;
   assert.deepEqual(history.slice(0, 5).map((item: any) => item.changeKind), [

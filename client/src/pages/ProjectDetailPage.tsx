@@ -123,6 +123,23 @@ export default function ProjectDetailPage() {
     staleTime: 30_000,
   });
   const linkedValueStream = projectValueStreams?.valueStreams.find(stream => stream.id === projectValueStreamId);
+  const { data: projectCaseData } = useQuery<{
+    cases: Array<{ lifecycle: {
+      caseId: string; projectId: string | null;
+      intake: { primarySkillId?: string | null; skillBundle: Array<{ skillId: string; version: string; trigger: string; responsibility: string }> };
+    } }>;
+  }>({
+    queryKey: ["/api/business-case-lifecycle", { configId }],
+    queryFn: async () => {
+      const response = await tenantFetch("/api/business-case-lifecycle", { headers: { "x-config-id": configId } });
+      if (!response.ok) throw new Error(`Failed to load linked value case (${response.status})`);
+      return response.json();
+    },
+    enabled: Boolean(configId && params.id),
+    staleTime: 10_000,
+  });
+  const linkedValueCase = projectCaseData?.cases.find(({ lifecycle }) =>
+    lifecycle.caseId === linkedBusinessCase?.id || lifecycle.projectId === params.id)?.lifecycle;
   const { data: divisionData } = useDivision(fullProject?.project?.divisionId || '');
   const returnModel = useMemo(
     () => fullProject?.project ? getPacificLifeReturnModel(fullProject.project) : null,
@@ -745,6 +762,21 @@ export default function ProjectDetailPage() {
                       View Business Cases
                     </Link>
                   )}
+                  {!!linkedValueCase?.intake.skillBundle.length && <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3" data-testid="project-originating-skill-bundle">
+                    <p className="text-sm font-semibold text-slate-900">Skills applied from the Business Case</p>
+                    <div className="mt-2 space-y-2">{linkedValueCase.intake.skillBundle.map((pin, index) => <div key={`${pin.skillId}:${pin.version}:${index}`} className="text-sm">
+                      <div className="font-medium">{index + 1}. {pin.skillId} · v{pin.version}{linkedValueCase.intake.primarySkillId === pin.skillId ? " · Primary" : ""}</div>
+                      <div className="text-xs text-slate-600">Trigger: {pin.trigger} · Responsibility: {pin.responsibility}</div>
+                    </div>)}</div>
+                    <p className="mt-2 text-xs text-slate-500">An attached skill runs only when its listed trigger occurs; attachment alone does not mean continuous execution.</p>
+                  </div>}
+                  <Link
+                    href="/value-operations?tab=skills"
+                    className="mt-3 inline-flex text-sm font-semibold text-[var(--color-brand-primary)] hover:underline"
+                    data-testid="project-skills-library-link"
+                  >
+                    Open Skills Library
+                  </Link>
                 </CardContent>
               </Card>
               <Card data-testid="project-value-stream">

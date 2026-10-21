@@ -10,6 +10,10 @@ export function SkillProfileEditor({ source, pending, onCommand, onCancel }: {
     skillId: source?.skillId || "", name: source?.name || "", description: source?.description || "",
     instructions: source?.instructions || "", owner: profile?.owner || "", agent: profile?.agent || "Value assessment agent",
     value: profile?.value || "", inputs: profile?.inputs.join("\n") || "", outputs: profile?.outputs.join("\n") || "",
+    tools: profile?.tools?.join("\n") || "Application-owned assessment validator\nVersioned deterministic fixture runner",
+    references: profile?.references?.join("\n") || "",
+    regulatoryTags: profile?.regulatoryTags?.join("\n") || "",
+    reviewerResponsibilities: profile?.reviewerResponsibilities?.join("\n") || "Assigned business sponsor reviews scope and evidence.\nCompany Admin or CFO decides the investment gate.",
     controls: profile?.controls.join("\n") || "", strengths: profile?.strengths.join("\n") || "",
     limitations: profile?.limitations.join("\n") || "", dependencies: source?.dependencies.join(", ") || "",
     segments: source?.segmentIds.join(", ") || "", projectTypes: source?.projectTypes.join(", ") || "",
@@ -34,6 +38,8 @@ export function SkillProfileEditor({ source, pending, onCommand, onCancel }: {
         triggers: list(draft.triggers), dependencies: list(draft.dependencies), fixtures: JSON.parse(draft.fixtures),
         rules: { materialChangePct: Number(draft.materialChangePct), minimumProgressPct: Number(draft.minimumProgressPct), notifyOnDeliveryRisk: draft.notifyOnDeliveryRisk },
         profile: { owner: draft.owner, agent: draft.agent, value: draft.value, inputs: lines(draft.inputs), outputs: lines(draft.outputs),
+          tools: lines(draft.tools), references: lines(draft.references), regulatoryTags: lines(draft.regulatoryTags),
+          reviewerResponsibilities: lines(draft.reviewerResponsibilities),
           controls: lines(draft.controls), strengths: lines(draft.strengths), limitations: lines(draft.limitations) }, note: draft.note,
       });
       setError(""); onCommand(command);
@@ -48,10 +54,13 @@ export function SkillProfileEditor({ source, pending, onCommand, onCancel }: {
       ] as const).map(([key, label]) => <label key={key}>{label}<input required={["skillId", "name", "owner", "agent", "triggers"].includes(key)} value={draft[key]} onChange={event => field(key, event.target.value)} /></label>)}
       {([
         ["description", "Purpose and description"], ["value", "Value this skill brings"], ["inputs", "Required inputs · one per line"],
-        ["outputs", "Expected outputs · one per line"], ["controls", "Governance and controls · one per line"],
+        ["outputs", "Expected outputs · one per line"], ["tools", "Application tools and validators · one per line"],
+        ["references", "Reference files or source links · one per line"], ["regulatoryTags", "Regulations and control areas · one per line"],
+        ["reviewerResponsibilities", "Reviewer responsibilities · one per line"],
+        ["controls", "Governance and controls · one per line"],
         ["strengths", "Benefits of using this skill · one per line"], ["limitations", "Limitations and trade-offs · one per line"],
         ["instructions", "Agent instructions"],
-      ] as const).map(([key, label]) => <label key={key} className={key === "instructions" ? "av-profile-wide" : ""}>{label}<textarea rows={3} required={!["strengths", "limitations"].includes(key)} value={draft[key]} onChange={event => field(key, event.target.value)} /></label>)}
+      ] as const).map(([key, label]) => <label key={key} className={key === "instructions" || key === "references" ? "av-profile-wide" : ""}>{label}<textarea rows={3} required={!["strengths", "limitations", "references"].includes(key)} value={draft[key]} onChange={event => field(key, event.target.value)} /></label>)}
       <label>Material change threshold (%)<input type="number" min={1} max={100} required value={draft.materialChangePct} onChange={event => field("materialChangePct", event.target.value)} /></label>
       <label>Minimum target progress (%)<input type="number" min={0} max={100} required value={draft.minimumProgressPct} onChange={event => field("minimumProgressPct", event.target.value)} /></label>
       <label className="av-profile-wide"><span><input type="checkbox" checked={draft.notifyOnDeliveryRisk} onChange={event => field("notifyOnDeliveryRisk", event.target.checked)} /> Notify on delivery risk</span></label>

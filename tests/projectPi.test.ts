@@ -10,7 +10,7 @@ test("PI identifiers are preserved rather than treated as a progress count", () 
 });
 
 test("missing identifiers and invalid plan counts have no invented defaults", () => {
-  assert.equal(formatProjectPi(null, null), "PI not recorded · planned PI count not recorded");
+  assert.equal(formatProjectPi(null, null), "PI pending · planned PI count pending");
   for (const value of [null, undefined, "", "5abc", "0", -1, 2.5]) {
     assert.equal(parsePlannedPis(value), null);
   }

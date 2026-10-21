@@ -24,7 +24,7 @@ type View = "Enterprise" | "Function / OE" | "Finance";
 const euro = (n: number) => formatCompactCurrency(n, "EUR", "en-IE");
 const dateLabel = (date: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${date.slice(0,10)}T12:00:00`));
 const blankSample = { ...defaultPropertySample };
-type BenefitFields = { name: string; owner: string; route: string; metric: string; baselinePeriod: string; baseline: number; target: number; current: number; phase: number };
+type BenefitFields = { name: string; owner: string; route: string; metric: string; baselinePeriod: string; baselineReference: string; baseline: number; target: number; current: number; phase: number };
 
 function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
   benefit: VroBenefit; inputs: VroInputs; onChange: (next: VroInputs) => void; saving: boolean;
@@ -39,6 +39,7 @@ function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
   const [target, setTarget] = useState(String(benefit.target));
   const [current, setCurrent] = useState(String(benefit.current));
   const [period, setPeriod] = useState(benefit.baselinePeriod);
+  const [baselineReference, setBaselineReference] = useState(benefit.baselineReference || "");
   const value = calculateVroValue(inputs);
   const changeInput = (key: keyof VroInputs, raw: string) => {
     const maximum = key === "volume" ? 1_000_000_000 : key === "implementationCost" ? 1_000_000_000_000
@@ -59,6 +60,7 @@ function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
       <Field label="Conversion route" value={route} onChange={setRoute} />
       <Field label="Operating measure" value={metric} onChange={setMetric} />
       <Field label="Baseline period" value={period} onChange={setPeriod} />
+      <Field label="Baseline source reference" value={baselineReference} onChange={setBaselineReference} />
       <Field label="Baseline" type="number" value={baseline} onChange={setBaseline} />
       <Field label="Target" type="number" value={target} onChange={setTarget} />
       <Field label="Current" type="number" value={current} onChange={setCurrent} />
@@ -80,7 +82,7 @@ function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
         ["AI operating cost", -value.aiRunCosts], ["Net annual capacity", value.netCapacity],
         ["Forecast annual cash", value.annualCashValue], ["Year-one net value", value.yearOneNetValue],
       ].map(([label, amount])=><div key={String(label)} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-mono">{euro(Number(amount))}</dd></div>)}</dl><p className="mt-3 text-xs text-[var(--muted)]">Cash = net capacity × {inputs.cashConversionPct}%. Each extra lever uses the remaining human cost pool, not the original total. {value.paybackMonths === null ? "Payback requires positive annual cash and an investment amount." : `Investment payback: ${value.paybackMonths.toFixed(1)} months.`}</p></details>
-      <div className="mt-4 flex justify-end"><Button disabled={saving || !name.trim() || !owner.trim() || !route.trim() || !metric.trim() || !period.trim() || ![baseline,target,current].every(v=>Number.isFinite(Number(v)))} onClick={()=>onSave({ name, phase, owner, route, metric, baselinePeriod:period, baseline:Number(baseline), target:Number(target), current:Number(current) })}>{saving ? "Saving…" : "Save benefit revision"}</Button></div>
+      <div className="mt-4 flex justify-end"><Button disabled={saving || !name.trim() || !owner.trim() || !route.trim() || !metric.trim() || !period.trim() || ![baseline,target,current].every(v=>Number.isFinite(Number(v)))} onClick={()=>onSave({ name, phase, owner, route, metric, baselinePeriod:period, baselineReference, baseline:Number(baseline), target:Number(target), current:Number(current) })}>{saving ? "Saving…" : "Save benefit revision"}</Button></div>
     </div>
   </Panel>;
 }
@@ -167,7 +169,7 @@ export default function VROAgentDashboard() {
   const saveBenefit = async (fields: BenefitFields) => {
     if (!benefit || !chosenInputs) return;
     if (draftVersion !== null && draftVersion !== benefit.version) { setLocalError("The benefit changed while you were editing. Reload the saved inputs before saving a new revision."); return; }
-    const ok = await saveCommand({ type: "save_benefit", benefit: { id: benefit.id, name: fields.name, projectId: benefit.projectId, owner: fields.owner, route: fields.route, phase: fields.phase, baselinePeriod: fields.baselinePeriod, inputs: chosenInputs, metric: fields.metric, baseline: fields.baseline, target: fields.target, current: fields.current, unit: benefit.unit } });
+    const ok = await saveCommand({ type: "save_benefit", benefit: { id: benefit.id, name: fields.name, projectId: benefit.projectId, owner: fields.owner, route: fields.route, phase: fields.phase, baselinePeriod: fields.baselinePeriod, baselineReference: fields.baselineReference, inputs: chosenInputs, metric: fields.metric, baseline: fields.baseline, target: fields.target, current: fields.current, unit: benefit.unit } });
     if (ok) { setInputs(null); setDraftVersion(null); }
   };
   const adopt = async (benefitId: string, projectId: string) => {
@@ -179,6 +181,7 @@ export default function VROAgentDashboard() {
     const id = crypto.randomUUID();
     const ok = await saveCommand({ type: "save_benefit", benefit: { id, name: `${project.name} — value case`, projectId: project.id,
       owner: project.owner, route: "Workforce and vendor conversion", phase: 0, baselinePeriod: "Annual",
+      baselineReference: "",
       inputs: { ...getVroArea("retail").defaults }, metric: "Capacity conversion", baseline: 0, target: 60, current: 0, unit: "%" } });
     if (ok) { setSelectedBenefitId(id); setInputs(null); setDraftVersion(null); setNewProject(""); }
   };
@@ -188,6 +191,10 @@ export default function VROAgentDashboard() {
   const createFollowup = async (recId: string, title: string, actionOwner: string, dueDate: string, benefitId: string) => {
     const action: VroAction = { id: crypto.randomUUID(), benefitId, title, owner: actionOwner, dueDate, status: "open", evidence: "", cause: `Follow-up from recommendation ${recId}`, cadence: "once" };
     return saveCommand({ type: "save_action", action });
+  };
+  const openBenefit = (id: string) => {
+    setSelectedBenefitId(id); setInputs(null); setDraftVersion(null); setView("Function / OE");
+    window.setTimeout(() => document.getElementById("vro-benefit-editor")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
 
   const selectedStream = streamFilter === "all" ? null : vro.streams.find(s => s.id === streamFilter);
@@ -229,6 +236,39 @@ export default function VROAgentDashboard() {
             ["01","Operating measure","Target gap & baseline"],["02","Capacity released","Net capacity"],["03","Cash conversion","Named, dated actions"],["04","Finance reviewed","Approved amount & snapshot"],
           ].map((step,i)=><li key={step[0]} className="flex items-center gap-3"><span className="font-mono text-[10px] text-[var(--teal)]">{step[0]}</span><div><b className="block text-xs">{step[1]}</b><span className="text-[10px] text-[var(--muted)]">{step[2]}</span></div>{i<3&&<span className="ml-auto hidden h-px w-8 bg-[var(--line)] sm:block" />}</li>)}</ol>
         </div>
+        {view === "Enterprise" && <Panel className="mb-6"><div data-testid="vro-enterprise-context">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><Eyebrow>Portfolio decision context</Eyebrow><h2 className="mt-1 text-lg font-semibold">Adoption, conversion and approvals</h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">Portfolio totals include only adopted, project-linked benefits. Each record keeps its operating measure, conversion dependencies and latest decision evidence together.</p></div>
+            <span className="rounded-md bg-[var(--mist)] px-2.5 py-1.5 text-xs font-semibold">{benefits.length} benefit records · {euro(totals?.forecast ?? 0)} forecast</span>
+          </div>
+          <div className="mt-4 space-y-3">
+            {benefits.map(candidate => {
+              const project = candidate.projectId ? vro.projects.find(item => item.id === candidate.projectId) : undefined;
+              const stream = project?.valueStreamId ? vro.streams.find(item => item.id === project.valueStreamId) : undefined;
+              const openDependencies = state.actions.filter(action => action.benefitId === candidate.id && action.status !== "done" && action.cadence !== "quarterly");
+              const baselineReview = state.reviews.find(review => review.benefitId === candidate.id && review.benefitVersion === candidate.version && review.kind === "baseline");
+              const financeReview = state.reviews.find(review => review.benefitId === candidate.id && review.benefitVersion === candidate.version && review.kind === "finance");
+              const investmentGate = state.gates.find(gate => gate.benefitId === candidate.id);
+              return <article key={candidate.id} data-testid={`vro-enterprise-benefit-${candidate.id}`} className="rounded-lg border border-[var(--line)] bg-[var(--wash)] p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><h3 className="text-sm font-semibold">{candidate.name}</h3><p className="mt-1 text-xs text-[var(--muted)]">{candidate.metric}: baseline {candidate.baseline}{candidate.unit} · current {candidate.current}{candidate.unit} · target {candidate.target}{candidate.unit} · {candidate.baselinePeriod}</p>
+                    {candidate.baselineReference && <p className="mt-1 text-xs text-[var(--muted)]">Baseline reference: {candidate.baselineReference}</p>}
+                    <p className="mt-1 text-xs text-[var(--muted)]">Project: {project?.name ?? "Not linked"} · Value Stream: {stream?.name ?? "Not assigned"} · Owner: {candidate.owner}</p></div>
+                  <span className="rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs font-semibold">{candidate.adopted && candidate.projectId ? "Adopted in portfolio" : "Not included in portfolio totals"}</span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div><div className="text-xs font-semibold">Baseline review</div><p className="mt-1 text-xs text-[var(--muted)]">{baselineReview ? `${baselineReview.decision} · ${baselineReview.actor} · ${dateLabel(baselineReview.at)}` : "Awaiting review"}</p></div>
+                  <div><div className="text-xs font-semibold">Finance review</div><p className="mt-1 text-xs text-[var(--muted)]">{financeReview ? `${financeReview.decision} · ${euro(financeReview.amount)} · ${financeReview.actor}` : "Awaiting validation"}</p></div>
+                  <div><div className="text-xs font-semibold">Investment gate</div><p className="mt-1 text-xs text-[var(--muted)]">{investmentGate ? `${investmentGate.decision} · ${investmentGate.actor} · ${dateLabel(investmentGate.at)}` : "No gate decision recorded"}</p></div>
+                </div>
+                <div className="mt-3 border-t border-[var(--line)] pt-2"><div className="text-xs font-semibold">Open conversion dependencies ({openDependencies.length})</div>
+                  {openDependencies.length ? <ul className="mt-1 space-y-1">{openDependencies.map(action => <li key={action.id} className="text-xs text-[var(--muted)]">{action.title} · {action.owner} · due {action.dueDate} · {action.status.replace("_", " ")}</li>)}</ul> : <p className="mt-1 text-xs text-[var(--muted)]">No open conversion dependencies.</p>}
+                </div>
+              </article>;
+            })}
+          </div>
+        </div></Panel>}
         {view !== "Enterprise" && benefit && <Panel className="mb-6"><Eyebrow>{view === "Finance" ? "Finance assurance" : "Function and operating entity execution"}</Eyebrow><div className="mt-3 grid gap-4 sm:grid-cols-3">{(view === "Finance" ? [
           ["Baseline period", benefit.baselinePeriod], ["Implementation investment", euro(benefit.inputs.implementationCost)], ["Annual AI operating cost", euro(calculateVroValue(benefit.inputs).aiRunCosts)],
         ] : [
@@ -268,14 +308,25 @@ export default function VROAgentDashboard() {
           {draftVersion !== null && <Button tone="outline" className="mt-3" onClick={()=>{setInputs(null);setDraftVersion(null);setLocalError(null);}}>Reload saved benefit inputs</Button>}
         </Panel>
         {vro.outcomes.length > 0 && <Panel className="mb-6"><Eyebrow>Existing executive business outcomes</Eyebrow><div className="mt-3 grid gap-4 sm:grid-cols-3">{vro.outcomes.filter(c=>["business-benefits","business-return","business-goals"].includes(c.id)).map(c=><Link key={c.id} href="/dashboard" className="rounded-lg border border-[var(--line)] p-3"><h3 className="text-sm font-semibold">{c.title}</h3><strong className="mt-2 block text-xl">{c.value}</strong><span className="text-xs text-[var(--muted)]">{c.valueLabel}</span></Link>)}</div></Panel>}
-        {benefit && chosenInputs && <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)]">
+        {benefit && chosenInputs && <section id="vro-benefit-editor" className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)]">
           <BenefitEditor key={`editor:${benefit.id}:${benefit.version}`} benefit={benefit} inputs={chosenInputs} onChange={next=>{setDraftVersion(v=>v??benefit.version);setInputs(next);}} saving={busy || vro.isPending} onSave={fields=>void saveBenefit(fields)} />
           <ReviewDesk key={`review:${benefit.id}:${benefit.version}`} benefit={benefit} state={state} pending={busy || vro.isPending} onReview={review} onGate={gate} />
         </section>}
         <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
           <Panel><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Human-action inbox</Eyebrow><h2 className="mt-1 text-xl font-semibold">Value leakage & conversion work</h2><p className="mt-1 text-sm text-[var(--muted)]">Assigned commitments, due dates and evidence govern review readiness.</p></div><span className="rounded-full bg-[var(--amberWash)] px-3 py-1 text-xs font-semibold text-[var(--amberInk)]">{state.actions.filter(a=>a.status!=="done").length} open</span></div><div className="mt-4"><ActionRegister actions={state.actions} benefits={benefits} events={state.events} pending={busy||vro.isPending} onSave={action=>saveCommand({type:"save_action",action})} /></div></Panel>
           <Panel><div className="flex items-start justify-between gap-3"><div><Eyebrow>Agent insights · grounded in current records</Eyebrow><h2 className="mt-1 text-xl font-semibold">Needs a human response</h2></div><Sparkles className="h-5 w-5 text-[var(--teal)]" /></div>
-             <div className="mt-4 space-y-3">{recommendations.length ? recommendations.map(r=><Recommendation key={r.id} item={r} accepted={state.recommendationReviews.some(x=>x.id===r.id&&x.status==="accepted")} pending={busy||vro.isPending} onAccept={()=>void updateRecommendation(r.id,"accepted")} onDismiss={()=>void updateRecommendation(r.id,"dismissed")} onFollowup={(title,who,due)=>createFollowup(r.id,title,who,due,r.benefitId)} />) : <div className="rounded-lg border border-dashed border-[var(--line)] px-4 py-7 text-center text-sm text-[var(--muted)]">No unresolved recommendations. The portfolio has no current generated signals.</div>}</div>
+             <div className="mt-4 space-y-3">{recommendations.length ? recommendations.map(r=>{
+               const relatedBenefit = benefits.find(b=>b.id===r.benefitId);
+               const project = r.projectId ? vro.projects.find(p=>p.id===r.projectId) : undefined;
+               const stream = project?.valueStreamId ? vro.streams.find(s=>s.id===project.valueStreamId) : undefined;
+               return <Recommendation key={r.id} item={r} benefitName={relatedBenefit?.name ?? "Value case"}
+                 project={project ? { id: project.id, name: project.name } : undefined}
+                 stream={stream ? { id: stream.id, name: displayValueStreamName(stream.name) } : undefined}
+                 openBenefit={()=>openBenefit(r.benefitId)}
+                 accepted={state.recommendationReviews.some(x=>x.id===r.id&&x.status==="accepted")} pending={busy||vro.isPending}
+                 onAccept={()=>void updateRecommendation(r.id,"accepted")} onDismiss={()=>void updateRecommendation(r.id,"dismissed")}
+                 onFollowup={(title,who,due)=>createFollowup(r.id,title,who,due,r.benefitId)} />;
+             }) : <div className="rounded-lg border border-dashed border-[var(--line)] px-4 py-7 text-center text-sm text-[var(--muted)]">No unresolved recommendations. The portfolio has no current generated signals.</div>}</div>
           </Panel>
         </section>
         <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,.95fr)]">
@@ -303,8 +354,9 @@ function ProjectRows({ projects }: { projects: ReturnType<typeof useVroPortfolio
   return <div className="mt-2 max-h-[390px] divide-y divide-[var(--line)] overflow-auto">{projects.length ? projects.map(p=><div key={p.id} data-testid="vro-project-row" data-project-id={p.id} data-division-id={p.divisionId ?? ""} data-portfolio-id={p.portfolioId ?? ""} data-theme={p.theme ?? ""} data-status={p.status.toLowerCase()} data-owner={p.owner} className="flex flex-wrap items-start justify-between gap-3 py-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm">{p.name}</b><StatusPill tone={p.status.toLowerCase().includes("risk") ? "amber" : "neutral"}>{p.status}</StatusPill></div><div className="mt-1 text-xs text-[var(--muted)]">{p.divisionName} · {p.owner}</div><p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--muted)]">{displayProjectDescription(p.description)}</p></div><div className="flex shrink-0 items-center gap-1"><Link href={`/value-operations?project=${encodeURIComponent(p.id)}`} className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-[var(--teal)] hover:bg-[var(--mist)]">Value</Link><Link href={`/project/${encodeURIComponent(p.id)}?tab=milestones`} className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--mist)]">Delivery</Link><Link href={`/project/${encodeURIComponent(p.id)}`} className="rounded-md p-2 text-[var(--teal)] hover:bg-[var(--mist)]" aria-label={`Open ${p.name}`}><ExternalLink className="h-4 w-4" /></Link></div></div>) : <div className="py-8 text-center text-sm text-[var(--muted)]">No projects match these filters.</div>}</div>;
 }
 
-function Recommendation({ item, accepted, pending, onAccept, onDismiss, onFollowup }: {
+function Recommendation({ item, benefitName, project, stream, openBenefit, accepted, pending, onAccept, onDismiss, onFollowup }: {
   item: ReturnType<typeof vroRecommendations>[number]; accepted: boolean; pending: boolean;
+  benefitName: string; project?: { id: string; name: string }; stream?: { id: string; name: string }; openBenefit: () => void;
   onAccept: () => void; onDismiss: () => void; onFollowup: (title: string, owner: string, date: string) => Promise<boolean>;
 }) {
   const [form, setForm] = useState(false);
@@ -312,9 +364,15 @@ function Recommendation({ item, accepted, pending, onAccept, onDismiss, onFollow
   const [followOwner, setFollowOwner] = useState("VRO Portfolio Lead");
   const [due, setDue] = useState(new Date(Date.now()+7*86400000).toISOString().slice(0,10));
   const [created, setCreated] = useState(false);
-  return <article className="rounded-lg border border-[var(--line)] bg-[var(--wash)] p-3.5">
+  return <article data-testid="vro-recommendation" className="rounded-lg border border-[var(--line)] bg-[var(--wash)] p-3.5">
     <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${item.priority==="high"?"bg-[var(--red)]":"bg-[var(--amber)]"}`} /><span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">{item.priority} priority</span></div>{accepted && <StatusPill tone="green">Accepted</StatusPill>}</div>
     <h3 className="mt-2 text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{item.reason}</p><p className="mt-2 flex gap-2 text-xs leading-5"><ArrowDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--teal)]" />{item.action}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2 text-xs">
+      <span>Related value record: <b>{benefitName}</b></span>
+      {project && <Link href={`/project/${encodeURIComponent(project.id)}`} className="rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 py-1 font-semibold text-[var(--teal)]">Project · {project.name}</Link>}
+      {stream && <Link href={`/dashboard/vro?stream=${encodeURIComponent(stream.id)}`} className="rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 py-1 font-semibold text-[var(--teal)]">Value Stream · {stream.name}</Link>}
+      <Button tone="ghost" className="ml-auto" onClick={openBenefit}>Open value record</Button>
+    </div>
     {form && <div className="mt-3 grid gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] p-3"><Field label="Follow-up" value={title} onChange={setTitle} /><div className="grid grid-cols-2 gap-2"><Field label="Owner" value={followOwner} onChange={setFollowOwner} /><Field label="Due date" type="date" value={due} onChange={setDue} /></div><Button disabled={pending||created||!title.trim()||!followOwner.trim()||!due} onClick={()=>void onFollowup(title,followOwner,due).then(ok=>{if(ok){setCreated(true);setForm(false);}})}>Create assigned action</Button></div>}
     <div className="mt-3 flex flex-wrap gap-2"><Button tone="outline" disabled={pending} onClick={onAccept}>{accepted?"Accepted":"Accept"}</Button><Button tone="ghost" disabled={pending} onClick={onDismiss}>Dismiss</Button><Button tone="ghost" disabled={pending||created} onClick={()=>setForm(v=>!v)}>{created?"Follow-up created":form?"Cancel":"Create follow-up"}</Button></div>
   </article>;

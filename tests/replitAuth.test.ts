@@ -80,18 +80,19 @@ test("feature-route auth middleware preserves anonymous demo access", async () =
   assert.equal(result.sessionDestroyed, false);
 });
 
-test("legacy editor access remains public while platform administration rejects anonymous users", async () => {
-  const request: Record<string, unknown> = {};
+test("anonymous company access remains view-only while platform administration rejects anonymous users", async () => {
+  const request: Record<string, unknown> = {
+    method: "POST",
+    originalUrl: "/api/projects",
+    path: "/api/projects",
+  };
   let nextCalled = false;
   await requireEditor()(request as any, {} as any, () => { nextCalled = true; });
   assert.equal(nextCalled, true);
   assert.deepEqual((request as any).user, {
     id: "anonymous",
-    role: "admin",
-    permissions: [
-      "manage_users", "manage_settings", "manage_integrations", "sync_data",
-      "export_data", "view_reports", "edit_projects", "delete_projects",
-    ],
+    role: "viewer",
+    permissions: ["view_reports", "export_data"],
   });
   assert.equal(authenticatedUserId(request as any), null, "demo role must not become a real identity");
 

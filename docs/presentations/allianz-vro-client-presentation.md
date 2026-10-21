@@ -9,7 +9,7 @@
 
 **Presenter companion:** [Demo walkthrough](../demos/allianz-vro-demo-walkthrough.md).
 
-**Presenter preparation:** Use a prepared policy-amendment case and its linked project. The last application check found no cases in the new shared lifecycle. This document does not create a case, record an approval, or establish that the live demonstration has been rehearsed.
+**Presenter preparation:** Use one approved policy-amendment case and its linked project. The current Allianz lifecycle contains three editable opportunity drafts and one direct Business Case; none is linked to a project, and four sponsor reviews are pending and unassigned. This presentation does not create a case, record an approval, or establish that the live demonstration has been rehearsed.
 
 ---
 
@@ -51,7 +51,9 @@
 
 ## Slide 3 — The value case connects the lifecycle
 
-**Opportunity → Sponsor assessment → Guided discovery → Investment decision → Project → Ongoing value review**
+**Opportunity → Sponsor assessment → Business Case → Funding approval → Project → Ongoing value review**
+
+A Business Case can also be entered directly, without starting from an opportunity.
 
 The value case captures:
 
@@ -64,7 +66,7 @@ The value case captures:
 
 **Speaker notes**
 
-“The value case is the central record connecting the investment decision to execution. A sponsor authorizes assessment. Guided discovery develops the questions and information needed for a decision. A separate authorized reviewer approves the investment. The resulting project remains connected to the business case and its measures.”
+“The value case is the central record connecting the investment decision to execution. A sponsor authorizes assessment. Guided discovery develops the questions and information needed for a decision. An authorized Admin or CFO approves the investment; for this demo, the same Admin may sponsor and approve the case. The resulting project remains connected to the Business Case and its measures.”
 
 **Visual/demo cue:** Strategic value pipeline; show a prepared case rather than entering every field live.
 

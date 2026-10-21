@@ -12,37 +12,37 @@ const cases = [
     name: 'explicit million and base units',
     projects: [project('million', '2', '1', 'USD million'), project('base', '1000000', '250000', 'USD base units')],
     total: 3000000, spent: 1250000, average: 37.5, coverage: 2,
-    budgetText: /USD 3,000,000 \(2\/2 records\)/,
+    budgetText: /Budget \$3M \(2\/2 records\)/,
   },
   {
     name: 'mixed currencies',
     projects: [project('dollars', '2', '1', 'USD million'), project('euros', '4', '1', 'EUR million')],
     total: null, spent: null, average: 37.5, coverage: 2,
-    budgetText: /USD 2,000,000 \(1\/2 records\); EUR 4,000,000 \(1\/2 records\)/,
+    budgetText: /\$2M \(1\/2 records\); €4M \(1\/2 records\)/,
   },
   {
     name: 'missing budgets and spending preserve zero',
     projects: [project('no-spend', '4', null, 'USD million'), project('no-budget', null, '2', 'USD million'), project('zero', '1', '0', 'USD million'), project('empty', null, null, null)],
     total: null, spent: null, average: 0, coverage: 1,
-    budgetText: /USD 5,000,000 \(2\/4 records\)/,
+    budgetText: /\$5M \(2\/4 records\)/,
   },
   {
     name: 'homogeneous portfolios',
     projects: [project('one', '10', '5', 'GBP units'), project('two', '30', '3', 'GBP units')],
     total: 40, spent: 8, average: 30, coverage: 2,
-    budgetText: /GBP 40 \(2\/2 records\)/,
+    budgetText: /£40 \(2\/2 records\)/,
   },
   {
     name: 'legacy currency-only scales remain unknown',
     projects: [project('legacy', '10', '5', 'USD'), project('known', '2', '1', 'USD million')],
     total: null, spent: null, average: 50, coverage: 2,
-    budgetText: /USD 2,000,000 \(1\/2 records\)/,
+    budgetText: /\$2M \(1\/2 records\)/,
   },
   {
     name: 'empty portfolio',
     projects: [],
     total: null, spent: null, average: null, coverage: 0,
-    budgetText: /Not recorded/,
+    budgetText: /Budget Awaiting entry/,
   },
 ];
 

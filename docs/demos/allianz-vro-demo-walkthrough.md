@@ -14,14 +14,14 @@
 
 ## 1. Readiness checklist — complete before the client session
 
-This is a runbook, not a claim that the live session has been rehearsed. The last implementation check found no cases in the new shared lifecycle. Existing portfolio projects and benefits do not automatically become approved lifecycle cases.
+This is a runbook, not a claim that the live session has been rehearsed. The current Allianz lifecycle has three editable opportunity drafts and one direct Business Case; all four have a segment and Value Stream, but none is linked to a project yet. Four sponsor reviews are pending and unassigned. Existing portfolio projects and benefits do not automatically become approved lifecycle cases.
 
 - [ ] Confirm the selected company is Allianz.
 - [ ] Confirm the main dashboard and relevant value stream load.
 - [ ] Prepare a policy-amendment value case through the existing intake flow.
 - [ ] Select the intended existing Allianz segment and value stream; do not invent a new reporting segment.
 - [ ] Record the case name, case ID, linked project ID, stream and URL in the session sheet below.
-- [ ] Use a sponsor/editor identity and a separate authorized investment-review administrator.
+- [ ] Sign in through the authorized Allianz development account. The approved demo path allows the same Admin to sponsor and approve; use the CFO persona only when demonstrating the alternate funding authority.
 - [ ] Verify any named reviewer assignments before the session.
 - [ ] Complete guided discovery and required answers before preparing an investment packet.
 - [ ] Rehearse approval/project conversion once; use the already-converted case during a short client session.
@@ -42,7 +42,7 @@ This is a runbook, not a claim that the live session has been rehearsed. The las
 | Value stream / ID | |
 | Converted project name / ID | |
 | Sponsor identity | |
-| Independent investment reviewer | |
+| Funding approver (Admin or CFO; same Admin permitted) | |
 | Attached skill versions | |
 | Baseline / target / starting current value | |
 | Planned changed value | |
@@ -114,7 +114,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Show:** **Approve for assessment**, guided discovery and the investment packet.
 
-**Action, if rehearsed:** Run **Run guided discovery**, answer required questions, then **Prepare investment packet**. Use the independent reviewer for **Approve investment and create / link project**.
+**Action, if rehearsed:** Run **Run guided discovery**, answer required questions, then **Prepare investment packet**. Use the authorized Admin or CFO for **Approve investment and create / link project**. The agreed demo path permits the same Admin who sponsored the case to approve it.
 
 **Say:** “The first approval authorizes assessment. The second authorizes the investment. The agent prepares the decision; it does not grant spending authority.”
 
@@ -304,4 +304,4 @@ Keep it separate from the shared walkthrough:
 
 ### Current verification boundary
 
-At preparation, typecheck and 44 focused/domain/database checks had passed, including a transactionally rolled-back database test. Public desktop/mobile views and API access checks were verified. The complete signed-in browser journey had not been visually exercised, and the broader existing test suite still had unrelated failures. Rehearse this runbook with authorized identities before presenting it as a proven end-to-end client session.
+Latest verification (2026-10-20): typecheck passed, 72 focused lifecycle/skills/portfolio/access tests passed, two rollback-only PostgreSQL checks passed, and 18 read-only browser assertions passed after the criteria-threshold UI change. The browser had no signed-in editor, so the threshold input itself, intake, sponsor/funding decisions, project conversion, refresh persistence and Finance review have not been rehearsed. No project is currently linked to the four lifecycle cases. The full suite and production build are still unverified. Rehearse this runbook with an authorized identity before presenting it as a proven end-to-end client session.

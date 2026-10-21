@@ -93,12 +93,12 @@ test("missing goal inputs stay missing even when recorded progress supplies a pr
   const row = card.rows[0].children?.[0];
 
   assert.equal(row?.value, "-25%");
-  assert.equal(row?.comparison?.baseline, "Not recorded");
+  assert.equal(row?.comparison?.baseline, "Awaiting entry");
   assert.equal(row?.comparison?.current, "4");
   assert.equal(row?.comparison?.target, "8");
   assert.match(row?.comparison?.variance || "", /Unavailable/);
   assert.match(row?.comparison?.note || "", /progress-scale/);
-  assert.equal(row?.comparison?.period, "Target period not recorded");
+  assert.equal(row?.comparison?.period, "Target period pending");
 });
 
 test("draft planning controls are visible as proposed measures but do not score as reported goal progress", () => {
@@ -118,7 +118,7 @@ test("draft planning controls are visible as proposed measures but do not score 
     }],
   }], "tenant-planning");
 
-  assert.equal(card.value, "Not recorded");
+  assert.equal(card.value, "Awaiting entry");
   assert.equal(card.valueLabel, "reported progress unavailable");
   assert.equal(card.breakdown.find((item) => item.label === "Objectives included")?.value, "0");
   assert.equal(card.breakdown.find((item) => item.label === "Draft planning objectives")?.value, "1");
@@ -126,7 +126,7 @@ test("draft planning controls are visible as proposed measures but do not score 
   assert.equal(card.rows[0].value, "Planning only — progress not reported");
   assert.equal(card.rows[0].children?.[0].value, "Planning only — progress not reported");
   assert.equal(card.rows[0].children?.[0].comparison?.current, "Not reported");
-  assert.equal(card.rows[0].children?.[0].comparison?.target, "100% (proposed; approval not recorded)");
+  assert.equal(card.rows[0].children?.[0].comparison?.target, "100% (proposed; approval pending)");
   assert.equal(card.rows[0].children?.[0].comparison?.varianceTone, "neutral");
   assert.doesNotMatch(JSON.stringify(card), /-100 pp adverse/);
 });
@@ -218,11 +218,11 @@ test("Pacific customer card sums only compatible customer-service volumes with Y
   assert.equal(card.calculation?.substitution, "37,500 + 360,000 = 397,500 projected Year 1 service interactions");
   assert.equal(card.comparison?.baseline, "1,050,000 modeled annual interactions (full-run-rate reference)");
   assert.equal(card.comparison?.target, "397,500 planned Year 1 interactions");
-  assert.equal(card.comparison?.current, "Not recorded");
+  assert.equal(card.comparison?.current, "Awaiting entry");
   assert.match(card.comparison?.variance || "", /Unavailable/);
   assert.match(card.comparison?.note || "", /not a measured before value/);
-  assert.equal(card.rows[0].comparison?.current, "Not recorded");
-  assert.equal(card.rows[0].children?.[0].comparison?.current, "Not recorded");
+  assert.equal(card.rows[0].comparison?.current, "Awaiting entry");
+  assert.equal(card.rows[0].children?.[0].comparison?.current, "Awaiting entry");
   const text = JSON.stringify(card);
   assert.doesNotMatch(text, /underwriting hours|annual contract bundle|USD|policies|customers|interactions improved/i);
   assert.equal(card.rows[0].href, `/project/${encodeURIComponent(`${prefix}DIV-RE-segproj-2`)}`);

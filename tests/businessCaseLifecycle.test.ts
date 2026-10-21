@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   businessCaseIntakeSchema,
+  businessCaseSkillRunSchema,
+  uniqueDiscoveryQuestions,
+  canContinueGuidedDiscovery,
+  saveDiscoveryAnswer,
+  strategicValueConfirmationSchema,
   isOpportunityRecord,
   canPrepareInvestment,
   canMapProjectToBusinessSegment,
@@ -14,6 +19,8 @@ import type { ValueReview } from "../shared/valueOperations";
 import { instantiateValueProjectPlan, VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
 
 test("direct Business Case entry is distinct from opportunity intake without skipping investment controls", () => {
+  assert.equal(strategicValueConfirmationSchema.parse(true), true);
+  assert.equal(strategicValueConfirmationSchema.safeParse(false).success, false, "the API contract cannot infer eligibility from accounting fields");
   const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
   assert.equal(isOpportunityRecord(normal), true);
   assert.equal(Object.hasOwn(normal.intake, "entryPoint"), false);
@@ -57,7 +64,8 @@ function intake() {
     measures: [{
       id: "measure-1", objective: "Improve customer service", keyResult: "Reduce avoidable service effort",
       kpi: "Avoidable contacts", category: "customer", improvementDirection: "lower",
-      baseline: 100, current: 90, target: 70, unit: "contacts", period: "FY2026",
+      baseline: 100, baselinePeriod: "FY2025", baselineReference: "FY2025 service report, page 42",
+      current: 90, target: 70, unit: "contacts", period: "FY2026",
       targetDate: "2026-12-31", owner: "Operations leader", cadence: "quarterly",
       formula: "Count eligible contacts per quarter.",
     }],
@@ -83,11 +91,64 @@ test("cash model separates gross benefit, net capacity and cash conversion", () 
   assert.equal(result.paybackMonths, 4);
 });
 
-test("intake rejects invalid criteria weights, incomplete risk notes and orphaned VRO benefit links", () => {
+test("what-if economics apply adoption, containment, handling, AI cost, launch timing and cash conversion", () => {
+  const result = calculateCaseFinancials({
+    volume: 10_000, unitCost: 100, expectedBenefitPct: 30, operatingCost: 20_000,
+    cashConversionPct: 50, implementationCost: 200_000, currency: "EUR", period: "FY2026",
+    adoptionPct: 80, containmentPct: 50, handlingReductionPct: 40,
+    aiRunCostPerUnit: 2, monthsToLaunch: 6,
+  });
+  const closeTo = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8);
+  closeTo(result.grossAnnualBenefit, 168_000);
+  assert.equal(result.containedVolume, 4_000);
+  assert.equal(result.annualAiRunCosts, 8_000);
+  closeTo(result.netAnnualCapacity, 140_000);
+  closeTo(result.annualCashBenefit, 70_000);
+  assert.equal(result.firstYearRunRateMonths, 6);
+  closeTo(result.firstYearCashBenefit, 35_000);
+  closeTo(result.firstYearNetCash, -165_000);
+  closeTo(result.paybackMonths!, 40.285714285714285);
+});
+
+test("intake rejects invalid criteria weights and orphaned VRO benefit links; incomplete risk details block funding readiness", () => {
   const good = intake();
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, criteria: [{ ...good.criteria[0], weight: 80 }] }));
-  assert.throws(() => businessCaseIntakeSchema.parse({ ...good, risksAndMitigations: "" }));
+  const partialRisk = businessCaseIntakeSchema.parse({ ...good, risksAndMitigations: "" });
+  const partialState = newBusinessCaseLifecycle({ caseId: "partial-risk", configId: "tenant-1", actorId: "owner-1", intake: partialRisk });
+  assert.ok(canPrepareInvestment(partialState).some(issue => issue.includes("risk details before funding review")));
   assert.throws(() => businessCaseIntakeSchema.parse({ ...good, existingBenefitId: "benefit-without-project" }));
+  assert.throws(() => businessCaseIntakeSchema.parse({ ...good, primarySkillId: "unattached-skill" }));
+});
+
+test("configured minimum criterion scores are retained and block funding readiness below threshold", () => {
+  const source = intake();
+  const candidate = businessCaseIntakeSchema.parse({
+    ...source,
+    criteria: source.criteria.map((criterion, index) => ({
+      ...criterion, score: index === 0 ? 69 : 80, minimumScore: index === 0 ? 70 : null,
+    })),
+  });
+  const state = newBusinessCaseLifecycle({ caseId: "criterion-threshold", configId: "tenant-1", actorId: "owner-1", intake: candidate });
+  const thresholdIssue = "A criterion is below its configured minimum score";
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes(thresholdIssue)));
+  assert.equal(state.intake.criteria[0].minimumScore, 70);
+  state.intake.criteria[0].score = 70;
+  assert.equal(canPrepareInvestment(state).some(issue => issue.includes(thresholdIssue)), false);
+  state.stage = "investment-ready";
+  const approved = snapshotInvestmentDecision({
+    state, actorId: "funding-admin", actorRole: "admin", notes: "Threshold met and approved.",
+  });
+  assert.equal(approved.decisions[0].snapshot.criteria[0].minimumScore, 70);
+});
+
+test("discovery removes repeated questions without changing the first saved wording", () => {
+  const questions = [
+    { id: "first", question: "What baseline should Finance use?", required: true },
+    { id: "duplicate", question: " WHAT baseline should Finance use?! ", required: false },
+    { id: "other", question: "Which owner validates the target?", required: true },
+  ];
+  assert.deepEqual(uniqueDiscoveryQuestions(questions), [questions[0], questions[2]]);
+  assert.deepEqual(uniqueDiscoveryQuestions([questions[1]], [questions[0]]), [], "follow-up passes do not repeat questions already saved on the case");
 });
 
 test("new approved projects require a selected workplan template; existing projects do not", () => {
@@ -95,6 +156,37 @@ test("new approved projects require a selected workplan template; existing proje
   assert.ok(canPrepareInvestment(state).some(issue => issue.includes("project plan template")));
   state.intake.existingProjectId = "existing-project";
   assert.equal(canPrepareInvestment(state).some(issue => issue.includes("project plan template")), false);
+});
+
+test("funding readiness requires each measure's baseline period and supporting reference", () => {
+  const valid = intake();
+  const missingBaselineSource = businessCaseIntakeSchema.parse({
+    ...valid,
+    measures: [{ ...valid.measures[0], baselinePeriod: undefined, baselineReference: undefined }],
+  });
+  const state = newBusinessCaseLifecycle({
+    caseId: "baseline-source", configId: "tenant-1", actorId: "owner-1", intake: missingBaselineSource,
+    now: "2026-10-20T12:00:00Z",
+  });
+  assert.ok(canPrepareInvestment(state).some(issue => issue.includes("baseline period and supporting reference")));
+  assert.equal(businessCaseIntakeSchema.safeParse({
+    ...valid, measures: [{ ...valid.measures[0], baselineReference: "" }],
+  }).success, true, "An incomplete draft can be saved and completed before funding review.");
+});
+
+test("partial opportunity details can be saved as a draft and remain blocked from investment review", () => {
+  const partial = businessCaseIntakeSchema.parse({
+    ...intake(), problem: "", intendedOutcome: "", sponsor: "", businessOwner: "", scope: "",
+    alternatives: "", risksAndMitigations: "",
+    measures: [{ ...intake().measures[0], objective: "", keyResult: "", kpi: "", baselinePeriod: "",
+      baselineReference: "", owner: "", unit: "", period: "", targetDate: "", formula: "" }],
+  });
+  const state = newBusinessCaseLifecycle({ caseId: "progressive-draft", configId: "tenant-1", actorId: "owner-1", intake: partial });
+  assert.equal(state.stage, "draft");
+  const issues = canPrepareInvestment(state);
+  assert.ok(issues.some(issue => issue.includes("Complete the problem, outcome, sponsor")));
+  assert.ok(issues.some(issue => issue.includes("Complete each outcome measure")));
+  assert.ok(issues.some(issue => issue.includes("baseline period and supporting reference")));
 });
 
 test("each project plan template instantiates segment-ready milestones, features, stories, tasks, resources and risks", () => {
@@ -116,10 +208,32 @@ test("each project plan template instantiates segment-ready milestones, features
   }
 });
 
+test("skill execution evidence requires a versioned input snapshot, control trace and actual tool list", () => {
+  const run = {
+    id: "run-1", skillId: "measurement-contract", skillVersion: "application", inputRevision: 2,
+    status: "completed" as const, at: "2026-10-20T12:00:00.000Z", actorId: "editor-1", summary: "Cash bridge checked.",
+    inputSnapshot: { caseId: "case-1", revision: 2, intake: { investment: 100 } },
+    controlIds: ["businessCaseIntakeSchema", "canPrepareInvestment"],
+    toolsInvoked: ["canPrepareInvestment", "calculateCaseFinancials"],
+    findings: ["financial-bridge-calculated"], recommendations: [], questionIds: [],
+  };
+  assert.deepEqual(businessCaseSkillRunSchema.parse(run), run);
+  assert.throws(() => businessCaseSkillRunSchema.parse({ ...run, toolsInvoked: [] }));
+  assert.throws(() => businessCaseSkillRunSchema.parse({ ...run, inputSnapshot: {} }));
+});
+
 test("an existing project can be assigned to a segment only when unassigned or already in that segment", () => {
   assert.equal(canMapProjectToBusinessSegment(null, "segment-1"), true);
   assert.equal(canMapProjectToBusinessSegment("segment-1", "segment-1"), true);
   assert.equal(canMapProjectToBusinessSegment("segment-2", "segment-1"), false);
+});
+
+test("an existing project remains a proposed link until investment approval", () => {
+  const selectedProject = businessCaseIntakeSchema.parse({ ...intake(), existingProjectId: "project-1" });
+  const state = newBusinessCaseLifecycle({ caseId: "proposed-project", configId: "tenant-1", actorId: "owner-1", intake: selectedProject });
+  assert.equal(state.intake.existingProjectId, "project-1");
+  assert.equal(state.projectId, null);
+  assert.equal(canPrepareInvestment(state).some(issue => issue.includes("project plan template")), false);
 });
 
 test("Action Inbox allows an assigned Admin to approve a case they sponsored and permits the CFO persona", () => {
@@ -185,6 +299,43 @@ test("investment readiness requires current-revision sponsor approval and comple
   assert.deepEqual(canPrepareInvestment(state), []);
   state.revision++;
   assert.ok(canPrepareInvestment(state).some(issue => issue.includes("current case revision")));
+});
+
+test("follow-up discovery is available only after a new saved answer or correction", () => {
+  const state = newBusinessCaseLifecycle({ caseId: "case-followup", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-20T12:00:00.000Z" });
+  state.skillRuns.push({
+    id: "discovery-run", skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: state.revision,
+    status: "completed", at: "2026-10-20T12:00:00.000Z", actorId: "sponsor-1", summary: "Questions saved.", findings: [], questionIds: [],
+  });
+  state.events.push({ id: "discovery-complete", type: "discovery_completed", actorId: "sponsor-1", at: "2026-10-20T12:00:00.000Z", revision: state.revision, summary: "Questions saved." });
+  state.questions.push({
+    id: "question-1", question: "Which source supports the baseline?", required: true, suggestedBy: "opportunity-discovery",
+    answered: "", answeredBy: "", answeredAt: "", evidence: "", sourceDetails: "",
+  });
+  assert.equal(canContinueGuidedDiscovery(state), false, "a repeated paid pass is not offered without new saved input");
+  const saved = saveDiscoveryAnswer(state, {
+    questionId: "question-1", answer: "The owner confirmed the baseline.",
+    evidence: "The result came from the signed monthly report.", sourceDetails: "Monthly close report, page 4",
+  }, "sponsor-1", "2026-10-20T12:00:01.000Z");
+  assert.equal(saved.changed, true);
+  assert.equal(state.questions[0].answered, "", "saving an answer does not mutate a prior lifecycle snapshot");
+  assert.equal(saved.state.questions[0].sourceDetails, "Monthly close report, page 4");
+  assert.equal(canContinueGuidedDiscovery(saved.state), true, "a saved answer/evidence correction enables an explicit follow-up pass");
+  assert.equal(JSON.parse(JSON.stringify(saved.state)).events[0].snapshot.current.evidence, "The result came from the signed monthly report.");
+  const noChange = saveDiscoveryAnswer(saved.state, {
+    questionId: "question-1", answer: "The owner confirmed the baseline.",
+    evidence: "The result came from the signed monthly report.", sourceDetails: "Monthly close report, page 4",
+  }, "sponsor-1", "2026-10-20T12:00:01.500Z");
+  assert.equal(noChange.changed, false, "saving unchanged content does not create another audit version");
+  const corrected = saveDiscoveryAnswer(saved.state, {
+    questionId: "question-1", answer: "The owner corrected the baseline.",
+    evidence: "Corrected report line.", sourceDetails: "Monthly close report, page 5",
+  }, "sponsor-1", "2026-10-20T12:00:01.750Z");
+  assert.equal(corrected.state.events[0].snapshot.previous.answer, "The owner confirmed the baseline.");
+  assert.equal(corrected.state.events[0].snapshot.current.sourceDetails, "Monthly close report, page 5");
+  assert.equal(canContinueGuidedDiscovery(corrected.state), true, "a corrected answer remains available to an explicit follow-up pass");
+  corrected.state.events.push({ id: "discovery-complete-2", type: "discovery_completed", actorId: "sponsor-1", at: "2026-10-20T12:00:02.000Z", revision: state.revision, summary: "Follow-up saved." });
+  assert.equal(canContinueGuidedDiscovery(corrected.state), false, "the next pass again requires a newer saved answer or correction");
 });
 
 test("investment decision records an immutable snapshot and allows an Admin owner to approve the same case", () => {

@@ -273,7 +273,7 @@ test("HTTP auth, admin authorization, tenant isolation, reset, and generic CRUD 
   assert.equal(guest.status, 401);
 
   const expectedCapabilities = [
-    [undefined, null, true, false, false],
+    [undefined, null, false, false, false],
     [viewerId, "viewer", false, false, false],
     [editorId, "editor", true, false, false],
     [adminId, "admin", true, true, false],
