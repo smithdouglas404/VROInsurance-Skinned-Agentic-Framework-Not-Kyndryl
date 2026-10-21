@@ -6,7 +6,7 @@ import { useCompanyConfig } from "@/lib/company-config-context";
 import { useVroPortfolio } from "@/hooks/useVroPortfolio";
 import { allianzValueProposition, displayValueProposition, displayValueStreamName, displayValueText } from "@/lib/valuePresentation";
 import {
-  defaultPropertySample, vroPortfolioTotals, vroRecommendations,
+  defaultPropertySample, vroPortfolioTotals, vroRecommendations, approvedVroBaseline,
   type VroAction, type VroBenefit, type VroPolicySample,
 } from "@shared/vroPortfolio";
 import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, type VroInputs } from "@shared/vroAgent";
@@ -87,17 +87,19 @@ function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
   </Panel>;
 }
 
-function ReviewDesk({ benefit, state, pending, onReview, onGate }: {
+function ReviewDesk({ benefit, state, pending, canEdit, canReviewFinance, onReview, onGate }: {
   benefit: VroBenefit; state: NonNullable<ReturnType<typeof useVroPortfolio>["state"]>; pending: boolean;
+  canEdit: boolean; canReviewFinance: boolean;
   onReview: (kind: "baseline" | "finance", decision: "approve" | "return", amount: number, notes: string) => Promise<void>;
   onGate: (decision: "invest" | "scale" | "adjust" | "stop", notes: string) => Promise<void>;
 }) {
   const [notes, setNotes] = useState("");
   const [amount, setAmount] = useState(String(calculateVroValue(benefit.inputs).annualCashValue));
-  const baselineApproved = state.reviews.find(r => r.benefitId === benefit.id && r.benefitVersion === benefit.version && r.kind === "baseline")?.decision === "approve";
+  const baselineApproved = !!approvedVroBaseline(state, benefit);
   const openActions = state.actions.filter(a => a.benefitId === benefit.id && a.status !== "done" && a.cadence !== "quarterly");
   const latestFinance = state.reviews.find(r => r.benefitId === benefit.id && r.benefitVersion === benefit.version && r.kind === "finance");
   const financeApproved = latestFinance?.decision === "approve" ? latestFinance : undefined;
+  const canChangeBaseline = canEdit && !benefit.id.startsWith("business-case:");
   return <Panel>
     <div className="flex items-start justify-between gap-3"><div><Eyebrow>Decision record</Eyebrow><h3 className="mt-1 text-lg font-semibold">Baseline & Finance review</h3></div><FileCheck2 className="h-5 w-5 text-[var(--teal)]" /></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -107,14 +109,14 @@ function ReviewDesk({ benefit, state, pending, onReview, onGate }: {
     </div>
     <label className="mt-4 block"><span className="mb-1 block text-xs font-semibold">Review notes (5 characters minimum)</span><textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={3000} className="vro-input w-full resize-y" placeholder="Record the basis, evidence and reviewer context…" /></label>
     <div className="mt-3 flex flex-wrap gap-2">
-      <Button tone="outline" disabled={pending || notes.trim().length < 5} onClick={() => void onReview("baseline","approve",0,notes.trim())}>Approve baseline</Button>
-      <Button tone="outline" disabled={pending || notes.trim().length < 5} onClick={() => void onReview("baseline","return",0,notes.trim())}>Return baseline</Button>
+      <Button tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onReview("baseline","approve",0,notes.trim())}>Approve baseline</Button>
+      <Button tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onReview("baseline","return",0,notes.trim())}>Return baseline</Button>
     </div>
     <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
       <Field label="Finance reviewed cash amount" type="number" value={amount} onChange={setAmount} suffix="EUR" />
-      <div className="flex items-end gap-2"><Button disabled={pending || !baselineApproved || openActions.length > 0 || notes.trim().length < 5 || !Number.isFinite(Number(amount)) || Number(amount) < 0} onClick={() => void onReview("finance","approve",Number(amount),notes.trim())}>Approve cash</Button><Button tone="outline" disabled={pending || notes.trim().length < 5 || !Number.isFinite(Number(amount)) || Number(amount) < 0} onClick={() => void onReview("finance","return",Number(amount),notes.trim())}>Return</Button></div>
+      <div className="flex items-end gap-2"><Button disabled={!canReviewFinance || pending || !baselineApproved || openActions.length > 0 || notes.trim().length < 5 || !Number.isFinite(Number(amount)) || Number(amount) < 0} onClick={() => void onReview("finance","approve",Number(amount),notes.trim())}>Approve cash</Button><Button tone="outline" disabled={!canReviewFinance || pending || notes.trim().length < 5} onClick={() => void onReview("finance","return",0,notes.trim())}>Return</Button></div>
     </div>
-    <div className="mt-5 border-t border-[var(--line)] pt-4"><Eyebrow>Portfolio stage gate</Eyebrow><div className="mt-2 flex flex-wrap gap-2">{(["invest","scale","adjust","stop"] as const).map(d => <Button key={d} tone="outline" disabled={pending || notes.trim().length < 5} onClick={() => void onGate(d,notes.trim())}>{d[0].toUpperCase()+d.slice(1)}</Button>)}</div></div>
+    <div className="mt-5 border-t border-[var(--line)] pt-4"><Eyebrow>Portfolio stage gate</Eyebrow><div className="mt-2 flex flex-wrap gap-2">{(["invest","scale","adjust","stop"] as const).map(d => <Button key={d} tone="outline" disabled={!canChangeBaseline || pending || notes.trim().length < 5} onClick={() => void onGate(d,notes.trim())}>{d[0].toUpperCase()+d.slice(1)}</Button>)}</div></div>
     <div className="mt-4 space-y-2">
       {state.reviews.filter(r => r.benefitId === benefit.id).slice(0,4).map(r => <div key={r.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--line)] pt-2 text-xs"><span className="font-semibold">{r.kind} · {r.decision}{r.kind === "finance" ? ` · ${euro(r.amount)}` : ""}</span><span className="text-[var(--muted)]">{r.actor} · {dateLabel(r.at)}</span><p className="w-full text-[var(--muted)]">{r.notes}</p></div>)}
       {state.gates.filter(g => g.benefitId === benefit.id).slice(0,2).map(g => <div key={g.id} className="text-xs text-[var(--muted)]">Gate: <b>{g.decision}</b> · {g.actor} · {g.notes}</div>)}
@@ -151,7 +153,8 @@ export default function VROAgentDashboard() {
   }, [requestedStream, vro.streams, vro.isLoading]);
   const benefits = state?.benefits ?? [];
   const benefit = benefits.find(b => b.id === selectedBenefitId) ?? benefits[0];
-  const chosenInputs = inputs ?? benefit?.inputs;
+  const chosenInputs = vro.storageMode === "team" && (!vro.canPersist || benefit?.id.startsWith("business-case:"))
+    ? benefit?.inputs : inputs ?? benefit?.inputs;
   const totals = state ? vroPortfolioTotals(state) : null;
   const recommendations = useMemo(() => state ? vroRecommendations(state, new Date().toISOString(), vro.projects) : [], [state, vro.projects]);
   const ownerOptions = useMemo(() => [...new Set(vro.projects.map(p => p.owner).filter(Boolean))].sort(), [vro.projects]);
@@ -309,8 +312,11 @@ export default function VROAgentDashboard() {
         </Panel>
         {vro.outcomes.length > 0 && <Panel className="mb-6"><Eyebrow>Existing executive business outcomes</Eyebrow><div className="mt-3 grid gap-4 sm:grid-cols-3">{vro.outcomes.filter(c=>["business-benefits","business-return","business-goals"].includes(c.id)).map(c=><Link key={c.id} href="/dashboard" className="rounded-lg border border-[var(--line)] p-3"><h3 className="text-sm font-semibold">{c.title}</h3><strong className="mt-2 block text-xl">{c.value}</strong><span className="text-xs text-[var(--muted)]">{c.valueLabel}</span></Link>)}</div></Panel>}
         {benefit && chosenInputs && <section id="vro-benefit-editor" className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)]">
-          <BenefitEditor key={`editor:${benefit.id}:${benefit.version}`} benefit={benefit} inputs={chosenInputs} onChange={next=>{setDraftVersion(v=>v??benefit.version);setInputs(next);}} saving={busy || vro.isPending} onSave={fields=>void saveBenefit(fields)} />
-          <ReviewDesk key={`review:${benefit.id}:${benefit.version}`} benefit={benefit} state={state} pending={busy || vro.isPending} onReview={review} onGate={gate} />
+          {benefit.id.startsWith("business-case:") && <Link className="text-sm font-semibold text-[var(--teal)] underline" href={`/value-operations?case=${encodeURIComponent(benefit.id.slice("business-case:".length))}`}>Open value case</Link>}
+          <fieldset className="min-w-0" disabled={benefit.id.startsWith("business-case:") || (vro.storageMode === "team" && !vro.canPersist)}>
+            <BenefitEditor key={`editor:${benefit.id}:${benefit.version}`} benefit={benefit} inputs={chosenInputs} onChange={next=>{setDraftVersion(v=>v??benefit.version);setInputs(next);}} saving={busy || vro.isPending} onSave={fields=>void saveBenefit(fields)} />
+          </fieldset>
+          <ReviewDesk key={`review:${benefit.id}:${benefit.version}`} benefit={benefit} state={state} pending={busy || vro.isPending} canEdit={vro.canPersist || vro.storageMode === "device"} canReviewFinance={vro.canReviewFinance || vro.storageMode === "device"} onReview={review} onGate={gate} />
         </section>}
         <section className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
           <Panel><div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Human-action inbox</Eyebrow><h2 className="mt-1 text-xl font-semibold">Value leakage & conversion work</h2><p className="mt-1 text-sm text-[var(--muted)]">Assigned commitments, due dates and evidence govern review readiness.</p></div><span className="rounded-full bg-[var(--amberWash)] px-3 py-1 text-xs font-semibold text-[var(--amberInk)]">{state.actions.filter(a=>a.status!=="done").length} open</span></div><div className="mt-4"><ActionRegister actions={state.actions} benefits={benefits} events={state.events} pending={busy||vro.isPending} onSave={action=>saveCommand({type:"save_action",action})} /></div></Panel>

@@ -5,6 +5,19 @@ description: Why generateObject calls hang/abort or return "Schema is too comple
 
 # generateObject schemas must avoid many `.optional()`/nullable/nested fields
 
+The managed Anthropic structured-output endpoint also rejects array bounds
+emitted as JSON Schema `maxItems`, even for a small required-field schema.
+Use a simple transport schema for generation, then parse the response against
+the full bounded application schema before saving it.
+
+**Why:** A live opportunity discovery request returned HTTP 400 for `maxItems`,
+while a minimal request to the same model succeeded. It was not an account,
+credential or browser-session failure.
+
+**How to apply:** Keep maximum counts/text lengths and required business
+validation enforced locally. Do not remove validation to make a provider accept
+the request, and do not substitute fabricated questions when a response fails it.
+
 When calling `generateObject` (Vercel AI SDK) against Anthropic, a zod schema with
 **many `.optional()`/`.nullable()` fields** (especially combined with a **nested
 object**) is rejected with **"AI_APICallError: Schema is too complex."** This is

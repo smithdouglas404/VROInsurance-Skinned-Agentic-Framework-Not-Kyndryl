@@ -11,6 +11,7 @@ import type { Project } from "../shared/schema";
 import type { PlanningScenario } from "@shared/planningAssumptions";
 import { buildVroObjectiveProjects } from "@shared/vroObjectives";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 
 interface BusinessOutcomesRouteDependencies {
   storage: Pick<
@@ -20,6 +21,7 @@ interface BusinessOutcomesRouteDependencies {
   getExplicitRequestConfigId(req: TenantRequestLike): Promise<string>;
   listOutcomeRecords?(configId: string): Promise<OutcomeRecord[]>;
   loadFinancialScenarios?(configId: string, projects: Project[]): Promise<AllianzFinancialScenario[]>;
+  loadApprovedValueCases?(configId: string): Promise<BusinessCaseLifecycle[]>;
   loadPlanningScenario?(configId: string): Promise<PlanningScenario | null>;
 }
 
@@ -102,20 +104,21 @@ export function registerBusinessOutcomesRoutes(
         res.status(404).json({ error: "The VRO objective model is available in the Allianz workspace." });
         return;
       }
-      const [projects, cases, divisions] = await Promise.all([
+      const [projects, cases, divisions, approvedCases] = await Promise.all([
         dependencies.storage.getProjects(configId),
         dependencies.storage.getBusinessCases(configId),
         dependencies.storage.getDivisions(configId),
+        dependencies.loadApprovedValueCases?.(configId) ?? Promise.resolve([]),
       ]);
       const scenarios = await dependencies.loadFinancialScenarios?.(configId, projects) ?? [];
-      const objectiveProjects = buildVroObjectiveProjects(configId, projects, cases, scenarios);
+      const objectiveProjects = buildVroObjectiveProjects(configId, projects, cases, scenarios, approvedCases);
       const divisionNames = new Map(divisions.filter(d => d.configId === configId).map(d => [d.id, d.name]));
       res.json({
         configId, currency: "EUR", period: "Annual run-rate",
         projects: objectiveProjects.map(p => ({ ...p, divisionName: p.divisionId ? divisionNames.get(p.divisionId) : undefined })),
         coverage: { totalProjects: projects.length, modeledProjects: objectiveProjects.length },
         inputBasis: {
-          financial: "Saved project return assumptions",
+          financial: "Saved project return assumptions and approved Business Case inputs",
           operating: "Operating model defaults; inspect and vary in the Value Driver Tree",
           capitalizationYears: 5,
           formula: "Cash-converted FTE efficiency + third-party spend reduction − tech run costs − amortization",

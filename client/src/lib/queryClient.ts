@@ -50,7 +50,15 @@ function tenantHeaders(base?: Record<string, string>): Record<string, string> {
   const h: Record<string, string> = { ...(base || {}) };
   const id = resolveOutboundTenantId();
   if (id) h["x-config-id"] = id;
+  const persona = readWorkspacePersona(id);
+  if (persona) h["x-vro-demo-persona"] = persona;
   return h;
+}
+
+function readWorkspacePersona(configId: string | null): string | null {
+  if (!configId || typeof window === "undefined") return null;
+  try { return localStorage.getItem(`vro-workspace-role:${configId}`); }
+  catch { return null; }
 }
 
 /** Drop-in fetch wrapper for pages that need custom Response handling. */
@@ -60,6 +68,8 @@ export function tenantFetch(url: RequestInfo | URL, init: RequestInit = {}): Pro
   // An explicitly scoped request must keep the tenant represented by its
   // query key, even while the provider is publishing a newly selected tenant.
   if (id && !existing.has("x-config-id")) existing.set("x-config-id", id);
+  const persona = readWorkspacePersona(existing.get("x-config-id"));
+  if (persona && !existing.has("x-vro-demo-persona")) existing.set("x-vro-demo-persona", persona);
   return fetch(url, { ...init, headers: existing, credentials: init.credentials ?? "include" });
 }
 

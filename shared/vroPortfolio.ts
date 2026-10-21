@@ -41,6 +41,18 @@ export interface VroPortfolioState {
   recommendationReviews: { id: string; status: "accepted" | "dismissed"; actor: string; at: string }[];
   events: { id: string; command: string; type: string; actor: string; at: string; summary: string }[];
 }
+/** Conversion-action edits invalidate Finance sign-off, not an unchanged approved baseline. */
+export function approvedVroBaseline(state: VroPortfolioState, benefit: VroBenefit) {
+  const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) :
+    v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+  const key = (b: VroBenefit) => JSON.stringify(canonical({
+    projectId: b.projectId, owner: b.owner, baselinePeriod: b.baselinePeriod,
+    inputs: b.inputs, metric: b.metric, baseline: b.baseline, target: b.target,
+    unit: b.unit, baselineReference: b.baselineReference,
+  }));
+  const review = state.reviews.find(r => r.benefitId === benefit.id && r.kind === "baseline" && key(r.snapshot) === key(benefit));
+  return review?.decision === "approve" ? review : undefined;
+}
 export const portfolioCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("save_benefit"), benefit: z.object({
     id: text, name: text, projectId: z.string().nullable(), owner: text, route: text,
@@ -165,7 +177,7 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
   } else if (c.type === "review") {
     const b = benefitFor(c.benefitId);
     if (c.kind === "finance" && c.decision === "approve") {
-      if (state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "baseline")?.decision !== "approve")
+      if (!approvedVroBaseline(state, b))
         throw new VroInputError("Approve the current baseline before Finance sign-off.");
       if (state.actions.some(a => a.benefitId === b.id && a.status !== "done" && a.cadence !== "quarterly"))
         throw new VroInputError("Resolve the conversion actions before Finance sign-off.");
@@ -173,7 +185,7 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
         throw new VroInputError("The signed benefit exceeds the current annual cash model.");
     }
     state.reviews.unshift({ id: envelope.id, benefitId: b.id, benefitVersion: b.version, kind: c.kind,
-      decision: c.decision, amount: c.kind === "finance" ? c.amount : 0, notes: c.notes, actor, at: now, snapshot: structuredClone(b) });
+      decision: c.decision, amount: c.kind === "finance" && c.decision === "approve" ? c.amount : 0, notes: c.notes, actor, at: now, snapshot: structuredClone(b) });
   } else if (c.type === "gate") {
     benefitFor(c.benefitId);
     state.gates.unshift({ id: envelope.id, benefitId: c.benefitId, decision: c.decision, notes: c.notes, actor, at: now });
@@ -228,10 +240,13 @@ export function vroRecommendations(state: VroPortfolioState, now = new Date().to
       recommendations.push({ id: `${b.id}:${key}`, benefitId: b.id, projectId: b.projectId, title, reason, action, priority });
     if (b.current < b.target) add("kpi", "Close the operational target gap", `${b.metric}: ${b.current}${b.unit} against ${b.target}${b.unit}.`, "Review containment and adoption with the servicing owner.");
     const blocked = state.actions.filter(a => a.benefitId === b.id && a.status !== "done" && a.cadence !== "quarterly");
+    const financeReview = state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "finance");
+    if (financeReview?.decision === "return")
+      add("finance-return", "Address Finance review comments", financeReview.notes, "Provide the requested conversion records and resubmit the benefit for Finance review.", "high");
     if (blocked.length) add("conversion", "Convert released capacity into cash", `${blocked.length} conversion actions remain open; capacity is not yet an evidenced cash benefit.`, "Resolve vendor, workforce and consultation dependencies.", "high");
     for (const a of state.actions.filter(a => a.benefitId === b.id && a.status !== "done" && a.dueDate < now.slice(0, 10)))
       add(`overdue:${a.id}`, `Overdue: ${a.title}`, `${a.owner} was due on ${a.dueDate}.`, "Confirm a recovery date and accountable owner.", "high");
-    if (state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "baseline")?.decision !== "approve")
+    if (!approvedVroBaseline(state, b))
       add("baseline", "Review the current baseline", `Baseline version ${b.version} needs review before benefit sign-off.`, "Open the baseline snapshot and record the review.");
     const project = projects.find(p => p.id === b.projectId);
     if (project && /risk|delay|blocked/i.test(project.status))

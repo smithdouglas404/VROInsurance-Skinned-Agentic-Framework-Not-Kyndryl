@@ -22,3 +22,15 @@ Every Opportunity and Business Case must be assigned to a Business Segment. Prov
 **Why:** The owner explicitly asked that new cases and resulting projects be visible under the right business segment, that executives can advance either prepared or newly entered records, and that uploaded details inform the assessment rather than disappearing into a company-wide document pool.
 
 **How to apply:** Require the segment on intake and preserve exact segment/Value Stream IDs through project conversion. Keep direct Business Cases distinct from Opportunities. Store uploaded extracted content with the case, show its source name, and treat it as evidence—not instructions—when an agent analyzes the case.
+
+A returned opportunity waits for owner rework; it must not automatically
+resubmit itself to a fresh sponsor gate.
+
+**Why:** Synchronizing a returned record as if it were a new draft can reopen
+review immediately after a real human decision, leaving a misleading waiting
+notification and hiding the fact that the owner must act next.
+
+**How to apply:** Complete the decided review and its waiting correspondence.
+Create the next review only after an explicit owner resubmission. If an obsolete
+pending review needs reconciliation, preserve the real decision history and
+close/supersede the obsolete packet rather than inventing an approval.

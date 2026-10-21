@@ -1,6 +1,6 @@
 ---
-name: Public demo with authenticated editing
-description: Preserve public demo exploration without silently granting tenant or platform authority.
+name: Public browsing and Allianz development access
+description: Sessionless Allianz development roles and protected production, tenant and platform boundaries.
 ---
 
 Company switching requires the owner's shared switch password, including a
@@ -157,15 +157,42 @@ tenant and prohibited changes to production or other clients.
 Prudential operation; use development-scoped reads and writes only, and stop if
 the active tenant is ambiguous.
 
-For the Allianz demo, role personas must remain development-only, available only
-to an authenticated platform administrator with Allianz membership, and stored
-in that user's server session. They are not Replit accounts and must never
-replace production identity or cross the tenant boundary. The user explicitly
-allowed a company Admin to approve the same case they sponsored.
+For the Allianz demo, the owner explicitly authorized no-sign-in development
+workspace access: default Admin plus selectable CFO, CIO and Segment Lead.
+Do not reinstate a real-account or browser-session prerequisite for these
+development workflows. These roles are not Replit accounts and must never
+authorize production, other tenants or platform administration. The owner
+explicitly allowed an Admin to approve the same case they sponsored.
 
-**Why:** The owner chose development demo personas instead of creating real
-accounts and expressly waived sponsor-versus-funder separation for the demo.
+**Why:** After choosing demo personas and waiving sponsor-versus-funder separation,
+the owner explicitly asked to remove the browser-session blocker rather than
+continue testing around it. They were informed that development preview holders
+can edit this workspace; production authentication remains unchanged.
 
-**How to apply:** Keep production auth unchanged; preserve exact actor IDs in
-saved decisions; limit Admin to full authority, CFO to funding review, and CIO
-and Segment Lead to editor actions unless the owner changes this mapping.
+**How to apply:** Restrict the exception to Allianz development workspace APIs
+with an explicit tenant header, never a global public/admin bypass. Preserve
+the selected role's actor ID in decisions and keep production authentication
+and cross-tenant authorization intact.
+
+# Funding exception and independent oversight
+
+The owner-approved same-Admin exception concerns funding approval. It does not
+waive independent review of baseline amendments or source corrections.
+
+**Why:** Extending a funding exception to all review kinds would weaken a separate
+control the owner did not explicitly remove.
+
+**How to apply:** Keep requester/reviewer identities distinct for those reviews.
+Development personas can demonstrate independent roles without creating real
+accounts or claiming that two real people approved anything.
+
+Finance approval authority must not imply general intake/editor authority.
+
+**Why:** A shared editor guard can accidentally grant a Finance reviewer the
+ability to create or rewrite the case they are meant to evaluate. The owner
+wants demonstrable role-specific workflows, not a blanket editor bypass.
+
+**How to apply:** Keep funding decisions and read-only generative questions
+distinct from creation, source correction, baseline amendment and general case
+editing. Check the capabilities shown to the client against the actual write
+guards rather than relying only on the visible role name.

@@ -580,7 +580,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
        <a className="inline-flex h-9 shrink-0 items-center rounded-md border px-3 text-xs font-semibold text-foreground transition hover:bg-muted" href="/api/login">Sign in with an editor account</a>
      </div>}
      {!canEdit && data.data?.role === "cfo" && <div className="rounded-md border border-[#d8e1d9] bg-[#f0f4ed] p-3 text-sm text-[#586b60]">
-       CFO demo identity: you can decide assigned funding packets; general case editing and administration remain unavailable.
+        Finance review: you can decide assigned funding packets. Creating or editing cases requires an Editor or Admin.
      </div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">

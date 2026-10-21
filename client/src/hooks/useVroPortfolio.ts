@@ -12,7 +12,7 @@ export interface VroStreamSummary {
   impactedMetrics: { vro: { id: string; name: string; value: number | null; target: number | null; unit: string }[] };
   projects: { division: { id: string; name: string; status: string }[]; theme: { id: string; name: string; status: string }[] };
 }
-interface Response { state: VroPortfolioState; projects: VroProjectSummary[]; canPersist: boolean; actorId: string | null }
+interface Response { state: VroPortfolioState; projects: VroProjectSummary[]; canPersist: boolean; canReviewFinance: boolean; actorId: string | null }
 async function json<T>(response: globalThis.Response): Promise<T> {
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
@@ -48,13 +48,14 @@ export function useVroPortfolio() {
   const key = `vro-portfolio:v1:${company.id}:${query.data?.actorId || "visitor"}`;
   useEffect(() => {
     setLocalError(null);
-    if (!enabled || !query.data || query.data.canPersist) return;
+    if (!enabled || !query.data || query.data.canPersist || query.data.canReviewFinance) return;
     try {
       const raw = localStorage.getItem(key);
       setLocal(raw ? { key, state: parseVroPortfolio(JSON.parse(raw), company.id) } : null);
     } catch { setLocalError("The saved device workspace could not be read. Its data has not been overwritten."); }
-  }, [key, enabled, query.data?.canPersist]);
-  const state = !enabled ? undefined : query.data?.canPersist ? query.data.state : local?.key === key ? local.state : query.data?.state;
+  }, [key, enabled, query.data?.canPersist, query.data?.canReviewFinance]);
+  const shared = query.data?.canPersist || query.data?.canReviewFinance;
+  const state = !enabled ? undefined : shared ? query.data?.state : local?.key === key ? local.state : query.data?.state;
   const saveLocal = (next: VroPortfolioState) => {
     localStorage.setItem(key, JSON.stringify(next));
     setLocal({ key, state: next });
@@ -63,11 +64,14 @@ export function useVroPortfolio() {
     mutationFn: async (command: VroPortfolioCommand) => {
       if (!enabled || !state || !query.data) throw new Error("Select the Allianz VRO workspace.");
       const envelope = { id: crypto.randomUUID(), expectedVersion: state.version, command };
-      if (query.data.canPersist) {
+      if (query.data.canPersist || (query.data.canReviewFinance && command.type === "review" && command.kind === "finance")) {
         const next = await json<Response>(await tenantFetch("/api/vro-portfolio/commands", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(envelope) }));
         cache.setQueryData(queryKey, (old: any) => ({ ...old, ...next }));
+        void cache.invalidateQueries({ queryKey: ["vro-objectives", company.id] });
+        void cache.invalidateQueries({ queryKey: ["value-operations", company.id] });
         return next.state;
       }
+      if (query.data.canReviewFinance) throw new Error("Finance review does not grant permission to edit planning inputs.");
       const write = () => {
         const raw = localStorage.getItem(key);
         const latest = raw ? parseVroPortfolio(JSON.parse(raw), company.id) : query.data!.state;
@@ -99,13 +103,14 @@ export function useVroPortfolio() {
       if (!enabled || !state) throw new Error("Select Allianz first.");
       return json<{ answer: string; references: { label: string; href: string }[] }>(await tenantFetch("/api/vro-portfolio/ask", {
         method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ question, benefitId, projectIds, ...(!query.data?.canPersist ? { state } : {}) }),
+        body: JSON.stringify({ question, benefitId, projectIds, ...(!shared ? { state } : {}) }),
       }));
     },
   });
   return {
     enabled, state, projects: query.data?.projects || [], streams: query.data?.streams || [],
-    storageMode: query.data?.canPersist ? "team" as const : "device" as const,
+    storageMode: shared ? "team" as const : "device" as const,
+    canPersist: !!query.data?.canPersist, canReviewFinance: !!query.data?.canReviewFinance,
     isLoading: query.isLoading || outcomes.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
     error: localError || (mutation.error || skillMutation.error || askMutation.error || query.error || outcomes.error)?.message || null,
     outcomes: enabled ? outcomes.data?.cards || [] : [],

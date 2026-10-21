@@ -11,7 +11,10 @@ export function sponsorApprovalActorId(record: BusinessCaseLifecycle) {
 }
 export function canDecideValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
   if (!record || record.caseId !== review.caseId || !actor.actorId || !["admin", "cfo", "editor"].includes(actor.role) ||
-    review.status !== "pending" || !review.recipient || review.recipient !== actor.actorId) return false;
+    review.status !== "pending") return false;
+  const independentOversight = !["sponsor", "investment"].includes(review.kind) &&
+    review.recipientRole === "admin" && actor.role === "admin" && actor.actorId !== review.sender;
+  if (review.recipient ? review.recipient !== actor.actorId : !independentOversight) return false;
   if (["sponsor", "investment"].includes(review.kind) && review.caseVersion !== record.version) return false;
   if (review.kind === "sponsor") return actor.role === "admin" || actor.role === "editor";
   if (review.kind === "investment") return actor.role === "admin" ||

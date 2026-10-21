@@ -382,6 +382,8 @@ export async function registerRoutes(
       const { loadAllianzScenarios } = await import("./allianzFinancialModels");
       return loadAllianzScenarios(configId, projects);
     },
+    loadApprovedValueCases: async configId =>
+      (await import("./vroObjectiveLifecycleSource")).loadApprovedVroLifecycleCases(configId),
     loadPlanningScenario: async (configId) =>
       (await databasePlanningAssumptionsStore.load(configId)).scenario,
     listOutcomeRecords: (configId) =>

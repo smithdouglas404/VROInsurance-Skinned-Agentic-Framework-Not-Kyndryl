@@ -32,6 +32,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const linkedReview = reply.state.reviews.find(review => review.id === selectedReviewId);
   const [filter, setFilter] = useState<"mine" | "open" | "history">(() =>
     linkedReview && linkedReview.status !== "pending" ? "history" :
+      reply.role === "admin" && !linkedReview ? "open" :
       reply.actorId && (!linkedReview || linkedReview.recipient === reply.actorId) ? "mine" : "open");
   const [queue, setQueue] = useState<"approvals" | "oversight">(() =>
     linkedReview && !["sponsor", "investment"].includes(linkedReview.kind) ? "oversight" : "approvals");

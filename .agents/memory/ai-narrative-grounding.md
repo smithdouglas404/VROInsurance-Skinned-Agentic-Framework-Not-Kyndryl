@@ -5,6 +5,14 @@ description: How to keep AI-generated portfolio narrative (exec insights, Ask-PM
 
 # Grounding AI narrative in real figures
 
+## Financial arithmetic and saved-response recovery
+
+Successful managed inference does not establish that financial arithmetic is correct. Supply canonical calculations from frozen approved inputs, including signed changes, positive reduction magnitudes and funding gaps. Validate monetary figures before displaying them.
+
+**Why:** a live successful response used unrelated amounts despite a grounding prompt; an initial validator also rejected a legitimate positive reduction magnitude because only the negative delta was supplied.
+
+**How to apply:** fix the calculation context or validator and revalidate the preserved response before paying to regenerate it. Retain the original response and a validation audit. Currency validation alone does not prove correct metric attribution, dates, percentages or Finance recognition.
+
 ## Executive presentation in the mixed-data demo
 
 Preserve the full executive narrative, detail, sections, and layout. Do not

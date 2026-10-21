@@ -4,6 +4,7 @@ import { aggregateVroObjectives, buildVroObjectiveProjects, calculateVroObjectiv
 import { calculateAllianzScenario } from "../shared/allianzFinancialScenario";
 import { registerBusinessOutcomesRoutes } from "../server/businessOutcomesRoutes";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
+import { calculateCaseFinancials, type BusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 
 const input: VroObjectiveProject = {
   projectId: "p1", name: "AI claims", divisionId: "d1", valueStreamId: "vs1",
@@ -23,6 +24,56 @@ test("VDT reconciles FTE capacity, converted cash, vendor costs and profit witho
   assert.equal(result.contractDeviationEuros, 5000);
   assert.equal(result.netContributionEuros, 290000);
   assert.equal(result.roiPercent, 210);
+});
+
+test("approved net-capacity cash conversion and launch timing affect cash ROI without reducing book expenses", () => {
+  const result = calculateVroObjectiveProject({ ...input, cashConversionBasis: "net-capacity", monthsToLaunch: 4 });
+  assert.equal(result.cashOperatingCostEuros, 5000);
+  assert.equal(result.firstYearCashEuros, 210000);
+  assert.equal(Math.round(result.roiPercent!), 110);
+  assert.equal(result.netContributionEuros, 290000);
+  const totals = aggregateVroObjectives([{ ...input, cashConversionBasis: "net-capacity", monthsToLaunch: 4 }]);
+  assert.equal(totals.roiPercent, result.roiPercent);
+});
+
+test("a newly funded project reaches VRO objectives from its approved case without a separate return scenario", () => {
+  const configId = ALLIANZ_VRO_CONFIG_ID;
+  const project = { id: "funded-project", configId, name: "Life Policy Service Intake Automation",
+    divisionId: "life-health", valueStreamId: "policy-services" };
+  const approved = {
+    configId, caseId: "funded-case", projectId: project.id, stage: "converted",
+    decisions: [{ gate: "investment", decision: "approve" }],
+    intake: { investment: 1200000, existingProjectId: null,
+      financials: { period: "FY2027", implementationCost: 1200000, volume: 480000, unitCost: 18,
+        expectedBenefitPct: 18, adoptionPct: 100, containmentPct: 100, handlingReductionPct: 18,
+        aiRunCostPerUnit: 0, operatingCost: 400000, cashConversionPct: 70, monthsToLaunch: 4 },
+      measures: [{ unit: "%", current: 68, target: 80 }],
+    },
+  } as unknown as BusinessCaseLifecycle;
+  const snapshot = structuredClone(approved);
+  const cases = [{ id: approved.caseId, configId, name: project.name, linkedProjects: [project.id] }];
+  const modeled = buildVroObjectiveProjects(configId, [project], cases, [], [approved]);
+  assert.equal(modeled.length, 1);
+  const p = modeled[0], result = calculateVroObjectiveProject(p), expected = calculateCaseFinancials(approved.intake.financials);
+  assert.equal(p.investmentEuros, 1200000);
+  assert.equal(p.annualVolume, 480000);
+  assert.equal(p.cashConversionRate, .7);
+  assert.equal(p.qualityPercent, 68);
+  assert.equal(p.qualityTargetPercent, 80);
+  assert.equal(p.cases[0].id, approved.caseId);
+  assert.ok(Math.abs(result.capacityValueEuros - expected.grossAnnualBenefit) < .000001);
+  assert.ok(Math.abs(result.firstYearCashEuros - expected.firstYearCashBenefit) < .000001);
+  assert.ok(Math.abs(result.baselineUnitCostEuros - 18) < .000001);
+  assert.deepEqual(approved, snapshot);
+  for (const rejected of [
+    { ...approved, configId: "other-company" },
+    { ...approved, stage: "assessment-approved" },
+    { ...approved, decisions: [] },
+    { ...approved, intake: { ...approved.intake, financials: null } },
+    { ...approved, intake: { ...approved.intake, existingProjectId: project.id } },
+  ]) {
+    assert.equal(buildVroObjectiveProjects(configId, [project], cases, [], [rejected as BusinessCaseLifecycle]).length, 0);
+  }
 });
 test("portfolio deduplicates projects/cases and computes weighted ROI, not mean project ROI", () => {
   const second = { ...input, projectId: "p2", investmentEuros: 200000, slaHours: 30 };

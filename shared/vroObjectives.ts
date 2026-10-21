@@ -1,4 +1,5 @@
 import type { AllianzFinancialScenario } from "./allianzFinancialScenario";
+import { calculateCaseFinancials, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
 
 /** Annual, EUR-denominated operating inputs. Rates are fractions, not percentages. */
 export interface VroObjectiveProject {
@@ -19,6 +20,8 @@ export interface VroObjectiveProject {
   hoursPerFte: number;
   costPerFte: number;
   cashConversionRate: number;
+  cashConversionBasis?: "gross-capacity" | "net-capacity";
+  monthsToLaunch?: number;
   vendorBaselineEuros: number;
   vendorSpendEuros: number;
   contractedVendorEuros: number;
@@ -45,17 +48,20 @@ export function calculateVroObjectiveProject(p: VroObjectiveProject) {
   const vendorSavingsEuros = p.vendorBaselineEuros - p.vendorSpendEuros;
   const contractDeviationEuros = p.vendorSpendEuros - p.contractedVendorEuros;
   // Unconverted capacity is not cash. Run costs and depreciation are separate expenses.
+  const cashOperatingCostEuros = p.annualTechRunEuros * (p.cashConversionBasis === "net-capacity" ? p.cashConversionRate : 1);
   const netContributionEuros = cashSavingsEuros + vendorSavingsEuros - p.annualTechRunEuros - p.annualAmortizationEuros;
   const opexEuros = fteRequired * p.costPerFte + p.vendorSpendEuros + p.annualTechRunEuros + p.annualAmortizationEuros;
   const baselineOpex = baselineFte * p.costPerFte + p.vendorBaselineEuros;
-  // Cash ROI excludes non-cash depreciation and charges the investment once.
-  const cashNet = cashSavingsEuros + vendorSavingsEuros - p.annualTechRunEuros;
+  // Cash ROI preserves the approved conversion basis and launch timing.
+  // Profit contribution still includes full expenses, not cash-adjusted costs.
+  const cashNet = cashSavingsEuros + vendorSavingsEuros - cashOperatingCostEuros;
+  const firstYearCashEuros = cashNet * Math.max(0, 12 - (p.monthsToLaunch ?? 0)) / 12;
   return {
     capacityFte, capacityValueEuros, cashSavingsEuros, vendorSavingsEuros, contractDeviationEuros,
-    netContributionEuros, fteRequired, opexEuros,
+    netContributionEuros, fteRequired, opexEuros, cashOperatingCostEuros, firstYearCashEuros,
     unitCostEuros: opexEuros / p.annualVolume,
     baselineUnitCostEuros: baselineOpex / p.annualVolume,
-    roiPercent: p.investmentEuros ? (cashNet - p.investmentEuros) / p.investmentEuros * 100 : null,
+    roiPercent: p.investmentEuros ? (firstYearCashEuros - p.investmentEuros) / p.investmentEuros * 100 : null,
   };
 }
 
@@ -71,6 +77,7 @@ export function aggregateVroObjectives(projects: VroObjectiveProject[]) {
     sum.techRunEuros += p.annualTechRunEuros;
     sum.amortizationEuros += p.annualAmortizationEuros;
     sum.netContributionEuros += c.netContributionEuros;
+    sum.firstYearCashEuros += c.firstYearCashEuros;
     sum.investmentEuros += p.investmentEuros;
     sum.opexEuros += c.opexEuros;
     sum.baselineOpexEuros += c.baselineUnitCostEuros * p.annualVolume;
@@ -82,13 +89,13 @@ export function aggregateVroObjectives(projects: VroObjectiveProject[]) {
   }, {
     capacityFte: 0, capacityValueEuros: 0, cashSavingsEuros: 0, vendorSavingsEuros: 0,
     contractDeviationEuros: 0, techRunEuros: 0, amortizationEuros: 0, netContributionEuros: 0,
-    investmentEuros: 0, opexEuros: 0, baselineOpexEuros: 0, volume: 0, slaMet: 0, qualityMet: 0,
+    investmentEuros: 0, firstYearCashEuros: 0, opexEuros: 0, baselineOpexEuros: 0, volume: 0, slaMet: 0, qualityMet: 0,
     caseIds: new Set<string>(),
   });
   return {
     ...totals, caseIds: undefined, projectCount: unique.length, caseCount: totals.caseIds.size,
     roiPercent: totals.investmentEuros
-      ? (totals.cashSavingsEuros + totals.vendorSavingsEuros - totals.techRunEuros - totals.investmentEuros) / totals.investmentEuros * 100 : null,
+      ? (totals.firstYearCashEuros - totals.investmentEuros) / totals.investmentEuros * 100 : null,
     slaAchievementPercent: unique.length ? totals.slaMet / unique.length * 100 : null,
     qualityAchievementPercent: unique.length ? totals.qualityMet / unique.length * 100 : null,
     unitCostEuros: totals.volume ? totals.opexEuros / totals.volume : null,
@@ -116,12 +123,42 @@ export function buildVroObjectiveProjects(
   projects: ProjectReference[],
   cases: CaseReference[],
   scenarios: AllianzFinancialScenario[],
+  approvedCases: BusinessCaseLifecycle[] = [],
 ): VroObjectiveProject[] {
   const scoped = [...new Map(projects.filter(p => p.configId === configId).map(p => [p.id, p])).values()];
   const models = new Map(scenarios.map(s => [s.projectId, s]));
   const nameCounts = new Map<string, number>();
   scoped.forEach(p => nameCounts.set(p.name, (nameCounts.get(p.name) || 0) + 1));
   return scoped.flatMap(project => {
+    const linked = cases.filter(bc => bc.configId === configId && bc.linkedProjects?.some(
+      ref => ref === project.id || (nameCounts.get(project.name) === 1 && ref === project.name),
+    ));
+    const approved = approvedCases.find(record => record.configId === configId && record.projectId === project.id &&
+      record.stage === "converted" && !record.intake.existingProjectId &&
+      record.decisions.some(d => d.gate === "investment" && d.decision === "approve"));
+    const f = approved?.intake.financials;
+    if (approved && f && f.volume > 0) {
+      const economics = calculateCaseFinancials(f);
+      const costPerFte = 85_000, hoursPerFte = 1760;
+      const quality = approved.intake.measures.find(m => m.unit === "%" &&
+        m.current >= 0 && m.current <= 100 && m.target >= 0 && m.target <= 100);
+      const input: VroObjectiveProject = {
+        projectId: project.id, name: project.name, divisionId: project.divisionId, valueStreamId: project.valueStreamId,
+        aiEnabled: /\bAI\b|digital|autom|analytics|machine learning|document extraction|cloud/i.test(`${project.name} ${project.description || ""}`),
+        cases: [...new Map(linked.map(bc => [bc.id, { id: bc.id, name: bc.name }])).values()],
+        investmentEuros: f.implementationCost, annualTechRunEuros: f.operatingCost + economics.annualAiRunCosts,
+        annualAmortizationEuros: f.implementationCost / 5,
+        annualVolume: f.volume, baselineAutomationRate: 0,
+        automationRate: f.unitCost > 0 ? economics.grossAnnualBenefit / (f.volume * f.unitCost) : 0,
+        minutesPerManualUnit: f.unitCost / costPerFte * hoursPerFte * 60,
+        hoursPerFte, costPerFte, cashConversionRate: f.cashConversionPct / 100,
+        cashConversionBasis: "net-capacity", monthsToLaunch: f.monthsToLaunch ?? 0,
+        vendorBaselineEuros: 0, vendorSpendEuros: 0, contractedVendorEuros: 0,
+        slaHours: 24, slaTargetHours: 24, qualityPercent: quality?.current ?? 97, qualityTargetPercent: quality?.target ?? 97,
+      };
+      calculateVroObjectiveProject(input);
+      return [input];
+    }
     const scenario = models.get(project.id);
     if (!scenario || scenario.currency !== "EUR" || !Number.isFinite(scenario.annualGrossEuros) || scenario.annualGrossEuros <= 0)
       return [];
@@ -134,9 +171,6 @@ export function buildVroObjectiveProjects(
     const vendorBaselineEuros = scenario.annualGrossEuros * (1 - workforceShare) / .12;
     const vendorSpendEuros = vendorBaselineEuros * .88;
     const signal = [...project.id].reduce((n, char) => n + char.charCodeAt(0), 0);
-    const linked = cases.filter(bc => bc.configId === configId && bc.linkedProjects?.some(
-      ref => ref === project.id || (nameCounts.get(project.name) === 1 && ref === project.name),
-    ));
     const input: VroObjectiveProject = {
       projectId: project.id, name: project.name, divisionId: project.divisionId,
       valueStreamId: project.valueStreamId, aiEnabled,

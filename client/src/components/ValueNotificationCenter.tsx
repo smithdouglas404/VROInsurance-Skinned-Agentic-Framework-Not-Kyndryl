@@ -25,6 +25,10 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
     return true;
   }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [notices, filter, reply.actorId, unreadOnly]);
   const cases = reply.cases ?? [];
+  const actorLabel = (id: string | null) => id
+    ? reply.demoPersonas.find(person => person.actorId === id)?.name ??
+      reply.reviewers.find(person => person.id === id)?.name ?? id
+    : "Unassigned";
   const tabs = [["all", "All"], ["sent", "Sent"], ["waiting", "Waiting"], ["completed", "Completed"]] as const;
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -34,7 +38,7 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
     {overdueReviews.length > 0 && <section className="rounded-xl border border-[#e8cfbd] bg-[#fff9f2] p-4" data-testid="overdue-review-alerts" aria-label="Overdue reviews">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#704a2e]">Overdue reviews</h3><span className="rounded-full bg-[#f7e6d4] px-2 py-1 text-[10px] font-semibold text-[#704a2e]">{overdueReviews.length}</span></div>
       <div className="mt-2 divide-y divide-[#efdfcf]">{overdueReviews.map(review => <article key={review.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-        <div><p className="text-xs font-semibold text-[#4c4237]">{review.title}</p><p className="mt-1 text-[10px] text-[#796f64]">Due {when(review.dueAt!)} · Assigned to {review.recipient}</p></div>
+        <div><p className="text-xs font-semibold text-[#4c4237]">{review.title}</p><p className="mt-1 text-[10px] text-[#796f64]">Due {when(review.dueAt!)} · Assigned to {actorLabel(review.recipient)}</p></div>
         <Link href={valueReviewHref(review.caseId, review.id)} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#765331] hover:underline">Open review <ArrowUpRight size={12} /></Link>
       </article>)}</div>
     </section>}
@@ -50,15 +54,15 @@ export function ValueNotificationCenter({ reply, busy, onCommand }: Props) {
           const record = cases.find(item => item.caseId === notice.caseId);
           const href = review ? valueReviewHref(review.caseId, review.id) :
             notice.reviewId ? valueReviewHref(notice.caseId, notice.reviewId) :
-            (notice.href?.includes("tab=inbox") ? notice.href : `/value-operations?tab=inbox&case=${encodeURIComponent(notice.caseId)}`);
+            `/value-operations?case=${encodeURIComponent(notice.caseId)}`;
           return <article key={notice.id} className={`grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] ${unread ? "bg-[#f7faf6]" : ""}`}>
             <div className="flex min-w-0 gap-3">
               <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-[#5c8876]" : "bg-[#cbd5cc]"}`} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><h3 className="text-xs font-semibold text-[#3b5146]">{notice.title}</h3><span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold capitalize ${tone(notice.status)}`}>{notice.status}</span>{unread && <span className="rounded-full bg-[#e4f0e8] px-2 py-0.5 text-[9px] font-semibold text-[#376b57]">Unread</span>}</div>
                 <p className="mt-1 max-w-4xl text-[11px] leading-5 text-[#718078]">{notice.message}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[9px] text-[#87938b]"><span>From <b className="font-medium text-[#64766b]">{notice.sender}</b></span><span>To <b className="font-medium text-[#64766b]">{notice.recipient}</b></span><span>{when(notice.at)}</span><span>{record?.intake.name ?? notice.caseId}</span><span>Case status: {record?.stage ?? review?.status ?? "Record unavailable"}</span>{review && <span>Decision: {review.decisions.at(-1)?.decision ?? "Pending"}</span>}</div>
-                <Link href={href} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#426c5e] hover:underline">Open exact review <ArrowUpRight size={12} /></Link>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#87938b]"><span>From <b className="font-medium text-[#64766b]">{actorLabel(notice.sender)}</b></span><span>To <b className="font-medium text-[#64766b]">{actorLabel(notice.recipient)}</b></span><span>{when(notice.at)}</span><span>{record?.intake.name ?? notice.caseId}</span><span>Case status: {record?.stage ?? review?.status ?? "Record unavailable"}</span>{review && <span>Decision: {review.decisions.at(-1)?.decision ?? (review.status === "pending" ? "Pending" : review.status === "superseded" ? "No decision required" : review.status)}</span>}</div>
+                <Link href={href} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#426c5e] hover:underline">{notice.reviewId ? "Open review" : "Open case"} <ArrowUpRight size={12} /></Link>
               </div>
             </div>
             {unread && <button className={`${button} self-start`} disabled={!reply.canEdit || busy} title={!reply.canEdit ? "Marking shared read state requires an authenticated editor." : ""} onClick={() => onCommand({ type: "read", notificationId: notice.id })}><Check size={12} /> Mark read</button>}

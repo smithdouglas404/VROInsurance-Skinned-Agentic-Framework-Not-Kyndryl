@@ -124,6 +124,7 @@ export default function ValueOperationsPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/business-case-lifecycle", { configId: company.id }] }),
       queryClient.invalidateQueries({ queryKey: ["vro-portfolio", company.id] }),
       queryClient.invalidateQueries({ queryKey: ["vro-business-outcomes", company.id] }),
+      queryClient.invalidateQueries({ queryKey: ["vro-objectives", company.id] }),
       queryClient.invalidateQueries({ queryKey: ["projects", "enriched"] }),
       queryClient.invalidateQueries({ queryKey: ["project"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/divisions"] }),

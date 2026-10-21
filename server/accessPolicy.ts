@@ -1,4 +1,5 @@
 import type { Request, RequestHandler } from "express";
+import { developmentVroPersona } from "./developmentVroIdentity";
 
 export type Role = "admin" | "editor" | "viewer";
 export const PERMISSIONS = {
@@ -13,6 +14,8 @@ export const PERMISSIONS = {
 } as const;
 
 export function authenticatedUserId(req: Request): string | null {
+  const preview = developmentVroPersona(req);
+  if (preview) return preview.actorId;
   const user = req.user as { claims?: { sub?: unknown; exp?: unknown }; expires_at?: unknown } | undefined;
   const id = user?.claims?.sub;
   const exp = user?.expires_at ?? user?.claims?.exp;
@@ -95,12 +98,24 @@ export function createAccessPolicy(deps: AccessDependencies) {
     const userId = authenticatedUserId(req);
     let configId: string | null = null;
     try { configId = await deps.resolveTenant(req); } catch { /* No explicit valid tenant: read-only. */ }
+    const preview = configId ? developmentVroPersona(req, configId) : null;
+    if (preview) {
+      const role: Role = preview.role === "cfo" ? "viewer" : preview.role;
+      return {
+        isAuthenticated: true, configId, role,
+        canEdit: role === "admin" || role === "editor",
+        canAdmin: role === "admin", canManagePlatform: false,
+        canApproveInvestment: preview.role === "admin" || preview.role === "cfo",
+        permissions: rolePermissions(role),
+      };
+    }
     const role = userId && configId ? await deps.tenantRole(userId, configId) : null;
     const platformRole = userId ? await deps.platformRole(userId) : null;
     return {
       isAuthenticated: !!userId, configId, role,
       canEdit: role === "admin" || role === "editor",
       canAdmin: role === "admin", canManagePlatform: platformRole === "admin",
+      canApproveInvestment: role === "admin",
       permissions: rolePermissions(role),
     };
   }
@@ -117,7 +132,18 @@ export function createAccessPolicy(deps: AccessDependencies) {
       try {
         const access = await capabilities(req);
         if (!access.configId) return void res.status(400).json({ error: "A valid x-config-id tenant header is required" });
-        if (!access.role || !roles.includes(access.role)) {
+        const preview = developmentVroPersona(req, access.configId);
+        const path = req.originalUrl.split("?")[0].replace(/\/+$/, "");
+        // Finance authority is not a general editor grant. The domain handlers
+        // still check the assigned reviewer, decision gate and frozen packet.
+        const financeOperation = roles.includes("editor") && preview?.role === "cfo" &&
+          req.method === "POST" && (
+            path === "/api/vro/demo-personas/active" ||
+            (/^\/api\/business-case-lifecycle\/[^/]+\/decision$/.test(path) && req.body?.gate === "investment") ||
+            (path === "/api/vro-portfolio/commands" && req.body?.command?.type === "review" && req.body.command.kind === "finance") ||
+            (path === "/api/value-operations/commands" && req.body?.command?.type === "read")
+          );
+        if ((!access.role || !roles.includes(access.role)) && !financeOperation) {
           return void res.status(403).json({ error: "Tenant membership and appropriate role required" });
         }
         // Headers must never authorize a different tenant supplied in a body or URL.

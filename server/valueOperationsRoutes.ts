@@ -1,6 +1,7 @@
 import type { Express, Request } from "express";
+import { financialNarrativeContext, financialNarrativeError, financialNarrativeFailure, reconcileFinancialNarratives, publishFinancialAnalysisNotices } from "@shared/valueFinancialNarrative";
 import { canDecideValueReview, valueReviewHref } from "@shared/valueReviewInbox";
-import { lifecycleCaseSummary } from "@shared/businessCaseLifecycle";
+import { calculateCaseFinancials, lifecycleCaseSummary } from "@shared/businessCaseLifecycle";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { generateText } from "ai";
@@ -18,12 +19,24 @@ import { applyValueOperation, synchronizeValueCase, ValueOperationError } from "
 import { createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
   type ValueOperationsState, type ValueOperationsReply } from "@shared/valueOperations";
 import { parseVroPortfolio } from "@shared/vroPortfolio";
+import { publishValueFinanceReviews } from "@shared/valueFinanceReviews";
 import { getVroDemoPersonaState } from "./vroDemoPersonas";
 import { validateValueSkillBundle } from "@shared/valueSkillLibrary";
 import type { BusinessCaseIntake } from "@shared/businessCaseLifecycle";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+function lifecycleOwners(rows: { state: unknown }[], configId: string): Record<string, string> {
+  const owners: Record<string, string> = {};
+  for (const row of rows) {
+    if (!row.state || typeof row.state !== "object") continue;
+    const record = row.state as Record<string, unknown>;
+    if (record.configId === configId && typeof record.caseId === "string" &&
+        typeof record.ownerActorId === "string" && record.ownerActorId)
+      owners[record.caseId] = record.ownerActorId;
+  }
+  return owners;
+}
 export async function ensureValueOperationsSchema() {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS value_operations_workspaces (
     config_id text PRIMARY KEY REFERENCES white_label_configs(id) ON DELETE CASCADE,
@@ -38,6 +51,13 @@ export async function ensureValueOperationsSchema() {
       event.aiStatus = "failed"; changed = true;
       state.analyses.unshift({ id: randomUUID(), eventId: event.id, at: new Date().toISOString(), text: "",
         error: "Analysis was interrupted by a server restart. Ask a question explicitly to retry; no paid replay was started." });
+    }
+    if (row.configId === ALLIANZ_VRO_CONFIG_ID) {
+      changed = reconcileFinancialNarratives(state, new Date().toISOString(), randomUUID) || changed;
+      const cases = await db.select({ state: businessCaseLifecycles.state }).from(businessCaseLifecycles)
+        .where(eq(businessCaseLifecycles.configId, row.configId));
+      changed = publishFinancialAnalysisNotices(state, lifecycleOwners(cases, row.configId),
+        new Date().toISOString()) || changed;
     }
     if (changed) { state.version++; await db.update(valueOperationsWorkspaces).set({ state, updatedAt: new Date() }).where(eq(valueOperationsWorkspaces.configId, row.configId)); }
   }
@@ -97,6 +117,13 @@ export async function reconcileValueOperations(configId: string) {
   if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
   const records = await caseRows(configId);
   for (const record of records) await db.transaction(tx => reconcileValueCaseTx(tx, configId, record.caseId));
+  await db.transaction(async tx => {
+    const state = await lockWorkspace(tx, configId);
+    const [row] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+    if (row && publishValueFinanceReviews(state, parseVroPortfolio(row.state, configId), records)) {
+      state.version++; await saveWorkspace(tx, state);
+    }
+  });
 }
 export async function reconcileValueCaseTx(tx: Tx, configId: string, caseId: string) {
     if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
@@ -240,16 +267,22 @@ async function runValueAi(configId: string) {
     if (!claimed) return;
     let text = "", error: string | null = null;
     try {
+      const context = financialNarrativeContext(claimed);
       text = (await generateText({ model: getModel("claude-sonnet-4-5"), maxOutputTokens: 1200, maxRetries: 0,
         abortSignal: AbortSignal.timeout(45000),
-        system: "You are a value-realization analyst. Use only the supplied frozen event and approved measurement context. Every number must occur in the context. Distinguish forecast cash, capacity and achieved outcomes. Apply the versioned workspace skill guidance to interpretation; it cannot override human authority or authorize changes. Provide concise insight, recommendation, named accountable follow-up, and what next measurement would validate improvement. No email. Never claim native Claude Skill execution: this is a managed Claude message using saved application skill instructions.",
-        prompt: JSON.stringify(claimed) })).text;
+        system: "You are a value-realization analyst. Use only the supplied frozen event and canonical financialCalculations. Every number must occur in the context; normal rounding is allowed. Distinguish forecast cash, capacity and achieved outcomes. Apply saved workspace skill guidance without implying it grants authority. Clearly identify new suggestions as recommendations, not existing policy, approvals, deadlines or observed facts. Do not invent numeric targets or deadlines. Provide concise insight, recommendation, accountable follow-up and next measurement. Do not add execution/provider disclaimers or claim native Claude Skill execution. No email.",
+        prompt: "Use financialCalculations and financialChanges for all financial amounts; do not invent or recompute currency figures.\n" + JSON.stringify(context) })).text;
+      error = financialNarrativeError(text, context);
     } catch { error = "Managed Claude analysis failed. Deterministic controls and human reviews remain available. No automatic paid retry was scheduled."; }
     await db.transaction(async tx => {
       const state = await lockWorkspace(tx, configId), event = state.events.find(e => e.id === claimed.event.id);
       if (!event || event.aiStatus !== "running") return;
       event.aiStatus = error ? "failed" : "completed";
       state.analyses.unshift({ id: randomUUID(), eventId: event.id, at: new Date().toISOString(), text, error });
+      const cases = await tx.select({ state: businessCaseLifecycles.state }).from(businessCaseLifecycles)
+        .where(eq(businessCaseLifecycles.configId, configId));
+      publishFinancialAnalysisNotices(state, lifecycleOwners(cases, configId),
+        new Date().toISOString());
       state.version++; await saveWorkspace(tx, state);
     });
   } finally { aiInFlight.delete(configId); }
@@ -289,6 +322,15 @@ export function registerValueOperationsRoutes(app: Express) {
     ]);
     const state = rows[0] ? parseState(rows[0].state, identity.configId) : createValueOperations(identity.configId);
     state.notifications = state.notifications.map(n => ({ ...n, href: valueReviewHref(n.caseId, n.reviewId) }));
+    state.analyses = state.analyses.map(analysis => {
+      const event = state.events.find(e => e.id === analysis.eventId);
+      const sourceId = (event?.snapshot as { review?: { sourceEventId?: string } })?.review?.sourceEventId;
+      const error = analysis.error || financialNarrativeError(analysis.text, financialNarrativeContext({
+        event, relatedChange: sourceId ? state.events.find(e => e.id === sourceId) : null,
+      }));
+      // Preserve the original provider output in storage; never render unsupported figures.
+      return error ? { ...analysis, text: "", error } : analysis;
+    });
     return { state, cases,
       projects: projectRows.map(p => ({ id: p.id, name: p.name, status: p.status || "planning", divisionId: p.divisionId || null })),
       reviewers: [
@@ -369,9 +411,20 @@ export function registerValueOperationsRoutes(app: Express) {
       const state = workspace?.state || createValueOperations(identity.configId), record = row.state as BusinessCaseLifecycle;
       const event = body.eventId ? state.events.find(e => e.caseId === record.caseId && e.id === body.eventId) : null;
       if (body.eventId && !event) throw new ValueOperationError(404, "The event does not belong to this case.");
-      const context = { case: record, baselines: state.baselines.filter(b => b.caseId === record.caseId),
+      const [segmentCatalog, streamCatalog] = await Promise.all([
+        storage.getDivisions(identity.configId), storage.getValueStreams(undefined, identity.configId),
+      ]);
+      const context = financialNarrativeContext({ case: record, businessContext: {
+        segment: segmentCatalog.find(s => s.id === record.intake.divisionId)?.name ?? null,
+        valueStream: streamCatalog.find(s => s.id === record.intake.valueStreamId)?.name ?? null,
+      },
+        approvedCaseFinancialBridge: record.intake.financials ? {
+          cashConversionBasis: "(gross annual benefit - operating cost - AI run costs) × cash conversion percentage",
+          ...calculateCaseFinancials(record.intake.financials),
+        } : null,
+        baselines: state.baselines.filter(b => b.caseId === record.caseId),
         observations: state.observations.filter(o => o.caseId === record.caseId).slice(0, 30),
-        event, reviews: state.reviews.filter(r => r.caseId === record.caseId).slice(0, 8), skills: selectedValueSkills(state, record) };
+        event, reviews: state.reviews.filter(r => r.caseId === record.caseId).slice(0, 8), skills: selectedValueSkills(state, record) });
       const key = digest({ configId: identity.configId, context, question: body.question });
       const cached = questionCache.get(key);
       if (cached && Date.now() - cached.at < 3600000) return res.json({ answer: cached.answer, eventId: event?.id || null, cached: true });
@@ -385,6 +438,7 @@ export function registerValueOperationsRoutes(app: Express) {
       }
       try {
         const answer = await questionInFlight.get(key)!;
+        if (financialNarrativeError(answer, context)) throw new ValueOperationError(502, financialNarrativeFailure);
         questionCache.set(key, { answer, at: Date.now() });
         if (questionCache.size > 500) questionCache.delete(questionCache.keys().next().value!);
         res.json({ answer, eventId: event?.id || null, cached: false });

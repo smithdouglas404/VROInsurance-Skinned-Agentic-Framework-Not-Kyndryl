@@ -587,3 +587,15 @@ Second message:
 6. Keep this implementation scoped to Allianz unless the owner explicitly changes that scope.
 7. Ask the owner focused questions before resolving any ambiguity, contradiction, unspecified business rule, data-change permission or design decision. Do not invent answers or treat a recommendation as permission.
 8. Read the task-by-task agent instructions and unresolved decision register in `allianz-vro-agent-instructions.md`. Independent agent execution, generated-data changes, simulation consequences and an actionable HITL inbox are explicit requirements, not optional follow-ups.
+
+## 2026-10-21 — Continuation and removal of the development sign-in prerequisite
+
+The following quotations preserve the owner's wording, including spelling.
+
+> why did you stop
+
+> what is the problem
+
+> I need you to remove the browser ession why are you working arounf things fiz this you have been running for 12 hours
+
+Implementation boundary communicated before the change: Allianz development VRO workspace access no longer requires account sign-in or a browser-session cookie. Preview-link holders can edit this workspace. Admin is the default; CFO, CIO and Segment Lead are selectable. Production authentication, other tenants, platform administration and unrelated source-write APIs retain their existing guards. Selected role identities remain explicit in workflow/audit records; no real account or named-person approval is fabricated.

@@ -134,7 +134,7 @@ export function VroObjectivesPanel() {
         description: "Technology investment, automation and unit economics.",
         value: readPercent(aiTotals.roiPercent),
         secondary: `Year 1 cash ROI · ${readCurrency(aiTotals.unitCostEuros, currency)} per work unit · baseline ${readCurrency(aiTotals.baselineUnitCostEuros, currency)}`,
-        footnote: `${aiProjects.length} AI and digital projects · first-year run-rate cash ROI.`,
+        footnote: `${aiProjects.length} AI and digital projects · first-year cash ROI after launch.`,
       },
       {
         id: "strategy" as const,
@@ -321,7 +321,7 @@ function ObjectiveDetail({
       `Quality achievement: ${readPercent(totals.qualityAchievementPercent)}`,
     ],
     roi: [
-      `First-year full-run-rate cash ROI: ${readPercent(totals.roiPercent)}; upfront investment is charged once.`,
+      `First-year cash ROI: ${readPercent(totals.roiPercent)}; launch timing and the approved cash-conversion basis are retained, with investment charged once.`,
       `Unit cost: ${readCurrency(totals.unitCostEuros, currency)} per work unit (mixed work) · baseline: ${readCurrency(totals.baselineUnitCostEuros, currency)}`,
     ],
     strategy: [
@@ -386,6 +386,9 @@ function ObjectiveDetail({
               <InputGroup title="Financial and delivery inputs" items={[
                 ["Investment", readCurrency(project.investmentEuros, currency)],
                 ["Annual technology run", readCurrency(project.annualTechRunEuros, currency)],
+                ["Cash conversion basis", project.cashConversionBasis === "net-capacity" ? "Net operating capacity" : "Gross operating capacity"],
+                ["First-year operating months", readNumber(Math.max(0, 12 - (project.monthsToLaunch ?? 0)))],
+                ["First-year cash", readCurrency(result.firstYearCashEuros, currency)],
                 ["Annual amortization", readCurrency(project.annualAmortizationEuros, currency)],
                 ["Vendor baseline", readCurrency(project.vendorBaselineEuros, currency)],
                 ["Vendor spend", readCurrency(project.vendorSpendEuros, currency)],

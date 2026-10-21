@@ -20,6 +20,7 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
     if (approval) state.baselines.push({ caseId: record.caseId, at: approval.at, actor: approval.actorId,
       decisionId: approval.id, intake: structuredClone(approval.snapshot) });
   }
+  const gate = record.stage === "draft" ? "sponsor" : record.stage === "investment-ready" ? "investment" : null;
   for (const review of state.reviews.filter(r => r.caseId === record.caseId && ["sponsor", "investment"].includes(r.kind))) {
     if (["returned", "deferred"].includes(review.status) && (record.revision > review.revision || record.stage === "converted")) review.status = "superseded";
     const decision = record.decisions.find(d => d.id === review.id || d.reviewId === review.id);
@@ -30,12 +31,11 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
       addValueNotice(state, { id: decision.id + ":decision", caseId: record.caseId, reviewId: review.id, eventId: null,
         sender: decision.actorId, recipient: review.sender, at: decision.at, title: `${review.kind} decision: ${decision.decision}`,
         message: decision.notes, status: "completed", readBy: [], href: `/value-operations?tab=inbox&case=${record.caseId}` });
-    } else if (review.status === "pending" && review.caseVersion !== record.version) {
+    } else if (review.status === "pending" && (review.caseVersion !== record.version || review.kind !== gate)) {
       review.status = "superseded";
       state.notifications.filter(n => n.reviewId === review.id).forEach(n => { n.status = "completed"; });
     }
   }
-  const gate = ["draft", "returned"].includes(record.stage) ? "sponsor" : record.stage === "investment-ready" ? "investment" : null;
   if (gate && !state.reviews.some(r => r.caseId === record.caseId && r.kind === gate && r.caseVersion === record.version && r.status === "pending")) {
     const review: ValueReview = { id: crypto.randomUUID(), caseId: record.caseId, kind: gate, status: "pending",
       caseVersion: record.version, revision: record.revision, sender: record.ownerActorId,
@@ -45,7 +45,7 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
       sourceEventId: null, decisions: [] };
     state.reviews.unshift(review);
     addValueNotice(state, { id: review.id, caseId: record.caseId, reviewId: review.id, eventId: null, sender: review.sender,
-      recipient: review.recipient || "Investment reviewers", at: now, title: review.title, message: review.notes,
+      recipient: review.recipient || (gate === "sponsor" ? "Business sponsors" : "Finance reviewers"), at: now, title: review.title, message: review.notes,
       status: "waiting", readBy: [], href: `/value-operations?tab=inbox&case=${record.caseId}` });
   }
 }
@@ -72,8 +72,11 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
   const live = () => { if (!["approved", "converted"].includes(needCase().stage)) fail(400, "Approve the investment before recording ongoing value."); };
   const event = (type: string, summary: string, snapshot: unknown, material = false) => {
     const r = needCase();
+    const frozen = structuredClone(snapshot);
+    if (frozen && typeof frozen === "object" && !Array.isArray(frozen))
+      (frozen as Record<string, unknown>).approvedCaseFinancials = structuredClone(r.intake.financials);
     state.events.unshift({ id: envelope.id, caseId: r.caseId, projectId: r.projectId, at: now, type, actor: actor.id,
-      summary, snapshot: structuredClone(snapshot), material, skillVersionIds: selectedValueSkills(state, r).map(s => s.id),
+      summary, snapshot: frozen, material, skillVersionIds: selectedValueSkills(state, r).map(s => s.id),
       aiStatus: material ? "queued" : "not-required" });
   };
   const requestReview = (kind: ValueReview["kind"], title: string, payload: unknown) => {
@@ -144,6 +147,7 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
      if (review.caseId !== r.caseId) fail(403, "The review does not belong to this value case.");
      if (review.kind === "amendment" && c.decision === "approve" && r.version !== review.caseVersion)
        fail(409, "The case changed. Return this request and submit a fresh amendment.");
+    review.recipient ??= actor.id;
     review.status = c.decision === "approve" ? "approved" : c.decision === "reject" ? "rejected" : c.decision === "return" ? "returned" : "deferred";
     review.decisions.push({ id: envelope.id, actor: actor.id, role: actor.role, decision: c.decision, reason: c.note, at: now });
     if (c.decision === "approve" && review.kind === "amendment") {

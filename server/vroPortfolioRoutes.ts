@@ -13,6 +13,7 @@ import { isAllianzVroCompany } from "./vroAgentStore";
 import { databaseVroPortfolioStore, appendVroSkillRun, type VroPortfolioStore } from "./vroPortfolioStore";
 import { executeNativeVroSkill, probeVroNativeSkills } from "./vroNativeSkills";
 import { getModel } from "./aiModels";
+import { reconcileValueOperations } from "./valueOperationsRoutes";
 
 const sampleSchema = z.object({
   policy: z.string().trim().min(1).max(200), location: z.string().trim().min(1).max(300),
@@ -24,7 +25,7 @@ interface RouteOptions {
   store?: VroPortfolioStore;
   resolveTenant?: (req: Request) => Promise<string>;
   companyAllowed?: (id: string) => Promise<boolean>;
-  capabilities?: (req: Request) => Promise<{ role: string | null; configId: string | null; canEdit: boolean }>;
+  capabilities?: (req: Request) => Promise<{ role: string | null; configId: string | null; canEdit: boolean; canApproveInvestment?: boolean }>;
   actorId?: (req: Request) => string | null;
   writeGuard?: RequestHandler;
   projects?: (id: string) => Promise<VroProjectSummary[]>;
@@ -73,7 +74,8 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
     if (id !== ALLIANZ_VRO_CONFIG_ID || !await allowed(id)) throw new VroHttpError(403, "Select the Allianz VRO workspace.");
     const access = await caps(req), user = actor(req);
     const member = !!user && !!access.role && access.configId === id;
-    return { id, user, member, canPersist: member && access.canEdit };
+    return { id, user, member, canPersist: member && access.canEdit,
+      canReviewFinance: member && (access.role === "admin" || access.canApproveInvestment === true) };
   }
   function failure(error: unknown, res: import("express").Response) {
     const status = error instanceof VroHttpError ? error.status : error instanceof VroConflictError ? 409 :
@@ -96,20 +98,30 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
     res.setHeader("Cache-Control", "no-store");
     try {
       const who = await identity(req);
-      res.json({ state: who.member ? await store.load(who.id) : createVroPortfolio(), projects: await projectsFor(who.id), canPersist: who.canPersist, actorId: who.user });
+      res.json({ state: who.member ? await store.load(who.id) : createVroPortfolio(), projects: await projectsFor(who.id), canPersist: who.canPersist, canReviewFinance: who.canReviewFinance, actorId: who.user });
     } catch (error) { failure(error, res); }
   });
   app.post("/api/vro-portfolio/commands", guard, async (req, res) => {
     try {
       const who = await identity(req);
       if (!who.user) throw new VroHttpError(401, "Sign in to edit the shared VRO workspace.");
-      if (!who.canPersist) throw new VroHttpError(403, "An authorized Allianz editor is required.");
       const envelope = portfolioEnvelopeSchema.parse(req.body);
       const c = envelope.command;
+      const financeReview = c.type === "review" && c.kind === "finance";
+      if (financeReview ? !who.canReviewFinance : !who.canPersist)
+        throw new VroHttpError(403, financeReview ? "A Finance reviewer or company administrator is required." : "An authorized Allianz editor is required.");
+      const benefitId = c.type === "save_benefit" ? c.benefit.id : "benefitId" in c ? c.benefitId : null;
+      if (benefitId?.startsWith("business-case:") && (c.type === "save_benefit" || c.type === "adopt_benefit" || c.type === "gate" || (c.type === "review" && c.kind === "baseline")))
+        throw new VroHttpError(403, "Use the approved Value Case workflow to change its baseline, project link or governance decision.");
       const projectId = c.type === "adopt_benefit" ? c.projectId : c.type === "save_benefit" ? c.benefit.projectId : null;
       if (projectId && !(await projectsFor(who.id)).some(p => p.id === projectId))
         throw new VroHttpError(403, "The linked project is not in Allianz's portfolio.");
-      res.json({ state: await store.command(who.id, envelope, who.user), canPersist: true, actorId: who.user });
+      const next = await store.command(who.id, envelope, who.user);
+      if (financeReview && !options.store) {
+        try { await reconcileValueOperations(who.id); }
+        catch { console.error("[VRO Finance] Review saved; related notices will reconcile on the next workspace refresh."); }
+      }
+      res.json({ state: next, canPersist: who.canPersist, canReviewFinance: who.canReviewFinance, actorId: who.user });
     } catch (error) { failure(error, res); }
   });
   app.get("/api/vro-portfolio/skills/runtime", guard, async (req, res) => {

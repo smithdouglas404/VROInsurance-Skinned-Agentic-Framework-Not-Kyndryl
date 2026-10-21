@@ -53,7 +53,7 @@ test("notification deep links reopen oversight and completed history rather than
   assert.match(html, /Resume review/);
   const notices = renderToStaticMarkup(React.createElement(Router, { ssrPath: "/value-operations" },
     React.createElement(ValueNotificationCenter, { reply: inboxReply(returned), busy: false, onCommand() {} })));
-  assert.match(notices, /Open exact review/);
+  assert.match(notices, /Open review/);
   assert.ok(notices.includes(`review=${encodeURIComponent(id)}`));
   assert.match(notices, /Notification filter/);
 });
