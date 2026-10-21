@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { applyVroCommand, createVroWorkspace, defaultVroRequestFields, calculateVroValue, VroConflictError } from "../shared/vroAgent";
-import { applyVroPortfolio, createVroPortfolio, vroPortfolioTotals, vroRecommendations, vroActionHistory, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
+import { applyVroCommand, businessCaseVroInputs, createVroWorkspace, defaultVroRequestFields, calculateVroValue, VroConflictError } from "../shared/vroAgent";
+import { applyVroPortfolio, approvedVroBaseline, createVroPortfolio, vroPortfolioTotals, vroRecommendations, vroActionHistory, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
+import { calculateCaseFinancials } from "../shared/businessCaseLifecycle";
 import { appendVroSkillRun } from "../server/vroPortfolioStore";
 
 const now = "2026-10-20T12:00:00.000Z";
@@ -65,6 +66,18 @@ test("the call's annual bridge is €2.97M capacity and €1.782M cash, with inv
   assert.equal(v.annualCashValue, 1_782_000);
   assert.equal(calculateVroValue({ ...b.inputs, cashConversionPct: 30 }).annualCashValue, 891_000);
   assert.equal(calculateVroValue({ ...b.inputs, implementationCost: 0 }).paybackMonths, null);
+});
+test("business-case conversion preserves adoption, benefit, operating-cost and AI-cost assumptions in the VRO bridge", () => {
+  const financials = {
+    volume: 10_000, unitCost: 10, expectedBenefitPct: 25, operatingCost: 1_000,
+    cashConversionPct: 50, implementationCost: 100_000, currency: "EUR", period: "FY2027",
+    adoptionPct: 100, containmentPct: 25, handlingReductionPct: 100, aiRunCostPerUnit: 2,
+  };
+  const caseValue = calculateCaseFinancials(financials);
+  const vroValue = calculateVroValue(businessCaseVroInputs(financials));
+  assert.equal(vroValue.grossCapacity, caseValue.grossAnnualBenefit);
+  assert.equal(vroValue.netCapacity, caseValue.netAnnualCapacity);
+  assert.equal(vroValue.annualCashValue, caseValue.annualCashBenefit);
 });
 test("enterprise totals separate forecast, Finance-validated cash, value at risk, attention and baseline period", () => {
   const state = createVroPortfolio(now);
@@ -137,6 +150,29 @@ test("accepting and dismissing recommendations persist distinct reviewer decisio
   assert.ok(!vroRecommendations(h.state, now).some(r => r.id === second.id));
   assert.equal(h.state.events.filter(e => e.type === "recommendation").length, 2);
 });
+test("benefit creation and revision require a nonempty baseline source reference", () => {
+  const seeded = createVroPortfolio(now);
+  assert.ok(seeded.benefits.every(b => b.baselineReference.trim()));
+  const h = harness(), source = h.state.benefits[0];
+  const { version, adopted, ...fields } = source;
+  const incomplete = { ...fields, id: "missing-baseline-reference", baselineReference: "  " };
+  assert.throws(() => applyVroPortfolio(h.state, {
+    id: randomUUID(), expectedVersion: h.state.version,
+    command: { type: "save_benefit", benefit: incomplete },
+  }, "owner", now));
+  assert.equal(h.state.benefits.length, 1, "a rejected incomplete revision leaves the saved record unchanged");
+  const next = applyVroPortfolio(h.state, {
+    id: randomUUID(), expectedVersion: h.state.version,
+    command: { type: "save_benefit", benefit: { ...fields, id: "supported-benefit", baselineReference: "research/baseline.md" } },
+  }, "owner", now);
+  const supported = next.benefits.find(b => b.id === "supported-benefit")!;
+  assert.equal(supported.baselineReference, "research/baseline.md");
+  const { version: savedVersion, adopted: savedAdoption, ...unchanged } = supported;
+  assert.throws(() => applyVroPortfolio(next, {
+    id: randomUUID(), expectedVersion: next.version,
+    command: { type: "save_benefit", benefit: unchanged },
+  }, "owner", now), /change/);
+});
 test("Finance approval requires resolved actions and a current approved baseline; edits invalidate old approval without changing history", () => {
   const h = harness();
   h.run({ type: "adopt_benefit", benefitId: "policy-amendment", projectId: "project" });
@@ -155,6 +191,26 @@ test("Finance approval requires resolved actions and a current approved baseline
   h.run({ ...review, kind: "baseline", amount: 0 });
   h.run({ ...review, kind: "baseline", decision: "return", amount: 0 });
   assert.throws(() => h.run({ ...review, amount: 500_000 }), /baseline/);
+});
+test("owner action evidence unlocks a new Finance review after return without replacing the approved baseline", () => {
+  const h = harness();
+  h.run({ type: "adopt_benefit", benefitId: "policy-amendment", projectId: "project" });
+  h.run({ type: "review", benefitId: "policy-amendment", kind: "baseline", decision: "approve", amount: 0, notes: "Baseline measures, period and source reviewed." });
+  const baselineReview = approvedVroBaseline(h.state, h.state.benefits[0])!;
+  const returned = { type: "review" as const, benefitId: "policy-amendment", kind: "finance" as const, decision: "return" as const, amount: 0, notes: "Attach capacity and cash-conversion evidence." };
+  h.run(returned);
+  assert.throws(() => h.run(returned), /material value or conversion-action change/);
+  const versionBeforeOwnerResponse = h.state.benefits.find(b => b.id === "policy-amendment")!.version;
+  for (const action of [...h.state.actions].filter(a => a.benefitId === "policy-amendment" && a.cadence !== "quarterly"))
+    h.run({ type: "save_action", action: { ...action, status: "done", evidence: "Capacity and cash bridge workpapers reconciled to the same period." } });
+  const revised = h.state.benefits.find(b => b.id === "policy-amendment")!;
+  assert.ok(revised.version > versionBeforeOwnerResponse);
+  assert.equal(approvedVroBaseline(h.state, revised)?.id, baselineReview.id, "action evidence does not replace an unchanged approved baseline");
+  const latestAction = h.state.actions.find(a => a.benefitId === "policy-amendment" && a.cadence !== "quarterly")!;
+  assert.throws(() => h.run({ type: "save_action", action: latestAction }), /change or new supporting evidence/);
+  h.run({ type: "review", benefitId: "policy-amendment", kind: "finance", decision: "approve", amount: 1_500_000, notes: "Re-review the revised owner evidence and confirm the annual cash bridge." });
+  assert.equal(h.state.reviews[0].decision, "approve");
+  assert.equal(vroPortfolioTotals(h.state).delivered, 1_500_000);
 });
 test("actions have real due dates, evidence and recalculated recommendations", () => {
   const h = harness(), a = h.state.actions[0];

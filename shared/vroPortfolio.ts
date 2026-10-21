@@ -14,7 +14,7 @@ export interface VroProjectSummary {
 export interface VroBenefit {
   id: string; name: string; projectId: string | null; owner: string; route: string; phase: number;
   baselinePeriod: string; version: number; inputs: VroInputs; adopted: boolean;
-  metric: string; baseline: number; target: number; current: number; unit: string; baselineReference?: string;
+  metric: string; baseline: number; target: number; current: number; unit: string; baselineReference: string;
 }
 export interface VroAction {
   id: string; benefitId: string; title: string; owner: string; dueDate: string;
@@ -41,15 +41,20 @@ export interface VroPortfolioState {
   recommendationReviews: { id: string; status: "accepted" | "dismissed"; actor: string; at: string }[];
   events: { id: string; command: string; type: string; actor: string; at: string; summary: string }[];
 }
+const canonicalJson = (value: unknown) => JSON.stringify((function normalize(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(normalize);
+  if (v && typeof v === "object") return Object.fromEntries(
+    Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, normalize(item)]),
+  );
+  return v;
+})(value));
 /** Conversion-action edits invalidate Finance sign-off, not an unchanged approved baseline. */
 export function approvedVroBaseline(state: VroPortfolioState, benefit: VroBenefit) {
-  const canonical = (v: any): any => Array.isArray(v) ? v.map(canonical) :
-    v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
-  const key = (b: VroBenefit) => JSON.stringify(canonical({
+  const key = (b: VroBenefit) => canonicalJson({
     projectId: b.projectId, owner: b.owner, baselinePeriod: b.baselinePeriod,
     inputs: b.inputs, metric: b.metric, baseline: b.baseline, target: b.target,
     unit: b.unit, baselineReference: b.baselineReference,
-  }));
+  });
   const review = state.reviews.find(r => r.benefitId === benefit.id && r.kind === "baseline" && key(r.snapshot) === key(benefit));
   return review?.decision === "approve" ? review : undefined;
 }
@@ -58,7 +63,7 @@ export const portfolioCommandSchema = z.discriminatedUnion("type", [
     id: text, name: text, projectId: z.string().nullable(), owner: text, route: text,
     phase: z.number().int().min(0).max(4), baselinePeriod: text, inputs: vroInputsSchema,
     metric: text, baseline: z.number().finite(), target: z.number().finite(), current: z.number().finite(), unit: text,
-    baselineReference: z.string().trim().max(1000).optional(),
+    baselineReference: z.string().trim().min(1).max(1000),
   }).strict() }).strict(),
   z.object({ type: z.literal("adopt_benefit"), benefitId: text, projectId: text }).strict(),
   z.object({ type: z.literal("save_action"), action: z.object({
@@ -85,7 +90,7 @@ const benefitSchema = z.object({
   phase: z.number().int().min(0).max(4), baselinePeriod: text, version: z.number().int().positive(),
   inputs: vroInputsSchema, adopted: z.boolean(), metric: text,
   baseline: z.number().finite(), target: z.number().finite(), current: z.number().finite(), unit: text,
-  baselineReference: z.string().trim().max(1000).optional(),
+  baselineReference: z.string().trim().min(1).max(1000),
 });
 const findingSchema = z.object({ controlId: text, requirement: text, passed: z.boolean(), message: z.string().max(6000) });
 const stateSchema = z.object({
@@ -114,6 +119,7 @@ export function createVroPortfolio(now = new Date().toISOString()): VroPortfolio
     owner: "Head of Policy Servicing", route: "Vendor seat reduction, attrition and hiring freeze",
     phase: 3, baselinePeriod: "Annual", version: 1, inputs: { ...getVroArea("retail").defaults, implementationCost: 890_000 },
     adopted: false, metric: "Self-service containment", baseline: 0, target: 15, current: 12, unit: "%",
+    baselineReference: "research/allianz-policy-amendment-baseline.md",
   };
   return {
     schemaVersion: 1, configId: ALLIANZ_VRO_CONFIG_ID, version: 1, benefits: [benefit],
@@ -161,7 +167,12 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
   };
   if (c.type === "save_benefit") {
     const old = state.benefits.find(b => b.id === c.benefit.id);
-    const next = { ...c.benefit, baselineReference: c.benefit.baselineReference ?? old?.baselineReference,
+    if (old) {
+      const { version: _version, adopted: _adopted, ...editable } = old;
+      if (canonicalJson(editable) === canonicalJson(c.benefit))
+        throw new VroInputError("Record a change to the value, ownership, target or source before saving a new benefit version.");
+    }
+    const next = { ...c.benefit,
       version: (old?.version || 0) + 1, adopted: old?.adopted || false };
     state.benefits = [next, ...state.benefits.filter(b => b.id !== next.id)];
   } else if (c.type === "adopt_benefit") {
@@ -172,13 +183,16 @@ export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfo
     if (!Number.isFinite(Date.parse(`${c.action.dueDate}T00:00:00Z`)) || new Date(`${c.action.dueDate}T00:00:00Z`).toISOString().slice(0, 10) !== c.action.dueDate)
       throw new VroInputError("A valid due date is required.");
     if (c.action.status === "done" && c.action.evidence.trim().length < 10) throw new VroInputError("Record the supporting result before completing an action.");
+    const old = state.actions.find(a => a.id === c.action.id);
+    if (old && canonicalJson(old) === canonicalJson(c.action))
+      throw new VroInputError("Record a change or new supporting evidence before saving this action.");
     state.actions = [c.action, ...state.actions.filter(a => a.id !== c.action.id)];
     benefitFor(c.action.benefitId).version++;
   } else if (c.type === "review") {
     const b = benefitFor(c.benefitId);
     const latestFinance = state.reviews.find(r => r.benefitId === b.id && r.benefitVersion === b.version && r.kind === "finance");
     if (c.kind === "finance" && latestFinance?.decision === "return")
-      throw new VroInputError("Finance returned this benefit version. Revise the record and obtain a new baseline review before requesting Finance again.");
+      throw new VroInputError("Finance returned this benefit version. Record a material value or conversion-action change before requesting Finance again.");
     if (c.kind === "finance" && c.decision === "approve") {
       if (!approvedVroBaseline(state, b))
         throw new VroInputError("Approve the current baseline before Finance sign-off.");

@@ -5,21 +5,61 @@ import { ArrowUpRight, ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { aggregateVroObjectives, calculateVroObjectiveProject, type VroObjectiveProject } from "@shared/vroObjectives";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import "./vro-objectives-panel.css";
 
+type AllianzReportMetric = {
+  key: string;
+  metric: string;
+  description: string;
+  current: number | null;
+  target: number | null;
+  baseline?: number;
+  unit: string;
+  direction?: "lower" | "higher";
+  basis: string;
+  sourceUrl?: string;
+};
+type AllianzReportObjective = {
+  key: string;
+  objective: string;
+  fiscalYear: string;
+  division?: string;
+  metrics: AllianzReportMetric[];
+};
 type VroObjectivesResponse = {
   configId: string;
   currency: "EUR";
   period: "Annual run-rate";
   projects: VroObjectiveProject[];
   coverage: { totalProjects: number; modeledProjects: number };
+  reportObjectives: AllianzReportObjective[];
   inputBasis: {
     financial: string;
     operating: string;
     capitalizationYears: number;
     formula: string;
   };
+};
+
+type AllianzReportOkrLink = {
+  objectiveId: string;
+  objective: string;
+  keyResultId: string;
+  keyResult: string;
+  fiscalYear: string;
+  currentValue: string | null;
+  targetValue: string | null;
+  unit: string;
+  lastMeasuredDate: string | null;
+  sourceUrl: string | null;
+  projectId: string;
+  projectName: string;
+  projectStatus: string;
+  divisionId: string | null;
+  valueStream: { id: string; name: string } | null;
+  contribution: string;
 };
 
 type ObjectiveId = "financial" | "governance" | "quality" | "roi" | "strategy";
@@ -49,8 +89,20 @@ async function loadObjectives(configId: string): Promise<VroObjectivesResponse> 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
   if (body.configId !== configId) throw new Error("The VRO objectives belong to another company.");
-  if (!body || !Array.isArray(body.projects)) throw new Error("The VRO objectives response was incomplete.");
+  if (!body || !Array.isArray(body.projects) || !Array.isArray(body.reportObjectives))
+    throw new Error("The VRO objectives response was incomplete.");
   return body as VroObjectivesResponse;
+}
+
+async function loadAllianzReportLinks(configId: string): Promise<AllianzReportOkrLink[]> {
+  const response = await tenantFetch("/api/allianz/report-okr-links", {
+    headers: { "x-config-id": configId },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+  if (body.configId !== configId || !Array.isArray(body.links))
+    throw new Error("The Group objective links belong to another company or are incomplete.");
+  return body.links as AllianzReportOkrLink[];
 }
 
 export function VroObjectivesPanel() {
@@ -65,6 +117,13 @@ export function VroObjectivesPanel() {
     queryKey: ["vro-objectives", configId],
     enabled: !!configId,
     queryFn: () => loadObjectives(configId),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+  });
+  const reportLinksQuery = useQuery({
+    queryKey: ["allianz-report-okr-links", configId],
+    enabled: configId === ALLIANZ_VRO_CONFIG_ID,
+    queryFn: () => loadAllianzReportLinks(configId),
     staleTime: 30_000,
     refetchInterval: 30_000,
   });
@@ -99,6 +158,13 @@ export function VroObjectivesPanel() {
     const caseCount = new Set(projects.flatMap(project => project.cases.map((item: { id: string }) => item.id))).size;
     const totalProjects = objectivesQuery.data?.coverage.totalProjects ?? projects.length;
     const coverage = totalProjects ? (linkedProjects / totalProjects) * 100 : 0;
+    const opProfitTarget = objectivesQuery.data?.reportObjectives
+      .find(objective => objective.key === "growth-outlook-2026")?.metrics
+      .find(metric => metric.key === "operating-profit");
+    const opProfitTargetEuros = opProfitTarget?.target == null ? null : opProfitTarget.target * 1_000_000_000;
+    const contributionShare = opProfitTargetEuros
+      ? totals.netContributionEuros / opProfitTargetEuros * 100
+      : null;
     return [
       {
         id: "financial" as const,
@@ -140,13 +206,13 @@ export function VroObjectivesPanel() {
         id: "strategy" as const,
         index: "05",
         title: "Group Strategy Alignment",
-        description: "Operating-profit contribution and capital deployed.",
+        description: "Project portfolio contribution mapped to growth, margin expansion and capital efficiency.",
         value: readCurrency(totals.netContributionEuros, currency),
-        secondary: `${readCurrency(totals.investmentEuros, currency)} investment · ${readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} technology and amortization`,
-        footnote: "Margin contribution after technology costs and amortization.",
+        secondary: `${readPercent(contributionShare)} of FY2026 Group operating-profit outlook · ${readCurrency(totals.investmentEuros, currency)} invested`,
+        footnote: opProfitTarget?.description || "Review Group results and connected work.",
       },
     ];
-  }, [projects, totals, aiProjects, aiTotals, currency, objectivesQuery.data?.coverage.totalProjects]);
+  }, [projects, totals, aiProjects, aiTotals, currency, objectivesQuery.data?.coverage.totalProjects, objectivesQuery.data?.reportObjectives]);
 
   const resetScenario = () => {
     setScenarioAutomation(null);
@@ -162,7 +228,7 @@ export function VroObjectivesPanel() {
           <p>Review the project inputs behind each objective, then test a local operating scenario.</p>
         </div>
         {objectivesQuery.data && <span className="vro-objectives__scope">
-          {objectivesQuery.data.coverage.modeledProjects} of {objectivesQuery.data.coverage.totalProjects} projects modeled
+          {objectivesQuery.data.coverage.totalProjects} projects included
         </span>}
       </header>
 
@@ -190,6 +256,7 @@ export function VroObjectivesPanel() {
                 <button
                   type="button"
                   className="vro-objective__trigger"
+                  data-testid={`vro-objective-card-${objective.id}`}
                   aria-expanded={expanded}
                   aria-controls={detailId}
                   onClick={() => setOpenObjective(expanded ? null : objective.id)}
@@ -215,7 +282,27 @@ export function VroObjectivesPanel() {
             id={`vro-objective-detail-${openObjective}`}
           />}
 
-          <ValueDriverTree totals={totals} currency={currency} />
+          {openObjective === "strategy" && <GroupStrategyAlignment
+            objectives={objectivesQuery.data!.reportObjectives}
+            links={reportLinksQuery.data ?? []}
+            loading={reportLinksQuery.isLoading}
+            error={reportLinksQuery.error instanceof Error ? reportLinksQuery.error.message : ""}
+            retry={() => void reportLinksQuery.refetch()}
+          />}
+
+          <ValueDriverTree
+            totals={totals}
+            currency={currency}
+            pcOperatingProfitMetric={objectivesQuery.data!.reportObjectives
+              .find(objective => objective.key === "underwriting")?.metrics
+              .find(metric => metric.key === "pc-operating-profit") ?? null}
+            operatingProfitTargetEuros={objectivesQuery.data!.reportObjectives
+              .find(objective => objective.key === "growth-outlook-2026")?.metrics
+              .find(metric => metric.key === "operating-profit")?.target == null
+                ? null
+                : objectivesQuery.data!.reportObjectives.find(objective => objective.key === "growth-outlook-2026")!
+                  .metrics.find(metric => metric.key === "operating-profit")!.target! * 1_000_000_000}
+          />
           <details className="vro-scenario-toggle">
             <summary><SlidersHorizontal size={16} /><strong>What-if scenario</strong><span>Vary automation and cash conversion</span><ChevronDown size={16} /></summary>
           <section className="vro-scenario" aria-labelledby="vro-scenario-heading">
@@ -437,13 +524,112 @@ function ScenarioSlider({ label, value, min, max, onChange }: {
   </label>;
 }
 
-function ValueDriverTree({ totals, currency }: { totals: ReturnType<typeof aggregateVroObjectives>; currency: string }) {
-  return <details className="vro-driver-tree">
-    <summary><span><span className="vro-objectives__eyebrow">Value driver tree</span><strong>Operating-profit contribution model</strong></span><ChevronDown size={17} /></summary>
+function GroupStrategyAlignment({ objectives, links, loading, error, retry }: {
+  objectives: AllianzReportObjective[];
+  links: AllianzReportOkrLink[];
+  loading: boolean;
+  error: string;
+  retry: () => void;
+}) {
+  const groups = [
+    { id: "growth", title: "Growth", note: "Group earnings, customer growth and the FY2026 outlook." },
+    { id: "margin", title: "Margin Expansion", note: "Property-Casualty underwriting results and ratios." },
+    { id: "capital", title: "Capital Efficiency", note: "Returns, asset-management efficiency and solvency." },
+  ];
+  const metrics = groups.map(group => {
+    const items = objectives.flatMap(objective => objective.metrics.flatMap(metric => {
+      const capitalMeasure = objective.key === "capital-resilience" || objective.key === "asset-management" ||
+        metric.key === "core-roe" || metric.key === "solvency";
+      const groupId = objective.key === "underwriting" ? "margin" : capitalMeasure ? "capital" : "growth";
+      if (groupId !== group.id) return [];
+      const objectiveId = `${ALLIANZ_VRO_CONFIG_ID}-annual-report-okr-${objective.key}`;
+      const keyResultId = `${objectiveId}-${metric.key}`;
+      const work = [...new Map(links.filter(link => link.keyResultId === keyResultId)
+        .map(link => [link.projectId, link])).values()];
+      return [{ objective, metric, work }];
+    }));
+    return { ...group, items };
+  });
+  return <section className="vro-group-alignment" aria-labelledby="vro-group-alignment-heading" data-testid="vro-group-alignment">
+    <header className="vro-group-alignment__header">
+      <div><p className="vro-objectives__eyebrow">Group results and outlook</p>
+        <h3 id="vro-group-alignment-heading">Strategy linked to operating work</h3></div>
+      <span>FY2025 results · FY2026 outlook</span>
+    </header>
+    {loading ? <p role="status" className="vro-group-alignment__state">Loading linked projects and Value Streams…</p> :
+      error ? <p role="alert" className="vro-group-alignment__state">{error} <button type="button" onClick={retry}>Retry</button></p> :
+        <div className="vro-group-alignment__grid">
+          {metrics.map(group => <article className="vro-group-alignment__group" key={group.id}>
+            <h4>{group.title}</h4><p>{group.note}</p>
+            <div className="vro-group-alignment__items">
+              {group.items.map(({ objective, metric, work }) => {
+                const priorYearBenchmark = /FY2024 (?:benchmark|comparison|comparator)/i.test(metric.description);
+                const targetLabel = objective.fiscalYear === "2026" ? "FY2026 target" :
+                  priorYearBenchmark ? "FY2024 comparator" : `${objective.fiscalYear} target`;
+                const currentValue = reportMetricValue(metric.current, metric.unit);
+                const targetValue = reportMetricValue(metric.target, metric.unit);
+                return <details className="vro-group-alignment__metric" data-testid={`vro-group-metric-${metric.key}`} key={metric.key}>
+                  <summary><span><strong>{metric.metric}</strong>
+                    <small>{currentValue === "—" ? targetLabel : `FY${objective.fiscalYear} result`} · {currentValue === "—" ? targetValue : currentValue}</small></span>
+                    <ChevronDown size={15} /></summary>
+                  <div className="vro-group-alignment__metric-detail">
+                    {metric.current != null && metric.target != null && <span>{targetLabel}: {targetValue}</span>}
+                    <p>{metric.description}</p>
+                    <span>{work.length} linked projects</span>
+                    {work.length > 0 && <ul>{work.slice(0, 4).map(project => <li key={project.projectId}>
+                      <strong>{project.projectName}</strong>
+                      <small>{project.valueStream?.name || "Project"} · {project.contribution}</small>
+                    </li>)}</ul>}
+                    {work.length > 4 && <small>+{work.length - 4} more linked projects</small>}
+                    {metric.sourceUrl && <a href={metric.sourceUrl} target="_blank" rel="noreferrer">Open report source <ArrowUpRight size={12} /></a>}
+                  </div>
+                </details>;
+              })}
+            </div>
+          </article>)}
+        </div>}
+  </section>;
+}
+
+function reportMetricValue(value: number | null, unit: string) {
+  if (value == null) return "—";
+  if (unit === "EUR bn") return `€${new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value)}B`;
+  if (unit === "EUR") return new Intl.NumberFormat(undefined, {
+    style: "currency", currency: "EUR", maximumFractionDigits: 2,
+  }).format(value);
+  if (unit === "%") return readPercent(value);
+  return `${readNumber(value, 2)} ${unit}`;
+}
+
+function ValueDriverTree({ totals, currency, pcOperatingProfitMetric, operatingProfitTargetEuros }: {
+  totals: ReturnType<typeof aggregateVroObjectives>;
+  currency: string;
+  pcOperatingProfitMetric: AllianzReportMetric | null;
+  operatingProfitTargetEuros: number | null;
+}) {
+  const targetShare = operatingProfitTargetEuros
+    ? totals.netContributionEuros / operatingProfitTargetEuros * 100
+    : null;
+  return <details className="vro-driver-tree" data-testid="vro-value-driver-tree">
+    <summary><span><span className="vro-objectives__eyebrow">Value driver tree</span><strong>Group financial goals → project drivers</strong></span><ChevronDown size={17} /></summary>
     <div className="vro-driver-tree__body">
-      <p className="vro-driver-tree__caveat">Follow operating drivers through cash conversion and expenses to the portfolio’s operating-profit contribution.</p>
+      <p className="vro-driver-tree__caveat">Trace Group measures to the projects and operating inputs that support them. Project contribution stays separate from Group results.</p>
+      <div className="vro-driver-tree__group-target">
+        <span><strong>Allianz Group Operating Profit</strong><small>FY2026 outlook</small></span>
+        <strong>{readCurrency(operatingProfitTargetEuros, currency)}</strong>
+        <small>Portfolio contribution: {readCurrency(totals.netContributionEuros, currency)} · {readPercent(targetShare)} of outlook</small>
+      </div>
+      {pcOperatingProfitMetric?.current != null && <div className="vro-driver-tree__segment-result" data-testid="vro-pc-operating-profit">
+        <span><strong>Property-Casualty operating profit</strong><small>FY2025 segment result</small></span>
+        <strong>{reportMetricValue(pcOperatingProfitMetric.current, pcOperatingProfitMetric.unit)}</strong>
+        {pcOperatingProfitMetric.sourceUrl && <a href={pcOperatingProfitMetric.sourceUrl} target="_blank" rel="noreferrer">Official source</a>}
+      </div>}
+      <div className="vro-driver-tree__underwriting">
+        <strong>Net Underwriting Result</strong>
+        <span>Earned Premiums − (Claims Costs + Operating Expenses)</span>
+      </div>
       <div className="vro-driver-tree__root">
-        <span>Top operating-profit contribution</span>
+        <span>Project portfolio operating-profit contribution</span>
         <strong>{readCurrency(totals.netContributionEuros, currency)}</strong>
       </div>
       <div className="vro-driver-tree__branch">
@@ -461,6 +647,11 @@ function ValueDriverTree({ totals, currency }: { totals: ReturnType<typeof aggre
           <strong>Technology costs</strong>
           <span>{readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} annual cost</span>
           <ul><li>Annual technology run cost</li><li>Annual amortization</li><li>Investment and annual operating expense</li></ul>
+        </article>
+        <article className="vro-driver-tree__node">
+          <strong>Claims processing and service quality</strong>
+          <span>{readPercent(totals.slaAchievementPercent)} SLA · {readPercent(totals.qualityAchievementPercent)} quality attainment</span>
+          <ul><li>Claims processing speed against SLA</li><li>Service quality guardrails</li><li>Unit operating cost per work unit: {readCurrency(totals.unitCostEuros, currency)}</li></ul>
         </article>
       </div>
       <div className="vro-driver-tree__leaves">

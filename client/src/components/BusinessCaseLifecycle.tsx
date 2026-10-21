@@ -313,7 +313,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setClassificationError("");
     setSkillBundleConfirmed(false);
     setScenarioInputs(null);
-    setEditing(false);
+    setEditing(true);
   };
 
   if (company.id !== ALLIANZ_VRO_CONFIG_ID) {

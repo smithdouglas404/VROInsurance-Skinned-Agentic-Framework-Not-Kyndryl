@@ -70,3 +70,15 @@ pending Business Case disappeared too.
 
 **How to apply:** scope assertions to the actual gate and record type/ID, then
 check the resulting state and notification separately.
+
+On the Allianz VRO proxied preview, CDP phone emulation with a scoped persona can
+report a 402px visual viewport while `innerWidth` and `documentElement.scrollWidth`
+remain 860px.
+
+**Why:** the embedded/proxied browser's visual viewport and layout viewport do not
+always track each other after persona-scoped requests, so the apparent overflow
+may be a harness mismatch rather than the app's phone layout.
+
+**How to apply:** record screen, visual, layout and document widths together;
+verify responsive rendering in the actual app preview before passing a mobile
+no-overflow check. Never change the app or suppress overflow to satisfy CDP alone.

@@ -9,7 +9,7 @@ import { PDFParse } from "pdf-parse";
 import { db } from "./db";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
-import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, VroConflictError, VroInputError } from "@shared/vroAgent";
+import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, calculateVroValue, getVroArea, VroConflictError, VroInputError } from "@shared/vroAgent";
 import {
   businessCases, businessCaseLifecycles, businessCaseDocuments, divisions, portfolios, projects, valueStreams, okrs, keyResults, kpis, projectMetrics,
   features, stories, tasks, resources, milestones, risks,
@@ -20,7 +20,7 @@ import {
   businessCaseFinancialsSchema, businessCaseIntakeSchema, businessCaseSkillRunSchema, canContinueGuidedDiscovery, canMapProjectToBusinessSegment, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
   saveDiscoveryAnswer, snapshotInvestmentDecision, lifecycleCaseSummary, strategicValueConfirmationSchema, uniqueDiscoveryQuestions, type BusinessCaseLifecycle,
 } from "@shared/businessCaseLifecycle";
-import { createVroPortfolio, parseVroPortfolio, type VroBenefit } from "@shared/vroPortfolio";
+import { createVroPortfolio, parseVroPortfolio, type VroAction, type VroBenefit } from "@shared/vroPortfolio";
 import { valueSkillProfile } from "@shared/valueSkillLibrary";
 import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills, valueCaseSkillLibrary, validateValueCaseSkillsTx } from "./valueOperationsRoutes";
 import { ValueOperationError } from "@shared/valueOperationsEngine";
@@ -700,19 +700,22 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             if (!existingBenefit && portfolio.benefits.some(b => b.adopted && b.projectId === projectId && b.baselinePeriod.toLowerCase() === period.toLowerCase()))
               throw new VroInputError("This project already has an adopted benefit for that measurement period. Link the case to that existing benefit instead of adding a duplicate.");
             const assumptions = current.intake.financials;
-            const financialModel = assumptions ? {
-              volume: Math.floor(assumptions.volume),
-              baselineCost: assumptions.unitCost,
-              containmentPct: assumptions.expectedBenefitPct,
-              ahtCutPct: 0, afterCallReductionPct: 0, qualityAvoidancePct: 0,
-              aiRunCost: assumptions.volume > 0 ? assumptions.operatingCost / assumptions.volume : 0,
-              cashConversionPct: assumptions.cashConversionPct, implementationCost: assumptions.implementationCost,
-            } : { ...getVroArea("retail").defaults, volume: 0, baselineCost: 0, containmentPct: 0, aiRunCost: 0, cashConversionPct: 0, implementationCost: 0, ahtCutPct: 0, afterCallReductionPct: 0, qualityAvoidancePct: 0 };
+            const financialModel = assumptions ? businessCaseVroInputs(assumptions)
+              : { ...getVroArea("retail").defaults, volume: 0, baselineCost: 0, adoptionPct: 0, expectedBenefitPct: 0,
+                containmentPct: 0, aiRunCost: 0, annualOperatingCost: 0, cashConversionPct: 0, implementationCost: 0,
+                ahtCutPct: 0, afterCallReductionPct: 0, qualityAvoidancePct: 0 };
             const measurement = current.intake.measures[0];
+            const baselineReference = measurement.baselineReference?.trim();
+            if (!baselineReference) throw new VroInputError("Attach a baseline source reference before creating the project value case.");
+            const actionDueDate = measurement.targetDate;
+            const parsedActionDueDate = new Date(`${actionDueDate}T00:00:00.000Z`);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(actionDueDate) || !Number.isFinite(parsedActionDueDate.getTime()) ||
+              parsedActionDueDate.toISOString().slice(0, 10) !== actionDueDate)
+              throw new VroInputError("Set a valid KPI target date before creating the project value case.");
             const benefit: VroBenefit = {
               id: `business-case:${current.caseId}`, name: current.intake.name, projectId, owner: current.intake.businessOwner,
               route: current.intake.skillBundle.map(item => `${item.skillId === current.intake.primarySkillId ? "Primary" : "Supporting"}: ${item.responsibility}`).join("; "), phase: 0, baselinePeriod: period,
-              baselineReference: measurement.baselineReference, version: 1, inputs: financialModel, adopted: true, metric: measurement.kpi, baseline: measurement.baseline,
+              baselineReference, version: 1, inputs: financialModel, adopted: true, metric: measurement.kpi, baseline: measurement.baseline,
               target: measurement.target, current: measurement.current, unit: measurement.unit,
             };
             const calculation = calculateVroValue(benefit.inputs);
@@ -720,6 +723,18 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             const effectiveBenefit = existingBenefit || benefit;
             if (!existingBenefit) {
               portfolio.benefits.unshift(benefit);
+              const conversionActions: VroAction[] = [
+                { id: `${benefit.id}:capacity`, benefitId: benefit.id, title: "Reconcile released capacity",
+                  owner: current.intake.businessOwner, dueDate: actionDueDate, status: "open", evidence: "",
+                  cause: "Reconcile the approved workload and handling baseline with capacity released; record the period, units and service-quality impact.", cadence: "once" },
+                { id: `${benefit.id}:cash`, benefitId: benefit.id, title: "Reconcile cash conversion",
+                  owner: current.intake.businessOwner, dueDate: actionDueDate, status: "open", evidence: "",
+                  cause: "Reconcile gross effort savings, operating costs and cash-conversion assumptions for the same measurement period.", cadence: "once" },
+                { id: `${benefit.id}:quality`, benefitId: benefit.id, title: "Validate service-quality guardrails",
+                  owner: measurement.owner, dueDate: actionDueDate, status: "open", evidence: "",
+                  cause: "Confirm the approved outcome and cost measures stay within the service-quality thresholds before Finance sign-off.", cadence: "once" },
+              ];
+              portfolio.actions.unshift(...conversionActions.filter(action => !portfolio.actions.some(existing => existing.id === action.id)));
               portfolio.reviews.unshift({ id: `${body.decisionId}:baseline`, benefitId: benefit.id, benefitVersion: benefit.version,
                 kind: "baseline", decision: "approve", amount: 0, notes: `Investment approval ${body.decisionId}; baseline and measurement plan snapshot approved. ${decision.notes}`,
                 actor: who.userId, at: now, snapshot: structuredClone(benefit) });

@@ -69,11 +69,14 @@ export function VroValuePanel({ inputs, onChange, actions, onActionChange }: {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Field label="Annual policy volume" value={inputs.volume} max={1_000_000_000} step={1000} onChange={(v) => update("volume", Math.floor(v))} />
             <Field label="Baseline cost / contact" value={inputs.baselineCost} max={100_000} step={0.1} suffix="EUR" onChange={(v) => update("baselineCost", v)} />
+            <Field label="Adoption" value={inputs.adoptionPct ?? 100} max={100} suffix="%" onChange={(v) => update("adoptionPct", v)} />
+            <Field label="Expected benefit rate" value={inputs.expectedBenefitPct ?? 100} max={100} suffix="%" onChange={(v) => update("expectedBenefitPct", v)} />
             <Field label="Containment target" value={inputs.containmentPct} max={100} suffix="%" onChange={(v) => update("containmentPct", v)} />
-            <Field label="AHT reduction" value={inputs.ahtCutPct} max={100} suffix="%" onChange={(v) => update("ahtCutPct", v)} />
+            <Field label="Handling / AHT reduction" value={inputs.ahtCutPct} max={100} suffix="%" onChange={(v) => update("ahtCutPct", v)} />
             <Field label="After-call reduction" value={inputs.afterCallReductionPct} max={100} suffix="%" onChange={(v) => update("afterCallReductionPct", v)} />
             <Field label="Quality avoidance" value={inputs.qualityAvoidancePct} max={100} suffix="%" onChange={(v) => update("qualityAvoidancePct", v)} />
             <Field label="AI run cost / contained contact" value={inputs.aiRunCost} max={100_000} step={0.1} suffix="EUR" onChange={(v) => update("aiRunCost", v)} />
+            <Field label="Annual operating cost" value={inputs.annualOperatingCost ?? 0} max={1_000_000_000_000} step={1000} suffix="EUR" onChange={(v) => update("annualOperatingCost", v)} />
             <Field label="Implementation investment" value={inputs.implementationCost} max={1_000_000_000_000} step={10000} suffix="EUR" inputRef={investmentRef} onChange={(v) => update("implementationCost", v)} />
           </div>
           <div className="mt-5 rounded-lg bg-[#f0f4ef] px-4 py-3">
@@ -123,6 +126,7 @@ export function VroValuePanel({ inputs, onChange, actions, onActionChange }: {
 
           <div className="mt-5 border-t border-dashed border-[#d6e0dc] pt-4">
             <div className="flex justify-between text-sm text-[#617371]"><span>Gross capacity created</span><span className="font-mono tabular-nums">{money(result.grossCapacity)}</span></div>
+            <div className="mt-2 flex justify-between text-sm text-[#617371]"><span>Less · annual operating cost</span><span className="font-mono tabular-nums">− {money(result.annualOperatingCost)}</span></div>
             <div className="mt-2 flex justify-between text-sm text-[#617371]"><span>Less · AI run costs</span><span className="font-mono tabular-nums">− {money(result.aiRunCosts)}</span></div>
             <div className="mt-2 flex justify-between border-t border-[#e2e9e5] pt-3 text-sm font-semibold text-[#294044]"><span>Net capacity created</span><span className="font-mono tabular-nums">{money(result.netCapacity)}</span></div>
           </div>

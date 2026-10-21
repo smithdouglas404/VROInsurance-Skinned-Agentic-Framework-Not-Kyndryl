@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity, ChevronDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { aggregateProjectBudgets, formatBudgetAggregate } from "@shared/projectBudget";
+import { aggregateProjectBudgets, formatBudgetAggregate, normalizeProjectBudget } from "@shared/projectBudget";
 import { valueStreamDivisionLabel } from "@shared/valueStreamScope";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
@@ -48,8 +48,30 @@ type LinkedValueCase = {
   stage: string;
   href: string;
 };
-type LegacyCaseRef = { id: string; name: string; status?: string | null; linkedProjects?: string[] | null };
-type LifecycleCaseRef = { businessCase: { id: string; name: string }; lifecycle: BusinessCaseLifecycle };
+type LegacyCaseRef = {
+  id: string;
+  name: string;
+  status?: string | null;
+  investment?: string | null;
+  linkedProjects?: string[] | null;
+};
+type LifecycleCaseRef = {
+  businessCase: { id: string; name: string; status?: string | null; investment?: string | null; linkedProjects?: string[] | null };
+  lifecycle: BusinessCaseLifecycle;
+};
+type CaseInvestment = { amount: number; currency: string };
+
+function parseCaseInvestment(value: unknown): CaseInvestment | null {
+  if (typeof value !== "string") return null;
+  const match = /^(EUR|USD|GBP|CHF|CAD|AUD|JPY|INR|€|\$|£|¥)\s*([\d,]+(?:\.\d+)?)\s*([KMB])?$/i.exec(value.trim());
+  if (!match) return null;
+  const currency = ({ "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY" } as Record<string, string>)[match[1]] ?? match[1].toUpperCase();
+  const multiplier = match[3]?.toUpperCase() === "K" ? 1_000
+    : match[3]?.toUpperCase() === "M" ? 1_000_000
+      : match[3]?.toUpperCase() === "B" ? 1_000_000_000 : 1;
+  const amount = Number(match[2].replaceAll(",", "")) * multiplier;
+  return Number.isFinite(amount) && amount >= 0 ? { amount, currency } : null;
+}
 
 interface ValueStreamCard {
   id: string;
@@ -211,13 +233,14 @@ function StreamCaseList({ streamId, cases, loading, error, onRetry }: {
   </section>;
 }
 
-export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = false, linkedCases = [], valueLinkedProjectIds = [], showBusinessCases = false, casesLoading = false, casesError = null, retryCases = () => {} }: {
+export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = false, linkedCases = [], valueLinkedProjectIds = [], caseInvestmentsByProjectId, showBusinessCases = false, casesLoading = false, casesError = null, retryCases = () => {} }: {
   vs: ValueStreamCard;
   grouping: Grouping;
   widgets?: string[] | null;
   emphasizeValue?: boolean;
   linkedCases?: LinkedValueCase[];
   valueLinkedProjectIds?: string[];
+  caseInvestmentsByProjectId?: ReadonlyMap<string, CaseInvestment>;
   showBusinessCases?: boolean;
   casesLoading?: boolean;
   casesError?: Error | null;
@@ -238,6 +261,13 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const valueLinkedIds = new Set(valueLinkedProjectIds);
   const valueLinkedProjects = groupedProjects.filter(project => valueLinkedIds.has(project.id));
+  const budgetProjects = showBusinessCases
+    ? valueLinkedProjects.map(project => {
+      const caseInvestment = caseInvestmentsByProjectId?.get(project.id);
+      if (!caseInvestment || normalizeProjectBudget(project).total !== null) return project;
+      return { ...project, budgetTotal: caseInvestment.amount, budgetUnit: `${caseInvestment.currency} units` };
+    })
+    : groupedProjects;
   const showAllDuringLinkLoad = casesLoading || !!casesError;
   const projectsForDisplay = showBusinessCases
     ? showAllDuringLinkLoad ? groupedProjects : valueLinkedProjects
@@ -250,7 +280,7 @@ export function StreamCard({ vs, grouping, widgets = null, emphasizeValue = fals
     : 0;
   const divisionLabel = valueStreamDivisionLabel(groupedProjects);
   const budgetSummary = showBusinessCases
-    ? showAllDuringLinkLoad ? null : aggregateProjectBudgets(valueLinkedProjects, "total")
+    ? showAllDuringLinkLoad ? null : aggregateProjectBudgets(budgetProjects, "total")
     : grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
   const budgetText = showBusinessCases
     ? showAllDuringLinkLoad
@@ -502,6 +532,54 @@ export function ValueStreamsColumn({ layout = "column", showBusinessCases = fals
     }
     return result;
   }, [businessCasesQuery.data, data?.valueStreams, grouping, lifecycleQuery.data]);
+  const caseInvestmentsByProjectId = useMemo(() => {
+    const streams = data?.valueStreams ?? [];
+    const allProjects = streams.flatMap(stream => [
+      ...(stream.projects?.division ?? []),
+      ...(stream.projects?.theme ?? []),
+    ]).reduce<StreamProject[]>((unique, project) => {
+      if (!unique.some(item => item.id === project.id)) unique.push(project);
+      return unique;
+    }, []);
+    const projectIds = new Set(allProjects.map(project => project.id));
+    const projectIdsByName = new Map<string, string[]>();
+    for (const project of allProjects) {
+      projectIdsByName.set(project.name, [...(projectIdsByName.get(project.name) ?? []), project.id]);
+    }
+    const lifecycleCases = lifecycleQuery.data?.cases ?? [];
+    const lifecycleById = new Map(lifecycleCases.map(item => [item.businessCase.id, item.lifecycle]));
+    const caseRecords = new Map<string, LegacyCaseRef>();
+    for (const businessCase of businessCasesQuery.data?.businessCases ?? []) caseRecords.set(businessCase.id, businessCase);
+    for (const item of lifecycleCases) caseRecords.set(item.businessCase.id, item.businessCase);
+    const candidates = new Map<string, Map<string, CaseInvestment>>();
+    for (const [caseId, businessCase] of caseRecords) {
+      const lifecycle = lifecycleById.get(caseId);
+      if (lifecycle && isOpportunityRecord(lifecycle)) continue;
+      const stage = `${businessCase.status ?? ""} ${lifecycle?.stage ?? ""}`;
+      if (!/approved|converted/i.test(stage)) continue;
+      const investment = parseCaseInvestment(businessCase.investment);
+      if (!investment) continue;
+      const linkedProjectIds = new Set<string>();
+      const references = [
+        ...(businessCase.linkedProjects ?? []),
+        lifecycle?.projectId ?? "",
+        lifecycle?.intake.existingProjectId ?? "",
+      ].filter(Boolean);
+      for (const reference of references) {
+        if (projectIds.has(reference)) linkedProjectIds.add(reference);
+        const matchingIds = projectIdsByName.get(reference) ?? [];
+        if (matchingIds.length === 1) linkedProjectIds.add(matchingIds[0]);
+      }
+      if (linkedProjectIds.size !== 1) continue;
+      const projectId = [...linkedProjectIds][0];
+      const projectCandidates = candidates.get(projectId) ?? new Map<string, CaseInvestment>();
+      projectCandidates.set(caseId, investment);
+      candidates.set(projectId, projectCandidates);
+    }
+    return new Map([...candidates]
+      .filter(([, projectCases]) => projectCases.size === 1)
+      .map(([projectId, projectCases]) => [projectId, [...projectCases.values()][0]]));
+  }, [businessCasesQuery.data, data?.valueStreams, lifecycleQuery.data]);
   const casesError = businessCasesQuery.error || lifecycleQuery.error;
   const retryCases = () => { void businessCasesQuery.refetch(); void lifecycleQuery.refetch(); };
 
@@ -551,6 +629,7 @@ export function ValueStreamsColumn({ layout = "column", showBusinessCases = fals
             showBusinessCases={includeBusinessCases}
             linkedCases={linkedCasesByStream.get(vs.id) ?? []}
             valueLinkedProjectIds={valueLinkedProjectIdsByStream.get(vs.id) ?? []}
+            caseInvestmentsByProjectId={caseInvestmentsByProjectId}
             casesLoading={includeBusinessCases && (businessCasesQuery.isLoading || lifecycleQuery.isLoading)}
             casesError={includeBusinessCases && casesError ? casesError as Error : null}
             retryCases={retryCases} />)}

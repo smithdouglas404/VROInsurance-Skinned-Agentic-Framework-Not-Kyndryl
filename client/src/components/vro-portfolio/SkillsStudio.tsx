@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Code2, FlaskConical, ShieldAlert, Sparkles } from "lucide-react";
 import type { VroBenefit, VroPolicySample, VroPortfolioState } from "@shared/vroPortfolio";
 import type { VroPortfolioCommand } from "@shared/vroPortfolio";
 import { Button, Eyebrow, Field, Panel, StatusPill } from "./ui";
+import { tenantFetch } from "@/lib/queryClient";
 
 export function SkillsStudio({ state, benefits, sample, setSample, pending, runSkill, command, onError }: {
   state: VroPortfolioState; benefits: VroBenefit[]; sample: VroPolicySample; setSample: (s: VroPolicySample) => void; pending: boolean;
@@ -11,8 +12,8 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
 }) {
   const [selected, setSelected] = useState(state.skills[0]?.id ?? "");
   const [benefitId, setBenefitId] = useState(benefits[0]?.id ?? "");
-  const [mode, setMode] = useState<"validate" | "claude">("validate");
   const [busy, setBusy] = useState(false);
+  const [nativeRuntimeAvailable, setNativeRuntimeAvailable] = useState<boolean | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
   const [draftSkill, setDraftSkill] = useState<"policy-review" | "benefit-assurance">("policy-review");
   const [instructions, setInstructions] = useState("");
@@ -25,6 +26,17 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   const newestRun = runs[0];
   const businessSnapshot = (input: Record<string, unknown>) => JSON.stringify({ benefit: input.benefit, sample: input.sample, actions: input.actions, reviews: input.reviews });
   const sameInput = newestRun ? state.skillRuns.filter(r=>priorVersions.some(v=>v.id===r.skillVersionId)&&businessSnapshot(r.input)===businessSnapshot(newestRun.input)).sort((a,b)=>a.at.localeCompare(b.at)) : [];
+  useEffect(() => {
+    let active = true;
+    void tenantFetch("/api/vro-portfolio/skills/runtime", { headers: { "x-config-id": state.configId } })
+      .then(async response => {
+        if (!response.ok) throw new Error("Runtime check failed");
+        return response.json() as Promise<{ available?: boolean }>;
+      })
+      .then(result => { if (active) setNativeRuntimeAvailable(result.available === true); })
+      .catch(() => { if (active) setNativeRuntimeAvailable(false); });
+    return () => { active = false; };
+  }, [state.configId]);
   const run = async (runMode: "validate" | "claude") => {
     if (!version || !benefitId || pending || busy) return;
     setBusy(true); onError(null);
@@ -68,10 +80,11 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
     {version?.skill==="benefit-assurance" && <div className="mt-4 rounded-md border border-[var(--line)] bg-[var(--wash)] p-3 text-xs leading-5 text-[var(--muted)]">Run uses the selected benefit's current saved financial inputs, review snapshot, named owner, route and linked action evidence.</div>}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button disabled={pending||busy||!version||!benefitId} onClick={()=>void run("validate")}><FlaskConical className="h-3.5 w-3.5" /> Run deterministic validation</Button>
-      <Button tone="outline" disabled={pending||busy||!version||!benefitId} onClick={()=>void run("claude")}><Sparkles className="h-3.5 w-3.5" /> Run native Claude Skill</Button>
+      <Button tone="outline" disabled={pending||busy||!version||!benefitId||nativeRuntimeAvailable!==true} onClick={()=>void run("claude")}><Sparkles className="h-3.5 w-3.5" /> {nativeRuntimeAvailable === true ? "Run native Claude Skill" : nativeRuntimeAvailable === null ? "Checking native Skills…" : "Native Skills unavailable"}</Button>
       <Button tone="outline" disabled={pending||busy||!version||version.active||!state.skillRuns.some(r=>r.skillVersionId===version.id&&r.status==="completed")} onClick={()=>void activate()}><Check className="h-3.5 w-3.5" /> Activate tested version</Button>
       <Button tone="ghost" disabled={pending||busy} onClick={()=>{if(!draftOpen&&version){setDraftSkill(version.skill);setInstructions(version.instructions);setRequirement(version.requirement);setControlId(version.controlId);setThreshold(String(version.threshold));}setDraftOpen(o=>!o);}}>{draftOpen?"Close draft":"Draft a revision"}</Button>
     </div>
+    {nativeRuntimeAvailable === false && <p className="mt-2 text-xs text-[var(--muted)]" role="status">The configured provider does not support native Skills execution here. Deterministic validation remains available; use the app-managed assessment flow for AI-supported reviews.</p>}
     {draftOpen && <div className="mt-4 rounded-lg border border-[var(--teal)]/30 bg-[var(--wash)] p-4"><Eyebrow>New immutable revision</Eyebrow><div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Skill package</span><select className="vro-select w-full" value={draftSkill} onChange={e=>setDraftSkill(e.target.value as typeof draftSkill)}><option value="policy-review">Policy Amendment Review</option><option value="benefit-assurance">VRO Benefit Assurance</option></select></label>
       <Field label="Control threshold" type="number" value={threshold} onChange={setThreshold} />

@@ -143,8 +143,8 @@ test("configured minimum criterion scores are retained and block funding readine
 
 test("discovery removes repeated questions without changing the first saved wording", () => {
   const questions = [
-    { id: "first", question: "What baseline should Finance use?", required: true },
-    { id: "duplicate", question: " WHAT baseline should Finance use?! ", required: false },
+    { id: "first", question: "What baseline should Finance use?", required: true, suggestedBy: "opportunity-discovery v1" },
+    { id: "duplicate", question: " WHAT baseline should Finance use?! ", required: false, suggestedBy: "benefit-assurance v2" },
     { id: "other", question: "Which owner validates the target?", required: true },
   ];
   assert.deepEqual(uniqueDiscoveryQuestions(questions), [questions[0], questions[2]]);

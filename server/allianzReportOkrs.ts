@@ -5,11 +5,12 @@ export const ALLIANZ_REPORT_CONFIG_ID = "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de";
 export const ALLIANZ_REPORT_OKR_SOURCE = "Allianz Group Annual Report 2025 — report-linked OKR";
 export const ALLIANZ_REPORT_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results-reports/annual-report/ar-2025/en-allianz-group-annual-report-2025.pdf";
 const KEY_FIGURES_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results/2025-fy/fy-2025-keyfigures-allianz.pdf";
+const FY2025_EARNINGS_RELEASE_URL = "https://www.allianz.com/en/mediacenter/news/media-releases/financials/260226-4q-2025-earnings-release.html";
 
 type Metric = {
   key: string; description: string; metric: string;
   current: number | null; target: number | null; baseline?: number;
-  unit: string; direction?: "lower" | "higher"; basis: string; sourceUrl?: string;
+  unit: string; direction?: "lower" | "higher"; basis: string; sourceUrl?: string; sourceLabel?: string;
 };
 type Objective = {
   key: string; objective: string; fiscalYear: string; division?: string; metrics: Metric[];
@@ -29,6 +30,10 @@ export const allianzReportObjectives: Objective[] = [
         current: 18.1, target: 16.9, baseline: 16.9, unit: "%", basis: "FY2025 core return on equity 18.1%; FY2024 comparator 16.9%.", sourceUrl: KEY_FIGURES_URL },
       { key: "core-eps", metric: "Core earnings per share", description: "Grow core earnings per share above the FY2024 benchmark of €25.42 — FY2025 result",
         current: 28.61, target: 25.42, baseline: 25.42, unit: "EUR", basis: "FY2025 core EPS €28.61; FY2024 comparator €25.42.", sourceUrl: KEY_FIGURES_URL },
+      { key: "pc-business-volume", metric: "Property-Casualty total business volume", description: "FY2025 €86.7B, up 8.2% internal growth from FY2024 €82.9B. Total business volume, not net earned premiums.",
+        current: 86.7, target: null, baseline: 82.9, unit: "EUR bn",
+        basis: "Allianz 12M 2025 earnings release: Property-Casualty total business volume €86.7B (FY2024 €82.9B), internal growth 8.2%. This is total business volume, not net earned premiums.",
+        sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
     ],
   },
   {
@@ -41,7 +46,7 @@ export const allianzReportObjectives: Objective[] = [
     ],
   },
   {
-    key: "underwriting", objective: "Underwriting performance — improve on FY2024 ratios", fiscalYear: "2025", division: "DIV-PC",
+    key: "underwriting", objective: "Property-Casualty performance — grow profit and improve underwriting", fiscalYear: "2025", division: "DIV-PC",
     metrics: [
       { key: "combined-ratio", metric: "Combined ratio", description: "Reduce the combined ratio below the FY2024 benchmark of 93.4% — FY2025 result",
         current: 92.2, target: 93.4, baseline: 93.4, unit: "%", direction: "lower", basis: "P/C FY2025 combined ratio 92.2%; FY2024 comparator 93.4%.", sourceUrl: KEY_FIGURES_URL },
@@ -49,6 +54,8 @@ export const allianzReportObjectives: Objective[] = [
         current: 68.3, target: 69.3, baseline: 69.3, unit: "%", direction: "lower", basis: "Annual Report 2025, Property-Casualty Insurance Operations: FY2025 loss ratio 68.3%; FY2024 comparator 69.3%." },
       { key: "expense-ratio", metric: "Expense ratio", description: "Reduce the expense ratio below the FY2024 benchmark of 24.2% — FY2025 result",
         current: 23.9, target: 24.2, baseline: 24.2, unit: "%", direction: "lower", basis: "Annual Report 2025, Property-Casualty Insurance Operations: FY2025 expense ratio 23.9%; FY2024 comparator 24.2%." },
+      { key: "pc-operating-profit", metric: "Property-Casualty operating profit", description: "Grow Property-Casualty operating profit above the FY2025 outlook midpoint of €8B — FY2025 result",
+        current: 8.992, target: 8, baseline: 7.9, unit: "EUR bn", basis: "Allianz 12M 2025 earnings release: Property-Casualty operating profit €8.992B, above the €8.0B full-year outlook midpoint and up from €7.9B in FY2024.", sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
     ],
   },
   {
@@ -99,7 +106,7 @@ export function buildAllianzReportOkrRows() {
       unit: metric.unit, progress: String(metricAttainment(metric) ?? 0),
       trend: metric.current != null && metric.baseline != null && metric.current !== metric.baseline
         ? metric.direction === "lower" ? "down" : "up" : "stable",
-      dataSource: `${ALLIANZ_REPORT_OKR_SOURCE}. ${metric.basis}`,
+      dataSource: `${metric.sourceLabel ?? ALLIANZ_REPORT_OKR_SOURCE}. ${metric.basis}`,
       dataSourceUrl: metric.sourceUrl ?? ALLIANZ_REPORT_URL,
       lastMeasuredDate: metric.current == null ? null : "2025-12-31",
     }));
@@ -121,6 +128,8 @@ export function buildAllianzReportOkrRows() {
 
 // Explicit contribution assignments over existing catalog identities. They do not
 // allocate reported earnings to projects or infer a realized financial benefit.
+const ALLIANZ_PC_PROJECT_SLUGS = ["renewal-underwriting-referral", "climate-policy-endorsements", "claims-document-triage",
+  "catastrophe-claims-routing", "motor-repair-reconciliation", "climate-prevention-alerts", "low-carbon-cover-screening"] as const;
 export const ALLIANZ_REPORT_CONTRIBUTORS: Record<string, readonly string[]> = {
   "profitable-growth": ["direct-policy-self-service", "renewal-underwriting-referral", "claims-document-triage",
     "motor-repair-reconciliation", "protection-gap-suitability", "life-adviser-handoff",
@@ -128,13 +137,17 @@ export const ALLIANZ_REPORT_CONTRIBUTORS: Record<string, readonly string[]> = {
   "customer-loyalty": ["direct-policy-self-service", "partner-protection-handoff", "catastrophe-claims-routing",
     "climate-prevention-alerts", "life-adviser-handoff", "beneficiary-retirement-servicing",
     "customer-data-consent", "life-claims-beneficiary-evidence", "health-claims-review-routing"],
-  "underwriting": ["renewal-underwriting-referral", "climate-policy-endorsements", "claims-document-triage",
-    "catastrophe-claims-routing", "motor-repair-reconciliation", "climate-prevention-alerts", "low-carbon-cover-screening"],
+  "underwriting": ALLIANZ_PC_PROJECT_SLUGS,
   "asset-management": ["sustainable-mandate-onboarding", "investment-emissions-lineage"],
   "capital-resilience": ["third-party-exit-testing", "human-led-ai-controls", "business-master-platform-assurance"],
   "growth-outlook-2026": ["direct-policy-self-service", "renewal-underwriting-referral", "claims-document-triage",
     "motor-repair-reconciliation", "protection-gap-suitability", "life-adviser-handoff",
     "annuity-premium-reconciliation", "contribution-collection-visibility", "business-master-platform-assurance"],
+};
+// A result scoped to one operating entity must not inherit every initiative under
+// its broader Group objective (for example, P&C volume must not link to Life work).
+export const ALLIANZ_REPORT_METRIC_CONTRIBUTORS: Record<string, readonly string[]> = {
+  "profitable-growth:pc-business-volume": ALLIANZ_PC_PROJECT_SLUGS,
 };
 
 type ContributionProject = { id: string; configId: string | null; name: string; status: string | null; divisionId: string | null; valueStreamId: string | null };
@@ -153,14 +166,16 @@ export function buildAllianzReportContributions(configId: string, projects: Cont
     const spec = allianzReportObjectives.find(s => objective.id === `${configId}-annual-report-okr-${s.key}` ||
       objective.id.startsWith(`${configId}-report-disclosure-${s.key}-`));
     if (!spec) continue;
-    for (const slug of new Set(ALLIANZ_REPORT_CONTRIBUTORS[spec.key] || [])) {
-      const work = ALLIANZ_WORK_PACKAGES.find(p => p.slug === slug);
-      const project = ownedProjects.get(`${configId}-modeled-work-${slug}`);
-      if (!work || !project) continue;
-      const stream = project.valueStreamId ? ownedStreams.get(project.valueStreamId) : undefined;
-      for (const kr of objective.keyResults) {
-        if (kr.configId !== configId || kr.okrId !== objective.id ||
-          !spec.metrics.some(m => kr.id === `${objective.id}-${m.key}`)) continue;
+    for (const kr of objective.keyResults) {
+      if (kr.configId !== configId || kr.okrId !== objective.id) continue;
+      const metric = spec.metrics.find(m => kr.id === `${objective.id}-${m.key}`);
+      if (!metric) continue;
+      const slugs = ALLIANZ_REPORT_METRIC_CONTRIBUTORS[`${spec.key}:${metric.key}`] || ALLIANZ_REPORT_CONTRIBUTORS[spec.key] || [];
+      for (const slug of new Set(slugs)) {
+        const work = ALLIANZ_WORK_PACKAGES.find(p => p.slug === slug);
+        const project = ownedProjects.get(`${configId}-modeled-work-${slug}`);
+        if (!work || !project) continue;
+        const stream = project.valueStreamId ? ownedStreams.get(project.valueStreamId) : undefined;
         links.push({ objectiveId: objective.id, objective: objective.objective, keyResultId: kr.id, keyResult: kr.description,
           fiscalYear: objective.fiscalYear, currentValue: kr.currentValue, targetValue: kr.targetValue, unit: kr.unit,
           lastMeasuredDate: kr.lastMeasuredDate, sourceUrl: kr.dataSourceUrl,

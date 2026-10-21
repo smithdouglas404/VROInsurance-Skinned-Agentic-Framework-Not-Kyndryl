@@ -13,15 +13,32 @@ const percent = z.number().finite().min(0).max(100);
 export const vroInputsSchema = z.object({
   volume: z.number().int().min(0).max(1_000_000_000),
   baselineCost: z.number().finite().min(0).max(100_000),
+  adoptionPct: percent.default(100),
+  expectedBenefitPct: percent.default(100),
   containmentPct: percent,
   ahtCutPct: percent,
   afterCallReductionPct: percent,
   qualityAvoidancePct: percent,
   aiRunCost: z.number().finite().min(0).max(100_000),
+  annualOperatingCost: z.number().finite().min(0).max(1_000_000_000_000).default(0),
   cashConversionPct: percent,
   implementationCost: z.number().finite().min(0).max(1_000_000_000_000),
 }).strict();
 export type VroInputs = z.infer<typeof vroInputsSchema>;
+export function businessCaseVroInputs(financials: {
+  volume: number; unitCost: number; expectedBenefitPct: number; operatingCost: number;
+  cashConversionPct: number; implementationCost: number; adoptionPct?: number; containmentPct?: number;
+  handlingReductionPct?: number; aiRunCostPerUnit?: number;
+}): VroInputs {
+  return vroInputsSchema.parse({
+    volume: Math.floor(financials.volume), baselineCost: financials.unitCost,
+    adoptionPct: financials.adoptionPct ?? 100, expectedBenefitPct: financials.expectedBenefitPct,
+    containmentPct: financials.containmentPct ?? 0, ahtCutPct: financials.handlingReductionPct ?? 100,
+    afterCallReductionPct: 0, qualityAvoidancePct: 0, aiRunCost: financials.aiRunCostPerUnit ?? 0,
+    annualOperatingCost: financials.operatingCost, cashConversionPct: financials.cashConversionPct,
+    implementationCost: financials.implementationCost,
+  });
+}
 export interface VroAreaDefinition {
   id: VroAreaId;
   label: string;
@@ -33,7 +50,8 @@ export interface VroAreaDefinition {
   defaults: VroInputs;
 }
 const defaults = (volume: number, baselineCost: number, containmentPct: number, ahtCutPct: number, aiRunCost: number): VroInputs => ({
-  volume, baselineCost, containmentPct, ahtCutPct, aiRunCost,
+  volume, baselineCost, adoptionPct: 100, expectedBenefitPct: 100, containmentPct, ahtCutPct, aiRunCost,
+  annualOperatingCost: 0,
   cashConversionPct: 60, afterCallReductionPct: 0, qualityAvoidancePct: 0, implementationCost: 0,
 });
 const fields = (...pairs: [string, string, string][]) => pairs.map(([key, label, defaultValue]) => ({ key, label, defaultValue }));
@@ -119,19 +137,21 @@ export function evaluateVroRisk(area: VroAreaId, requested: "low" | "high", valu
 /** Each extra lever uses only the residual human-handling cost pool. */
 export function calculateVroValue(raw: VroInputs) {
   const i = vroInputsSchema.parse(raw);
-  const containedVolume = i.volume * i.containmentPct / 100;
-  const selfService = containedVolume * i.baselineCost;
-  const remainingCost = (i.volume - containedVolume) * i.baselineCost;
+  const adoptedVolume = i.volume * i.adoptionPct / 100;
+  const benefitRate = i.expectedBenefitPct / 100;
+  const containedVolume = adoptedVolume * i.containmentPct / 100;
+  const selfService = containedVolume * i.baselineCost * benefitRate;
+  const remainingCost = (adoptedVolume - containedVolume) * i.baselineCost * benefitRate;
   const agentAssist = remainingCost * i.ahtCutPct / 100;
   const afterCall = (remainingCost - agentAssist) * i.afterCallReductionPct / 100;
   const quality = (remainingCost - agentAssist - afterCall) * i.qualityAvoidancePct / 100;
   const grossCapacity = selfService + agentAssist + afterCall + quality;
   const aiRunCosts = containedVolume * i.aiRunCost;
-  const netCapacity = grossCapacity - aiRunCosts;
+  const netCapacity = grossCapacity - i.annualOperatingCost - aiRunCosts;
   const annualCashValue = netCapacity * i.cashConversionPct / 100;
   return {
-    containedVolume, selfService, agentAssist, afterCall, quality, grossCapacity,
-    aiRunCosts, netCapacity, annualCashValue,
+    adoptedVolume, containedVolume, selfService, agentAssist, afterCall, quality, grossCapacity,
+    aiRunCosts, annualOperatingCost: i.annualOperatingCost, netCapacity, annualCashValue,
     yearOneNetValue: annualCashValue - i.implementationCost,
     paybackMonths: annualCashValue > 0 && i.implementationCost > 0
       ? i.implementationCost / (annualCashValue / 12) : null,

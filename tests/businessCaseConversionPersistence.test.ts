@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../server/db";
 import { accessPolicy } from "../server/roleMiddleware";
 import { registerBusinessCaseLifecycleRoutes } from "../server/businessCaseLifecycleRoutes";
-import { synchronizeValueCaseTx } from "../server/valueOperationsRoutes";
+import { synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, canPrepareInvestment, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
@@ -61,6 +61,9 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         }) as any;
         const [anchor] = await tx.select().from(projects).where(eq(projects.configId, configId)).limit(1);
         assert.ok(anchor?.divisionId, "use an existing Allianz segment without changing it");
+        const [library] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        const pins = activeSkillPins(library.state.skills, library.state.activeSkills, ["opportunity-discovery", "benefit-assurance"]);
+        assert.ok(pins.length >= 2, "the conversion should exercise multiple compatible pinned skills");
         const template = VALUE_PROJECT_PLAN_TEMPLATES.find(t => /AI/i.test(t.name)) || VALUE_PROJECT_PLAN_TEMPLATES[0];
 
         async function fixture(stage = "investment-ready", extra: Record<string, unknown> = {}) {
@@ -92,10 +95,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
               volume: 10000, unitCost: 10, expectedBenefitPct: 25, operatingCost: 1000,
               cashConversionPct: 50, implementationCost: 100000, currency: "EUR", period: "FY2027",
             },
-            skillBundle: [{
-              skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment",
-              dependsOn: [], responsibility: "Opportunity assessment",
-            }],
+            skillBundle: pins, primarySkillId: "opportunity-discovery",
             existingProjectId: null, existingBenefitId: null, ...extra,
           });
           const [row] = await tx.insert(businessCases).values({
@@ -203,6 +203,39 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(ownerResources[0].name, state.intake.businessOwner);
         const [portfolio] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
         assert.equal(portfolio.state.benefits.filter((b: any) => b.projectId === project.id).length, 1);
+        const convertedBenefit = portfolio.state.benefits.find((b: any) => b.projectId === project.id);
+        assert.equal(convertedBenefit.inputs.adoptionPct, 100);
+        assert.equal(convertedBenefit.inputs.expectedBenefitPct, 25);
+        assert.equal(convertedBenefit.inputs.annualOperatingCost, 1_000);
+        assert.equal(convertedBenefit.inputs.aiRunCost, 0);
+        const convertedBenefitId = `business-case:${state.caseId}`;
+        const conversionActions = portfolio.state.actions.filter((a: any) => a.benefitId === convertedBenefitId);
+        assert.deepEqual(conversionActions.map((a: any) => a.title).sort(), [
+          "Reconcile cash conversion", "Reconcile released capacity", "Validate service-quality guardrails",
+        ].sort());
+        assert.ok(conversionActions.every((a: any) => a.owner === "Transaction-local owner" &&
+          a.dueDate === "2027-12-31" && a.status === "open" && !a.evidence));
+        assertions++;
+
+        const legacyPortfolio = structuredClone(portfolio.state);
+        const legacyBenefit = legacyPortfolio.benefits.find((b: any) => b.id === convertedBenefitId);
+        assert.ok(legacyBenefit);
+        legacyBenefit.inputs = { ...legacyBenefit.inputs, expectedBenefitPct: 100, containmentPct: 18,
+          ahtCutPct: 0, aiRunCost: 0.8333333333333334, annualOperatingCost: 0 };
+        legacyPortfolio.actions = legacyPortfolio.actions.filter((a: any) => a.benefitId !== convertedBenefitId);
+        const reviewIdsBeforeSync = legacyPortfolio.reviews.map((review: any) => review.id);
+        await tx.update(vroPortfolioWorkspaces).set({ state: legacyPortfolio })
+          .where(eq(vroPortfolioWorkspaces.configId, configId));
+        await updateMeasuredViews(tx, converted, { observations: [] } as any, false, undefined, true);
+        const [synchronizedPortfolio] = await tx.select().from(vroPortfolioWorkspaces)
+          .where(eq(vroPortfolioWorkspaces.configId, configId));
+        const synchronizedBenefit = synchronizedPortfolio.state.benefits.find((b: any) => b.id === convertedBenefitId);
+        assert.equal(synchronizedBenefit.inputs.expectedBenefitPct, 25);
+        assert.equal(synchronizedBenefit.inputs.annualOperatingCost, 1_000);
+        assert.equal(synchronizedBenefit.inputs.aiRunCost, 0);
+        assert.equal(synchronizedPortfolio.state.actions.filter((a: any) => a.benefitId === convertedBenefitId).length, 3);
+        assert.deepEqual(synchronizedPortfolio.state.reviews.map((review: any) => review.id), reviewIdsBeforeSync,
+          "model reconciliation must not invent a human baseline approval");
         assertions++;
 
         const retried = await invoke(state, "approve", approved.decisionId);
@@ -229,7 +262,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal((await tx.select().from(milestones).where(eq(milestones.projectId, project.id))).length, planBefore.length);
         const [reusedPortfolio] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
         assert.equal(reusedPortfolio.state.benefits.filter((b: any) => b.projectId === project.id).length, 1);
-        assertions++;
+        assert.equal(reusedPortfolio.state.actions.filter((a: any) => a.benefitId === convertedBenefitId).length, 3);
 
         const broken = await fixture();
         failAfterProjectWrites = true;
@@ -246,9 +279,6 @@ test("funding decisions create one complete project, reject/defer safely, and ro
 
         // Exercise progressive intake through the actual create/update handlers,
         // including real source-document persistence and multiple pinned skills.
-        const [library] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
-        const pins = activeSkillPins(library.state.skills, library.state.activeSkills, ["opportunity-discovery", "benefit-assurance"]);
-        assert.ok(pins.length >= 2);
         const intakeDraft = {
           ...state.intake, name: `Progressive intake ${marker}`,
           problem: "Initial opportunity to improve service work",

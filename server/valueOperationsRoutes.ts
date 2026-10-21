@@ -10,7 +10,7 @@ import { db } from "./db";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
 import { getModel } from "./aiModels";
-import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs } from "@shared/vroAgent";
 import { businessCaseLifecycles, businessCases, keyResults, kpis, okrs, projectMetrics, projects, tenantUserRoles,
   valueOperationsWorkspaces, vroPortfolioWorkspaces } from "@shared/schema";
 import { users } from "@shared/models/auth";
@@ -191,10 +191,12 @@ export async function reconcileValueCaseTx(tx: Tx, configId: string, caseId: str
       }
       }
     // Fingerprints, event/inbox records and every derived view either all commit or all roll back.
-    if (measured) await updateMeasuredViews(tx, record, state);
+    await updateMeasuredViews(tx, record, state, false, undefined, !measured);
     if (JSON.stringify(state) !== before) { state.version++; await saveWorkspace(tx, state); }
 }
-export async function updateMeasuredViews(tx: Tx, record: BusinessCaseLifecycle, state: ValueOperationsState, amend = false, writeMeasureId?: string) {
+export async function updateMeasuredViews(tx: Tx, record: BusinessCaseLifecycle, state: ValueOperationsState,
+  amend = false, writeMeasureId?: string, syncVroOnly = false) {
+  if (!syncVroOnly) {
   const objectiveProgress = new Map<string, number[]>();
   for (const [i, measure] of record.intake.measures.entries()) {
     const observation = state.observations.find(o => o.caseId === record.caseId && o.measureId === measure.id);
@@ -216,32 +218,74 @@ export async function updateMeasuredViews(tx: Tx, record: BusinessCaseLifecycle,
   for (const [index, entries] of [...objectiveProgress.values()].entries()) await tx.update(okrs)
     .set({ overallProgress: String(Math.round(entries.reduce((s, n) => s + n, 0) / entries.length)) })
     .where(and(eq(okrs.id, `business-case:${record.caseId}:objective:${index + 1}`), eq(okrs.configId, record.configId)));
+  }
   if (record.vroBenefitId) {
     const [row] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, record.configId)).for("update");
     if (row) {
       const portfolio = parseVroPortfolio(row.state, record.configId), benefit = portfolio.benefits.find(b => b.id === record.vroBenefitId && b.projectId === record.projectId);
       if (benefit) {
+        const approvedBaseline = amend
+          ? [...state.baselines].reverse().find(item => item.caseId === record.caseId)
+          : null;
         const measure = record.intake.measures[0];
-        benefit.current = state.observations.find(o => o.caseId === record.caseId && o.measureId === measure.id)?.value ?? measure.current;
+        const nextCurrent = state.observations.find(o => o.caseId === record.caseId && o.measureId === measure.id)?.value ?? measure.current;
+        const currentChanged = benefit.current !== nextCurrent;
+        benefit.current = nextCurrent;
+        const f = record.intake.financials;
+        const nextInputs = f ? businessCaseVroInputs(f) :
+          { ...benefit.inputs, volume: 0, baselineCost: 0, adoptionPct: 0, expectedBenefitPct: 0,
+            containmentPct: 0, ahtCutPct: 0, afterCallReductionPct: 0, qualityAvoidancePct: 0,
+            aiRunCost: 0, annualOperatingCost: 0, cashConversionPct: 0, implementationCost: 0 };
+        const inputsChanged = JSON.stringify(nextInputs) !== JSON.stringify(benefit.inputs);
+        const nextPeriod = f?.period || measure.period;
+        const periodChanged = benefit.baselinePeriod !== nextPeriod;
         if (amend) {
           benefit.baseline = measure.baseline; benefit.target = measure.target; benefit.metric = measure.kpi; benefit.unit = measure.unit;
-          const f = record.intake.financials;
-          if (f) benefit.inputs = { ...benefit.inputs, volume: f.volume, baselineCost: f.unitCost, containmentPct: f.expectedBenefitPct,
-            ahtCutPct: 0, afterCallReductionPct: 0, qualityAvoidancePct: 0,
-            aiRunCost: f.volume ? f.operatingCost / f.volume : 0, cashConversionPct: f.cashConversionPct, implementationCost: f.implementationCost };
-          else benefit.inputs = { ...benefit.inputs, volume: 0, baselineCost: 0, containmentPct: 0, ahtCutPct: 0, afterCallReductionPct: 0,
-            qualityAvoidancePct: 0, aiRunCost: 0, cashConversionPct: 0, implementationCost: 0 };
-          benefit.baselinePeriod = f?.period || measure.period;
-          benefit.version++;
-          const baseline = state.baselines.filter(b => b.caseId === record.caseId).at(-1)!;
-          portfolio.reviews.unshift({ id: baseline.decisionId + ":amendment", benefitId: benefit.id, benefitVersion: benefit.version,
-            kind: "baseline", decision: "approve", amount: 0, actor: baseline.actor, at: baseline.at,
-            notes: "Independent value-case baseline amendment approval.", snapshot: structuredClone(benefit) });
         }
-        portfolio.version++;
-        portfolio.events.unshift({ id: randomUUID(), command: "value-measurement", type: amend ? "approved_amendment" : "measurement",
-          actor: "Value measurement service", at: new Date().toISOString(), summary: "Committed value-case measurement reconciled to its linked benefit." });
-        await tx.update(vroPortfolioWorkspaces).set({ state: portfolio, updatedAt: new Date() }).where(eq(vroPortfolioWorkspaces.configId, record.configId));
+        if (amend || inputsChanged || periodChanged) {
+          benefit.inputs = nextInputs;
+          benefit.baselinePeriod = nextPeriod;
+          benefit.version++;
+        }
+        if (amend) {
+          if (!approvedBaseline) throw new Error("Approved business-case amendment is missing its baseline history.");
+          const reviewId = `${approvedBaseline.decisionId}:baseline`;
+          if (!portfolio.reviews.some(review => review.id === reviewId)) {
+            const decision = state.reviews.flatMap(review => review.decisions)
+              .find(item => item.id === approvedBaseline.decisionId);
+            portfolio.reviews.unshift({ id: reviewId, benefitId: benefit.id, benefitVersion: benefit.version,
+              kind: "baseline", decision: "approve", amount: 0,
+              notes: `Approved business-case amendment ${approvedBaseline.decisionId}; baseline and measurement plan snapshot approved. ${decision?.reason || ""}`.trim(),
+              actor: approvedBaseline.actor, at: approvedBaseline.at, snapshot: structuredClone(benefit) });
+          }
+        }
+        const actionDueDate = measure.targetDate;
+        const parsedDueDate = new Date(`${actionDueDate}T00:00:00.000Z`);
+        const validDueDate = /^\d{4}-\d{2}-\d{2}$/.test(actionDueDate) && Number.isFinite(parsedDueDate.getTime()) &&
+          parsedDueDate.toISOString().slice(0, 10) === actionDueDate;
+        const initialActions = validDueDate ? [
+          { id: `${benefit.id}:capacity`, benefitId: benefit.id, title: "Reconcile released capacity",
+            owner: record.intake.businessOwner, dueDate: actionDueDate, status: "open" as const, evidence: "",
+            cause: "Reconcile the approved workload and handling baseline with capacity released; record the period, units and service-quality impact.", cadence: "once" as const },
+          { id: `${benefit.id}:cash`, benefitId: benefit.id, title: "Reconcile cash conversion",
+            owner: record.intake.businessOwner, dueDate: actionDueDate, status: "open" as const, evidence: "",
+            cause: "Reconcile gross effort savings, operating costs and cash-conversion assumptions for the same measurement period.", cadence: "once" as const },
+          { id: `${benefit.id}:quality`, benefitId: benefit.id, title: "Validate service-quality guardrails",
+            owner: measure.owner, dueDate: actionDueDate, status: "open" as const, evidence: "",
+            cause: "Confirm the approved outcome and cost measures stay within the service-quality thresholds before Finance sign-off.", cadence: "once" as const },
+        ] : [];
+        const addedActions = initialActions.filter(action => !portfolio.actions.some(existing => existing.id === action.id));
+        if (addedActions.length) portfolio.actions.unshift(...addedActions);
+        if (amend || inputsChanged || periodChanged || currentChanged || addedActions.length) {
+          portfolio.version++;
+          portfolio.events.unshift({ id: randomUUID(), command: "value-measurement",
+            type: amend ? "approved_amendment" : inputsChanged || periodChanged ? "model_reconciliation" : "measurement",
+            actor: "Value measurement service", at: new Date().toISOString(),
+            summary: amend ? "Committed approved case amendment and reconciled its linked value benefit."
+              : inputsChanged || periodChanged ? "Reconciled linked VRO assumptions to the approved business-case model."
+                : "Committed value-case measurement reconciled to its linked benefit." });
+          await tx.update(vroPortfolioWorkspaces).set({ state: portfolio, updatedAt: new Date() }).where(eq(vroPortfolioWorkspaces.configId, record.configId));
+        }
       }
     }
   }

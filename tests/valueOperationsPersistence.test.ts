@@ -55,7 +55,7 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
         const vro = parseVroPortfolio(vroRow.state, configId);
         vro.benefits.unshift({ id: marker, name: intake.name, projectId: project.id, owner: "Test owner", route: "Validation",
           phase: 0, baselinePeriod: "FY2026", version: 1, inputs: getVroArea("retail").defaults, adopted: true,
-          metric: "Handling effort", baseline: 100, target: 0, current: 20, unit: "minutes" });
+          metric: "Handling effort", baseline: 100, target: 0, current: 20, unit: "minutes", baselineReference: "Transactional validation baseline" });
         await tx.update(vroPortfolioWorkspaces).set({ state: vro }).where(eq(vroPortfolioWorkspaces.configId, configId));
         let state = applyValueOperation(workspace.state, { id: randomUUID(), expectedVersion: workspace.state.version,
           command: { type: "actual", caseId: record.caseId, measureId: "effort", value: 50,
@@ -78,8 +78,15 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
         await updateMeasuredViews(tx, approved.record!, approved.state, true);
         const [updated] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
         const benefit = updated.state.benefits.find(b => b.id === marker)!;
-        assert.equal(benefit.current, 50); assert.equal(benefit.target, -20); assert.equal(benefit.version, 2);
-        assert.ok(updated.state.reviews.some(r => r.benefitId === marker && r.benefitVersion === 2 && r.kind === "baseline"));
+        // First measurement reconciles the case inputs (version 2); the approved
+        // amendment records a distinct baseline revision (version 3).
+        assert.equal(benefit.current, 50); assert.equal(benefit.target, -20); assert.equal(benefit.version, 3);
+        const approvedBaseline = updated.state.reviews.find(r => r.benefitId === marker && r.benefitVersion === 3 && r.kind === "baseline");
+        assert.ok(approvedBaseline);
+        assert.equal(approvedBaseline.decision, "approve");
+        assert.equal(approvedBaseline.actor, "validation-finance");
+        assert.match(approvedBaseline.notes, /Independent test approval/);
+        assert.equal(approvedBaseline.snapshot.target, -20);
         assert.equal(approved.state.baselines.find(b => b.caseId === record.caseId)!.intake.measures[0].target, 0);
          await tx.insert(businessCaseLifecycles).values({ configId, businessCaseId: record.caseId, state: approved.record! });
          await tx.update(valueOperationsWorkspaces).set({ state: approved.state }).where(eq(valueOperationsWorkspaces.configId, configId));

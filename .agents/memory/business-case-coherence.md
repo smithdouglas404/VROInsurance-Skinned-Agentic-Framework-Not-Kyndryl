@@ -45,3 +45,22 @@ and synthetic detail does not provide independent approval evidence.
 **How to apply:** Fill the full financial, evaluation, schedule and recommendation
 sections together; retain synthetic provenance internally without repeated
 Allianz UI caveats, and do not reset owner edits on replay.
+
+## Business-case to VRO financial synchronization
+
+**Rule:** Use one explicit field mapping at conversion and reconciliation. Keep
+adoption, expected-benefit rate, containment, handling reduction, annual operating
+cost, variable AI cost per unit, cash conversion and implementation cost separate.
+Annual operating cost is not a per-contact AI cost. Reconcile a linked VRO benefit
+even when no KPI observation changed, but never create a human approval to make a
+system reconciliation appear reviewed.
+
+**Why:** Treating annual operating cost as a unit AI cost understated ongoing
+costs, and tying financial synchronization to new KPI observations left previously
+converted cases stale. Copying an old approval onto a newly reconciled version
+would falsely imply that a person approved the new VRO snapshot.
+
+**How to apply:** Share the same case-to-VRO mapping for conversion and refresh.
+Recalculate linked value assumptions independently from KPI-observation writes;
+record the system reconciliation as an event, retain existing approval history,
+and require a real reviewer for any new baseline or Finance approval.
