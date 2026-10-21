@@ -196,3 +196,16 @@ wants demonstrable role-specific workflows, not a blanket editor bypass.
 distinct from creation, source correction, baseline amendment and general case
 editing. Check the capabilities shown to the client against the actual write
 guards rather than relying only on the visible role name.
+
+A Finance-only reviewer still needs shared company-scoped review state, not a
+device-local copy. Allow the explicit Finance approve/return operation through a
+narrow write capability; do not grant general editing, baseline or stage-gate
+permissions to make that workflow work.
+
+**Why:** The CFO needed to save a Finance decision and notify the owner without
+becoming an editor; using device-local state would leave the decision invisible
+to the rest of the company.
+
+**How to apply:** Separate authorization to write a Finance decision from
+authorization to edit the underlying case, and verify both shared state and
+negative editor permissions through the actual role-aware browser flow.
