@@ -31,6 +31,11 @@ export interface VroObjectiveProject {
   qualityTargetPercent: number;
 }
 
+export function valueForecastIndex(baselineEuros: number, scenarioEuros: number) {
+  if (!Number.isFinite(baselineEuros) || !Number.isFinite(scenarioEuros) || baselineEuros <= 0) return null;
+  return Math.min(150, Math.max(0, Math.round((scenarioEuros / baselineEuros) * 100)));
+}
+
 export function calculateVroObjectiveProject(p: VroObjectiveProject) {
   for (const [key, value] of Object.entries(p)) {
     if (typeof value === "number" && (!Number.isFinite(value) || value < 0))

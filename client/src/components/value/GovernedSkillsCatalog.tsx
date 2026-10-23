@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronRight, Download, FileCode2, History, Search, ShieldCheck } from "lucide-react";
 import type { ValueOperationsCommand, ValueOperationsState, ValueSkill } from "@shared/valueOperations";
+import { valueReviewHref } from "@shared/valueReviewInbox";
 import { filterValueSkillCatalog, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "@shared/valueSkillLibrary";
 import { renderValueSkillPackage } from "@shared/valueSkillPackage";
 import { SkillProfileEditor } from "./SkillProfileEditor";
 
 type Usage = {
-  id: string; name: string; versionIds: string[]; measures: string[];
-  executions: { id: string; versionIds: string[]; at: string; type: string; summary: string; status: string }[];
+  id: string; name: string; projectId: string | null; projectName: string | null; versionIds: string[]; measures: string[];
+  executions: { id: string; versionIds: string[]; at: string; type: string; summary: string; status: string;
+    reviews: { id: string; kind: string; status: string; title: string }[] }[];
 };
 type Props = {
   skills: ValueSkill[];
@@ -106,7 +108,18 @@ export function GovernedSkillsCatalog({ skills, activeVersions, segments, usage,
             <h3>Benefits &amp; trade-offs</h3><ul>{profile?.strengths.map(value => <li key={value}>{value}</li>)}{profile?.limitations.map(value => <li key={value}>{value}</li>)}</ul>
             <h3>Where this version is used and execution history</h3>{selectedUsage.length ? selectedUsage.map(item => {
               const executions = item.executions.filter(execution => execution.versionIds.includes(selected.id));
-              return <div className="av-catalog-usage" key={item.id}><button className="font-semibold text-[#426c5e] hover:underline" onClick={() => onOpenCase(item.id)}>{item.name}<ChevronRight size={15} /></button>{executions.length ? <ul className="mt-2 w-full space-y-1">{executions.slice(0, 4).map(execution => <li key={execution.id} className="text-[10px] leading-4 text-[#718078]"><b>{execution.type.replaceAll("_", " ")}</b> · {new Date(execution.at).toLocaleString()} · {execution.status}<br />{execution.summary}</li>)}</ul> : <small className="mt-1 block text-[10px] text-[#87938a]">Attached to this case; no execution event is recorded for this version.</small>}</div>;
+              return <div className="av-catalog-usage" key={item.id}>
+                <button className="font-semibold text-[#426c5e] hover:underline" onClick={() => onOpenCase(item.id)}>{item.name}<ChevronRight size={15} /></button>
+                {item.projectId && <a className="mt-1 inline-block text-[10px] font-semibold text-[#426c5e] hover:underline" href={`/project/${encodeURIComponent(item.projectId)}`}>Project: {item.projectName || item.projectId}</a>}
+                {executions.length ? <ul className="mt-2 w-full space-y-2">{executions.slice(0, 4).map(execution => <li key={execution.id} className="text-[10px] leading-4 text-[#718078]">
+                  <b>{execution.type.replaceAll("_", " ")}</b> · {new Date(execution.at).toLocaleString()} · {execution.status}<br />{execution.summary}
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    <button className="font-semibold text-[#426c5e] hover:underline" onClick={() => onOpenCase(item.id)}>Open case</button>
+                    {execution.reviews.map(review => <a key={review.id} className="font-semibold text-[#426c5e] hover:underline"
+                      href={valueReviewHref(item.id, review.id)}>Open {review.kind.replaceAll("-", " ")} review · {review.status}</a>)}
+                  </div>
+                </li>)}</ul> : <small className="mt-1 block text-[10px] text-[#87938a]">Attached to this case; no execution event is recorded for this version.</small>}
+              </div>;
             }) : <p>This version is available for attachment through the governance console; no linked case or execution is recorded yet.</p>}
           </>}
           {tab === "schematic" && <>

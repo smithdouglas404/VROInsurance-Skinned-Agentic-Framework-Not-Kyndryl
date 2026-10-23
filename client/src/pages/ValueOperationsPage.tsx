@@ -297,9 +297,13 @@ export default function ValueOperationsPage() {
             ...(state.attachments[item.caseId] ?? []),
             ...events.flatMap(event => event.skillVersionIds),
           ])];
-          return { id: item.caseId, name: item.intake.name, versionIds, measures: item.intake.measures.map(measure => measure.kpi),
+          return { id: item.caseId, name: item.intake.name, projectId: item.projectId,
+            projectName: reply.projects.find(project => project.id === item.projectId)?.name || null,
+            versionIds, measures: item.intake.measures.map(measure => measure.kpi),
             executions: events.filter(event => event.skillVersionIds.some(id => versionIds.includes(id))).map(event => ({
               id: event.id, versionIds: event.skillVersionIds, at: event.at, type: event.type, summary: event.summary, status: event.aiStatus,
+              reviews: state.reviews.filter(review => review.caseId === item.caseId && review.sourceEventId === event.id)
+                .map(review => ({ id: review.id, kind: review.kind, status: review.status, title: review.title })),
             })) };
         })}
         canEdit={editor}

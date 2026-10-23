@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateVroObjectives, buildVroObjectiveProjects, calculateVroObjectiveProject, type VroObjectiveProject } from "../shared/vroObjectives";
+import { aggregateVroObjectives, buildVroObjectiveProjects, calculateVroObjectiveProject, valueForecastIndex, type VroObjectiveProject } from "../shared/vroObjectives";
 import { calculateAllianzScenario } from "../shared/allianzFinancialScenario";
 import { registerBusinessOutcomesRoutes } from "../server/businessOutcomesRoutes";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
@@ -15,6 +15,12 @@ const input: VroObjectiveProject = {
   vendorBaselineEuros: 100000, vendorSpendEuros: 80000, contractedVendorEuros: 75000,
   slaHours: 20, slaTargetHours: 24, qualityPercent: 98, qualityTargetPercent: 97,
 };
+test("scenario value index is bounded and unavailable when there is no positive baseline", () => {
+  assert.equal(valueForecastIndex(100, 108), 108);
+  assert.equal(valueForecastIndex(100, 250), 150);
+  assert.equal(valueForecastIndex(100, -20), 0);
+  assert.equal(valueForecastIndex(0, 10), null);
+});
 test("VDT reconciles FTE capacity, converted cash, vendor costs and profit without double counting", () => {
   const result = calculateVroObjectiveProject(input);
   assert.equal(result.capacityFte, 8);

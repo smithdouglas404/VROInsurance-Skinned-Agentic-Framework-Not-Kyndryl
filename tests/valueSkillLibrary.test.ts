@@ -265,10 +265,12 @@ test("advanced rule-only revisions retain the maintained profile and JSON storag
 
 test("the catalog exposes the maintained business contract and viewer-safe governance controls", () => {
   const state = createValueOperations(configId);
-  const usage = [{ id: "case-skilled", name: "AI claims opportunity", versionIds: ["benefit-assurance:1"],
+  const usage = [{ id: "case-skilled", name: "AI claims opportunity", projectId: "project-skilled",
+    projectName: "Claims automation project", versionIds: ["benefit-assurance:1"],
     measures: ["Claim handling time"],
     executions: [{ id: "event-skilled", versionIds: ["benefit-assurance:1"], at: "2026-10-20T11:00:00.000Z",
-      type: "measurement_saved", summary: "Reviewed the latest KPI change.", status: "completed" }] }];
+      type: "measurement_saved", summary: "Reviewed the latest KPI change.", status: "completed",
+      reviews: [{ id: "review-skilled", kind: "recommendation", status: "pending", title: "Recover handling time" }] }] }];
   state.tests.push({ id: "test-skilled", versionId: "benefit-assurance:1", actor: "reviewer", at: "2026-10-20T11:01:00.000Z",
     passed: true, results: [{ name: "Material drop", passed: true, material: true, atRisk: true }] });
   const html = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
@@ -279,6 +281,10 @@ test("the catalog exposes the maintained business contract and viewer-safe gover
   assert.match(html, /disabled=""[^>]*>Activate version/);
   assert.ok(html.includes("AI claims opportunity"));
   assert.ok(html.includes("Reviewed the latest KPI change."));
+  assert.ok(html.includes("Project: Claims automation project"));
+  assert.ok(html.includes('href="/project/project-skilled"'));
+  assert.ok(html.includes("Open recommendation review · pending"));
+  assert.ok(html.includes('href="/value-operations?tab=inbox&amp;case=case-skilled&amp;review=review-skilled"'));
   const schematicHtml = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
     segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, initialTab: "schematic",
     onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));

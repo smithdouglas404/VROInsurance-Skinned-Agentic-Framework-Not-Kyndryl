@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "../server/db";
-import { ALLIANZ_VRO_CONFIG_ID, getVroArea } from "../shared/vroAgent";
-import { businessCaseIntakeSchema, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
+import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, getVroArea } from "../shared/vroAgent";
+import { businessCaseIntakeSchema, calculateCaseFinancials, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio } from "../shared/vroPortfolio";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
 import { reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
@@ -62,6 +62,28 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
             observedAt: new Date().toISOString(), evidence: "", note: "Transactional observation" } },
           { id: "validation-owner", role: "editor" }, { record }).state;
         await updateMeasuredViews(tx, record, state, false, "effort");
+        const measureFinding = state.reviews.find(review => review.caseId === record.caseId && review.kind === "recommendation");
+        assert.ok(measureFinding);
+        assert.equal(measureFinding.status, "pending");
+        assert.equal(measureFinding.sourceEventId, state.events.find(event => event.caseId === record.caseId && event.type === "measurement")?.id);
+        const financialBridge = calculateCaseFinancials(intake.financials!);
+        assert.equal(financialBridge.netAnnualCapacity, 24000);
+        assert.equal(financialBridge.annualCashBenefit, 12000);
+        const [measuredVroRow] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+        const measuredVro = parseVroPortfolio(measuredVroRow.state, configId);
+        const measuredBenefit = measuredVro.benefits.find(b => b.id === marker)!;
+        assert.deepEqual(measuredBenefit.inputs, businessCaseVroInputs(intake.financials!));
+        assert.deepEqual(measuredVro.actions.filter(action => action.benefitId === marker).map(action => action.title).sort(),
+          ["Reconcile cash conversion", "Reconcile released capacity", "Validate service-quality guardrails"].sort());
+        const ownerResponse = applyValueOperation(state, { id: randomUUID(), expectedVersion: state.version,
+          command: { type: "decide", reviewId: measureFinding.id, decision: "approve", note: "Owner accepted the recovery plan and will validate the next measure." } },
+          { id: "validation-owner", role: "editor" }, { record, now: new Date().toISOString() });
+        state = ownerResponse.state;
+        const respondedFinding = state.reviews.find(review => review.id === measureFinding.id)!;
+        assert.equal(respondedFinding.status, "approved");
+        assert.equal(respondedFinding.decisions.at(-1)?.actor, "validation-owner");
+        assert.equal(state.notifications.find(notice => notice.reviewId === measureFinding.id)?.status, "completed");
+        assert.ok(state.events.some(event => event.caseId === record.caseId && event.type === "review_decision" && event.aiStatus === "queued"));
         const [metric] = await tx.select().from(kpis).where(and(eq(kpis.configId, configId), eq(kpis.projectId, project.id)));
         const [kr] = await tx.select().from(keyResults).where(eq(keyResults.id, `business-case:${record.caseId}:key-result:1`));
         const [objective] = await tx.select().from(okrs).where(eq(okrs.id, `business-case:${record.caseId}:objective:1`));

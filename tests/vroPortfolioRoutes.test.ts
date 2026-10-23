@@ -121,12 +121,16 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
   await t.test("scenario AI receives material event context without writing operating records", async () => {
     const beforeWrites = writes;
     const simulation = { seed: 2026, eventId: "event-1", projectId: "allianz-project",
-      metric: "Outcome achievement", unit: "%", before: 75, after: 62, current: 62, decision: "pending" };
+      metric: "Outcome achievement", unit: "%", before: 75, after: 62, current: 62, decision: "pending",
+      inputs: { automationRatePct: 82, cashConversionRatePct: 70, scenarioContributionEuros: 240000 } };
     const body = { question: "Explain this scenario change", projectIds: ["allianz-project"], simulation };
     assert.equal((await post("/ask", body)).status, 200);
-    const supplied = JSON.parse(context).isolatedDeviceScenario;
+    const supplied = JSON.parse(context).isolatedScenario;
     assert.equal(supplied.before, 75); assert.equal(supplied.after, 62);
-    assert.match(supplied.scope, /device-only/);
+    assert.equal(supplied.inputs.automationRatePct, 82);
+    assert.equal(supplied.inputs.cashConversionRatePct, 70);
+    assert.equal(supplied.inputs.scenarioContributionEuros, 240000);
+    assert.match(supplied.scope, /Isolated what-if/);
     assert.equal(writes, beforeWrites);
     assert.equal((await post("/ask", { ...body, simulation: { ...simulation, projectId: "foreign" } })).status, 403);
     assert.equal((await post("/ask", { ...body, simulation: { ...simulation, after: 74 } })).status, 400);

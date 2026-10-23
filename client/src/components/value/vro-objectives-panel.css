@@ -137,6 +137,20 @@
 .vro-scenario__result > div strong { color: var(--vro-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .vro-scenario__reset { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 7px 9px; border: 1px solid #cbd5df; border-radius: 4px; background: #fff; color: #36546b; cursor: pointer; font: inherit; font-size: 11px; }
 .vro-scenario__reset:hover, .vro-objectives__error button:hover { background: #edf6fb; }
+.vro-scenario__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.vro-scenario__analyze, .vro-scenario__secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--vro-blue); border-radius: 4px; background: var(--vro-blue); color: #fff; cursor: pointer; font: inherit; font-size: 12px; font-weight: 650; }
+.vro-scenario__secondary { border-color: #cbd5df; background: #fff; color: #36546b; }
+.vro-scenario__analyze:hover:not(:disabled) { background: #165c91; }
+.vro-scenario__secondary:hover:not(:disabled) { background: #edf6fb; }
+.vro-scenario__analyze:disabled, .vro-scenario__secondary:disabled { cursor: wait; opacity: .65; }
+.vro-scenario__hint { color: var(--vro-muted); font-size: 12px; }
+.vro-scenario__error { margin: 10px 0 0; padding: 9px 11px; border: 1px solid #e7c9c0; border-radius: 4px; background: #fbf0eb; color: #814b3d; font-size: 12px; }
+.vro-scenario__answer { margin-top: 12px; padding: 13px 14px; border: 1px solid #c7dcea; border-radius: 4px; background: #edf6fb; color: var(--vro-ink); }
+.vro-scenario__answer h4 { margin: 0 0 6px; color: #234e70; font-size: 13px; font-weight: 700; }
+.vro-scenario__answer p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+.vro-scenario__references { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vro-scenario__references a { display: inline-flex; align-items: center; gap: 4px; color: #165c91; font-size: 12px; font-weight: 600; text-decoration: none; }
+.vro-scenario__references a:hover { text-decoration: underline; }
 .vro-objectives__skeleton { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
 .vro-objectives__skeleton-item { height: 202px; border: 1px solid var(--vro-line); border-radius: 5px; background: linear-gradient(90deg, #f1f4f7 25%, #e7edf2 45%, #f1f4f7 65%); background-size: 300% 100%; animation: vro-skeleton 1.5s ease-in-out infinite; }
 .vro-objectives__error, .vro-objectives__empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; border: 1px solid #d6e0e9; border-radius: 5px; background: #f8fafc; color: var(--vro-ink); }

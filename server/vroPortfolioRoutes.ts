@@ -183,6 +183,11 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
           unit: z.enum(["index", "%"]), before: z.number().finite().min(0).max(150),
           after: z.number().finite().min(0).max(150), current: z.number().finite().min(0).max(150),
           decision: z.enum(["pending", "approved", "rejected", "returned", "deferred", "superseded", "no-review-required"]),
+          inputs: z.object({
+            automationRatePct: z.number().finite().min(0).max(100),
+            cashConversionRatePct: z.number().finite().min(0).max(100),
+            scenarioContributionEuros: z.number().finite().min(-1_000_000_000_000).max(1_000_000_000_000),
+          }).strict().optional(),
         }).strict().optional(),
       }).strict().parse(req.body);
       const state = await stateFor(req, who);
@@ -207,8 +212,8 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
         recommendations: vroRecommendations(state, new Date().toISOString(), projects).filter(r => ids.has(r.benefitId)),
         skillFindings: state.skillRuns.filter(r => ids.has(r.benefitId)).slice(0, 3).map(r => ({ version: r.skillVersionId, runtime: r.runtime, status: r.status, findings: r.findings })),
         ...(body.benefitId || body.projectIds ? {} : { totals: vroPortfolioTotals(state) }),
-        ...(body.simulation ? { isolatedDeviceScenario: { ...body.simulation,
-          scope: "Caller-supplied device-only simulation, not operating actuals or evidence of company benefit. A scenario approval only changes scenario state." } } : {}) });
+         ...(body.simulation ? { isolatedScenario: { ...body.simulation,
+           scope: "Isolated what-if only. It does not change source records, create an approval, or establish Finance-validated benefit." } } : {}) });
       if (context.length > 100000) throw new VroInputError("Select a value stream, project or benefit to narrow this AI question.");
       if (!allowAi(req)) throw new VroHttpError(429, "The VRO AI request limit has been reached. Retry later.");
       let answer: string;

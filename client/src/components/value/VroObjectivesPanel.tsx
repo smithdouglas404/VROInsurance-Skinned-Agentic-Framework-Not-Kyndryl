@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Dices, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
-import { aggregateVroObjectives, calculateVroObjectiveProject, type VroObjectiveProject } from "@shared/vroObjectives";
+import { aggregateVroObjectives, calculateVroObjectiveProject, valueForecastIndex, type VroObjectiveProject } from "@shared/vroObjectives";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import "./vro-objectives-panel.css";
@@ -63,6 +63,7 @@ type AllianzReportOkrLink = {
 };
 
 type ObjectiveId = "financial" | "governance" | "quality" | "roi" | "strategy";
+type ScenarioAnswer = { answer: string; references?: { label: string; href: string }[] };
 
 function readPercent(value: number | null | undefined) {
   if (value == null) return "—";
@@ -112,6 +113,9 @@ export function VroObjectivesPanel() {
   const [scenarioProjectId, setScenarioProjectId] = useState("");
   const [scenarioAutomation, setScenarioAutomation] = useState<number | null>(null);
   const [scenarioCashConversion, setScenarioCashConversion] = useState<number | null>(null);
+  const [scenarioAnswer, setScenarioAnswer] = useState<ScenarioAnswer | null>(null);
+  const [scenarioError, setScenarioError] = useState("");
+  const [scenarioPending, setScenarioPending] = useState(false);
 
   const objectivesQuery = useQuery({
     queryKey: ["vro-objectives", configId],
@@ -138,6 +142,8 @@ export function VroObjectivesPanel() {
     setScenarioProjectId("");
     setScenarioAutomation(null);
     setScenarioCashConversion(null);
+    setScenarioAnswer(null);
+    setScenarioError("");
   }, [configId, objectivesQuery.data]);
 
   const selectedScenarioProject = projects.find(project => project.projectId === scenarioProjectId) ?? projects[0];
@@ -152,6 +158,13 @@ export function VroObjectivesPanel() {
   const scenarioTotals = useMemo(() => scenarioProject
     ? aggregateVroObjectives(projects.map(project => project.projectId === scenarioProject.projectId ? scenarioProject : project))
     : null, [projects, scenarioProject]);
+  const scenarioValueIndex = useMemo(() => {
+    if (!selectedScenarioProject || !scenarioProject) return null;
+    return valueForecastIndex(
+      calculateVroObjectiveProject(selectedScenarioProject).netContributionEuros,
+      calculateVroObjectiveProject(scenarioProject).netContributionEuros,
+    );
+  }, [selectedScenarioProject, scenarioProject]);
 
   const objectives = useMemo(() => {
     const linkedProjects = projects.filter(project => project.cases.length > 0).length;
@@ -217,6 +230,89 @@ export function VroObjectivesPanel() {
   const resetScenario = () => {
     setScenarioAutomation(null);
     setScenarioCashConversion(null);
+    setScenarioAnswer(null);
+    setScenarioError("");
+  };
+
+  const askAboutScenario = async (candidate: VroObjectiveProject) => {
+    if (!selectedScenarioProject || scenarioPending) return;
+    const baseline = calculateVroObjectiveProject(selectedScenarioProject).netContributionEuros;
+    const result = calculateVroObjectiveProject(candidate);
+    const after = valueForecastIndex(baseline, result.netContributionEuros);
+    if (after == null) {
+      setScenarioError("This project needs a positive baseline contribution before the agent can compare the scenario.");
+      return;
+    }
+    if (Math.abs(after - 100) < 8) {
+      setScenarioError("Change the scenario enough to request an agent analysis.");
+      return;
+    }
+    setScenarioPending(true);
+    setScenarioError("");
+    setScenarioAnswer(null);
+    try {
+      const response = await tenantFetch("/api/vro-portfolio/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-config-id": configId },
+        body: JSON.stringify({
+          question: `Assess this isolated what-if for ${candidate.name}. Explain the value-driver movement, cash and capacity trade-offs, quality guardrails, and the next evidence or human review needed before adopting any change. Do not describe it as an approval or realized outcome.`,
+          projectIds: [candidate.projectId],
+          simulation: {
+            seed: Math.floor(Math.random() * 0x1_0000_0000),
+            eventId: crypto.randomUUID(),
+            projectId: candidate.projectId,
+            metric: "Value forecast index",
+            unit: "index",
+            before: 100,
+            after,
+            current: 100,
+            decision: "no-review-required",
+            inputs: {
+              automationRatePct: Math.round(candidate.automationRate * 1000) / 10,
+              cashConversionRatePct: Math.round(candidate.cashConversionRate * 1000) / 10,
+              scenarioContributionEuros: result.netContributionEuros,
+            },
+          },
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+      if (typeof body.answer !== "string") throw new Error("The agent returned no scenario analysis.");
+      setScenarioAnswer({ answer: body.answer, references: Array.isArray(body.references) ? body.references : [] });
+    } catch (error) {
+      setScenarioError(error instanceof Error ? error.message : "Scenario analysis failed.");
+    } finally {
+      setScenarioPending(false);
+    }
+  };
+
+  const randomizeAndAnalyze = async () => {
+    if (!selectedScenarioProject || scenarioPending) return;
+    const baselineProjectValue = calculateVroObjectiveProject(selectedScenarioProject).netContributionEuros;
+    if (baselineProjectValue <= 0) {
+      setScenarioError("This project needs a positive baseline contribution before the agent can compare the scenario.");
+      return;
+    }
+    let candidate: VroObjectiveProject | null = null;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const next: VroObjectiveProject = {
+        ...selectedScenarioProject,
+        automationRate: Math.round(Math.random() * 100) / 100,
+        cashConversionRate: Math.round(Math.random() * 100) / 100,
+      };
+      const index = valueForecastIndex(baselineProjectValue, calculateVroObjectiveProject(next).netContributionEuros);
+      if (index != null && Math.abs(index - 100) >= 8) {
+        candidate = next;
+        break;
+      }
+    }
+    if (!candidate) {
+      setScenarioError("No material scenario change was generated. Try again.");
+      return;
+    }
+    setScenarioAutomation(candidate.automationRate);
+    setScenarioCashConversion(candidate.cashConversionRate);
+    await askAboutScenario(candidate);
   };
 
   return (
@@ -309,9 +405,9 @@ export function VroObjectivesPanel() {
             <div className="vro-scenario__heading">
               <div className="vro-scenario__icon"><SlidersHorizontal size={17} /></div>
               <div>
-                <p className="vro-objectives__eyebrow">Local scenario · not saved</p>
+                <p className="vro-objectives__eyebrow">What-if analysis</p>
                 <h3 id="vro-scenario-heading">Test one project’s operating assumptions</h3>
-                <p>Only the selected project is changed. This is an analytical what-if, not Finance validation.</p>
+                <p>Changes stay in this scenario and do not alter approved project data.</p>
               </div>
             </div>
             <div className="vro-scenario__controls">
@@ -323,6 +419,8 @@ export function VroObjectivesPanel() {
                     setScenarioProjectId(event.target.value);
                     setScenarioAutomation(null);
                     setScenarioCashConversion(null);
+                    setScenarioAnswer(null);
+                    setScenarioError("");
                   }}
                 >
                   {projects.map(project => <option key={project.projectId} value={project.projectId}>{project.name}</option>)}
@@ -333,14 +431,14 @@ export function VroObjectivesPanel() {
                 value={(scenarioAutomation ?? selectedScenarioProject?.automationRate ?? 0) * 100}
                 min={0}
                 max={100}
-                onChange={value => setScenarioAutomation(value / 100)}
+                onChange={value => { setScenarioAutomation(value / 100); setScenarioAnswer(null); setScenarioError(""); }}
               />
               <ScenarioSlider
                 label="Cash conversion rate"
                 value={(scenarioCashConversion ?? selectedScenarioProject?.cashConversionRate ?? 0) * 100}
                 min={0}
                 max={100}
-                onChange={value => setScenarioCashConversion(value / 100)}
+                onChange={value => { setScenarioCashConversion(value / 100); setScenarioAnswer(null); setScenarioError(""); }}
               />
             </div>
             {scenarioProject && scenarioTotals && <div className="vro-scenario__result">
@@ -360,6 +458,23 @@ export function VroObjectivesPanel() {
                 <RotateCcw size={14} /> Reset sliders
               </button>
             </div>}
+            {scenarioProject && <div className="vro-scenario__actions">
+              <button type="button" className="vro-scenario__analyze" disabled={scenarioPending} onClick={() => void randomizeAndAnalyze()}>
+                <Dices size={15} /> {scenarioPending ? "Analyzing…" : "Simulate & analyze"}
+              </button>
+              <button type="button" className="vro-scenario__secondary" disabled={scenarioPending} onClick={() => void askAboutScenario(scenarioProject)}>
+                <Sparkles size={15} /> Analyze current scenario
+              </button>
+              {scenarioValueIndex == null && <span className="vro-scenario__hint">A positive baseline is needed for a value comparison.</span>}
+            </div>}
+            {scenarioError && <p className="vro-scenario__error" role="alert">{scenarioError}</p>}
+            {scenarioAnswer && <section className="vro-scenario__answer" aria-live="polite">
+              <h4>Agent analysis</h4>
+              <p>{scenarioAnswer.answer}</p>
+              {!!scenarioAnswer.references?.length && <div className="vro-scenario__references">
+                {scenarioAnswer.references.map(reference => <Link key={`${reference.href}-${reference.label}`} href={reference.href}>{reference.label}<ArrowUpRight size={12} /></Link>)}
+              </div>}
+            </section>}
           </section>
           </details>
         </>

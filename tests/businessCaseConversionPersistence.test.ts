@@ -10,6 +10,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, canPrepareInvestment, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
 import { activeSkillPins } from "../shared/valueSkillLibrary";
+import { applyValueOperation } from "../shared/valueOperationsEngine";
 import {
   businessCases, businessCaseLifecycles, businessCaseDocuments, projects, milestones, features, stories, tasks,
   resources, risks, kpis, keyResults, valueOperationsWorkspaces, vroPortfolioWorkspaces,
@@ -178,6 +179,8 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal((await invoke(state, "approve", randomUUID(), false)).code, 401);
         actorRole = "editor";
         assert.equal((await invoke(state, "approve")).code, 403);
+        assert.equal((await tx.select().from(projects).where(eq(projects.name, state.intake.name))).length, 0,
+          "an unauthorized funding attempt must leave the same case unconverted");
         actorRole = "admin";
         assertions++;
         const approved = await invoke(state, "approve");
@@ -215,6 +218,65 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         ].sort());
         assert.ok(conversionActions.every((a: any) => a.owner === "Transaction-local owner" &&
           a.dueDate === "2027-12-31" && a.status === "open" && !a.evidence));
+        const [valueWorkspaceRow] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        assert.ok(valueWorkspaceRow, "project conversion should create the shared value operations workspace");
+        let valueState = structuredClone(valueWorkspaceRow.state);
+        const observedAt = new Date().toISOString();
+        const measured = applyValueOperation(valueState, { id: randomUUID(), expectedVersion: valueState.version,
+          command: { type: "actual", caseId: converted.caseId, measureId: "effort", value: 100,
+            observedAt, evidence: "transaction-local measure", note: "Record material operating measure for the same approved case" } },
+          { id: actorId, role: "admin" }, { record: converted, now: observedAt });
+        valueState = measured.state;
+        const recommendation = valueState.reviews.find((review: any) => review.caseId === converted.caseId && review.kind === "recommendation");
+        assert.ok(recommendation && recommendation.status === "pending", "material outcome movement should create a human-reviewable finding");
+        const measurementEvent = valueState.events.find((event: any) =>
+          event.caseId === converted.caseId && event.type === "measurement" && event.aiStatus === "queued");
+        assert.ok(measurementEvent);
+        assert.equal(measurementEvent.projectId, project.id, "agent event must point to the converted project");
+        assert.ok(measurementEvent.skillVersionIds.length > 0, "agent event must capture the exact skill versions used");
+        assert.equal(recommendation.sourceEventId, measurementEvent.id, "finding must point back to its originating event");
+        assert.ok((recommendation.payload as any).evaluations.some((evaluation: any) =>
+          measurementEvent.skillVersionIds.includes(evaluation.skillVersionId)), "finding must preserve the skill evaluation");
+        const findingNotice = valueState.notifications.find((notice: any) => notice.reviewId === recommendation.id);
+        assert.ok(findingNotice);
+        assert.equal(findingNotice.eventId, measurementEvent.id);
+        await updateMeasuredViews(tx, converted, valueState, false, "effort");
+        const ownerAction = applyValueOperation(valueState, { id: randomUUID(), expectedVersion: valueState.version,
+          command: { type: "decide", reviewId: recommendation.id, decision: "approve",
+            note: "Owner accepts the recovery plan and will measure the next reporting period." } },
+          { id: actorId, role: "admin" }, { record: converted, now: new Date().toISOString() });
+        valueState = ownerAction.state;
+        assert.equal(valueState.reviews.find((review: any) => review.id === recommendation.id)?.status, "approved");
+        assert.equal(valueState.reviews.find((review: any) => review.id === recommendation.id)?.decisions.at(-1)?.actor, actorId);
+        assert.equal(valueState.notifications.find((notice: any) => notice.reviewId === recommendation.id)?.status, "completed");
+        const amendmentId = randomUUID();
+        const amended = applyValueOperation(valueState, { id: amendmentId, expectedVersion: valueState.version,
+          command: { type: "amendment", caseId: converted.caseId, investment: state.intake.investment + 10000,
+            financials: converted.intake.financials,
+            measures: converted.intake.measures.map((measure: any) => ({ ...measure, target: 65 })),
+            note: "Revise the outcome baseline after reviewing the operating measure." } },
+          { id: actorId, role: "admin" }, { record: converted, now: new Date().toISOString() });
+        const financeDecisionId = randomUUID();
+        const financeApproved = applyValueOperation(amended.state, { id: financeDecisionId, expectedVersion: amended.state.version,
+          command: { type: "decide", reviewId: amendmentId, decision: "approve",
+            note: "Finance approves the updated investment and target baseline." } },
+          { id: `${actorId}-finance`, role: "admin" }, { record: converted, now: new Date().toISOString() });
+        await updateMeasuredViews(tx, financeApproved.record!, financeApproved.state, true);
+        await tx.update(businessCaseLifecycles).set({ state: financeApproved.record! })
+          .where(eq(businessCaseLifecycles.businessCaseId, converted.caseId));
+        await tx.update(valueOperationsWorkspaces).set({ state: financeApproved.state })
+          .where(eq(valueOperationsWorkspaces.configId, configId));
+        const [financeReviewedPortfolio] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+        const financeBaseline = financeReviewedPortfolio.state.reviews.find((review: any) =>
+          review.benefitId === converted.vroBenefitId && review.id === `${financeDecisionId}:baseline`);
+        assert.ok(financeBaseline, "the linked VRO benefit should retain Finance approval for the amended baseline");
+        assert.equal(financeBaseline.decision, "approve");
+        assert.equal(financeBaseline.actor, `${actorId}-finance`);
+        assert.equal(financeApproved.record!.decisions.find((decision: any) => decision.gate === "investment")?.actorId, actorId,
+          "the original investment approval must remain in the case history");
+        assert.equal(financeApproved.record!.projectId, project.id, "baseline amendment must retain the converted project link");
+        assert.equal(financeApproved.record!.intake.divisionId, state.intake.divisionId,
+          "baseline amendment must retain the owning business segment");
         assertions++;
 
         const legacyPortfolio = structuredClone(portfolio.state);
