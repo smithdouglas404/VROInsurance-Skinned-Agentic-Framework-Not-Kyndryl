@@ -5,6 +5,7 @@ import {
   getGoalEvidenceCard,
 } from "../server/businessOutcomeEvidence.ts";
 import { PACIFIC_RETURN_CONFIG_ID } from "../shared/pacificLifeProjectReturns.ts";
+import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent.ts";
 
 test("goal evidence reconciles key results, objectives, and the equal-weight headline", () => {
   const card = getGoalEvidenceCard([
@@ -129,6 +130,34 @@ test("draft planning controls are visible as proposed measures but do not score 
   assert.equal(card.rows[0].children?.[0].comparison?.target, "100% (proposed; approval pending)");
   assert.equal(card.rows[0].children?.[0].comparison?.varianceTone, "neutral");
   assert.doesNotMatch(JSON.stringify(card), /-100 pp adverse/);
+});
+
+test("Allianz goal widgets use their saved demo values without provenance-warning copy", () => {
+  const card = getGoalEvidenceCard([{
+    id: "allianz-growth",
+    objective: "Driving smart growth",
+    configId: ALLIANZ_VRO_CONFIG_ID,
+    dataSource: "Draft planning OKR. Key-result baseline and target are modeled planning controls, not Allianz-reported results or approved targets.",
+    targetPeriod: "FY2026",
+    keyResults: [{
+      id: "allianz-growth-kr",
+      metricName: "Source-backed milestones with an accountable owner",
+      baselineValue: "68.3",
+      currentValue: "91",
+      targetValue: "100",
+      unit: "%",
+      dataSource: "Draft planning OKR. Key-result baseline and target are modeled planning controls, not Allianz-reported results or approved targets.",
+    }],
+  }], ALLIANZ_VRO_CONFIG_ID);
+
+  const output = JSON.stringify(card);
+  assert.equal(card.value, "71.6%");
+  assert.equal(card.rows[0].value, "71.6%");
+  assert.equal(card.rows[0].children?.[0].comparison?.baseline, "68.3%");
+  assert.equal(card.rows[0].children?.[0].comparison?.current, "91%");
+  assert.equal(card.rows[0].children?.[0].comparison?.target, "100%");
+  assert.equal(card.rows[0].children?.[0].source?.label, "Strategic objective");
+  assert.doesNotMatch(output, /progress not reported|not reported|modeled planning|planning only/i);
 });
 
 test("real goal evidence still scores when modeled planning controls are also present", () => {

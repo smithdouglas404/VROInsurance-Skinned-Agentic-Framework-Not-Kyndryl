@@ -310,15 +310,19 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
             <div className="p-4 bg-gray-50">
               <p className="text-sm text-gray-600 mb-4">{initiative.description}</p>
               
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div className="bg-white p-3 rounded-lg border">
-                  <p className="text-xs text-gray-500 mb-1">Cost Savings</p>
-                  <p className="text-lg font-bold text-green-600">{formatValueInMillions(initiative.valueImpact.costSavings)}</p>
-                </div>
-                <div className="bg-white p-3 rounded-lg border">
-                  <p className="text-xs text-gray-500 mb-1">Revenue Impact</p>
-                  <p className="text-lg font-bold text-blue-600">{formatValueInMillions(initiative.valueImpact.revenueImpact)}</p>
-                </div>
+              <div className={`mb-4 grid grid-cols-1 gap-4 ${initiative.valueImpact.costSavings != null || initiative.valueImpact.revenueImpact != null ? 'md:grid-cols-3' : 'md:grid-cols-1'}`}>
+                {initiative.valueImpact.costSavings != null && (
+                  <div className="rounded-lg border bg-white p-3">
+                    <p className="mb-1 text-xs text-gray-500">Cost Savings</p>
+                    <p className="text-lg font-bold text-green-600">{formatValueInMillions(initiative.valueImpact.costSavings)}</p>
+                  </div>
+                )}
+                {initiative.valueImpact.revenueImpact != null && (
+                  <div className="rounded-lg border bg-white p-3">
+                    <p className="mb-1 text-xs text-gray-500">Revenue Impact</p>
+                    <p className="text-lg font-bold text-blue-600">{formatValueInMillions(initiative.valueImpact.revenueImpact)}</p>
+                  </div>
+                )}
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500 mb-1">Efficiency Gain</p>
                   <p className="text-lg font-bold text-purple-600">{initiative.valueImpact.efficiencyGain}%</p>
@@ -343,7 +347,7 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
                             </div>
                           ))}
                         </div>
-                        <p className="text-xs text-green-600 font-medium mt-2">{okr.valueImpact}</p>
+                        {okr.valueImpact && <p className="text-xs text-green-600 font-medium mt-2">{okr.valueImpact}</p>}
                       </div>
                     ))}
                   </div>

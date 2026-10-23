@@ -13,7 +13,7 @@
 - [Synthetic activity isolation](reactive-alert-flooding.md) — demo data has no visible provenance caveats; random simulation remains opt-in, isolated, and unable to create live actions.
 - [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; nested dumps need explicit ignore patterns; unbounded per-tick simulator logging grew workflow logs to 14 GB and broke the layer push (gate behind SIM_VERBOSE).
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
-- [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; project KPI entry must not hide division context or duplicate curated business disclosures.
+- [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; keep Allianz demo measures coherent and show values without internal missing-data warnings.
 - [Value-stream health bands](value-stream-health-bands.md) — health color must be calibrated to real predictability range (~60–80%), not textbook 80–100; over-strict bands force every stream red.
 - [Prudential portfolio coverage](project-status-mix.md) — each segment needs at least 3 projects; keep statuses varied and grounded in delivery indicators.
 - [Blast-radius connectivity](blast-radius-connectivity.md) — sparse AI dep lists leave isolated services → weak blast radius; floor must bridge to the existing component (not just de-isolate); edge dir = foundational(upstream)→consumer(downstream).

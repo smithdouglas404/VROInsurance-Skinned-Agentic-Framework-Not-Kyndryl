@@ -50,6 +50,15 @@ const outcomes = {
       calculation: { formula: "Benefits ÷ spend", inputs: [{ label: "Spend", value: "$400k" }] },
       children: [{ id: "kr-1", title: "KR: automate intake", value: "$180k", source: { label: "Operating assumptions" } }],
     }],
+  }, {
+    id: "business-goals" as const, title: "Strategic goals", value: "Awaiting entry", valueLabel: "progress",
+    breakdown: [{ label: "tracked goals", value: "Not recorded" }], detail: "Planning only — progress not reported.",
+    actionLabel: "Review goals",
+    comparison: { period: "FY2026", baseline: "Not reported (not used for target attainment)", target: "Awaiting entry", current: "Awaiting entry", variance: "Not reported" },
+    rows: [{
+      id: "missing-okr", title: "Improve claims response", value: "Awaiting entry", target: "Not recorded", status: "not-set",
+      comparison: { period: "FY2026", baseline: "Not reported", target: "Awaiting entry", current: "Awaiting entry", variance: "Not reported" },
+    }],
   }],
 };
 
@@ -114,6 +123,25 @@ test("business outcome details open, expand distinct formulas and child drivers,
 
   await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   assert.equal(document.querySelector("[data-testid='business-outcome-detail-sheet']"), null);
+  await act(async () => { root.unmount(); });
+});
+
+test("business outcome screens omit internal missing-data labels while keeping the measure name", { concurrency: false }, async () => {
+  globalThis.fetch = (async (url: RequestInfo | URL) => {
+    const path = String(url);
+    if (path.includes("business-outcome-records")) return response(records);
+    return response(path.includes("business-outcomes") ? outcomes : DEFAULT_COMPANY_CONFIG);
+  }) as typeof fetch;
+  const root: Root = createRoot(document.getElementById("root")!);
+  await act(async () => { root.render(renderWidget(new QueryClient({ defaultOptions: { queries: { retry: false } } }))); });
+
+  const openDetails = await waitFor("[data-testid='button-business-goals-details']");
+  assert.doesNotMatch(document.body.textContent ?? "", /Awaiting entry|Not reported|Not recorded|Planning only/i);
+  await act(async () => { openDetails.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  await waitFor("[data-testid='business-outcome-row-missing-okr']");
+  assert.match(document.body.textContent ?? "", /Improve claims response/);
+  assert.doesNotMatch(document.body.textContent ?? "", /Awaiting entry|Not reported|Not recorded|Planning only/i);
+
   await act(async () => { root.unmount(); });
 });
 

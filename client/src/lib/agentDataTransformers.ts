@@ -766,7 +766,7 @@ export interface TransformedInitiative {
     objectiveId: string;
     objectiveName: string;
     keyResults: { name: string; contribution: number }[];
-    valueImpact: string;
+    valueImpact: string | null;
   }[];
   collaboratingAgents: {
     agentId: string;
@@ -854,7 +854,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
           name: kr.result,
           contribution: mode === 'VRO' ? 20 + j * 10 + k * 5 : 5 + j * 2 + k
         })),
-        valueImpact: 'Awaiting entry'
+        valueImpact: null
       })),
       collaboratingAgents: mode === 'VRO'
         ? agents.slice(0, 3 + (i % 3)).map((a, j) => ({

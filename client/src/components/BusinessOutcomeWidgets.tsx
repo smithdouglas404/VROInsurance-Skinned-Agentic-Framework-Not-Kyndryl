@@ -55,15 +55,26 @@ const OUTCOME_ORDER: BusinessOutcomeId[] = [
   "business-customer-impact",
 ];
 
+const INTERNAL_MISSING_DATA_COPY = /\b(?:awaiting entry|not reported|not recorded|progress not reported|planning only|not aggregated|excluded\s*[-–—]\s*missing evidence|not scored|unavailable\s*[-–—])/i;
+
+function displayableValue(value: string | null | undefined): value is string {
+  return typeof value === "string" && value.trim().length > 0 && !INTERNAL_MISSING_DATA_COPY.test(value);
+}
+
 function CalculationDetail({ calculation }: { calculation: NonNullable<BusinessOutcomeCard["calculation"]> }) {
+  const formula = displayableValue(calculation.formula) ? calculation.formula : null;
+  const substitution = displayableValue(calculation.substitution) ? calculation.substitution : null;
+  const inputs = calculation.inputs.filter((input) => displayableValue(input.value));
+  if (!formula && !substitution && inputs.length === 0) return null;
+
   return (
     <section className="rounded-xl border border-violet-100 bg-violet-50/55 p-4" data-testid="business-outcome-calculation">
       <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-violet-700">How this is calculated</p>
-      <p className="mt-2 font-semibold leading-snug text-slate-800">{calculation.formula}</p>
-      {calculation.substitution && <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{calculation.substitution}</p>}
-      {calculation.inputs.length > 0 && (
+      {formula && <p className="mt-2 font-semibold leading-snug text-slate-800">{formula}</p>}
+      {substitution && <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{substitution}</p>}
+      {inputs.length > 0 && (
         <dl className="mt-3 grid gap-2 border-t border-violet-100 pt-3">
-          {calculation.inputs.map((input) => (
+          {inputs.map((input) => (
             <div key={`${input.label}-${input.value}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
               <dt className="min-w-0 break-words text-slate-600">{input.label}</dt>
               <dd className="max-w-full break-words text-right font-semibold text-slate-800">{input.value}</dd>
@@ -81,7 +92,10 @@ function ComparisonDetail({ comparison }: { comparison: NonNullable<BusinessOutc
     ["Target / plan", comparison.target],
     ["Current / forecast", comparison.current],
     ["Variance", comparison.variance],
-  ];
+  ].filter((entry): entry is [string, string] => displayableValue(entry[1]));
+  const note = displayableValue(comparison.note) ? comparison.note : null;
+  if (!entries.length && !note) return null;
+
   return (
     <section className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3" data-testid="business-outcome-comparison">
       <p className="text-xs font-semibold text-slate-700">{comparison.period}</p>
@@ -91,7 +105,7 @@ function ComparisonDetail({ comparison }: { comparison: NonNullable<BusinessOutc
           <dd className={`min-w-0 max-w-full break-words font-medium ${label === "Variance" ? TONE_CLASS[comparison.varianceTone ?? "neutral"] : "text-slate-800"}`}>{value}</dd>
         </div>)}
       </dl>
-      {comparison.note && <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{comparison.note}</p>}
+      {note && <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{note}</p>}
     </section>
   );
 }
@@ -112,14 +126,17 @@ function OutcomeRow({ row, depth = 0 }: { row: BusinessOutcomeRow; depth?: numbe
   const [expanded, setExpanded] = useState(false);
   const hasDetail = Boolean(row.calculation || row.children?.length);
   const hasChildren = Boolean(row.children?.length);
+  const value = displayableValue(row.value) ? row.value : null;
+  const target = displayableValue(row.target) ? row.target : null;
+  const status = row.status === "not-set" ? null : row.status;
   const rowSummary = (
     <>
       <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
         <span className="min-w-0 font-medium text-slate-800">{row.title}</span>
         <div className="shrink-0 text-right">
-          <p className={`font-semibold ${row.valueTone ? TONE_CLASS[row.valueTone] : /^[−-]/.test(row.value) ? TONE_CLASS.negative : "text-slate-800"}`}>{row.value}</p>
-          {row.target && <p className="text-[11px] text-slate-500">Target: {row.target}</p>}
-          {row.status && <p className={`text-[11px] ${STATUS_CLASS[row.status]}`}>{STATUS_LABEL[row.status]}</p>}
+          {value && <p className={`font-semibold ${row.valueTone ? TONE_CLASS[row.valueTone] : /^[−-]/.test(value) ? TONE_CLASS.negative : "text-slate-800"}`}>{value}</p>}
+          {target && <p className="text-[11px] text-slate-500">Target: {target}</p>}
+          {status && <p className={`text-[11px] ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</p>}
         </div>
       </div>
     </>
@@ -159,12 +176,13 @@ function OutcomeRow({ row, depth = 0 }: { row: BusinessOutcomeRow; depth?: numbe
 }
 
 function OutcomeDetail({ card, onClose }: { card: BusinessOutcomeCard | null; onClose: () => void }) {
+  const description = displayableValue(card?.detail) ? card.detail : null;
   return (
     <Sheet open={card !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       <SheetContent className="w-[min(100vw,760px)] max-w-[760px] overflow-y-auto sm:max-w-[760px]" data-testid="business-outcome-detail-sheet">
         <SheetHeader>
           <SheetTitle>{card?.title}</SheetTitle>
-          <SheetDescription>{card?.detail}</SheetDescription>
+          <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         {card?.comparison && <ComparisonDetail comparison={card.comparison} />}
         {card?.calculation && <div className="mt-5"><CalculationDetail calculation={card.calculation} /></div>}
@@ -281,24 +299,27 @@ export function BusinessOutcomeWidgets({ widget }: { widget?: BusinessOutcomeId 
           </select>
         </div>
         <p className="text-[11px] text-slate-500">
-          {selection === "baseline" ? "Showing original reference values" : selection === "latest" ? (periods.length ? "Showing one common latest reporting period" : "No dated records yet — showing original references") : `Showing actual vs target for ${selection.replace("/", " – ")}`}
+          {selection === "baseline" ? "Reference values" : selection === "latest" ? (periods.length ? "Latest common reporting period" : "Current references") : `Actual vs target for ${selection.replace("/", " – ")}`}
         </p>
       </div>
       <div className={widget ? "contents" : "grid grid-cols-1 sm:grid-cols-2 gap-3"} data-testid="business-outcome-widgets">
         {cards.map((card) => {
           const Icon = OUTCOME_ICONS[card.id];
+          const cardValue = displayableValue(card.value) ? card.value : null;
+          const breakdown = card.breakdown.filter((item) => displayableValue(item.value));
+          const detail = displayableValue(card.detail) ? card.detail : null;
           return (
           <div key={card.id} className="rounded-lg border border-purple-100 bg-white p-3" data-testid={`business-outcome-${card.id}`}>
             <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
               <Icon className="h-4 w-4 shrink-0 text-purple-600" />{card.title}
             </h4>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {card.value}<span className="ml-2 text-xs font-normal text-slate-500">{card.valueLabel}</span>
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {card.breakdown.map((item) => <span key={item.label} className={TONE_CLASS[item.tone ?? "neutral"]}>{item.value} {item.label}</span>)}
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{card.detail}</p>
+            {cardValue && <p className="mt-2 text-2xl font-bold text-slate-900">
+              {cardValue}<span className="ml-2 text-xs font-normal text-slate-500">{card.valueLabel}</span>
+            </p>}
+            {breakdown.length > 0 && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {breakdown.map((item) => <span key={item.label} className={TONE_CLASS[item.tone ?? "neutral"]}>{item.value} {item.label}</span>)}
+            </div>}
+            {detail && <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{detail}</p>}
             {card.comparison && <ComparisonDetail comparison={card.comparison} />}
             <Button variant="link" size="sm" className="mt-1 h-auto px-0 text-xs text-purple-700" onClick={() => setDetailCard(card)} data-testid={`button-${card.id}-details`}>
               {card.actionLabel} <ArrowRight className="ml-1 h-3 w-3" />

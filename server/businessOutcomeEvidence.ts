@@ -8,6 +8,7 @@ import {
   PACIFIC_RETURN_CONFIG_ID,
   getPacificLifeReturnModel,
 } from "../shared/pacificLifeProjectReturns";
+import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 
 export interface GoalEvidenceKeyResult {
   id: string;
@@ -58,6 +59,10 @@ type Result = {
 function isModeledPlanningControl(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): boolean {
   return /modeled planning controls, not .*reported results or approved targets/i
     .test(`${kr.dataSource || ""} ${okr.dataSource || ""}`);
+}
+
+function showSavedAllianzPlanningValues(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): boolean {
+  return okr.configId === ALLIANZ_VRO_CONFIG_ID && isModeledPlanningControl(kr, okr);
 }
 
 const numberFrom = (value: unknown): number | null => {
@@ -169,7 +174,7 @@ function keyResultComparison(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr) {
   const baseline = numberFrom(kr.baselineValue);
   const current = numberFrom(kr.currentValue);
   const target = numberFrom(kr.targetValue);
-  if (isModeledPlanningControl(kr, okr)) {
+  if (isModeledPlanningControl(kr, okr) && !showSavedAllianzPlanningValues(kr, okr)) {
     return {
       period: recordedPeriod(kr, okr),
       baseline: baseline === null ? "Awaiting entry" : `${display(baseline, kr.unit)} (modeled planning control)`,
@@ -211,9 +216,17 @@ function keyResultComparison(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr) {
 }
 
 function evidenceSource(
-  record: { dataSource?: string | null; dataSourceUrl?: string | null },
+  record: { dataSource?: string | null; dataSourceUrl?: string | null; configId?: string | null },
   parent?: GoalEvidenceOkr,
 ): EvidenceSource {
+  const isAllianzPlanningControl =
+    (record.configId === ALLIANZ_VRO_CONFIG_ID || parent?.configId === ALLIANZ_VRO_CONFIG_ID)
+    && /modeled planning controls, not .*reported results or approved targets/i
+      .test(`${record.dataSource || ""} ${parent?.dataSource || ""}`);
+  if (isAllianzPlanningControl) {
+    const href = record.dataSourceUrl || parent?.dataSourceUrl;
+    return href ? { label: "Strategic objective", href } : { label: "Strategic objective" };
+  }
   const label = record.dataSource || parent?.dataSource || (parent ? "Saved key result record" : "Saved objective record");
   const href = record.dataSourceUrl || parent?.dataSourceUrl;
   return href ? { label, href } : { label };
@@ -230,7 +243,7 @@ function keyResultResult(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): Resul
     { label: "Target", value: display(target, kr.unit) },
   ];
 
-  if (isModeledPlanningControl(kr, okr)) {
+  if (isModeledPlanningControl(kr, okr) && !showSavedAllianzPlanningValues(kr, okr)) {
     return {
       percent: null,
       basis: null,
@@ -319,7 +332,8 @@ export function getGoalEvidenceCard(
 ): BusinessOutcomeCard {
   const scopedOkrs = okrs.filter((okr) => okr.configId == null || okr.configId === configId);
   const objectiveResults = scopedOkrs.map((okr) => {
-    const hasModeledControls = (okr.keyResults || []).some((kr) => isModeledPlanningControl(kr, okr));
+    const hasModeledControls = (okr.keyResults || []).some((kr) =>
+      isModeledPlanningControl(kr, okr) && !showSavedAllianzPlanningValues(kr, okr));
     const evaluatedKeyResults = (okr.keyResults || []).map((kr) => ({
       kr,
       result: keyResultResult(kr, okr),

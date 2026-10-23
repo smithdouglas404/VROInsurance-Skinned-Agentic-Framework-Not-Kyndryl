@@ -53,3 +53,25 @@ scope; use a documented reason for each contextual relationship, not blanket
 same-division assignment. Retain every project's coverage gaps. Count the same
 records in summaries, filters, cards, and exports, and never infer an exact
 measurement date from a reporting year alone.
+
+# Allianz demo measures should show their values without warning labels
+
+For the Allianz demo tenant, the owner wants ordinary measure names and usable
+stored planning values in operating screens, not internal copy such as “Awaiting
+entry,” “Not recorded,” “Progress not reported,” “illustrative,” or “planning
+only.” Synthetic demo data is authorized, but it must be stored and coherent
+across the related project, Business Case, Value Stream, KPI and outcome records;
+do not fabricate a reported source figure or use a screen-only/random fallback.
+If a metric truly has no value, omit that metric tile rather than turning the
+missing field into a warning badge. Keep Finance validation distinct from
+planning values.
+
+**Why:** The owner repeatedly objected to internal data-state labels and asked
+for a complete, connected demo rather than empty cards. Unlinked or screen-only
+fallback values make the data less credible and cannot support the requested
+case-to-project value story.
+
+**How to apply:** On Allianz operating routes, inspect expanded cards and agent
+narratives as well as the first viewport. Prefer persisted, cross-linked demo
+measures; hide empty financial tiles until an approved connected value exists.
+Do not change cited source facts or Finance approval evidence.

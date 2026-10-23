@@ -64,6 +64,20 @@ function NavBar() {
 
 function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, mode: DataMode }) {
   const [expanded, setExpanded] = useState(false);
+  const valueImpactEntries = [
+    objective.totalValueImpact.costSavings == null ? null : {
+      label: "Cost Savings",
+      value: formatValueInMillions(objective.totalValueImpact.costSavings),
+      tone: "text-green-600",
+      icon: <DollarSign className="h-5 w-5 text-green-500" />,
+    },
+    objective.totalValueImpact.revenueImpact == null ? null : {
+      label: "Revenue Impact",
+      value: formatValueInMillions(objective.totalValueImpact.revenueImpact),
+      tone: "text-blue-600",
+      icon: <TrendingUp className="h-5 w-5 text-blue-500" />,
+    },
+  ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
   return (
     <Card className="overflow-hidden" data-testid={`objective-card-${objective.id}`}>
@@ -91,10 +105,6 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
                   {objective.division}
                 </span>
                 <span>{objective.owner}</span>
-                  <span className="flex items-center gap-1 text-green-600">
-                  <DollarSign className="h-3 w-3" />
-                    Awaiting entry
-                </span>
               </div>
             </div>
           </div>
@@ -124,22 +134,19 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
             className="border-t border-gray-100"
           >
             <div className="p-4 bg-gray-50">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-                <div className="bg-white p-3 rounded-lg border flex items-center gap-3">
-                  <DollarSign className="h-5 w-5 text-green-500" />
-                  <div>
-                    <p className="text-xs text-gray-500">Cost Savings</p>
-                    <p className="font-bold text-green-600">{formatValueInMillions(objective.totalValueImpact.costSavings)}</p>
-                  </div>
+              {valueImpactEntries.length > 0 && (
+                <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {valueImpactEntries.map((entry) => (
+                    <div key={entry.label} className="flex items-center gap-3 rounded-lg border bg-white p-3">
+                      {entry.icon}
+                      <div>
+                        <p className="text-xs text-gray-500">{entry.label}</p>
+                        <p className={`font-bold ${entry.tone}`}>{entry.value}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="bg-white p-3 rounded-lg border flex items-center gap-3">
-                  <TrendingUp className="h-5 w-5 text-blue-500" />
-                  <div>
-                    <p className="text-xs text-gray-500">Revenue Impact</p>
-                    <p className="font-bold text-blue-600">{formatValueInMillions(objective.totalValueImpact.revenueImpact)}</p>
-                  </div>
-                </div>
-              </div>
+              )}
 
               <h4 className="font-semibold text-sm mb-3">Key Results & Linked Initiatives</h4>
               <div className="space-y-4">
@@ -465,23 +472,23 @@ export default function OKRDashboard() {
     ...objectives.map(o => o.progress)
   ];
   const avgProgress = allOkrCount > 0 ? Math.round(allProgressItems.reduce((a, b) => a + b, 0) / allOkrCount) : 0;
-  const totalValue = null;
   const totalInitiatives = objectives.reduce((sum, o) => 
     sum + o.keyResults.reduce((s, kr) => s + kr.linkedInitiatives.length, 0), 0);
+  const totalKeyResults = enterpriseOkrs.reduce((sum, okr) => sum + okr.keyResults.length, 0)
+    + objectives.reduce((sum, objective) => sum + objective.keyResults.length, 0);
 
   const aheadCount = enterpriseOkrs.filter(o => o.status === 'ahead').length + objectives.filter(o => o.status === 'ahead').length;
   const onTrackCount = enterpriseOkrs.filter(o => o.status === 'on-track').length + objectives.filter(o => o.status === 'on-track').length;
   const atRiskCount = enterpriseOkrs.filter(o => o.status === 'at-risk').length + objectives.filter(o => o.status === 'at-risk').length;
 
   const overallProgress = liveData.metrics.avgConfidence || avgProgress;
-  const totalValueAggregate = liveData.metrics.totalValue || totalValue;
   const atRiskAggregate = liveData.metrics.atRiskProjects || atRiskCount;
   const totalInitiativesAggregate = liveData.metrics.totalProjects || totalInitiatives;
 
   const heroPrompt =
     `Summarise ${companyName}'s OKR portfolio. ` +
     `${enterpriseOkrs.length} enterprise objectives, ${objectives.length} division OKRs, average progress ${overallProgress}%. ` +
-    `Total value at stake: ${formatValueInMillions(totalValueAggregate)} across ${totalInitiativesAggregate} contributing initiatives. ` +
+    `${totalKeyResults} key results and ${totalInitiativesAggregate} contributing initiatives. ` +
     `${aheadCount} ahead, ${onTrackCount} on track, ${atRiskAggregate} at risk. ` +
     `Recommend the top 3 actions an OKR lead should sequence next.`;
 
@@ -540,8 +547,13 @@ export default function OKRDashboard() {
                 id={`okr-hero-${dataMode}`}
                 endpoint="/api/agent/widget"
                 prompt={heroPrompt}
-                context={{ mode: 'vro', agent: 'OKR', dataMode, companyName, kpis: { overallProgress, totalValue: totalValueAggregate, aheadCount, onTrackCount, atRiskCount: atRiskAggregate, totalInitiatives: totalInitiativesAggregate } }}
+                context={{ mode: 'vro', agent: 'OKR', dataMode, companyName, kpis: { overallProgress, keyResults: totalKeyResults, aheadCount, onTrackCount, atRiskCount: atRiskAggregate, totalInitiatives: totalInitiativesAggregate } }}
                 initialTitle="OKR portfolio — performance snapshot"
+                emptyState={
+                  <p className="text-sm font-medium text-gray-700">
+                    {overallProgress}% overall progress · {totalKeyResults} key results · {atRiskAggregate} need attention · {totalInitiativesAggregate} linked initiatives
+                  </p>
+                }
                 testId="generative-widget-okr-hero"
               />
             }
@@ -562,12 +574,12 @@ export default function OKRDashboard() {
                 testId="metric-progress"
               />
               <AgentKpiTile
-                label="Total Value"
-                value={formatValueInMillions(totalValueAggregate)}
-                caption="across all OKRs"
+                label="Key Results"
+                value={String(totalKeyResults)}
+                caption="across enterprise & division objectives"
                 tone="neutral"
-                icon={<DollarSign className="h-7 w-7" />}
-                testId="metric-value"
+                icon={<CheckCircle2 className="h-7 w-7" />}
+                testId="metric-key-results"
               />
               <AgentKpiTile
                 label="Ahead"
@@ -608,10 +620,10 @@ export default function OKRDashboard() {
               agentName="OKR Agent"
               commentary={
                 atRiskAggregate > 0
-                  ? `${atRiskAggregate} ${atRiskAggregate === 1 ? 'objective is' : 'objectives are'} at risk across ${companyName}'s ladder, with ${formatValueInMillions(totalValueAggregate)} of value contingent on recovery. The cascade points sit where TMO Agent has also flagged the contributing initiatives — that is where I would sequence interventions first.`
+                  ? `${atRiskAggregate} ${atRiskAggregate === 1 ? 'objective is' : 'objectives are'} at risk across ${companyName}'s ladder. The cascade points sit where TMO Agent has also flagged contributing initiatives — that is where I would sequence recovery actions first.`
                   : `Every OKR is on track or ahead. ${aheadCount} ${aheadCount === 1 ? 'objective is' : 'objectives are'} exceeding targets, freeing capacity I would propose reinvesting in stretch KRs at next sync.`
               }
-              reasoning={`At-risk count combines enterprise OKR status with division OKR rolled-up KR progress. Threshold uses the same envelope as initiative scoring; cross-agent signals from TMO are weighted at 0.4×. Total value at stake is the sum of cost savings and revenue impact across all ${objectives.length} division OKRs.`}
+              reasoning="Risk status is calculated from objective and key-result progress. TMO signals show where delivery risk overlaps; review the linked initiatives before choosing a recovery action."
               sources={[
                 { label: 'Enterprise & division OKR ladder', caption: `${enterpriseOkrs.length + objectives.length} objectives · ${totalInitiativesAggregate} initiatives` },
                 { label: 'TMO Agent cross-signal', caption: 'initiative status overlay' },

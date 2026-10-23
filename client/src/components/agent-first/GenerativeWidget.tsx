@@ -217,10 +217,18 @@ export function GenerativeWidget({
 
     if (chartType === 'kpi' && object.kpi) {
       const dir = object.kpi.direction;
+      const kpiValue = typeof object.kpi.value === 'string' ? object.kpi.value.trim() : '';
+      if (!kpiValue) {
+        return (
+          <div className="flex flex-col gap-1 py-2" data-testid={`${testId}-empty-kpi`}>
+            {emptyState ?? (object.kpi.caption && <p className="text-sm text-gray-600">{object.kpi.caption}</p>)}
+          </div>
+        );
+      }
       return (
         <div className="flex flex-col gap-1" data-testid={`${testId}-kpi`}>
           <FitText className="font-semibold text-gray-900 tracking-tight" maxFontSize={30}>
-            {object.kpi.value || '—'}
+            {kpiValue}
           </FitText>
           {object.kpi.delta && (
             <div
