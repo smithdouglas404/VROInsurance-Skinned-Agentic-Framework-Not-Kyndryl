@@ -1052,7 +1052,7 @@ Since skills are a standard model and a process, is there a way for us to have a
 Remember, the BMAD process only kicks in as part of the project once it is accepted and person clicks on a BMAD button to go through the process of getting the project moved to be official if it is under, or even if it's going through use case or into the full project. If it's a use case that they selected when they created the project at any point in time, that widget would allow them to just say generate, and it would then generate the project going through Replit for right now so that we can see it.
 ```
 
-Editorial traceability, not owner wording: the latest explicit boundary supersedes the earlier suggestion to apply BMAD during opportunity planning. Implementation acceptance remains in the single master checklist, Z10–Z15; these quotations do not assert that those features are implemented.
+Editorial traceability, not owner wording: the latest explicit boundary supersedes the earlier suggestion to apply BMAD during opportunity planning. Implementation acceptance remains in the single master checklist, Z10–Z17; these quotations do not assert that those features are implemented.
 
 ## Latest clarification — KPI assignment, Product Management and segment activation
 
@@ -1061,3 +1061,13 @@ what happened to rest of the stuff that was in the prompt [KPI assignment, Produ
 ```
 
 Editorial traceability, not owner wording: KPI assignment remains in Z12. Product Management and the separate official-project human approval are now explicit acceptance rows Z16–Z17. The intended segment mapping is captured before approval, but a new project does not join that segment's active project list until human approval. This supersedes the earlier gray-pending-project-in-segment interpretation.
+
+The owner supplied these seven KPI widget references with the KPI workflow request. Their card appearance and fields are acceptance evidence; they are not extra reported Allianz KPI data.
+
+![KPI reference: three cards with value, target, scope, period/source and project links](../attached_assets/image_1792873617393.png)
+![KPI reference attachment 2](../attached_assets/image_1792873623479.png)
+![KPI reference attachment 3](../attached_assets/image_1792873645444.png)
+![KPI reference attachment 4](../attached_assets/image_1792873653776.png)
+![KPI reference attachment 5](../attached_assets/image_1792873675401.png)
+![KPI reference attachment 6](../attached_assets/image_1792873675900.png)
+![KPI reference attachment 7](../attached_assets/image_1792873676175.png)
