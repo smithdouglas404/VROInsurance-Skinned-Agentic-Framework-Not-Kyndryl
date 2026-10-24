@@ -34,3 +34,11 @@ notification and hiding the fact that the owner must act next.
 Create the next review only after an explicit owner resubmission. If an obsolete
 pending review needs reconciliation, preserve the real decision history and
 close/supersede the obsolete packet rather than inventing an approval.
+
+## Crowdsourced opportunity intake
+
+Asana is a candidate structured front door for crowdsourced opportunity submissions, alongside evidence contributed from sources such as Teams and Excel. VRO remains the canonical opportunity and Business Case record: it owns normalized fields, source links, review history, votes/comments, lifecycle state, approvals, and the final project links. A freeform Asana task is not sufficient intake, and crowd votes are advisory rather than formal Business Case or funding approval.
+
+**Why:** The owner wants people to contribute opportunity information from multiple systems, review and vote on a shared plan, then enrich an approved opportunity into a detailed Business Case whose segment, baselines, KPI/OKR links, and value assumptions become foundational to its project.
+
+**How to apply:** If Asana is used for intake, define a structured form/custom-field contract and a separate approved intake scope before connecting it; do not repurpose the current read-only delivery project. Ingest contributions idempotently into one VRO opportunity, retain source/provenance and version history, and let agents propose missing-field questions or changes. Advance the same record to Business Case only through the designated human gate; after Business Case approval, preserve its approved segment, Value Stream, baseline, KPI/OKR, and financial definitions when creating the project. Keep the current Asana delivery connector read-only unless the owner explicitly approves a scope change.
