@@ -56,5 +56,5 @@
 - [VRO Framework scope](vro-framework-scope.md) — keep the pitch/presentation page separate from operational VRO workflows and calculators.
 - [Review fingerprints](json-review-fingerprints.md) — canonicalize JSON keys before hashing saved previews; JSONB round trips can reorder equivalent content.
 - [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live queue state with the acceptance checklist; “merged” alone never proves completion.
-- [Opportunity-to-project value flow](opportunity-project-value-flow.md) — preserve the Opportunity→Case→Project chain, KPI/OKR links and versioned, VRO-native planning drafts with human review.
+- [Opportunity-to-project value flow](opportunity-project-value-flow.md) — preserve Opportunity→Case→Project and KPI links; BMAD is project-only, explicitly launched after acceptance.
 - [Allianz value objectives](vro-value-objectives.md) — five first-page VRO objectives; synthetic inputs must reconcile to projects/cases and the Value Driver Tree.

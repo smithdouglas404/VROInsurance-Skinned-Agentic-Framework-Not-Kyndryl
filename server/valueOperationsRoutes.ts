@@ -16,7 +16,7 @@ import { businessCaseLifecycles, businessCases, keyResults, kpis, okrs, projectM
 import { users } from "@shared/models/auth";
 import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { applyValueOperation, synchronizeValueCase, ValueOperationError } from "@shared/valueOperationsEngine";
-import { createAllianzOpportunityPlanningSkill, createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
+import { reconcileAllianzOpportunityPlanningSkill, createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
   type ValueOperationsState, type ValueOperationsReply } from "@shared/valueOperations";
 import { parseVroPortfolio } from "@shared/vroPortfolio";
 import { publishValueFinanceReviews } from "@shared/valueFinanceReviews";
@@ -53,12 +53,7 @@ export async function ensureValueOperationsSchema() {
         error: "Analysis was interrupted by a server restart. Ask a question explicitly to retry; no paid replay was started." });
     }
     if (row.configId === ALLIANZ_VRO_CONFIG_ID) {
-      const planningSkill = createAllianzOpportunityPlanningSkill();
-      if (!state.skills.some(skill => skill.skillId === planningSkill.skillId)) {
-        state.skills.push(planningSkill);
-        state.activeSkills[planningSkill.skillId] = planningSkill.id;
-        changed = true;
-      }
+      changed = reconcileAllianzOpportunityPlanningSkill(state) || changed;
       changed = reconcileFinancialNarratives(state, new Date().toISOString(), randomUUID) || changed;
       const cases = await db.select({ state: businessCaseLifecycles.state }).from(businessCaseLifecycles)
         .where(eq(businessCaseLifecycles.configId, row.configId));

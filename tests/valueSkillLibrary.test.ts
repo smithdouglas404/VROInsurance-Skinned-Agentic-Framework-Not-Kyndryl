@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle, canPrepareInvestment, hasCompletedGuidedDiscovery } from "../shared/businessCaseLifecycle";
-import { createValueOperations, selectedValueSkills, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
+import { createValueOperations, reconcileAllianzOpportunityPlanningSkill, selectedValueSkills, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 import { activeSkillPins, defaultValueSkillPins, filterValueSkillCatalog, suggestValueSkills, validateValueSkillBundle, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "../shared/valueSkillLibrary";
 import { renderValueSkillPackage } from "../shared/valueSkillPackage";
@@ -97,9 +97,28 @@ test("Allianz opportunity planning is versioned, depends on discovery and joins 
   assert.ok(planningIndex > discoveryIndex, "the question-and-answer discovery step comes before product definition");
   assert.ok(pins[planningIndex].dependsOn.includes("opportunity-discovery"));
   const skill = library.skills.find(item => item.skillId === "opportunity-planning");
-  assert.equal(skill?.version, 1);
-  assert.match(skill?.instructions ?? "", /BMAD-inspired/);
-  assert.match(skill?.profile?.limitations.join(" ") ?? "", /not a full BMAD installation/);
+  assert.equal(skill?.version, 2);
+  assert.match(skill?.instructions ?? "", /Saving opportunity or Business Case information never starts BMAD/);
+  assert.match(skill?.profile?.limitations.join(" ") ?? "", /Does not start project BMAD/);
+});
+test("the stage correction preserves historical planning versions and owner-authored releases", () => {
+  const library = createValueOperations(configId, true);
+  const skill = library.skills.find(item => item.skillId === "opportunity-planning")!;
+  skill.id = "opportunity-planning:1"; skill.version = 1;
+  skill.instructions = "Original historical guidance";
+  library.activeSkills[skill.skillId] = skill.id;
+  const historical = JSON.stringify(skill);
+  assert.equal(reconcileAllianzOpportunityPlanningSkill(library), true);
+  assert.equal(JSON.stringify(library.skills.find(item => item.id === skill.id)), historical);
+  assert.equal(library.activeSkills[skill.skillId], "opportunity-planning:2");
+  assert.equal(reconcileAllianzOpportunityPlanningSkill(library), false);
+
+  const ownerLibrary = createValueOperations(configId, true);
+  const ownerSkill = ownerLibrary.skills.find(item => item.skillId === "opportunity-planning")!;
+  ownerSkill.id = "opportunity-planning:1"; ownerSkill.version = 1; ownerSkill.author = "Company owner";
+  ownerLibrary.activeSkills[ownerSkill.skillId] = ownerSkill.id;
+  assert.equal(reconcileAllianzOpportunityPlanningSkill(ownerLibrary), false);
+  assert.equal(ownerLibrary.activeSkills[ownerSkill.skillId], ownerSkill.id);
 });
 test("the product definition widget shows its saved version, evidence, measures and earlier drafts", () => {
   const markup = renderToStaticMarkup(React.createElement(BusinessCaseProductDefinition, {
@@ -129,7 +148,7 @@ test("the product definition widget shows its saved version, evidence, measures 
       inputRevision: 2,
     }],
   }));
-  assert.ok(markup.includes("Product definition / BRD"));
+  assert.ok(markup.includes("Opportunity planning draft"));
   assert.match(markup, /revision 3/);
   assert.match(markup, /Ops report\.pdf · Page 2/);
   assert.match(markup, /Rework rate/);

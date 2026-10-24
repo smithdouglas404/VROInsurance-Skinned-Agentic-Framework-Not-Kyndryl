@@ -858,7 +858,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
               </div></div>
           </div>
            {automaticDiscovery?.caseId === lifecycle.caseId && <div role="status" className={`rounded border p-3 text-sm ${automaticDiscovery.status === "failed" ? "border-amber-300 bg-amber-50 text-amber-900" : "bg-muted/30"}`}>
-             {automaticDiscovery.status === "running" ? "Planning review is running on the saved opportunity." : automaticDiscovery.status === "complete" ? "Planning review completed. Questions, findings, recommendations and the versioned product definition are ready for human review." : `Planning review did not complete: ${automaticDiscovery.message || "Try again when ready."}`}
+             {automaticDiscovery.status === "running" ? "Planning review is running on the saved opportunity." : automaticDiscovery.status === "complete" ? "Planning review completed. Questions, findings, recommendations and the opportunity planning draft are ready for human review." : `Planning review did not complete: ${automaticDiscovery.message || "Try again when ready."}`}
            </div>}
            {lifecycle.skillRuns.some(run => run.skillId === "assessment-orchestration" && run.status === "completed") && <details className="rounded border p-3">
              <summary className="cursor-pointer text-sm font-semibold">Planning review findings and recommendations</summary>

@@ -44,7 +44,7 @@ export function BusinessCaseProductDefinition({
     <Card className="border-blue-200 bg-blue-50/60" data-testid="opportunity-product-definition">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">Product definition / BRD</CardTitle>
+          <CardTitle className="text-base">Opportunity planning draft</CardTitle>
           <Badge variant="outline">Opportunity planning v{skillVersion} · revision {inputRevision}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
