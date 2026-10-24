@@ -51,6 +51,9 @@ export function AsanaDeliveryPanel() {
     queryKey: ["/api/vro/asana/delivery"],
     queryFn: readDeliveryData,
     staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const mapping = useMutation({
@@ -84,6 +87,7 @@ export function AsanaDeliveryPanel() {
         <span className="font-semibold text-[var(--ink)]">{data.project.name}</span>
         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">Private · read-only</span>
         <span className="text-[var(--muted)]">{data.tasks.length} {data.tasks.length === 1 ? "task" : "tasks"}</span>
+        <span className="text-[var(--muted)]">Auto-refreshes every minute while this tab is open</span>
       </div>
 
       {data.projects.length === 0 && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No project from an investment-approved Allianz Business Case is currently eligible for task mapping.</p>}
