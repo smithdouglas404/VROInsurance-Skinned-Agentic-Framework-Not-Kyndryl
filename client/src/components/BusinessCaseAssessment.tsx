@@ -4,7 +4,7 @@ import { formatCompactCurrency } from "@shared/compactCurrency";
 import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCase";
 import { tenantFetch } from "@/lib/queryClient";
 import { useEffect, useState } from 'react';
-import { useCompanyConfig } from '../lib/company-config-context';
+import { useCompanyConfig, useCompanyConfigResolved } from '../lib/company-config-context';
 import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
 import { isOpportunityRecord, type BusinessCaseLifecycle as LifecycleRecord } from "@shared/businessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
@@ -555,6 +555,7 @@ function normalizeDbBusinessCase(row: any): any {
 
 export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
+  const companyConfigResolved = useCompanyConfigResolved();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
   const [dbSelectedCase, setDbSelectedCase] = useState<any | null>(null);
   const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);
@@ -565,7 +566,7 @@ export function BusinessCaseAssessment() {
   const deepLinkedCaseId = new URLSearchParams(window.location.search).get("case");
   const lifecycleClassification = useQuery<{ cases: { lifecycle: LifecycleRecord }[] }>({
     queryKey: ["/api/business-case-lifecycle", { configId: companyConfig.id }],
-    enabled: companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
+    enabled: companyConfigResolved && companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
     queryFn: async () => {
       const response = await tenantFetch("/api/business-case-lifecycle", {
         headers: { "x-config-id": companyConfig.id },

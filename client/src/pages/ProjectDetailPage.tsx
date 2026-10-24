@@ -48,7 +48,7 @@ import {
   RefreshCw,
   ShieldAlert
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
@@ -64,8 +64,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { generateProjectInsights, SEVERITY_STYLES, type AIInsightItem, type PredictiveIndicator } from "@/lib/projectAIInsights";
+import { EDITABLE_PROJECT_STATUSES, getProjectStatus, normalizeEditableProjectStatus } from "@shared/projectStatus";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -104,11 +105,49 @@ export default function ProjectDetailPage() {
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const { currencySymbol: cSym, isDefault, companySlug, id: configId } = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
+  const queryClient = useQueryClient();
   const allianzDemo = useAllianzDemo();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
+  const [statusDraft, setStatusDraft] = useState("");
   
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
+  const { data: projectWriteAccess } = useQuery<{ canEdit: boolean }>({
+    queryKey: ["project-edit-capability", configId, params.id],
+    queryFn: async () => {
+      const query = new URLSearchParams({ projectId: params.id || "" });
+      const response = await tenantFetch(`/api/kpis?${query}`, { headers: { "x-config-id": configId } });
+      if (!response.ok) throw new Error(`Failed to check project editing access (${response.status})`);
+      return response.json();
+    },
+    enabled: configResolved && Boolean(configId && params.id),
+    staleTime: 60_000,
+  });
+  const projectStatusMutation = useMutation({
+    mutationFn: async (status: string) => {
+      const response = await tenantFetch(`/api/projects/${encodeURIComponent(params.id || "")}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-config-id": configId },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || `Failed to update project status (${response.status})`);
+      }
+      return response.json();
+    },
+    onSuccess: async () => {
+      setStatusDraft("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["project", params.id, "full"] }),
+        queryClient.invalidateQueries({ queryKey: ["portfolio-dora", configId] }),
+        queryClient.invalidateQueries({ queryKey: ["value-streams-dashboard", configId] }),
+        queryClient.invalidateQueries({ queryKey: ["projects", "enriched"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/business-case-lifecycle", { configId }] }),
+      ]);
+    },
+  });
   const financialScenario = fullProject?.financialScenario;
   const linkedBusinessCase = (fullProject as any)?.businessCase || (fullProject as any)?.bc || null;
   const projectValueStreamId = (fullProject?.project as any)?.valueStreamId || "";
@@ -119,7 +158,7 @@ export default function ProjectDetailPage() {
       if (!response.ok) throw new Error(`Failed to load value streams (${response.status})`);
       return response.json();
     },
-    enabled: Boolean(configId && projectValueStreamId),
+    enabled: configResolved && Boolean(configId && projectValueStreamId),
     staleTime: 30_000,
   });
   const linkedValueStream = projectValueStreams?.valueStreams.find(stream => stream.id === projectValueStreamId);
@@ -135,7 +174,7 @@ export default function ProjectDetailPage() {
       if (!response.ok) throw new Error(`Failed to load linked value case (${response.status})`);
       return response.json();
     },
-    enabled: Boolean(configId && params.id),
+    enabled: configResolved && Boolean(configId && params.id),
     staleTime: 10_000,
   });
   const linkedValueCase = projectCaseData?.cases.find(({ lifecycle }) =>
@@ -557,7 +596,7 @@ export default function ProjectDetailPage() {
             </Button>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl font-bold text-gray-900" data-testid="text-project-name">
+                <h1 className="min-w-0 flex-1 text-2xl font-bold text-gray-900" data-testid="text-project-name">
                   {project.name}
                 </h1>
                 <ProjectStatusBadge status={project.status} data-testid="badge-project-status" />
@@ -569,6 +608,35 @@ export default function ProjectDetailPage() {
                 </Badge>
               </div>
               <p className="text-gray-600 mt-1">{project.bu} | {project.artName}</p>
+              <p className="mt-1 text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
+              {projectWriteAccess?.canEdit && (
+                <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="project-status-editor">
+                  <label htmlFor="project-delivery-status" className="text-sm font-medium text-slate-600">Delivery status</label>
+                  <select
+                    id="project-delivery-status"
+                    aria-label="Delivery status"
+                    className="rounded border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                    value={statusDraft || normalizeEditableProjectStatus(project.status) || ""}
+                    onChange={event => setStatusDraft(event.target.value)}
+                  >
+                    <option value="" disabled>Choose status</option>
+                    {EDITABLE_PROJECT_STATUSES.map(status => (
+                      <option key={status} value={status}>{getProjectStatus(status).label}</option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    onClick={() => projectStatusMutation.mutate(statusDraft || normalizeEditableProjectStatus(project.status) || "")}
+                    disabled={projectStatusMutation.isPending || !statusDraft || statusDraft === normalizeEditableProjectStatus(project.status)}
+                    data-testid="button-save-project-status"
+                  >
+                    {projectStatusMutation.isPending ? "Saving…" : "Save status"}
+                  </Button>
+                  {projectStatusMutation.error && (
+                    <span role="alert" className="text-sm text-red-700">{projectStatusMutation.error.message}</span>
+                  )}
+                </div>
+              )}
               {fullProject?.project?.healthTrace?.reasons?.length ? (
                 <div className="mt-2 text-sm space-y-1" data-testid="project-health-evidence">
                   <div className="text-gray-600">Delivery: <ProjectStatusBadge status={fullProject.project.healthTrace.deliveryStatus ?? "unknown"} />. Overall health includes linked AIOps evidence:</div>
@@ -582,9 +650,8 @@ export default function ProjectDetailPage() {
               ) : null}
             </div>
             </div>
-            <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center lg:shrink-0">
-            <div className="col-span-2 text-left sm:col-span-1 sm:text-right">
-              <p className="text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center lg:shrink-0">
+            <div className="text-left sm:text-right">
               {financialScenario ? <>
                 <p className={`text-2xl font-bold ${financialScenario.roiPercent < 0 ? "text-red-700" : "text-[var(--color-brand-primary)]"}`}>
                   {formatRoiPercent(financialScenario.roiPercent)}

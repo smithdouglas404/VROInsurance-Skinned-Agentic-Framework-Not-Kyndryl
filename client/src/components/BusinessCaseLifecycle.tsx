@@ -4,7 +4,7 @@ import type { ValueSkill } from "@shared/valueOperations";
 import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { Link } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
@@ -136,12 +136,13 @@ async function requestJson(url: string, body?: unknown, configId?: string) {
 
 export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opportunities" | "business-cases" } = {}) {
   const company = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
   const queryClient = useQueryClient();
   const key = ["/api/business-case-lifecycle", { configId: company.id }];
   const data = useQuery<LifecycleReply>({
     queryKey: key,
     queryFn: () => requestJson("/api/business-case-lifecycle", undefined, company.id),
-    enabled: company.id === ALLIANZ_VRO_CONFIG_ID,
+    enabled: configResolved && company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
   });
   const [form, setForm] = useState<BusinessCaseIntake>(() => ({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint: view === "business-cases" ? "business-case" : "opportunity" }));

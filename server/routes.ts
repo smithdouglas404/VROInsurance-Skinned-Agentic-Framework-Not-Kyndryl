@@ -5,7 +5,7 @@ import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
 import { companyIdentityFact } from "@shared/companyIdentityFact";
-import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
+import { getProjectStatus, summarizeProjectStatuses, normalizeEditableProjectStatus } from "@shared/projectStatus";
 import { averageProjectPredictability } from "@shared/projectPredictability";
 import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
 import { isAiRelatedProject } from "@shared/aiRelatedProject";
@@ -48,8 +48,9 @@ import { ensureVroAgentSchema } from "./vroAgentStore";
 import { registerVroPortfolioRoutes } from "./vroPortfolioRoutes";
 import { ensureVroPortfolioSchema } from "./vroPortfolioStore";
 import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "./businessCaseLifecycleRoutes";
-import { ensureValueOperationsSchema, registerValueOperationsRoutes, startValueOperationsMonitor } from "./valueOperationsRoutes";
+import { ensureValueOperationsSchema, registerValueOperationsRoutes, startValueOperationsMonitor, reconcileValueOperations, processQueuedValueAnalysis } from "./valueOperationsRoutes";
 import { registerVroDemoPersonaRoutes } from "./vroDemoPersonas";
+import { updateProjectStatusTx } from "./projectStatusUpdate";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -2262,6 +2263,48 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch full project" });
+    }
+  });
+
+  app.patch("/api/projects/:id/status", accessPolicy.requireRoles("admin", "editor"), async (req, res) => {
+    try {
+      const configId = await getRequestConfigId(req);
+      const status = normalizeEditableProjectStatus(req.body?.status);
+      if (!status) {
+        return res.status(400).json({ error: "Choose a valid project delivery status" });
+      }
+      const existing = await storage.getProject(req.params.id, configId);
+      if (!existing || existing.configId !== configId) {
+        return res.status(404).json({ error: "Project not found in this company" });
+      }
+      if (normalizeEditableProjectStatus(existing.status) === status) {
+        return res.json({ project: existing, agentAnalysisQueued: false, unchanged: true });
+      }
+
+      const updated = await db.transaction(tx => updateProjectStatusTx(tx, {
+        configId,
+        projectId: req.params.id,
+        projectName: existing.name,
+        previousStatus: existing.status ?? null,
+        status,
+        actorId: authenticatedUserId(req),
+      }));
+      if (!updated) return res.status(404).json({ error: "Project not found in this company" });
+
+      let agentAnalysisQueued = false;
+      try {
+        agentAnalysisQueued = await reconcileValueOperations(configId);
+        if (agentAnalysisQueued) {
+          void processQueuedValueAnalysis(configId).catch(error =>
+            console.error("Project status saved; value analysis processing failed:", error instanceof Error ? error.name : "failed"));
+        }
+      } catch (error) {
+        console.error("Project status saved; value analysis sync failed:", error);
+      }
+      res.json({ project: updated, agentAnalysisQueued });
+    } catch (error) {
+      console.error("Update project status error:", error);
+      res.status(500).json({ error: "Failed to update project status" });
     }
   });
 
@@ -9815,51 +9858,11 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
     try {
       const configId = await getRequestConfigId(req);
       const projects = await storage.getProjects(configId);
-      const { getDeliveryQuickMetrics } = await import("@shared/deliveryQuickMetrics");
-      const { generateDoraMetrics } = await import("./observabilityAgent");
-      const openProjects = getDeliveryQuickMetrics(projects, configId).open;
-      const openProjectIds = new Set(openProjects.map(project => project.id));
-      const openProjectRecords = projects.filter(project => openProjectIds.has(project.id));
-      const readings = openProjects.map(project => {
-        const metrics = generateDoraMetrics(project.id);
-        return {
-          projectId: project.id,
-          projectName: project.name,
-          status: project.status,
-          deploymentFrequencyPerWeek: metrics.deploymentFrequencyPerWeek,
-          leadTimeForChangesHours: metrics.leadTimeForChangesHours,
-          changeFailureRatePct: metrics.changeFailureRatePct,
-          meanTimeToRestoreMinutes: metrics.meanTimeToRestoreMinutes,
-          band: metrics.band,
-        };
-      });
-      const predictabilityValues = openProjectRecords
-        .map(project => Number.parseFloat(String(project.predictability ?? "").replace(/[^0-9.+-]/g, "")))
-        .filter(value => Number.isFinite(value) && value >= 0 && value <= 100);
-      const mean = (select: (row: typeof readings[number]) => number) => readings.length
-        ? Number((readings.reduce((sum, row) => sum + select(row), 0) / readings.length).toFixed(1))
-        : null;
-      const bands = readings.reduce<Record<string, number>>((counts, row) => {
-        counts[row.band] = (counts[row.band] || 0) + 1;
-        return counts;
-      }, {});
+      const { buildPortfolioDoraSummary } = await import("./portfolioDora");
       res.setHeader("Cache-Control", "no-store");
-      res.json({
-        configId,
-        projectCount: readings.length,
-        averages: {
-          deploymentFrequencyPerWeek: mean(row => row.deploymentFrequencyPerWeek),
-          leadTimeForChangesHours: mean(row => row.leadTimeForChangesHours),
-          changeFailureRatePct: mean(row => row.changeFailureRatePct),
-          meanTimeToRestoreMinutes: mean(row => row.meanTimeToRestoreMinutes),
-          deliveryPredictability: predictabilityValues.length
-            ? Number((predictabilityValues.reduce((sum, value) => sum + value, 0) / predictabilityValues.length).toFixed(1))
-            : null,
-        },
-        predictabilityProjectCount: predictabilityValues.length,
-        bands,
-        projects: readings.sort((a, b) => a.projectName.localeCompare(b.projectName)),
-      });
+      const summary = buildPortfolioDoraSummary(projects, configId);
+      summary.projects.sort((a, b) => a.projectName.localeCompare(b.projectName));
+      res.json(summary);
     } catch (e: any) {
       console.error("Portfolio DORA telemetry error:", e);
       res.status(500).json({ error: "Failed to load portfolio DORA metrics" });

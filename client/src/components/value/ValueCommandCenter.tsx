@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
 import { fetchValueStreamsDashboard, valueStreamsDashboardQueryKey } from "@/lib/value-streams-dashboard";
@@ -84,6 +84,7 @@ function SummaryBasisRow({ row, testId }: { row: BusinessOutcomeRow; testId: str
 
 export function ValueCommandCenter({ compact = false }: { compact?: boolean } = {}) {
   const company = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
   const isAllianz = company.id === ALLIANZ_VRO_CONFIG_ID;
   const vro = useVroPortfolio();
   const [simulationOpen, setSimulationOpen] = useState(false);
@@ -97,7 +98,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   });
   const casesQuery = useQuery({
     queryKey: ["value-command-cases", company.id],
-    enabled: isAllianz && !!company.id,
+    enabled: configResolved && isAllianz && !!company.id,
     queryFn: async () => readJson<CasesResponse>(
       await tenantFetch("/api/business-case-lifecycle", { headers: { "x-config-id": company.id } }),
     ),
@@ -105,7 +106,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   });
   const catalogQuery = useQuery<{ businessCases: LegacyBusinessCase[] }>({
     queryKey: ["value-command-catalog", company.id],
-    enabled: isAllianz && !!company.id,
+    enabled: configResolved && isAllianz && !!company.id,
     queryFn: async () => readJson(await tenantFetch("/api/business-cases", { headers: { "x-config-id": company.id } })),
     staleTime: 30_000,
   });

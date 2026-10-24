@@ -17,6 +17,16 @@ const workspacePaths = [
   "/api/auth/capabilities", "/api/business-case-lifecycle",
   "/api/value-operations", "/api/vro-portfolio", "/api/vro/demo-personas",
 ];
+const workspaceExactPaths = new Set([
+  "/api/kpis", "/api/projects/ingest", "/api/value-streams/dashboard", "/api/portfolio/dora",
+]);
+
+function isAllowedWorkspacePath(path: string): boolean {
+  return workspaceExactPaths.has(path) ||
+    workspacePaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`)) ||
+    /^\/api\/projects\/[^/]+\/(?:full|status)$/.test(path) ||
+    /^\/api\/kpis\/[^/]+\/history$/.test(path);
+}
 
 export function developmentVroRuntime(runtime = {
   nodeEnv: process.env.NODE_ENV, deployment: process.env.REPLIT_DEPLOYMENT,
@@ -40,8 +50,7 @@ export function developmentVroPersona(
   const header = req.headers?.["x-config-id"];
   if (header !== ALLIANZ_VRO_CONFIG_ID || (configId && configId !== header)) return null;
   const path = (req.originalUrl || req.path || "").split("?")[0].replace(/\/+$/, "");
-  if (/\\|\.\.|%2e|%2f/i.test(path) ||
-      !workspacePaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`))) return null;
+  if (/\\|\.\.|%2e|%2f/i.test(path) || !isAllowedWorkspacePath(path)) return null;
   const selected = req.headers?.["x-vro-demo-persona"] ?? "admin";
   if (typeof selected !== "string") return null;
   return listDevelopmentVroPersonas().find(persona => persona.id === selected) ?? null;

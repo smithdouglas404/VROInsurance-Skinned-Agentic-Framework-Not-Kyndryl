@@ -25,6 +25,22 @@ const aliases: Record<string, string> = {
   paused: "on-hold", canceled: "cancelled",
 };
 
+export const EDITABLE_PROJECT_STATUSES = [
+  "planning", "on-track", "at-risk", "critical", "delayed", "blocked",
+  "on-hold", "completed", "cancelled",
+] as const;
+export type EditableProjectStatus = typeof EDITABLE_PROJECT_STATUSES[number];
+
+/** Return a canonical delivery status only when it is safe to persist. */
+export function normalizeEditableProjectStatus(value: unknown): EditableProjectStatus | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  const key = aliases[normalized] ?? normalized;
+  return (EDITABLE_PROJECT_STATUSES as readonly string[]).includes(key)
+    ? key as EditableProjectStatus
+    : null;
+}
+
 /** Display the recorded delivery status, never infer it from project priority. */
 export function getProjectStatus(status: unknown): ProjectStatusPresentation {
   const normalized = typeof status === "string" ? status.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";

@@ -76,11 +76,17 @@ only denial cases or isolated permission helpers.
 **Why:** Restoring strict tenant authorization exposed legacy browser requests
 that omitted tenant context: edit controls could be correctly enabled while the
 server rejected every save. Layered platform and tenant guards also imposed
-unintended dual grants despite individually passing role checks.
+unintended dual grants despite individually passing role checks. A preview
+screen can also show an enabled edit control while its exact route is absent
+from the persona allowlist, or send a tenant query before company resolution.
 
 **How to apply:** Any future access-policy change needs a real UI request test
 with its tenant header plus registered-route tests for each intended role.
-Platform management reads must use the same authority as platform writes.
+For development-only personas, add each exact safe API path to the preview
+allowlist; do not widen access by route prefix. Gate tenant queries until the
+active company configuration has resolved. Test editor/admin writes, CFO denial,
+and production/cross-tenant denial against registered routes. Platform
+management reads must use the same authority as platform writes.
 
 Diagnose authentication and authorization separately before promising access is
 restored.

@@ -17,6 +17,14 @@ test("Allianz development workflow defaults to Admin without login or session co
   const actor = developmentVroPersona(req as any, ALLIANZ_VRO_CONFIG_ID, runtime);
   assert.equal(actor?.id, "admin");
   assert.equal(actor?.actorId, `demo:${ALLIANZ_VRO_CONFIG_ID}:admin`);
+  for (const path of [
+    "/api/kpis",
+    "/api/projects/demo-project/status",
+    "/api/value-streams/dashboard",
+    "/api/portfolio/dora",
+  ]) {
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime)?.id, "admin", path);
+  }
   for (const persona of listDevelopmentVroPersonas()) {
     assert.equal(developmentVroPersona(request("/api/value-operations", ALLIANZ_VRO_CONFIG_ID, persona.id) as any, ALLIANZ_VRO_CONFIG_ID, runtime)?.id, persona.id);
   }
@@ -49,7 +57,10 @@ test("real authorization middleware accepts preview writes without cookies and d
     });
     app.use("/api", policy.writeBoundary);
     app.get("/api/auth/capabilities", async (req, res) => res.json(await policy.capabilities(req)));
+    app.get("/api/kpis", async (req, res) => res.json({ canEdit: (await policy.capabilities(req)).canEdit }));
     app.post("/api/business-case-lifecycle", policy.requireRoles("admin", "editor"), (req, res) => res.json({ actorId: authenticatedUserId(req) }));
+    app.patch("/api/projects/:id/status", policy.requireRoles("admin", "editor"), (req, res) =>
+      res.json({ actorId: authenticatedUserId(req) }));
     app.post("/api/business-case-lifecycle/:id/decision", policy.requireRoles("admin", "editor"), (_req, res) => res.json({ acceptedByTransport: true }));
     app.post("/api/value-operations/commands", policy.requireRoles("admin", "editor"), (_req, res) => res.json({ acceptedByTransport: true }));
     app.post("/api/vro/demo-personas/active", policy.requireRoles("admin", "editor"), (_req, res) => res.json({ acceptedByTransport: true }));
@@ -64,6 +75,19 @@ test("real authorization middleware accepts preview writes without cookies and d
     assert.equal(caps.canEdit, true);
     assert.equal(caps.canAdmin, true);
     assert.equal(caps.canManagePlatform, false);
+    assert.equal((await fetch(`${base}/api/kpis`, { headers }).then(r => r.json()) as any).canEdit, true);
+    const statusPath = `/api/projects/demo-project/status`;
+    const adminStatus = await fetch(`${base}${statusPath}`, { method: "PATCH", headers });
+    assert.equal(adminStatus.status, 200);
+    assert.equal((await adminStatus.json() as any).actorId, `demo:${ALLIANZ_VRO_CONFIG_ID}:admin`);
+    const editorStatus = await fetch(`${base}${statusPath}`, {
+      method: "PATCH", headers: { ...headers, "x-vro-demo-persona": "cio" },
+    });
+    assert.equal(editorStatus.status, 200);
+    const cfoStatus = await fetch(`${base}${statusPath}`, {
+      method: "PATCH", headers: { ...headers, "x-vro-demo-persona": "cfo" },
+    });
+    assert.equal(cfoStatus.status, 403);
     const admin = await fetch(`${base}/api/business-case-lifecycle`, { method: "POST", headers });
     assert.equal(admin.status, 200);
     assert.equal((await admin.json() as any).actorId, `demo:${ALLIANZ_VRO_CONFIG_ID}:admin`);

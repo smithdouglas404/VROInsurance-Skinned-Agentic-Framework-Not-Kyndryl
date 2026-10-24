@@ -113,17 +113,20 @@ async function roster(configId: string) {
 function ownerManaged(source: string | null) {
   return !source || /^(Approved strategic business case|Owner measurement|Approved value amendment)$/i.test(source);
 }
-export async function reconcileValueOperations(configId: string) {
-  if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
+export async function reconcileValueOperations(configId: string): Promise<boolean> {
+  if (configId !== ALLIANZ_VRO_CONFIG_ID) return false;
   const records = await caseRows(configId);
   for (const record of records) await db.transaction(tx => reconcileValueCaseTx(tx, configId, record.caseId));
+  let analysisQueued = false;
   await db.transaction(async tx => {
     const state = await lockWorkspace(tx, configId);
     const [row] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
     if (row && publishValueFinanceReviews(state, parseVroPortfolio(row.state, configId), records)) {
       state.version++; await saveWorkspace(tx, state);
     }
+    analysisQueued = state.events.some(event => event.aiStatus === "queued");
   });
+  return analysisQueued;
 }
 export async function reconcileValueCaseTx(tx: Tx, configId: string, caseId: string) {
     if (configId !== ALLIANZ_VRO_CONFIG_ID) return;
@@ -331,6 +334,9 @@ async function runValueAi(configId: string) {
       state.version++; await saveWorkspace(tx, state);
     });
   } finally { aiInFlight.delete(configId); }
+}
+export function processQueuedValueAnalysis(configId: string) {
+  return runValueAi(configId);
 }
 let monitorStarted = false;
 export function startValueOperationsMonitor() {

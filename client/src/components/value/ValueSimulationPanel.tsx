@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { tenantFetch } from "@/lib/queryClient";
@@ -12,6 +13,7 @@ const formatTimestamp = (value?: string) => value
   : "Time unavailable";
 export default function ValueSimulationPanel({ configId, projects }: Props) {
   const [run, setRun] = useState<ValueSimulation | null>(null);
+  const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [answer, setAnswer] = useState("");
@@ -63,7 +65,7 @@ export default function ValueSimulationPanel({ configId, projects }: Props) {
   const reset = () => {
     analysisGeneration.current++;
     setRunning(false);
-    try { clearValueSimulation(configId); setRun(null); setError(""); setAnswer(""); setReplayed(false); }
+    try { clearValueSimulation(configId); setRun(null); setReviewReasons({}); setError(""); setAnswer(""); setReplayed(false); }
     catch { setError("The saved run could not be removed."); }
   };
   const safeRun = run?.configId === configId ? run : null;
@@ -120,10 +122,81 @@ export default function ValueSimulationPanel({ configId, projects }: Props) {
         ["Value index", totals.valueIndex.toFixed(1)], ["Outcome achievement", `${totals.outcomeProgress.toFixed(1)}%`],
         ["Delivery confidence", `${totals.deliveryConfidence.toFixed(1)}%`], ["Reviews waiting", totals.pending],
       ].map(([label, value]) => <div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
-      <div className="flex flex-wrap gap-2">
-        <a href="/value-operations?tab=inbox" className="inline-flex items-center rounded-lg border border-[#d5dfd7] bg-[#fbfcf8] px-3 py-2 text-xs font-semibold text-[#36594e] hover:bg-[#edf3ed]">Action Inbox · {totals.pending} open</a>
-        <a href="/value-operations?tab=notifications" className="inline-flex items-center rounded-lg border border-[#d5dfd7] bg-[#fbfcf8] px-3 py-2 text-xs font-semibold text-[#36594e] hover:bg-[#edf3ed]">Notification Center · {safeRun.notifications.length}</a>
-      </div>
+      <section aria-labelledby="scenario-reviews-heading" className="space-y-3 rounded-lg border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="scenario-reviews-heading" className="font-semibold">Scenario reviews</h2>
+          <span className="text-xs text-muted-foreground">{totals.pending} waiting</span>
+        </div>
+        {safeRun.reviews.filter(review => ["pending", "deferred"].includes(review.status)).length
+          ? safeRun.reviews.filter(review => ["pending", "deferred"].includes(review.status)).map(review => {
+            const reason = reviewReasons[review.id] ?? "";
+            const sourceEvent = safeRun.events.find(event => event.id === review.eventId);
+            return <article key={review.id} className="space-y-2 rounded-lg border bg-background p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-medium">{review.title}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {safeRun.projects.find(project => project.id === review.projectId)?.name ?? review.projectId}
+                    {" · "}{scenarioMetrics[review.metric].label}: {sourceEvent?.before ?? "—"} → {sourceEvent?.after ?? "—"}
+                    {" · proposed "}{review.proposedValue}
+                  </p>
+                </div>
+                <span className="rounded-full bg-muted px-2 py-1 text-xs capitalize">{review.status}</span>
+              </div>
+              <p className="text-xs leading-5 text-muted-foreground">{review.rationale}</p>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Decision reason (required)</span>
+                <textarea
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  rows={2}
+                  value={reason}
+                  onChange={event => setReviewReasons(previous => ({ ...previous, [review.id]: event.target.value }))}
+                  placeholder="Why are you making this decision?"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {(["approve", "reject", "return", "defer"] as const).map(decision => {
+                  const label = decision[0].toUpperCase() + decision.slice(1);
+                  return <Button
+                    key={decision}
+                    variant={decision === "approve" ? "default" : "outline"}
+                    disabled={reason.trim().length < 3}
+                    onClick={() => commit({ type: "decision", reviewId: review.id, decision, reason, at: new Date().toISOString() })}
+                  >{label}</Button>;
+                })}
+              </div>
+            </article>;
+          })
+          : <p className="text-sm text-muted-foreground">No reviews are waiting.</p>}
+      </section>
+      <section aria-labelledby="scenario-history-heading" className="space-y-3 rounded-lg border p-4">
+        <h2 id="scenario-history-heading" className="font-semibold">Decision history</h2>
+        {safeRun.reviews.filter(review => !["pending", "deferred"].includes(review.status)).length
+          ? safeRun.reviews.filter(review => !["pending", "deferred"].includes(review.status)).slice().reverse().map(review =>
+            <article key={review.id} className="rounded-lg border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <b>{review.title}</b><span className="text-xs capitalize text-muted-foreground">{review.status}</span>
+              </div>
+              {review.decisionReason && <p className="mt-1 text-sm">{review.decisionReason}</p>}
+              <p className="mt-1 text-xs text-muted-foreground">{review.actor ?? "Scenario"} · {formatTimestamp(review.decisionAt ?? review.createdAt)}</p>
+            </article>)
+          : <p className="text-sm text-muted-foreground">No decisions yet.</p>}
+      </section>
+      <section aria-labelledby="scenario-notifications-heading" className="space-y-3 rounded-lg border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="scenario-notifications-heading" className="font-semibold">Scenario notifications</h2>
+          <span className="text-xs text-muted-foreground">{safeRun.notifications.length}</span>
+        </div>
+        {safeRun.notifications.length
+          ? [...safeRun.notifications].reverse().map(notification => <article key={notification.id} className="rounded-lg border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <b>{notification.title}</b><span className="text-xs capitalize text-muted-foreground">{notification.status}</span>
+            </div>
+            <p className="mt-1 text-sm">{notification.message}</p>
+            <p className="mt-1 text-xs text-muted-foreground">To {notification.recipient} · {formatTimestamp(notification.at)}</p>
+          </article>)
+          : <p className="text-sm text-muted-foreground">No notifications yet.</p>}
+      </section>
       <div className="max-h-72 space-y-2 overflow-auto">
         {!safeRun.events.length && <p className="p-4 text-muted-foreground">Generate a change to start. No agent activity is created before an event.</p>}
         {[...safeRun.events].reverse().map(e => <div key={e.id} className="rounded-lg border p-3">
