@@ -1053,3 +1053,11 @@ Remember, the BMAD process only kicks in as part of the project once it is accep
 ```
 
 Editorial traceability, not owner wording: the latest explicit boundary supersedes the earlier suggestion to apply BMAD during opportunity planning. Implementation acceptance remains in the single master checklist, Z10–Z15; these quotations do not assert that those features are implemented.
+
+## Latest clarification — KPI assignment, Product Management and segment activation
+
+```text
+what happened to rest of the stuff that was in the prompt [KPI assignment, Product Management Menu and then in there is only Projects in draft or pending], project being assign status of draft, pending approval which must be approved in the human in the loop process then moves to the associated segment
+```
+
+Editorial traceability, not owner wording: KPI assignment remains in Z12. Product Management and the separate official-project human approval are now explicit acceptance rows Z16–Z17. The intended segment mapping is captured before approval, but a new project does not join that segment's active project list until human approval. This supersedes the earlier gray-pending-project-in-segment interpretation.

@@ -53,8 +53,14 @@ Asana is a candidate structured front door for crowdsourced opportunity submissi
 
 ## Opportunity planning and project-only BMAD
 
-Opportunity and Business Case planning use their own guided, versioned skills. They must not start BMAD. BMAD starts only after acceptance creates a project and a person explicitly clicks its BMAD button. It captures project business requirements/BRD and technical requirements/TRD toward official-project approval. The same project stays assigned to its segment while draft/pending, visually subdued until the later human approval. Do not conflate funding acceptance with official-project readiness.
+Opportunity and Business Case planning use their own guided, versioned skills. They must not start BMAD. BMAD starts only after acceptance creates a project and a person explicitly clicks its BMAD button. It captures project business requirements/BRD and technical requirements/TRD toward official-project approval. The left-menu **Product Management** view contains only **Draft** and **Pending Approval** projects, using the same records rather than duplicate copies. Capture the intended segment early, but include a new project in that segment's active project list only after the later human-in-the-loop approval. Do not conflate funding acceptance with official-project readiness.
 
-**Why:** The owner explicitly corrected the earlier BMAD-at-opportunity proposal: "the BMAD process only kicks in as part of the project once it is accepted and person clicks on a BMAD button". This later instruction supersedes the earlier BMAD-inspired opportunity approach.
+**Why:** The owner explicitly corrected the earlier BMAD-at-opportunity proposal: "the BMAD process only kicks in as part of the project once it is accepted and person clicks on a BMAD button". They then required "Product Management Menu and then in there is only Projects in draft or pending" and human approval before the project moves to its associated segment. These later instructions supersede earlier BMAD-at-opportunity and gray-pending-project-in-segment proposals.
 
 **How to apply:** Keep pre-project planning drafts source-grounded, revisioned and human-reviewed; unknown facts become questions. Saving an opportunity/case does not launch BMAD. For a use-case project, expose explicit Generate from its project widget at any point in project planning, using the saved requirements to request an actual Replit application and retain the returned link. Never present an app or URL as generated without a successful provider result. Project-finalization authority and external generation authentication must be resolved explicitly before enabling those actions.
+
+Carry organizational/business KPI assignments and project-level KPI assignments, including their baselines, targets, units, periods, evidence and OKR/key-result links, from Business Case through draft project planning to the approved project. These scopes coexist; do not duplicate or replace the organizational KPI simply because a project contributes to it.
+
+**Why:** The owner reiterated that KPI assignment is part of this connected lifecycle, not a separate optional screen.
+
+**How to apply:** Preserve exact KPI links across gates and reuse the KPI entry/import forms and widget presentation. Draft-project assignment must not prematurely expose the project as active under its segment.
