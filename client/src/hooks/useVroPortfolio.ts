@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { fetchValueStreamsDashboard, valueStreamsDashboardQueryKey } from "@/lib/value-streams-dashboard";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { applyVroPortfolio, parseVroPortfolio, type VroPortfolioState, type VroPortfolioCommand, type VroProjectSummary, type VroPolicySample } from "@shared/vroPortfolio";
 import type { BusinessOutcomesResponse } from "@shared/businessOutcomes";
@@ -24,15 +25,19 @@ export function useVroPortfolio() {
   const cache = useQueryClient();
   const queryKey = ["vro-portfolio", company.id];
   const headers = { "x-config-id": company.id };
+  const streamsQuery = useQuery({
+    queryKey: valueStreamsDashboardQueryKey(company.id),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    queryFn: () => fetchValueStreamsDashboard<{ valueStreams: VroStreamSummary[] }>(company.id),
+  });
   const query = useQuery({
     queryKey, enabled, staleTime: 15000,
     queryFn: async () => {
-      const [data, streams] = await Promise.all([
-        tenantFetch("/api/vro-portfolio", { headers }).then(r => json<Response>(r)),
-        tenantFetch("/api/value-streams/dashboard", { headers }).then(r => json<{ valueStreams: VroStreamSummary[] }>(r)),
-      ]);
+      const data = await tenantFetch("/api/vro-portfolio", { headers }).then(r => json<Response>(r));
       if (data.state.configId !== company.id) throw new Error("The VRO data belongs to another company.");
-      return { ...data, streams: streams.valueStreams };
+      return data;
     },
   });
   const outcomes = useQuery({
@@ -108,16 +113,19 @@ export function useVroPortfolio() {
     },
   });
   return {
-    enabled, state, projects: query.data?.projects || [], streams: query.data?.streams || [],
+    enabled, state, projects: query.data?.projects || [], streams: streamsQuery.data?.valueStreams || [],
     storageMode: shared ? "team" as const : "device" as const,
     canPersist: !!query.data?.canPersist, canReviewFinance: !!query.data?.canReviewFinance,
-    isLoading: query.isLoading || outcomes.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
-    error: localError || (mutation.error || skillMutation.error || askMutation.error || query.error || outcomes.error)?.message || null,
+    isLoading: query.isLoading || streamsQuery.isLoading || outcomes.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
+    error: localError || (mutation.error || skillMutation.error || askMutation.error || query.error || streamsQuery.error || outcomes.error)?.message || null,
     outcomes: enabled ? outcomes.data?.cards || [] : [],
     command: mutation.mutateAsync,
     runSkill: (versionId: string, benefitId: string, mode: "validate" | "claude", sample?: VroPolicySample) => skillMutation.mutateAsync({ versionId, benefitId, mode, sample }),
     ask: (question: string, benefitId?: string, projectIds?: string[]) => askMutation.mutateAsync({ question, benefitId, projectIds }),
     answer: askMutation.data,
-    refresh: async () => { mutation.reset(); skillMutation.reset(); askMutation.reset(); await query.refetch(); },
+    refresh: async () => {
+      mutation.reset(); skillMutation.reset(); askMutation.reset();
+      await Promise.all([query.refetch(), streamsQuery.refetch(), outcomes.refetch()]);
+    },
   };
 }

@@ -11,6 +11,7 @@ import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { fetchValueStreamsDashboard, valueStreamsDashboardQueryKey } from "@/lib/value-streams-dashboard";
 import { useSectionLayout } from "@/hooks/useSectionLayout";
 import { SectionLayoutControls } from "@/components/SectionLayoutControls";
 import { isOpportunityRecord, type BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
@@ -420,13 +421,10 @@ export function ValueStreamsColumn({ layout = "column", showBusinessCases = fals
   const { widgets } = useSectionLayout("value-streams");
   const [grouping, setGrouping] = useState<Grouping>("division");
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
-    queryKey: ["value-streams-dashboard", config.id, "group-predictability-v3-scopes"],
+    queryKey: valueStreamsDashboardQueryKey(config.id),
     enabled: resolved,
-    queryFn: async () => {
-      const r = await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": config.id } });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    },
+    queryFn: () => fetchValueStreamsDashboard<DashboardResponse>(config.id),
+    staleTime: 30_000,
     refetchInterval: 30000,
   });
   const includeBusinessCases = showBusinessCases && config.id === ALLIANZ_VRO_CONFIG_ID;

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
+import { fetchValueStreamsDashboard, valueStreamsDashboardQueryKey } from "@/lib/value-streams-dashboard";
 import { useVroPortfolio, type VroStreamSummary } from "@/hooks/useVroPortfolio";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { vroPortfolioTotals } from "@shared/vroPortfolio";
@@ -88,12 +89,11 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [expandedStreamId, setExpandedStreamId] = useState<string | null>(null);
   const streamsQuery = useQuery({
-    queryKey: ["value-command-streams", company.id],
+    queryKey: valueStreamsDashboardQueryKey(company.id),
     enabled: !!company.id,
-    queryFn: async () => readJson<{ valueStreams: VroStreamSummary[] }>(
-      await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": company.id } }),
-    ),
+    queryFn: () => fetchValueStreamsDashboard<{ valueStreams: VroStreamSummary[] }>(company.id),
     staleTime: 30_000,
+    refetchInterval: 30_000,
   });
   const casesQuery = useQuery({
     queryKey: ["value-command-cases", company.id],
