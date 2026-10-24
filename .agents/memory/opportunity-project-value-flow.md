@@ -64,3 +64,9 @@ Carry organizational/business KPI assignments and project-level KPI assignments,
 **Why:** The owner reiterated that KPI assignment is part of this connected lifecycle, not a separate optional screen.
 
 **How to apply:** Preserve exact KPI links across gates and reuse the KPI entry/import forms and widget presentation. Draft-project assignment must not prematurely expose the project as active under its segment.
+
+The Skills Library must help users maintain phase-specific Opportunity/Product and Business Case skills without starting from a blank page. Each phase needs an editable best-practice starter and a structured authoring scaffold; users can add or modify it, run an explicit LLM evaluation that identifies gaps and asks follow-up questions, then explicitly save a new version while preserving the starter/history. Evaluation is advisory and cannot approve or activate a skill.
+
+**Why:** The owner explicitly described skills as a standard process that many users will not know how to author from scratch, and asked for editable best-practice templates plus LLM evaluation before saving.
+
+**How to apply:** Treat the Opportunity/Product and Business Case templates as separate phase-specific authoring aids, not BMAD. Bind evaluation feedback to the draft being reviewed, preserve prior versions, and require an explicit human save; do not claim the skill is validated merely because an LLM evaluated its wording.
