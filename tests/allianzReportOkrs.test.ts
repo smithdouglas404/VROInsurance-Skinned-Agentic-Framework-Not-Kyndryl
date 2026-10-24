@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ALLIANZ_REPORT_CONFIG_ID, ALLIANZ_REPORT_CONTRIBUTORS, ALLIANZ_REPORT_METRIC_CONTRIBUTORS, allianzReportObjectives, buildAllianzReportContributions, buildAllianzReportOkrRows, metricAttainment } from "../server/allianzReportOkrs";
+import { ALLIANZ_REPORT_CONFIG_ID, ALLIANZ_REPORT_CONTRIBUTORS, ALLIANZ_REPORT_METRIC_CONTRIBUTORS, allianzReportObjectives, buildAllianzCoreRoeBridge, buildAllianzPcUnderwritingBridge, buildAllianzReportContributions, buildAllianzReportOkrRows, metricAttainment } from "../server/allianzReportOkrs";
 import { ALLIANZ_WORK_PACKAGES } from "../server/allianzPortfolioCatalog";
 
 test("Allianz report mapping covers all five requested areas plus the separate FY2026 outlook", () => {
   const rows = buildAllianzReportOkrRows();
   assert.equal(rows.length, 6);
-  assert.equal(rows.flatMap(row => row.results).length, 16);
+  assert.equal(rows.flatMap(row => row.results).length, 20);
   assert.equal(new Set(rows.map(row => row.objective.id)).size, 6);
   for (const row of rows) {
     assert.equal(row.objective.configId, ALLIANZ_REPORT_CONFIG_ID);
@@ -33,7 +33,7 @@ test("report contribution links use existing project identities and actual strea
   const links = buildAllianzReportContributions(ALLIANZ_REPORT_CONFIG_ID, inputs.projects, inputs.streams, inputs.objectives);
   assert.deepEqual(inputs, before);
   assert.equal(new Set(links.map(l => l.objectiveId)).size, 6);
-  assert.equal(new Set(links.map(l => l.keyResultId)).size, 16);
+  assert.equal(new Set(links.map(l => l.keyResultId)).size, 20);
   assert.equal(new Set(links.map(l => `${l.keyResultId}:${l.projectId}`)).size, links.length);
   for (const link of links) {
     assert.ok(inputs.projects.some(p => p.id === link.projectId));
@@ -117,4 +117,44 @@ test("P/C business volume links only to existing P/C projects, not unrelated Gro
   assert.deepEqual(new Set(resultLinks.map(link => link.projectId.replace(`${configId}-modeled-work-`, ""))), new Set(expectedSlugs));
   assert.ok(resultLinks.every(link => link.divisionId?.startsWith(`${configId}-DIV-PC`)));
   assert.ok(!resultLinks.some(link => /life|annuity/i.test(link.projectName)));
+});
+
+test("FY2025 Allianz P/C underwriting bridge reconciles to the published combined ratio", () => {
+  const bridge = buildAllianzPcUnderwritingBridge();
+  assert.equal(bridge.operatingInsuranceRevenueEuros, 78_164_000_000);
+  assert.equal(bridge.claimsAndBenefitsEuros, 53_386_000_000);
+  assert.equal(bridge.operatingAcquisitionAndAdminEuros, 18_645_000_000);
+  assert.equal(bridge.netUnderwritingResultEuros, 6_133_000_000);
+  assert.equal(Math.round(bridge.combinedRatioPercent * 10) / 10, 92.2);
+  assert.equal(bridge.fiscalYear, "2025");
+  assert.match(bridge.sourceUrl, /allianz-group-annual-report-2025\.pdf/);
+});
+
+test("FY2025 Allianz Group Core RoE reconciles from adjusted income and average adjusted equity", () => {
+  const bridge = buildAllianzCoreRoeBridge();
+  assert.equal(bridge.adjustedCoreNetIncomeEuros, 10_953_000_000);
+  assert.equal(bridge.adjustedEquityBeginningEuros, 60_604_000_000);
+  assert.equal(bridge.adjustedEquityEndingEuros, 60_633_000_000);
+  assert.equal(bridge.averageAdjustedEquityEuros, 60_618_500_000);
+  assert.equal(Math.round(bridge.coreRoePercent * 10) / 10, 18.1);
+  assert.equal(bridge.fiscalYear, "2025");
+  assert.match(bridge.sourceUrl, /alternative-performance-measures-2025\.pdf/);
+});
+
+test("Life/Health growth drivers use segment-level premium and operating-profit benchmarks", () => {
+  const objective = allianzReportObjectives.find(row => row.key === "profitable-growth");
+  assert.ok(objective);
+  const metrics = new Map(objective.metrics.map(row => [row.key, row]));
+  assert.equal(metrics.get("life-health-pvnbp")?.current, 84.682);
+  assert.equal(metrics.get("life-health-pvnbp")?.baseline, 81.8);
+  assert.equal(metrics.get("life-health-new-business-margin")?.current, 5.7);
+  assert.equal(metrics.get("life-health-new-business-margin")?.target, 5);
+  assert.equal(metrics.get("life-health-operating-profit")?.current, 5.601);
+  assert.equal(metrics.get("life-health-operating-profit")?.baseline, 5.505);
+  assert.equal(metrics.get("life-health-value-of-new-business")?.current, 4.829);
+  for (const key of ["life-health-pvnbp", "life-health-new-business-margin", "life-health-operating-profit", "life-health-value-of-new-business"]) {
+    assert.match(metrics.get(key)?.basis || "", /Allianz 12M 2025 earnings release/);
+    assert.match(metrics.get(key)?.sourceUrl || "", /260226-4q-2025-earnings-release\.html/);
+    assert.ok(ALLIANZ_REPORT_METRIC_CONTRIBUTORS[`profitable-growth:${key}`]?.length);
+  }
 });

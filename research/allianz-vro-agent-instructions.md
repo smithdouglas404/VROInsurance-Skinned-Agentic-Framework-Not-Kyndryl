@@ -207,7 +207,7 @@ Sources: V04, V10, V12, V16, V41–V43.
 - [ ] Ask for missing values instead of inventing financial facts or silently estimating.
 
 ### T15 — End-to-end acceptance and completion
-Sources: V18–V32, V42–V46 and all prior functional sources.
+Sources: V18–V32, V42–V46, V63–V69, V71 and all prior functional sources.
 
 - [ ] Run the full opportunity → agent gap → HOLD → response → Business Case → executive → CFO → project → segment → PMO → value-stream path.
 - [ ] Run direct Business Case intake through the same required funding gates.
@@ -308,11 +308,14 @@ The current Design sandbox demonstrates parts of the connected journey. It has a
 Do not check these tasks as complete until the implemented behavior and the owner's relevant answers support that conclusion.
 
 ### T18 — Value overview metrics and accessible, working preview
-Sources: V45–V62.
+Sources: V45–V62, V68–V71.
 
 - Retain the compact Opportunity / Business Case / Linked Project summary and the original expandable Value Stream cards.
+- Order the home as compact value summary → primary Value Streams accordion → five VRO objectives, all on the same workspace. The stream propositions and their linked records lead; objective measures remain on the page without displacing the stream cards.
 - Keep that compact summary above Value Streams. The stream card remains the business value proposition with its actual linked opportunities, cases and projects; title-click expands/collapses those records, while record links and the separate Explore action navigate without changing the accordion.
 - Show planning value, benefits realization, investment return and Finance-validated value from connected records, not independent placeholder headline numbers. Specify financial basis, periods, coverage and aggregation; do not conflate forecast benefits with Finance-validated realization.
+- Derive workload volume from saved scenario-driver volumes; never solve backwards from a target savings headline. Use stable work-type assumptions, not project-ID randomization. Count a project as AI-enabled only when its work explicitly uses AI; broader digital/cloud/analytics work may be technology-enabled without being mislabeled AI.
+- Weight service-level achievement by assessed service volume, and aggregate quality as volume-weighted actual versus target. Exclude projects without service measures from those denominators. Keep direct cash contributions separate from released capacity and vendor savings; deduct contract-rate deviation once when calculating net contribution.
 - Make the formula, inputs and period available from the compact summary using the existing outcome-detail experience; do not require an executive to infer the basis from a headline card or invent a new formula.
 - Put portfolio-level delivery, project-risk and DORA/AIOps analysis in the PMO Agent, not as a competing right-hand delivery dashboard on Value Home. Keep stream-level project drivers only when they are genuinely tied to the linked work. Provide accessible alternatives and explicit treatment of missing dimensions; complexity and time remain separate possible lenses, and delivery predictability must not be relabeled as either.
 - Clicking a stream title must expand and collapse its contributing projects; its separate Explore action opens stream detail. The section is Value Streams, not “Business context → case → project.”

@@ -21,7 +21,7 @@ This is a runbook, not a claim that the live session has been rehearsed. The cur
 - [ ] Prepare a policy-amendment value case through the existing intake flow.
 - [ ] Select the intended existing Allianz segment and value stream; do not invent a new reporting segment.
 - [ ] Record the case name, case ID, linked project ID, stream and URL in the session sheet below.
-- [ ] Sign in through the authorized Allianz development account. The approved demo path allows the same Admin to sponsor and approve; use the CFO persona only when demonstrating the alternate funding authority.
+- [ ] Open the Allianz development workspace and select the Admin or CFO persona in its development role selector. This preview workflow does not use a browser-session sign-in and is not production authentication. The approved demo path allows the same Admin to sponsor and approve; use CFO to demonstrate the alternate funding authority.
 - [ ] Verify any named reviewer assignments before the session.
 - [ ] Complete guided discovery and required answers before preparing an investment packet.
 - [ ] Rehearse approval/project conversion once; use the already-converted case during a short client session.
@@ -80,7 +80,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Open:** `/dashboard`
 
-**Show:** “From opportunity to outcome,” forecast value, Finance-validated value, value at risk, the case pipeline and existing value streams.
+**Show:** “From opportunity to outcome,” forecast value, Finance-validated value, value at risk, the case pipeline, the five VRO objectives and existing value streams. Point out the published Group/segment anchors: FY2025 operating profit €17.374B, FY2026 target €17.4B ± €1B, Core RoE 18.1%, P&C combined ratio 92.2%, and Life/Health new-business margin 5.7% against a 5% ambition.
 
 **Say:** “Leadership needs to see whether investments are producing outcomes, which benefits need attention, and who owns the next action.”
 
@@ -159,6 +159,8 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 **Say:** “This creates capacity. Converting that capacity into cash benefit requires specific business actions.”
 
 **Calculation checks:** At 30% conversion, annual cash benefit is €891K. At 60%, it is €1.782M. Do not assert the old €1.64M total without a separate deduction. Do not promise six-month payback without the implementation investment and calculation basis.
+
+**Then show the Value Driver Tree:** Group Operating Profit / Core RoE → Net Underwriting Result → operating drivers: automation rate, claims cost/speed and quality, FTE/cost per FTE, vendor-contract deviations and technology/AI run cost. The owner-supplied bridge is `Δ FTE efficiency × cost/FTE + third-party spend reduction − tech amortization`. Explain that capitalization, tax and other cost classifications need an approved policy input; do not present a default accounting assumption as Allianz policy. Keep the application’s published P&C denominator as operating insurance revenue, not relabeled earned premiums.
 
 **Scope check:** The policy model and value-case financial bridge may have different input structures. Do not imply they are synchronized automatically. Use an explicit project/benefit association and adoption path where supported; inspect the actual linked benefit before claiming a portfolio contribution.
 
@@ -248,7 +250,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Optional:** Show a previously prepared revision and its fixture results. Do not activate a new rule during the primary walkthrough unless its effects have been rehearsed.
 
-**Runtime wording:** Describe the current implementation as versioned instructions used with managed Claude plus application-enforced controls. Do not claim native Claude Skills execution.
+**Runtime wording:** Describe the current implementation as versioned application-owned instructions and enforced controls with the Replit-supported AI path. Native Claude Skills execution remains blocked by the gateway’s HTTP 405 response. Do not claim that a catalog entry, prompt or application validator is a native Skill run.
 
 ### Step 13 — Close at the portfolio
 
@@ -304,4 +306,4 @@ Keep it separate from the shared walkthrough:
 
 ### Current verification boundary
 
-Latest verification (2026-10-20): typecheck passed, 72 focused lifecycle/skills/portfolio/access tests passed, two rollback-only PostgreSQL checks passed, and 18 read-only browser assertions passed after the criteria-threshold UI change. The browser had no signed-in editor, so the threshold input itself, intake, sponsor/funding decisions, project conversion, refresh persistence and Finance review have not been rehearsed. No project is currently linked to the four lifecycle cases. The full suite and production build are still unverified. Rehearse this runbook with an authorized identity before presenting it as a proven end-to-end client session.
+Latest verification (2026-10-23): `npm run check` passed; the focused VRO portfolio/inbox/skills/Finance/persistence suite passed 54/54; rollback-only PostgreSQL checks for case-to-project conversion and value-measurement reconciliation passed; `.agents/outputs/vro-main-app-verification.mjs` passed after the latest application restart with no browser runtime errors. Its connected journey used an isolated fixture and removed it; it did not alter shared Allianz records. Development personas and role checks were exercised, not production authentication. The latest recorded shared lifecycle state remains three opportunity drafts and one direct Business Case with no lifecycle project link; sponsor reviews remain unassigned. Native Claude Skills execution remains blocked by HTTP 405. The complete test suite, a production release, and an owner-approved shared case-to-project rehearsal are not claimed. Recheck counts and assignments immediately before the client session.

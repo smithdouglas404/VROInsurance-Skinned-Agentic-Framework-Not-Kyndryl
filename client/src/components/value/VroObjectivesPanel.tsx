@@ -35,6 +35,26 @@ type VroObjectivesResponse = {
   projects: VroObjectiveProject[];
   coverage: { totalProjects: number; modeledProjects: number };
   reportObjectives: AllianzReportObjective[];
+  underwritingBridge: {
+    fiscalYear: string;
+    operatingInsuranceRevenueEuros: number;
+    claimsAndBenefitsEuros: number;
+    operatingAcquisitionAndAdminEuros: number;
+    netUnderwritingResultEuros: number;
+    combinedRatioPercent: number;
+    sourceLabel: string;
+    sourceUrl: string;
+  };
+  coreRoeBridge: {
+    fiscalYear: string;
+    adjustedCoreNetIncomeEuros: number;
+    adjustedEquityBeginningEuros: number;
+    adjustedEquityEndingEuros: number;
+    averageAdjustedEquityEuros: number;
+    coreRoePercent: number;
+    sourceLabel: string;
+    sourceUrl: string;
+  };
   inputBasis: {
     financial: string;
     operating: string;
@@ -79,7 +99,12 @@ function readCurrency(value: number | null | undefined, currency: string) {
   return formatCompactCurrency(value, currency);
 }
 
-function readNumber(value: number, digits = 1) {
+function readEuroBillions(value: number) {
+  return `€${new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(value / 1_000_000_000)}B`;
+}
+
+function readNumber(value: number | null | undefined, digits = 1) {
+  if (value == null || !Number.isFinite(value)) return "—";
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
 }
 
@@ -92,6 +117,10 @@ async function loadObjectives(configId: string): Promise<VroObjectivesResponse> 
   if (body.configId !== configId) throw new Error("The VRO objectives belong to another company.");
   if (!body || !Array.isArray(body.projects) || !Array.isArray(body.reportObjectives))
     throw new Error("The VRO objectives response was incomplete.");
+  if (body.underwritingBridge?.fiscalYear !== "2025" || !Number.isFinite(body.underwritingBridge?.combinedRatioPercent))
+    throw new Error("The Property-Casualty underwriting bridge was incomplete.");
+  if (body.coreRoeBridge?.fiscalYear !== "2025" || !Number.isFinite(body.coreRoeBridge?.coreRoePercent))
+    throw new Error("The Group Core RoE bridge was incomplete.");
   return body as VroObjectivesResponse;
 }
 
@@ -134,7 +163,7 @@ export function VroObjectivesPanel() {
   const projects = objectivesQuery.data?.projects ?? [];
   const currency = objectivesQuery.data?.currency ?? "EUR";
   const totals = useMemo(() => aggregateVroObjectives(projects), [projects]);
-  const aiProjects = useMemo(() => projects.filter(p => p.aiEnabled), [projects]);
+  const aiProjects = useMemo(() => projects.filter(p => p.aiEnabled || p.technologyEnabled), [projects]);
   const aiTotals = useMemo(() => aggregateVroObjectives(aiProjects), [aiProjects]);
 
   useEffect(() => {
@@ -183,10 +212,15 @@ export function VroObjectivesPanel() {
         id: "financial" as const,
         index: "01",
         title: "Financial Benefit Delivery",
-        description: "Cash savings, released capacity and contracted-rate variance.",
-        value: readCurrency(totals.cashSavingsEuros + totals.vendorSavingsEuros, currency),
-        secondary: `${readNumber(totals.capacityFte)} FTE capacity · ${readCurrency(totals.contractDeviationEuros, currency)} rate-card deviation`,
-        footnote: "Cash and vendor savings are shown separately in the drill-down.",
+        description: "Cash savings, released capacity and vendor-spend reduction.",
+        value: readCurrency(
+          totals.cashSavingsEuros + totals.vendorSavingsEuros + totals.directCashSavingsEuros - totals.contractDeviationEuros,
+          currency,
+        ),
+        secondary: totals.contractDeviationEuros !== 0
+          ? `${readNumber(totals.capacityFte)} FTE capacity · ${readCurrency(totals.contractDeviationEuros, currency)} rate-card deviation`
+          : `${readNumber(totals.capacityFte)} FTE capacity · ${readCurrency(totals.vendorSavingsEuros, currency)} vendor savings`,
+        footnote: "Capacity conversion, vendor savings and direct contribution reconcile to the linked project models.",
       },
       {
         id: "governance" as const,
@@ -389,6 +423,14 @@ export function VroObjectivesPanel() {
           <ValueDriverTree
             totals={totals}
             currency={currency}
+            underwritingBridge={objectivesQuery.data!.underwritingBridge}
+            coreRoeBridge={objectivesQuery.data!.coreRoeBridge}
+            groupOperatingProfitMetric={objectivesQuery.data!.reportObjectives
+              .find(objective => objective.key === "profitable-growth")?.metrics
+              .find(metric => metric.key === "operating-profit") ?? null}
+            groupCoreRoeMetric={objectivesQuery.data!.reportObjectives
+              .find(objective => objective.key === "profitable-growth")?.metrics
+              .find(metric => metric.key === "core-roe") ?? null}
             pcOperatingProfitMetric={objectivesQuery.data!.reportObjectives
               .find(objective => objective.key === "underwriting")?.metrics
               .find(metric => metric.key === "pc-operating-profit") ?? null}
@@ -512,6 +554,7 @@ function ObjectiveDetail({
       `Cash savings: ${readCurrency(totals.cashSavingsEuros, currency)}`,
       `Vendor savings: ${readCurrency(totals.vendorSavingsEuros, currency)}`,
       `Capacity value: ${readCurrency(totals.capacityValueEuros, currency)} across ${readNumber(totals.capacityFte)} FTE`,
+      `Direct cash contribution: ${readCurrency(totals.directCashSavingsEuros, currency)}`,
       `Contract deviation: ${readCurrency(totals.contractDeviationEuros, currency)}`,
     ],
     governance: [
@@ -604,6 +647,7 @@ function ObjectiveDetail({
               ["Capacity value", readCurrency(result.capacityValueEuros, currency)],
               ["Cash savings", readCurrency(result.cashSavingsEuros, currency)],
               ["Vendor savings", readCurrency(result.vendorSavingsEuros, currency)],
+              ["Direct cash contribution", readCurrency(result.directCashSavingsEuros, currency)],
               ["Contract deviation", readCurrency(result.contractDeviationEuros, currency)],
               ["Net contribution", readCurrency(result.netContributionEuros, currency)],
               ["ROI", readPercent(result.roiPercent)],
@@ -716,9 +760,16 @@ function reportMetricValue(value: number | null, unit: string) {
   return `${readNumber(value, 2)} ${unit}`;
 }
 
-function ValueDriverTree({ totals, currency, pcOperatingProfitMetric, operatingProfitTargetEuros }: {
+function ValueDriverTree({
+  totals, currency, underwritingBridge, coreRoeBridge, groupOperatingProfitMetric, groupCoreRoeMetric,
+  pcOperatingProfitMetric, operatingProfitTargetEuros,
+}: {
   totals: ReturnType<typeof aggregateVroObjectives>;
   currency: string;
+  underwritingBridge: VroObjectivesResponse["underwritingBridge"];
+  coreRoeBridge: VroObjectivesResponse["coreRoeBridge"];
+  groupOperatingProfitMetric: AllianzReportMetric | null;
+  groupCoreRoeMetric: AllianzReportMetric | null;
   pcOperatingProfitMetric: AllianzReportMetric | null;
   operatingProfitTargetEuros: number | null;
 }) {
@@ -732,6 +783,9 @@ function ValueDriverTree({ totals, currency, pcOperatingProfitMetric, operatingP
       <div className="vro-driver-tree__group-target">
         <span><strong>Allianz Group Operating Profit</strong><small>FY2026 outlook</small></span>
         <strong>{readCurrency(operatingProfitTargetEuros, currency)}</strong>
+        {groupOperatingProfitMetric?.current != null && <small data-testid="vro-group-operating-profit">
+          FY2025 result: {reportMetricValue(groupOperatingProfitMetric.current, groupOperatingProfitMetric.unit)}
+        </small>}
         <small>Portfolio contribution: {readCurrency(totals.netContributionEuros, currency)} · {readPercent(targetShare)} of outlook</small>
       </div>
       {pcOperatingProfitMetric?.current != null && <div className="vro-driver-tree__segment-result" data-testid="vro-pc-operating-profit">
@@ -740,8 +794,23 @@ function ValueDriverTree({ totals, currency, pcOperatingProfitMetric, operatingP
         {pcOperatingProfitMetric.sourceUrl && <a href={pcOperatingProfitMetric.sourceUrl} target="_blank" rel="noreferrer">Official source</a>}
       </div>}
       <div className="vro-driver-tree__underwriting">
-        <strong>Net Underwriting Result</strong>
-        <span>Earned Premiums − (Claims Costs + Operating Expenses)</span>
+        <strong>Property-Casualty underwriting bridge · FY{underwritingBridge.fiscalYear}</strong>
+        <span>Operating insurance revenue − (claims and benefits + operating acquisition and administrative expenses)</span>
+        <div className="vro-driver-tree__underwriting-inputs">
+          <span>Operating insurance revenue<strong>{readCurrency(underwritingBridge.operatingInsuranceRevenueEuros, currency)}</strong></span>
+          <span>Claims and benefits<strong>−{readCurrency(underwritingBridge.claimsAndBenefitsEuros, currency)}</strong></span>
+          <span>Operating acquisition and administration<strong>−{readCurrency(underwritingBridge.operatingAcquisitionAndAdminEuros, currency)}</strong></span>
+          <span>Underwriting result<strong>{readCurrency(underwritingBridge.netUnderwritingResultEuros, currency)}</strong></span>
+        </div>
+        <div className="vro-driver-tree__underwriting-roots">
+          <span>Combined ratio<strong>{readPercent(underwritingBridge.combinedRatioPercent)}</strong></span>
+          {groupCoreRoeMetric?.current != null && <span data-testid="vro-group-core-roe">
+            Group core RoE<strong>{reportMetricValue(groupCoreRoeMetric.current, groupCoreRoeMetric.unit)}</strong>
+            <small>{readEuroBillions(coreRoeBridge.adjustedCoreNetIncomeEuros)} ÷ average equity {readEuroBillions(coreRoeBridge.averageAdjustedEquityEuros)}; year-end equity {readEuroBillions(coreRoeBridge.adjustedEquityBeginningEuros)} → {readEuroBillions(coreRoeBridge.adjustedEquityEndingEuros)}</small>
+          </span>}
+        </div>
+        <a href={underwritingBridge.sourceUrl} target="_blank" rel="noreferrer">{underwritingBridge.sourceLabel}</a>
+        <a href={coreRoeBridge.sourceUrl} target="_blank" rel="noreferrer">{coreRoeBridge.sourceLabel}</a>
       </div>
       <div className="vro-driver-tree__root">
         <span>Project portfolio operating-profit contribution</span>
@@ -749,22 +818,27 @@ function ValueDriverTree({ totals, currency, pcOperatingProfitMetric, operatingP
       </div>
       <div className="vro-driver-tree__branch">
         <article className="vro-driver-tree__node">
-          <strong>Personnel cash conversion</strong>
+          <strong>Released capacity & cash conversion</strong>
           <span>{readCurrency(totals.cashSavingsEuros, currency)} cash savings · {readCurrency(totals.capacityValueEuros, currency)} capacity value</span>
           <ul><li>Automation rate and baseline automation</li><li>Annual work volume and manual minutes per unit</li><li>Hours per FTE and FTE cost</li><li>Cash conversion rate</li></ul>
         </article>
         <article className="vro-driver-tree__node">
           <strong>Vendor pricing</strong>
-          <span>{readCurrency(totals.vendorSavingsEuros, currency)} savings · {readCurrency(totals.contractDeviationEuros, currency)} contract deviation</span>
+          <span>{readCurrency(totals.vendorSavingsEuros, currency)} savings{totals.contractDeviationEuros ? ` · ${readCurrency(totals.contractDeviationEuros, currency)} contract deviation` : ""}</span>
           <ul><li>Vendor baseline and current spend</li><li>Contracted vendor pricing</li></ul>
         </article>
+        {totals.directCashSavingsEuros !== 0 && <article className="vro-driver-tree__node">
+          <strong>Direct cash contribution</strong>
+          <span>{readCurrency(totals.directCashSavingsEuros, currency)} from partner contribution and avoided overtime</span>
+          <ul><li>Contribution pool and workload drivers</li><li>Tracked separately from released capacity</li></ul>
+        </article>}
         <article className="vro-driver-tree__node">
           <strong>Technology costs</strong>
           <span>{readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} annual cost</span>
           <ul><li>Annual technology run cost</li><li>Annual amortization</li><li>Investment and annual operating expense</li></ul>
         </article>
         <article className="vro-driver-tree__node">
-          <strong>Claims processing and service quality</strong>
+          <strong>Service quality & unit economics</strong>
           <span>{readPercent(totals.slaAchievementPercent)} SLA · {readPercent(totals.qualityAchievementPercent)} quality attainment</span>
           <ul><li>Claims processing speed against SLA</li><li>Service quality guardrails</li><li>Unit operating cost per work unit: {readCurrency(totals.unitCostEuros, currency)}</li></ul>
         </article>

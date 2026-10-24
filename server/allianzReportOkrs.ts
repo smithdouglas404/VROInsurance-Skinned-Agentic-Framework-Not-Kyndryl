@@ -7,6 +7,47 @@ export const ALLIANZ_REPORT_URL = "https://www.allianz.com/content/dam/onemarket
 const KEY_FIGURES_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results/2025-fy/fy-2025-keyfigures-allianz.pdf";
 const FY2025_EARNINGS_RELEASE_URL = "https://www.allianz.com/en/mediacenter/news/media-releases/financials/260226-4q-2025-earnings-release.html";
 
+const ALLIANZ_PC_UNDERWRITING_INPUTS = {
+  fiscalYear: "2025",
+  operatingInsuranceRevenueEuros: 78_164_000_000,
+  claimsAndBenefitsEuros: 53_386_000_000,
+  operatingAcquisitionAndAdminEuros: 18_645_000_000,
+  sourceLabel: "Allianz Group Annual Report 2025 · Property-Casualty Insurance Operations",
+  sourceUrl: ALLIANZ_REPORT_URL,
+} as const;
+const ALLIANZ_APM_URL = "https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results-reports/annual-report/ar-2025/en-alternative-performance-measures-2025.pdf";
+const ALLIANZ_CORE_ROE_INPUTS = {
+  fiscalYear: "2025",
+  adjustedCoreNetIncomeEuros: 10_953_000_000,
+  adjustedEquityBeginningEuros: 60_604_000_000,
+  adjustedEquityEndingEuros: 60_633_000_000,
+  sourceLabel: "Allianz Alternative Performance Measures 2025 · Core return on equity",
+  sourceUrl: ALLIANZ_APM_URL,
+} as const;
+
+export function buildAllianzCoreRoeBridge() {
+  const averageAdjustedEquityEuros =
+    (ALLIANZ_CORE_ROE_INPUTS.adjustedEquityBeginningEuros + ALLIANZ_CORE_ROE_INPUTS.adjustedEquityEndingEuros) / 2;
+  return {
+    ...ALLIANZ_CORE_ROE_INPUTS,
+    averageAdjustedEquityEuros,
+    coreRoePercent: ALLIANZ_CORE_ROE_INPUTS.adjustedCoreNetIncomeEuros / averageAdjustedEquityEuros * 100,
+  };
+}
+
+export function buildAllianzPcUnderwritingBridge() {
+  const { operatingInsuranceRevenueEuros, claimsAndBenefitsEuros, operatingAcquisitionAndAdminEuros } =
+    ALLIANZ_PC_UNDERWRITING_INPUTS;
+  const netUnderwritingResultEuros =
+    operatingInsuranceRevenueEuros - claimsAndBenefitsEuros - operatingAcquisitionAndAdminEuros;
+  return {
+    ...ALLIANZ_PC_UNDERWRITING_INPUTS,
+    netUnderwritingResultEuros,
+    combinedRatioPercent:
+      (claimsAndBenefitsEuros + operatingAcquisitionAndAdminEuros) / operatingInsuranceRevenueEuros * 100,
+  };
+}
+
 type Metric = {
   key: string; description: string; metric: string;
   current: number | null; target: number | null; baseline?: number;
@@ -33,6 +74,22 @@ export const allianzReportObjectives: Objective[] = [
       { key: "pc-business-volume", metric: "Property-Casualty total business volume", description: "FY2025 €86.7B, up 8.2% internal growth from FY2024 €82.9B. Total business volume, not net earned premiums.",
         current: 86.7, target: null, baseline: 82.9, unit: "EUR bn",
         basis: "Allianz 12M 2025 earnings release: Property-Casualty total business volume €86.7B (FY2024 €82.9B), internal growth 8.2%. This is total business volume, not net earned premiums.",
+        sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
+      { key: "life-health-pvnbp", metric: "Life/Health present value of new business premiums", description: "Grow Life/Health PVNBP from the FY2024 benchmark of €81.8B — FY2025 result",
+        current: 84.682, target: 81.8, baseline: 81.8, unit: "EUR bn",
+        basis: "Allianz 12M 2025 earnings release: PVNBP €84.682B, up 3.5% from €81.8B in FY2024. PVNBP is the present value of new business premiums.",
+        sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
+      { key: "life-health-new-business-margin", metric: "Life/Health new business margin", description: "Maintain Life/Health new business margin at or above Allianz's 5% ambition — FY2025 result",
+        current: 5.7, target: 5, baseline: 5.7, unit: "%",
+        basis: "Allianz 12M 2025 earnings release: FY2025 new business margin 5.7%. The release describes the 4Q margin of 5.8% as above Allianz's ambition of at least 5%.",
+        sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
+      { key: "life-health-operating-profit", metric: "Life/Health operating profit", description: "Grow Life/Health operating profit above the FY2024 benchmark — FY2025 result",
+        current: 5.601, target: null, baseline: 5.505, unit: "EUR bn",
+        basis: "Allianz 12M 2025 earnings release: Life/Health operating profit €5.601B, up 1.7% from €5.505B in FY2024 and above the full-year outlook midpoint; no numeric midpoint is imputed.",
+        sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
+      { key: "life-health-value-of-new-business", metric: "Life/Health value of new business", description: "Track Life/Health value of new business — FY2025 result",
+        current: 4.829, target: null, unit: "EUR bn",
+        basis: "Allianz 12M 2025 earnings release: value of new business €4.829B; the report's stated 2.9% increase is on its reported comparison basis.",
         sourceUrl: FY2025_EARNINGS_RELEASE_URL, sourceLabel: "Allianz 12M 2025 earnings release" },
     ],
   },
@@ -148,6 +205,10 @@ export const ALLIANZ_REPORT_CONTRIBUTORS: Record<string, readonly string[]> = {
 // its broader Group objective (for example, P&C volume must not link to Life work).
 export const ALLIANZ_REPORT_METRIC_CONTRIBUTORS: Record<string, readonly string[]> = {
   "profitable-growth:pc-business-volume": ALLIANZ_PC_PROJECT_SLUGS,
+  "profitable-growth:life-health-pvnbp": ["life-adviser-handoff", "annuity-premium-reconciliation", "protection-gap-suitability"],
+  "profitable-growth:life-health-new-business-margin": ["life-adviser-handoff", "protection-gap-suitability", "beneficiary-retirement-servicing"],
+  "profitable-growth:life-health-operating-profit": ["contribution-collection-visibility", "life-claims-beneficiary-evidence", "health-claims-review-routing"],
+  "profitable-growth:life-health-value-of-new-business": ["life-adviser-handoff", "annuity-premium-reconciliation", "protection-gap-suitability"],
 };
 
 type ContributionProject = { id: string; configId: string | null; name: string; status: string | null; divisionId: string | null; valueStreamId: string | null };

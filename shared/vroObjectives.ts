@@ -9,11 +9,16 @@ export interface VroObjectiveProject {
   divisionName?: string;
   valueStreamId: string | null;
   aiEnabled?: boolean;
+  technologyEnabled?: boolean;
   cases: { id: string; name: string }[];
   investmentEuros: number;
   annualTechRunEuros: number;
   annualAmortizationEuros: number;
   annualVolume: number;
+  serviceVolume?: number;
+  capacityVolume?: number;
+  capacityFteOverride?: number;
+  directCashSavingsEuros?: number;
   baselineAutomationRate: number;
   automationRate: number;
   minutesPerManualUnit: number;
@@ -25,10 +30,10 @@ export interface VroObjectiveProject {
   vendorBaselineEuros: number;
   vendorSpendEuros: number;
   contractedVendorEuros: number;
-  slaHours: number;
-  slaTargetHours: number;
-  qualityPercent: number;
-  qualityTargetPercent: number;
+  slaHours?: number;
+  slaTargetHours?: number;
+  qualityPercent?: number;
+  qualityTargetPercent?: number;
 }
 
 export function valueForecastIndex(baselineEuros: number, scenarioEuros: number) {
@@ -41,28 +46,37 @@ export function calculateVroObjectiveProject(p: VroObjectiveProject) {
     if (typeof value === "number" && (!Number.isFinite(value) || value < 0))
       throw new Error(`Invalid VRO operating input: ${key}`);
   }
-  if (!p.hoursPerFte || !p.annualVolume || !p.slaTargetHours ||
+  if (!p.hoursPerFte || !p.annualVolume ||
       [p.automationRate, p.baselineAutomationRate, p.cashConversionRate].some(v => v > 1) ||
-      p.qualityPercent > 100 || p.qualityTargetPercent > 100)
+      (p.slaHours !== undefined && (!p.slaTargetHours || p.slaHours < 0)) ||
+      (p.qualityPercent !== undefined && (p.qualityTargetPercent === undefined ||
+        p.qualityPercent < 0 || p.qualityPercent > 100 ||
+        p.qualityTargetPercent < 0 || p.qualityTargetPercent > 100)))
     throw new Error("Invalid VRO rate or denominator");
-  const baselineFte = p.annualVolume * (1 - p.baselineAutomationRate) * p.minutesPerManualUnit / 60 / p.hoursPerFte;
-  const fteRequired = p.annualVolume * (1 - p.automationRate) * p.minutesPerManualUnit / 60 / p.hoursPerFte;
-  const capacityFte = baselineFte - fteRequired;
+  const capacityVolume = p.capacityVolume ?? p.annualVolume;
+  if (!Number.isFinite(capacityVolume) || capacityVolume < 0) throw new Error("Invalid VRO capacity volume");
+  const baselineFte = capacityVolume * (1 - p.baselineAutomationRate) * p.minutesPerManualUnit / 60 / p.hoursPerFte;
+  const fteRequired = capacityVolume * (1 - p.automationRate) * p.minutesPerManualUnit / 60 / p.hoursPerFte;
+  const capacityFte = p.capacityFteOverride ?? baselineFte - fteRequired;
   const capacityValueEuros = capacityFte * p.costPerFte;
   const cashSavingsEuros = capacityValueEuros * p.cashConversionRate;
   const vendorSavingsEuros = p.vendorBaselineEuros - p.vendorSpendEuros;
   const contractDeviationEuros = p.vendorSpendEuros - p.contractedVendorEuros;
+  const directCashSavingsEuros = p.directCashSavingsEuros ?? 0;
   // Unconverted capacity is not cash. Run costs and depreciation are separate expenses.
   const cashOperatingCostEuros = p.annualTechRunEuros * (p.cashConversionBasis === "net-capacity" ? p.cashConversionRate : 1);
-  const netContributionEuros = cashSavingsEuros + vendorSavingsEuros - p.annualTechRunEuros - p.annualAmortizationEuros;
+  const netContributionEuros = cashSavingsEuros + vendorSavingsEuros + directCashSavingsEuros - contractDeviationEuros -
+    p.annualTechRunEuros - p.annualAmortizationEuros;
   const opexEuros = fteRequired * p.costPerFte + p.vendorSpendEuros + p.annualTechRunEuros + p.annualAmortizationEuros;
   const baselineOpex = baselineFte * p.costPerFte + p.vendorBaselineEuros;
   // Cash ROI preserves the approved conversion basis and launch timing.
   // Profit contribution still includes full expenses, not cash-adjusted costs.
-  const cashNet = cashSavingsEuros + vendorSavingsEuros - cashOperatingCostEuros;
+  const cashNet = cashSavingsEuros + vendorSavingsEuros + directCashSavingsEuros -
+    contractDeviationEuros - cashOperatingCostEuros;
   const firstYearCashEuros = cashNet * Math.max(0, 12 - (p.monthsToLaunch ?? 0)) / 12;
   return {
     capacityFte, capacityValueEuros, cashSavingsEuros, vendorSavingsEuros, contractDeviationEuros,
+    directCashSavingsEuros,
     netContributionEuros, fteRequired, opexEuros, cashOperatingCostEuros, firstYearCashEuros,
     unitCostEuros: opexEuros / p.annualVolume,
     baselineUnitCostEuros: baselineOpex / p.annualVolume,
@@ -78,6 +92,7 @@ export function aggregateVroObjectives(projects: VroObjectiveProject[]) {
     sum.capacityValueEuros += c.capacityValueEuros;
     sum.cashSavingsEuros += c.cashSavingsEuros;
     sum.vendorSavingsEuros += c.vendorSavingsEuros;
+    sum.directCashSavingsEuros += c.directCashSavingsEuros;
     sum.contractDeviationEuros += c.contractDeviationEuros;
     sum.techRunEuros += p.annualTechRunEuros;
     sum.amortizationEuros += p.annualAmortizationEuros;
@@ -87,22 +102,32 @@ export function aggregateVroObjectives(projects: VroObjectiveProject[]) {
     sum.opexEuros += c.opexEuros;
     sum.baselineOpexEuros += c.baselineUnitCostEuros * p.annualVolume;
     sum.volume += p.annualVolume;
-    sum.slaMet += Number(p.slaHours <= p.slaTargetHours);
-    sum.qualityMet += Number(p.qualityPercent >= p.qualityTargetPercent);
+    const serviceVolume = p.serviceVolume ?? p.annualVolume;
+    if (p.slaHours !== undefined && p.slaTargetHours !== undefined && serviceVolume > 0) {
+      sum.slaAssessedVolume += serviceVolume;
+      if (p.slaHours <= p.slaTargetHours) sum.slaMetVolume += serviceVolume;
+    }
+    if (p.qualityPercent !== undefined && p.qualityTargetPercent !== undefined && serviceVolume > 0) {
+      sum.qualityActualVolume += p.qualityPercent * serviceVolume;
+      sum.qualityTargetVolume += p.qualityTargetPercent * serviceVolume;
+    }
     p.cases.forEach(bc => sum.caseIds.add(bc.id));
     return sum;
   }, {
     capacityFte: 0, capacityValueEuros: 0, cashSavingsEuros: 0, vendorSavingsEuros: 0,
+    directCashSavingsEuros: 0,
     contractDeviationEuros: 0, techRunEuros: 0, amortizationEuros: 0, netContributionEuros: 0,
-    investmentEuros: 0, firstYearCashEuros: 0, opexEuros: 0, baselineOpexEuros: 0, volume: 0, slaMet: 0, qualityMet: 0,
+    investmentEuros: 0, firstYearCashEuros: 0, opexEuros: 0, baselineOpexEuros: 0, volume: 0,
+    slaMetVolume: 0, slaAssessedVolume: 0, qualityActualVolume: 0, qualityTargetVolume: 0,
     caseIds: new Set<string>(),
   });
   return {
     ...totals, caseIds: undefined, projectCount: unique.length, caseCount: totals.caseIds.size,
     roiPercent: totals.investmentEuros
       ? (totals.firstYearCashEuros - totals.investmentEuros) / totals.investmentEuros * 100 : null,
-    slaAchievementPercent: unique.length ? totals.slaMet / unique.length * 100 : null,
-    qualityAchievementPercent: unique.length ? totals.qualityMet / unique.length * 100 : null,
+    slaAchievementPercent: totals.slaAssessedVolume ? totals.slaMetVolume / totals.slaAssessedVolume * 100 : null,
+    qualityAchievementPercent: totals.qualityTargetVolume
+      ? totals.qualityActualVolume / totals.qualityTargetVolume * 100 : null,
     unitCostEuros: totals.volume ? totals.opexEuros / totals.volume : null,
     baselineUnitCostEuros: totals.volume ? totals.baselineOpexEuros / totals.volume : null,
   };
@@ -118,10 +143,90 @@ interface CaseReference {
   linkedProjects: string[] | null;
 }
 
+type OperatingProfile = {
+  baselineAutomationRate: number;
+  cashConversionRate: number;
+  contractDeviationRate?: number;
+  slaHours?: number;
+  slaTargetHours?: number;
+  qualityPercent?: number;
+  qualityTargetPercent?: number;
+};
+
+const contactProfile: OperatingProfile = {
+  baselineAutomationRate: .18, cashConversionRate: .65,
+  slaHours: 22, slaTargetHours: 24, qualityPercent: 96, qualityTargetPercent: 97,
+};
+const claimProfile: OperatingProfile = {
+  baselineAutomationRate: .08, cashConversionRate: .55,
+  slaHours: 34, slaTargetHours: 24, qualityPercent: 94, qualityTargetPercent: 97,
+};
+const documentProfile: OperatingProfile = {
+  baselineAutomationRate: .12, cashConversionRate: .62,
+  slaHours: 24, slaTargetHours: 24, qualityPercent: 97, qualityTargetPercent: 97,
+};
+const applicationProfile: OperatingProfile = {
+  baselineAutomationRate: .10, cashConversionRate: .60,
+  slaHours: 28, slaTargetHours: 24, qualityPercent: 96, qualityTargetPercent: 97,
+};
+const reviewProfile: OperatingProfile = {
+  // A stable type-level starting assumption; never derived from a project ID or benefit headline.
+  baselineAutomationRate: .08, cashConversionRate: .55, contractDeviationRate: .025,
+};
+const recordProfile: OperatingProfile = {
+  baselineAutomationRate: .18, cashConversionRate: .65,
+};
+const contributionProfile: OperatingProfile = {
+  baselineAutomationRate: 0, cashConversionRate: 1,
+};
+
+const operatingProfiles: Record<string, OperatingProfile> = {
+  claims: claimProfile,
+  "resolved contacts": contactProfile,
+  "renewal referrals": applicationProfile,
+  "endorsement reviews": applicationProfile,
+  "partner exceptions": contactProfile,
+  "document packs": documentProfile,
+  "surge claims": claimProfile,
+  "repair invoices": applicationProfile,
+  "eligible outreach contacts": contactProfile,
+  "commercial opportunities": reviewProfile,
+  "review hours": reviewProfile,
+  "application reviews": applicationProfile,
+  applications: applicationProfile,
+  "premium exceptions": applicationProfile,
+  "collection exceptions": applicationProfile,
+  "service requests": contactProfile,
+  "records remediated": recordProfile,
+  mandates: reviewProfile,
+  "issuer records": recordProfile,
+  "test hours": reviewProfile,
+  "life claims": claimProfile,
+  "complex claims": claimProfile,
+  "eligible operation hours": reviewProfile,
+  "control-test hours": reviewProfile,
+  "exposure reviews": reviewProfile,
+  "partner contribution pools": contributionProfile,
+  "contract-equivalent workloads": reviewProfile,
+  "control-review hours": reviewProfile,
+  "reconciliation hours": reviewProfile,
+  "resolved service contacts": contactProfile,
+  "eligible exceptions": applicationProfile,
+  "eligible workflow cases": documentProfile,
+};
+
+function technologyFlags(project: ProjectReference) {
+  const text = `${project.name} ${project.description || ""}`;
+  const aiEnabled = /\bAI\b|machine learning|document extraction|generative|model registry/i.test(text);
+  const technologyEnabled = aiEnabled || /digital|automation|analytics|cloud|data platform/i.test(text);
+  return { aiEnabled, technologyEnabled };
+}
+
 /**
  * Populate the requested operating model from the SAME saved return assumptions
  * used by project financial views. No source records or approval history are changed.
- * Generated driver defaults are explicit inputs, never reported company KPIs.
+ * Operating volumes and benefit values come from saved scenario drivers; never
+ * reverse-engineer workload volume from a desired benefit or add random KPI noise.
  */
 export function buildVroObjectiveProjects(
   configId: string,
@@ -145,21 +250,23 @@ export function buildVroObjectiveProjects(
     if (approved && f && f.volume > 0) {
       const economics = calculateCaseFinancials(f);
       const costPerFte = 85_000, hoursPerFte = 1760;
+      const flags = technologyFlags(project);
       const quality = approved.intake.measures.find(m => m.unit === "%" &&
         m.current >= 0 && m.current <= 100 && m.target >= 0 && m.target <= 100);
       const input: VroObjectiveProject = {
         projectId: project.id, name: project.name, divisionId: project.divisionId, valueStreamId: project.valueStreamId,
-        aiEnabled: /\bAI\b|digital|autom|analytics|machine learning|document extraction|cloud/i.test(`${project.name} ${project.description || ""}`),
+        ...flags,
         cases: [...new Map(linked.map(bc => [bc.id, { id: bc.id, name: bc.name }])).values()],
         investmentEuros: f.implementationCost, annualTechRunEuros: f.operatingCost + economics.annualAiRunCosts,
         annualAmortizationEuros: f.implementationCost / 5,
-        annualVolume: f.volume, baselineAutomationRate: 0,
+        annualVolume: f.volume, capacityVolume: f.volume,
+        baselineAutomationRate: 0,
         automationRate: f.unitCost > 0 ? economics.grossAnnualBenefit / (f.volume * f.unitCost) : 0,
         minutesPerManualUnit: f.unitCost / costPerFte * hoursPerFte * 60,
         hoursPerFte, costPerFte, cashConversionRate: f.cashConversionPct / 100,
         cashConversionBasis: "net-capacity", monthsToLaunch: f.monthsToLaunch ?? 0,
         vendorBaselineEuros: 0, vendorSpendEuros: 0, contractedVendorEuros: 0,
-        slaHours: 24, slaTargetHours: 24, qualityPercent: quality?.current ?? 97, qualityTargetPercent: quality?.target ?? 97,
+        ...(quality ? { serviceVolume: f.volume, qualityPercent: quality.current, qualityTargetPercent: quality.target } : {}),
       };
       calculateVroObjectiveProject(input);
       return [input];
@@ -167,28 +274,75 @@ export function buildVroObjectiveProjects(
     const scenario = models.get(project.id);
     if (!scenario || scenario.currency !== "EUR" || !Number.isFinite(scenario.annualGrossEuros) || scenario.annualGrossEuros <= 0)
       return [];
-    const aiEnabled = /\bAI\b|digital|autom|analytics|machine learning|document extraction|cloud/i.test(`${project.name} ${project.description || ""}`);
-    const workforceShare = aiEnabled ? .75 : .55;
-    const costPerFte = 85_000, hoursPerFte = 1760, minutesPerManualUnit = 18;
-    const baselineAutomationRate = .2, automationRate = .6;
-    const annualVolume = scenario.annualGrossEuros * workforceShare /
-      ((automationRate - baselineAutomationRate) * minutesPerManualUnit / 60 / hoursPerFte * costPerFte);
-    const vendorBaselineEuros = scenario.annualGrossEuros * (1 - workforceShare) / .12;
-    const vendorSpendEuros = vendorBaselineEuros * .88;
-    const signal = [...project.id].reduce((n, char) => n + char.charCodeAt(0), 0);
+    if (!scenario.drivers.length) return [];
+    const costPerFte = 85_000, hoursPerFte = 1760;
+    const rows = scenario.drivers.map(driver => {
+      const unit = driver.unit.trim().toLowerCase();
+      const profile = operatingProfiles[unit];
+      if (!profile) throw new Error(`No VRO operating profile configured for driver unit: ${driver.unit}`);
+      const direct = /partner contribution|overtime/i.test(driver.label);
+      const vendor = !direct && /external|supplier|vendor|contract|spend/i.test(driver.label);
+      const kind = direct ? "direct" : vendor ? "vendor" : "capacity";
+      const automationDelta = kind === "capacity" ? driver.realization : 0;
+      const volume = driver.volume;
+      return {
+        driver, profile, kind, volume,
+        baseline: kind === "capacity" ? profile.baselineAutomationRate : 0,
+        current: kind === "capacity" ? profile.baselineAutomationRate + automationDelta : 0,
+        minutes: kind === "capacity" ? driver.euroPerUnit / costPerFte * hoursPerFte * 60 : 0,
+      };
+    });
+    const capacityRows = rows.filter(row => row.kind === "capacity");
+    const vendorRows = rows.filter(row => row.kind === "vendor");
+    const directRows = rows.filter(row => row.kind === "direct");
+    const capacityVolume = capacityRows.reduce((sum, row) => sum + row.volume, 0);
+    const annualVolume = rows.reduce((sum, row) => sum + row.volume, 0);
+    if (annualVolume <= 0) return [];
+    const capacityGrossEuros = capacityRows.reduce((sum, row) => sum + row.driver.annualEuros, 0);
+    const vendorSavingsEuros = vendorRows.reduce((sum, row) => sum + row.driver.annualEuros, 0);
+    const directCashSavingsEuros = directRows.reduce((sum, row) => sum + row.driver.annualEuros, 0);
+    const baselineAutomationRate = capacityVolume
+      ? capacityRows.reduce((sum, row) => sum + row.volume * row.baseline, 0) / capacityVolume : 0;
+    const minutesPerManualUnit = capacityVolume
+      ? capacityRows.reduce((sum, row) => sum + row.volume * row.minutes, 0) / capacityVolume : 0;
+    const capacityFteOverride = capacityGrossEuros / costPerFte;
+    const weightedCashRate = capacityGrossEuros
+      ? capacityRows.reduce((sum, row) => sum + row.driver.annualEuros * row.profile.cashConversionRate, 0) / capacityGrossEuros : 1;
+    const automationDelta = capacityVolume && minutesPerManualUnit
+      ? capacityFteOverride * 60 * hoursPerFte / (capacityVolume * minutesPerManualUnit) : 0;
+    const automationRate = baselineAutomationRate + automationDelta;
+    if (automationRate > 1) throw new Error(`VRO operating assumptions exceed 100% automation for ${project.name}`);
+    const vendorBaselineEuros = vendorRows.reduce((sum, row) => sum + row.volume * row.driver.euroPerUnit, 0);
+    const vendorSpendEuros = Math.max(0, vendorBaselineEuros - vendorSavingsEuros);
+    const contractedVendorEuros = vendorRows.reduce((sum, row) => {
+      const rate = row.profile.contractDeviationRate ?? 0;
+      const currentSpend = Math.max(0, row.volume * row.driver.euroPerUnit - row.driver.annualEuros);
+      return sum + (rate > 0 ? currentSpend / (1 + rate) : currentSpend);
+    }, 0);
+    const serviceRows = rows.filter(row =>
+      row.profile.slaHours !== undefined && row.profile.slaTargetHours !== undefined &&
+      row.profile.qualityPercent !== undefined && row.profile.qualityTargetPercent !== undefined);
+    const serviceVolume = serviceRows.reduce((sum, row) => sum + row.volume, 0);
+    const serviceMetric = (key: "slaHours" | "slaTargetHours" | "qualityPercent" | "qualityTargetPercent") =>
+      serviceVolume ? serviceRows.reduce((sum, row) => sum + row.volume * (row.profile[key] ?? 0), 0) / serviceVolume : undefined;
+    const flags = technologyFlags(project);
     const input: VroObjectiveProject = {
       projectId: project.id, name: project.name, divisionId: project.divisionId,
-      valueStreamId: project.valueStreamId, aiEnabled,
+      valueStreamId: project.valueStreamId, ...flags,
       cases: [...new Map(linked.map(bc => [bc.id, { id: bc.id, name: bc.name }])).values()],
       investmentEuros: scenario.investmentEuros,
       annualTechRunEuros: scenario.annualOperatingEuros,
       annualAmortizationEuros: scenario.investmentEuros / 5,
-      annualVolume, baselineAutomationRate, automationRate, minutesPerManualUnit,
-      hoursPerFte, costPerFte, cashConversionRate: .65,
+      annualVolume, capacityVolume, capacityFteOverride, baselineAutomationRate, automationRate, minutesPerManualUnit,
+      hoursPerFte, costPerFte, cashConversionRate: weightedCashRate,
       vendorBaselineEuros, vendorSpendEuros,
-      contractedVendorEuros: vendorBaselineEuros * .87,
-      slaHours: 18 + signal % 14, slaTargetHours: 24,
-      qualityPercent: 95 + signal % 5, qualityTargetPercent: 97,
+      contractedVendorEuros,
+      directCashSavingsEuros,
+      ...(serviceVolume ? {
+        serviceVolume,
+        slaHours: serviceMetric("slaHours"), slaTargetHours: serviceMetric("slaTargetHours"),
+        qualityPercent: serviceMetric("qualityPercent"), qualityTargetPercent: serviceMetric("qualityTargetPercent"),
+      } : {}),
     };
     calculateVroObjectiveProject(input);
     return [input];

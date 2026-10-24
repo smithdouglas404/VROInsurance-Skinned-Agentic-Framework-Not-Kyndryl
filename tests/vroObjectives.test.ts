@@ -28,16 +28,16 @@ test("VDT reconciles FTE capacity, converted cash, vendor costs and profit witho
   assert.equal(result.cashSavingsEuros, 300000);
   assert.equal(result.vendorSavingsEuros, 20000);
   assert.equal(result.contractDeviationEuros, 5000);
-  assert.equal(result.netContributionEuros, 290000);
-  assert.equal(result.roiPercent, 210);
+  assert.equal(result.netContributionEuros, 285000);
+  assert.equal(Math.round(result.roiPercent!), 205);
 });
 
 test("approved net-capacity cash conversion and launch timing affect cash ROI without reducing book expenses", () => {
   const result = calculateVroObjectiveProject({ ...input, cashConversionBasis: "net-capacity", monthsToLaunch: 4 });
   assert.equal(result.cashOperatingCostEuros, 5000);
-  assert.equal(result.firstYearCashEuros, 210000);
-  assert.equal(Math.round(result.roiPercent!), 110);
-  assert.equal(result.netContributionEuros, 290000);
+  assert.equal(Math.round(result.firstYearCashEuros), 206667);
+  assert.equal(Math.round(result.roiPercent!), 107);
+  assert.equal(result.netContributionEuros, 285000);
   const totals = aggregateVroObjectives([{ ...input, cashConversionBasis: "net-capacity", monthsToLaunch: 4 }]);
   assert.equal(totals.roiPercent, result.roiPercent);
 });
@@ -87,7 +87,8 @@ test("portfolio deduplicates projects/cases and computes weighted ROI, not mean 
   assert.equal(totals.projectCount, 2);
   assert.equal(totals.caseCount, 1);
   assert.equal(totals.slaAchievementPercent, 50);
-  assert.equal(totals.roiPercent, (620000 - 300000) / 300000 * 100);
+  assert.equal(Math.round(totals.qualityAchievementPercent!), Math.round(98 / 97 * 100));
+  assert.equal(totals.roiPercent, (610000 - 300000) / 300000 * 100);
 });
 test("isolated automation changes propagate to financial root and leave source untouched", () => {
   const before = structuredClone(input);
@@ -130,8 +131,42 @@ test("operating model uses scoped project return scenarios and exact case links"
   assert.deepEqual(result[0].cases, [{ id: "bc1", name: "Claims" }]);
   const value = calculateVroObjectiveProject(result[0]);
   assert.ok(Math.abs(value.capacityValueEuros + value.vendorSavingsEuros - scenario.annualGrossEuros) < .0001);
+  assert.equal(result[0].annualVolume, 100000);
+  assert.equal(result[0].capacityVolume, 100000);
   assert.equal(result[0].investmentEuros, scenario.investmentEuros);
   assert.equal(result[0].aiEnabled, true);
+  assert.equal(result[0].technologyEnabled, true);
+
+  const cloudScenario = calculateAllianzScenario({
+    projectId: "cloud", title: "Cloud Modernization", currency: "EUR", basis: "Operating inputs",
+    investmentEuros: 100000, annualOperatingEuros: 10000, discountRate: .08,
+    drivers: [{ label: "Retirable hosting contract spend", volume: 50000, unit: "contract-equivalent workloads", euroPerUnit: 10, realization: .6, annualEuros: 0, validation: "" }],
+    ramp: [.5, 1, 1], risks: [], exclusions: [], sourceRationale: "",
+  });
+  const cloud = buildVroObjectiveProjects("a", [
+    { id: "cloud", name: "Cloud Modernization", configId: "a", divisionId: null, valueStreamId: null },
+  ], [], [cloudScenario])[0];
+  const cloudValue = calculateVroObjectiveProject(cloud);
+  assert.equal(cloud.annualVolume, 50000);
+  assert.equal(cloud.aiEnabled, false);
+  assert.equal(cloud.technologyEnabled, true);
+  assert.equal(cloudValue.capacityFte, 0);
+  assert.equal(cloudValue.vendorSavingsEuros, cloudScenario.annualGrossEuros);
+  assert.ok(cloudValue.contractDeviationEuros > 0);
+
+  const partnerScenario = calculateAllianzScenario({
+    projectId: "partner", title: "Partner contribution", currency: "EUR", basis: "Operating inputs",
+    investmentEuros: 50000, annualOperatingEuros: 5000, discountRate: .08,
+    drivers: [{ label: "Partner contribution pool", volume: 100, unit: "partner contribution pools", euroPerUnit: 1000, realization: .5, annualEuros: 0, validation: "" }],
+    ramp: [.5, 1, 1], risks: [], exclusions: [], sourceRationale: "",
+  });
+  const partner = buildVroObjectiveProjects("a", [
+    { id: "partner", name: "Partner contribution", configId: "a", divisionId: null, valueStreamId: null },
+  ], [], [partnerScenario])[0];
+  const partnerValue = calculateVroObjectiveProject(partner);
+  assert.equal(partnerValue.capacityFte, 0);
+  assert.equal(partnerValue.vendorSavingsEuros, 0);
+  assert.equal(partnerValue.directCashSavingsEuros, partnerScenario.annualGrossEuros);
 });
 
 test("objectives endpoint rejects another tenant before loading Allianz records", async () => {
@@ -164,6 +199,12 @@ test("objectives endpoint requires tenant scope and returns a scoped empty portf
   assert.equal(body.configId, ALLIANZ_VRO_CONFIG_ID);
   assert.deepEqual(body.projects, []);
   assert.deepEqual(body.coverage, { totalProjects: 0, modeledProjects: 0 });
+  assert.equal(body.underwritingBridge.fiscalYear, "2025");
+  assert.equal(body.underwritingBridge.netUnderwritingResultEuros, 6_133_000_000);
+  assert.equal(Math.round(body.underwritingBridge.combinedRatioPercent * 10) / 10, 92.2);
+  assert.equal(body.coreRoeBridge.fiscalYear, "2025");
+  assert.equal(body.coreRoeBridge.averageAdjustedEquityEuros, 60_618_500_000);
+  assert.equal(Math.round(body.coreRoeBridge.coreRoePercent * 10) / 10, 18.1);
 
   registerBusinessOutcomesRoutes({ get: (path: string, handler: Function) => routes.set(path, handler) } as any, {
     storage,

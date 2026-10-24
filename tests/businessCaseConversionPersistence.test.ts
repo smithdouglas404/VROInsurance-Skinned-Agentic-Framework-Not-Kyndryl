@@ -355,6 +355,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
             fileSize: sourceText.length, pageCount: null, extractedText: sourceText,
           }],
         };
+        actorRole = "editor";
         const unconfirmed = await invokeAction("/api/business-case-lifecycle", { ...packet, classificationConfirmed: false });
         assert.equal(unconfirmed.code, 400, "strategic classification cannot be silently inferred");
         const created = await invokeAction("/api/business-case-lifecycle", packet);
@@ -412,6 +413,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(resumed.state.questions[0].sourceDetails, "opportunity-notes.md, corrected paragraph");
         const answerHistory = resumed.state.events.filter((event: any) => event.type === "discovery_answered");
         assert.equal(answerHistory.length, 2);
+        actorRole = "admin";
         assert.match(JSON.stringify(answerHistory), /First service scope/);
         assert.match(JSON.stringify(answerHistory), /Corrected service scope/);
         assertions++;

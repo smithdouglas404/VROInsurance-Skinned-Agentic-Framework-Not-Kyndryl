@@ -12,7 +12,9 @@ import type { PlanningScenario } from "@shared/planningAssumptions";
 import { buildVroObjectiveProjects } from "@shared/vroObjectives";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
-import { allianzReportObjectives } from "./allianzReportOkrs";
+import {
+  allianzReportObjectives, buildAllianzCoreRoeBridge, buildAllianzPcUnderwritingBridge,
+} from "./allianzReportOkrs";
 
 interface BusinessOutcomesRouteDependencies {
   storage: Pick<
@@ -119,6 +121,8 @@ export function registerBusinessOutcomesRoutes(
         projects: objectiveProjects.map(p => ({ ...p, divisionName: p.divisionId ? divisionNames.get(p.divisionId) : undefined })),
         coverage: { totalProjects: projects.length, modeledProjects: objectiveProjects.length },
         reportObjectives: allianzReportObjectives,
+        underwritingBridge: buildAllianzPcUnderwritingBridge(),
+        coreRoeBridge: buildAllianzCoreRoeBridge(),
         inputBasis: {
           financial: "Saved project return assumptions and approved Business Case inputs",
           operating: "Operating model defaults; inspect and vary in the Value Driver Tree",

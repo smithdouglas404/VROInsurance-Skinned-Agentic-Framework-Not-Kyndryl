@@ -29,6 +29,18 @@
 
 **Visual/demo cue:** Main dashboard: value posture, opportunity-to-outcome pipeline and value streams.
 
+### Five objectives shown from the first view
+
+| VRO objective | What the portfolio connects |
+|---|---|
+| Financial Benefit Delivery | Run-rate savings, contract-price deviations and FTE/capacity conversion |
+| Business Case Governance | One traceable path from opportunity or direct Business Case through investment, project and benefit review |
+| Operational Quality Oversight | SLA/KPI performance and quality guardrails alongside cost reduction |
+| AI & Digital Technology ROI | Automation, cost per claim/policy, AI run cost and released capacity |
+| Group Strategy Alignment | Growth, Margin Expansion and Capital Efficiency |
+
+**Published Allianz anchors:** FY2025 operating profit €17.374B; FY2026 target €17.4B ± €1B; FY2025 Core RoE 18.1%; FY2025 P&C combined ratio 92.2%; FY2025 Life/Health new-business margin 5.7% against a published 5% ambition. Sources: [FY2025 earnings release](https://www.allianz.com/en/mediacenter/news/media-releases/financials/260226-4q-2025-earnings-release.html), [Annual Report 2025](https://www.allianz.com/content/dam/onemarketing/azcom/Allianz_com/investor-relations/en/results-reports/annual-report/ar-2025/en-allianz-group-annual-report-2025.pdf).
+
 ---
 
 ## Slide 2 — One initiative, three accountable perspectives
@@ -139,6 +151,25 @@ Customers request adjustments to an existing insurance policy:
 “Some capacity becomes cash benefit; some supports service quality or additional volume. We make that conversion explicit and track the actions needed to achieve it. These inputs reconcile to €1.782M at 60% conversion. The earlier deck’s €1.64M requires another explicit adjustment; we should not repeat it without one. Payback also requires an implementation investment and a stated calculation basis.”
 
 **Visual/demo cue:** Open the policy financial model and explain the inputs before changing them. Do not add this scenario to portfolio totals without an explicit linked/adopted benefit.
+
+### Value Driver Tree — operating inputs to financial outcomes
+
+```text
+Group Operating Profit / Core RoE
+└── Net Underwriting Result
+    └── Earned premiums − (claims costs + operating expenses)
+        ├── Claims automation rate and cost per claim
+        ├── Claims processing speed / service-level performance
+        ├── FTE required and unit cost per FTE
+        ├── Vendor contract compliance and third-party spend
+        └── Technology and AI run cost
+```
+
+> Realized value (€) = (Δ FTE efficiency × cost/FTE) + third-party spend reduction − technology amortization
+
+**Speaker note:** “The tree makes assumptions visible and traceable. Capitalization, tax effects and non-personnel classifications must be configured to the applicable policy; they are not inferred from this equation. Keep each measure’s published accounting definition—for example, do not relabel Allianz’s P&C operating-insurance-revenue basis as earned premiums.”
+
+**Visual/demo cue:** Expand the VDT, follow a group/segment result into its operating drivers, then open the linked project and its cost-conversion actions.
 
 ---
 
