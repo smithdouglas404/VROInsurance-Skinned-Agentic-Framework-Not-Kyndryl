@@ -20,9 +20,20 @@ test("action edits retain the actual approved baseline without fabricating a new
   assert.deepEqual(state.reviews, [original], "Do not fabricate another human baseline approval.");
   state.reviews[0].snapshot.inputs = Object.fromEntries(Object.entries(original.snapshot.inputs).reverse()) as typeof b.inputs;
   assert.equal(approvedVroBaseline(state, b)?.id, original.id, "JSONB key ordering cannot change approval identity.");
+  const beforeFinance = vroPortfolioTotals(state);
+  assert.ok(beforeFinance.forecast > 0);
+  assert.equal(beforeFinance.delivered, 0, "Adoption and an approved baseline do not make forecast cash Finance-validated.");
+  assert.equal(beforeFinance.adoptedBenefits, 1);
   const amount = Math.max(0, calculateVroValue(b.inputs).annualCashValue / 2);
+  assert.throws(() => applyVroPortfolio(state, { id: randomUUID(), expectedVersion: state.version,
+    command: { type: "review", benefitId: b.id, kind: "finance", decision: "approve",
+      amount: calculateVroValue(b.inputs).annualCashValue + 1, notes: "Attempt to approve beyond validated cash." } }, "reviewer"),
+    /current annual cash model/);
+  assert.equal(vroPortfolioTotals(state).delivered, 0, "Invalid Finance approval leaves adopted forecast separate.");
   command({ type: "review", benefitId: b.id, kind: "finance", decision: "approve", amount, notes: "Reviewed the conversion records." });
-  assert.equal(vroPortfolioTotals(state).delivered, amount);
+  const approvedTotals = vroPortfolioTotals(state);
+  assert.equal(approvedTotals.delivered, amount);
+  assert.equal(approvedTotals.forecast, beforeFinance.forecast);
   command({ type: "save_action", action: { ...state.actions.find(a => a.cadence !== "quarterly")!, status: "in_progress" } });
   assert.equal(vroPortfolioTotals(state).delivered, 0, "Reopened work invalidates the former Finance sign-off.");
   assert.ok(approvedVroBaseline(state, state.benefits[0]));

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../server/db";
 import { accessPolicy } from "../server/roleMiddleware";
 import { registerBusinessCaseLifecycleRoutes } from "../server/businessCaseLifecycleRoutes";
@@ -12,7 +12,7 @@ import { VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplate
 import { activeSkillPins } from "../shared/valueSkillLibrary";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
 import {
-  businessCases, businessCaseLifecycles, businessCaseDocuments, projects, milestones, features, stories, tasks,
+  businessCases, businessCaseLifecycles, businessCaseDocuments, divisions, valueStreams, projects, milestones, features, stories, tasks,
   resources, risks, kpis, keyResults, valueOperationsWorkspaces, vroPortfolioWorkspaces,
 } from "../shared/schema";
 
@@ -430,4 +430,223 @@ test("funding decisions create one complete project, reject/defer safely, and ro
       assert.equal((await db.select().from(businessCases).where(and(eq(businessCases.id, id), eq(businessCases.configId, configId)))).length, 0);
     }
     assert.equal((await db.select().from(projects).where(eq(projects.name, `Rollback conversion ${marker} 4`))).length, 0);
+  });
+
+test("Y03 rollback-only opportunity return, revision, sponsor GO and funding conversion preserve exact project links",
+  { skip: process.env.RUN_DB_INTEGRATION !== "1", timeout: 120000 }, async () => {
+    const configId = ALLIANZ_VRO_CONFIG_ID;
+    const actorId = `y03-rollback-${randomUUID()}`;
+    const marker = randomUUID();
+    const rollback = new Error("intentional Y03 lifecycle fixture rollback");
+    const database = db as any;
+    const originalTransaction = database.transaction;
+    const originalCapabilities = accessPolicy.capabilities;
+    const handlers = new Map<string, Function>();
+    const app = {
+      get() {},
+      post(path: string, ...callbacks: Function[]) { handlers.set(path, callbacks.at(-1)!); },
+    };
+    registerBusinessCaseLifecycleRoutes(app as any);
+    const createdIds: string[] = [];
+    let projectName = "";
+    try {
+      await originalTransaction.call(db, async (tx: any) => {
+        // Every route-owned transaction is a savepoint beneath this transaction.
+        // Throwing below (or any failed assertion) leaves all tenant writes rolled back.
+        database.transaction = (callback: Function) => tx.transaction((nested: any) => callback(nested));
+        accessPolicy.capabilities = async () => ({
+          configId, role: "admin", canEdit: true, canAdmin: true,
+          isAuthenticated: true, canManagePlatform: false, permissions: [],
+        }) as any;
+
+        const [anchor] = await tx.select().from(projects).where(and(
+          eq(projects.configId, configId), isNotNull(projects.divisionId), isNotNull(projects.valueStreamId),
+        )).limit(1);
+        assert.ok(anchor?.divisionId, "fixture must use an existing business segment");
+        assert.ok(anchor?.valueStreamId, "fixture must use an existing value stream");
+        assert.ok((await tx.select().from(divisions).where(and(
+          eq(divisions.configId, configId), eq(divisions.id, anchor.divisionId),
+        ))).length === 1, "fixture segment must belong to the Allianz tenant");
+        assert.ok((await tx.select().from(valueStreams).where(and(
+          eq(valueStreams.configId, configId), eq(valueStreams.id, anchor.valueStreamId),
+        ))).length === 1, "fixture value stream must belong to the Allianz tenant");
+
+        const [library] = await tx.select().from(valueOperationsWorkspaces)
+          .where(eq(valueOperationsWorkspaces.configId, configId));
+        const pins = activeSkillPins(library.state.skills, library.state.activeSkills, ["opportunity-discovery", "benefit-assurance"]);
+        assert.ok(pins.length >= 2, "the rollback fixture needs the current compatible pinned skills");
+        const template = VALUE_PROJECT_PLAN_TEMPLATES.find(item => /AI/i.test(item.name)) || VALUE_PROJECT_PLAN_TEMPLATES[0];
+        projectName = `Y03 rollback opportunity ${marker}`;
+        const intake = businessCaseIntakeSchema.parse({
+          name: projectName,
+          problem: "Manual service work increases handling effort and operating costs.",
+          intendedOutcome: "Reduce handling effort while preserving service quality.",
+          sponsor: "Transaction-local sponsor", businessOwner: "Transaction-local owner",
+          divisionId: anchor.divisionId, portfolioId: anchor.portfolioId, valueStreamId: anchor.valueStreamId,
+          scope: "Service automation and adoption", alternatives: "Continue the current manual workflow.",
+          dependencies: "Service platform access", risksAndMitigations: "Protect service quality with phased checks.",
+          accountingType: "mixed", investment: 100000, currency: "EUR", documents: [],
+          projectTemplateId: template.id, primarySkillId: "opportunity-discovery", skillBundle: pins,
+          criteria: [
+            { id: "fit", name: "Strategic fit", weight: 50, score: 80, evidence: "Transaction-local assessment" },
+            { id: "value", name: "Value", weight: 50, score: 80, evidence: "Transaction-local cost model" },
+          ],
+          measures: [{
+            id: "effort", objective: "Reduce effort", keyResult: "Reduce handling minutes",
+            kpi: "Handling minutes", category: "capacity", improvementDirection: "lower",
+            baseline: 100, current: 90, target: 70, unit: "minutes",
+            baselinePeriod: `Baseline ${marker}`, baselineReference: "Transaction-local fixture only",
+            period: "FY2027", targetDate: "2027-12-31", owner: "Transaction-local owner",
+            cadence: "monthly", formula: "Mean handling minutes per work unit",
+          }],
+          financials: {
+            volume: 10000, unitCost: 10, expectedBenefitPct: 25, operatingCost: 1000,
+            cashConversionPct: 50, implementationCost: 100000, currency: "EUR", period: "FY2027",
+          },
+          existingProjectId: null, existingBenefitId: null,
+        });
+
+        async function invoke(path: string, body: unknown, id?: string) {
+          let code = 200, output: any;
+          const response = {
+            status(value: number) { code = value; return response; },
+            json(value: any) { output = value; },
+          };
+          await handlers.get(path)!({
+            params: { id }, headers: { "x-config-id": configId },
+            user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
+            isAuthenticated: () => true, body,
+          }, response);
+          return { code, body: output };
+        }
+        async function assignPendingReview(caseId: string, kind: "sponsor" | "investment") {
+          const [workspace] = await tx.select().from(valueOperationsWorkspaces)
+            .where(eq(valueOperationsWorkspaces.configId, configId));
+          const state = structuredClone(workspace.state);
+          const review = state.reviews.find((item: any) =>
+            item.caseId === caseId && item.kind === kind && item.status === "pending");
+          assert.ok(review, `the ${kind} review should be pending for this lifecycle version`);
+          review.recipient = actorId;
+          await tx.update(valueOperationsWorkspaces).set({ state })
+            .where(eq(valueOperationsWorkspaces.configId, configId));
+        }
+
+        const created = await invoke("/api/business-case-lifecycle", {
+          intake, sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
+        });
+        assert.equal(created.code, 201, JSON.stringify(created.body));
+        const opportunity = created.body.lifecycle;
+        createdIds.push(opportunity.caseId);
+        assert.equal(opportunity.stage, "draft");
+        assert.equal(opportunity.projectId, null);
+        assert.ok(opportunity.events.some((event: any) => event.type === "opportunity_created"));
+        await assignPendingReview(opportunity.caseId, "sponsor");
+
+        const returned = await invoke("/api/business-case-lifecycle/:id/decision", {
+          expectedVersion: opportunity.version, decisionId: randomUUID(), gate: "sponsor",
+          decision: "return", notes: "Please clarify the service scope before assessment.",
+        }, opportunity.caseId);
+        assert.equal(returned.code, 200, JSON.stringify(returned.body));
+        assert.equal(returned.body.lifecycle.stage, "returned");
+        assert.equal(returned.body.lifecycle.projectId, null);
+        assert.equal(returned.body.lifecycle.decisions[0].decision, "return");
+
+        const returnedState = returned.body.lifecycle;
+        const revisedIntake = businessCaseIntakeSchema.parse({
+          ...returnedState.intake,
+          name: `${projectName} revised`,
+          scope: "Automate routine service requests with monitored human escalation.",
+        });
+        projectName = revisedIntake.name;
+        const revised = await invoke("/api/business-case-lifecycle/:id/update", {
+          expectedVersion: returnedState.version, intake: revisedIntake,
+          sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
+        }, opportunity.caseId);
+        assert.equal(revised.code, 200, JSON.stringify(revised.body));
+        assert.equal(revised.body.lifecycle.caseId, opportunity.caseId);
+        assert.equal(revised.body.lifecycle.stage, "draft");
+        assert.equal(revised.body.lifecycle.revision, opportunity.revision + 1);
+        assert.equal(revised.body.lifecycle.projectId, null);
+        assert.equal(revised.body.lifecycle.intake.scope, revisedIntake.scope);
+        await assignPendingReview(opportunity.caseId, "sponsor");
+
+        const sponsorGo = await invoke("/api/business-case-lifecycle/:id/decision", {
+          expectedVersion: revised.body.lifecycle.version, decisionId: randomUUID(), gate: "sponsor",
+          decision: "approve-for-assessment", notes: "Clarifications accepted; proceed to assessment.",
+        }, opportunity.caseId);
+        assert.equal(sponsorGo.code, 200, JSON.stringify(sponsorGo.body));
+        const assessment = sponsorGo.body.lifecycle;
+        assert.equal(assessment.stage, "assessment-approved");
+        assert.equal(assessment.revision, revised.body.lifecycle.revision);
+        assert.equal(assessment.decisions[0].decision, "approve-for-assessment");
+        assert.equal(assessment.decisions[0].revision, assessment.revision);
+        assert.equal(assessment.decisions.filter((decision: any) =>
+          decision.gate === "sponsor" && decision.decision === "return").length, 1);
+
+        // A local, explicitly transaction-scoped discovery trace avoids external AI.
+        assessment.skillRuns.push({
+          id: randomUUID(), skillId: "opportunity-discovery", skillVersion: "1.0",
+          inputRevision: assessment.revision, status: "completed", at: assessment.classification.at,
+          actorId, summary: "Transaction-local discovery fixture completed", findings: [], questionIds: [],
+        });
+        assessment.events.push({
+          id: randomUUID(), type: "discovery_completed", actorId, at: assessment.classification.at,
+          revision: assessment.revision, summary: "Transaction-local discovery fixture completed",
+        });
+        await tx.update(businessCaseLifecycles).set({ state: assessment })
+          .where(eq(businessCaseLifecycles.businessCaseId, opportunity.caseId));
+
+        const prepared = await invoke("/api/business-case-lifecycle/:id/ready", {
+          expectedVersion: assessment.version,
+        }, opportunity.caseId);
+        assert.equal(prepared.code, 200, JSON.stringify(prepared.body));
+        assert.equal(prepared.body.lifecycle.stage, "investment-ready");
+        await assignPendingReview(opportunity.caseId, "investment");
+        const funding = await invoke("/api/business-case-lifecycle/:id/decision", {
+          expectedVersion: prepared.body.lifecycle.version, decisionId: randomUUID(), gate: "investment",
+          decision: "approve", notes: "Funding approved for the revised opportunity.",
+        }, opportunity.caseId);
+        assert.equal(funding.code, 200, JSON.stringify(funding.body));
+        const converted = funding.body.lifecycle;
+        assert.equal(converted.stage, "converted");
+        assert.equal(converted.projectId != null, true);
+        assert.equal(converted.intake.divisionId, anchor.divisionId);
+        assert.equal(converted.intake.valueStreamId, anchor.valueStreamId);
+        assert.equal(converted.decisions.find((decision: any) => decision.gate === "investment")?.decision, "approve");
+
+        const matchingProjects = await tx.select().from(projects).where(and(
+          eq(projects.configId, configId), eq(projects.name, projectName),
+        ));
+        assert.equal(matchingProjects.length, 1, "funding creates exactly one project for the revised opportunity");
+        const [project] = matchingProjects;
+        assert.equal(project.id, converted.projectId);
+        assert.equal(project.divisionId, anchor.divisionId, "project remains linked to the exact selected business segment");
+        assert.equal(project.valueStreamId, anchor.valueStreamId, "project remains linked to the exact selected value stream");
+        assert.equal((await tx.select().from(divisions).where(and(
+          eq(divisions.configId, configId), eq(divisions.id, project.divisionId),
+        ))).length, 1);
+        assert.equal((await tx.select().from(valueStreams).where(and(
+          eq(valueStreams.configId, configId), eq(valueStreams.id, project.valueStreamId!),
+        ))).length, 1);
+        const [caseRow] = await tx.select().from(businessCases).where(and(
+          eq(businessCases.configId, configId), eq(businessCases.id, opportunity.caseId),
+        ));
+        assert.equal(caseRow.divisionId, anchor.divisionId);
+        assert.deepEqual(caseRow.linkedProjects, [projectName]);
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    } finally {
+      database.transaction = originalTransaction;
+      accessPolicy.capabilities = originalCapabilities;
+    }
+    for (const id of createdIds) {
+      assert.equal((await db.select().from(businessCases).where(and(
+        eq(businessCases.id, id), eq(businessCases.configId, configId),
+      ))).length, 0, "the opportunity fixture must be absent after rollback");
+    }
+    assert.equal((await db.select().from(projects).where(and(
+      eq(projects.configId, configId), eq(projects.name, projectName),
+    ))).length, 0, "the approved project fixture must be absent after rollback");
   });

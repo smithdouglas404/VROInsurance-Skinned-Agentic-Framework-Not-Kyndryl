@@ -7,6 +7,7 @@ import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, getVroArea } from "../sha
 import { businessCaseIntakeSchema, calculateCaseFinancials, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio } from "../shared/vroPortfolio";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
+import { createValueOperations } from "../shared/valueOperations";
 import { reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
 import { businessCaseLifecycles, businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces, vroPortfolioWorkspaces } from "../shared/schema";
 
@@ -163,4 +164,152 @@ test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO
     } catch (error) { if (error !== rollback) throw error; }
     const leaked = await db.select({ id: projects.id }).from(projects).where(eq(projects.name, "Transactional value validation " + marker));
     assert.equal(leaked.length, 0);
+  });
+
+test("Y05 dated approved-case measurement reconciles every linked value view and rolls back",
+  { skip: process.env.RUN_DB_INTEGRATION !== "1" }, async () => {
+    const marker = randomUUID(), rollback = new Error("intentional Y05 fixture rollback");
+    const configId = ALLIANZ_VRO_CONFIG_ID;
+    const caseId = `y05-case-${marker}`, projectId = `y05-project-${marker}`;
+    const foreignConfigId = `unauthorized-${marker}`;
+    const kpiId = `business-case:${caseId}:kpi:1`;
+    const krId = `business-case:${caseId}:key-result:1`;
+    const objectiveId = `business-case:${caseId}:objective:1`;
+    const metricKey = `business-case-${caseId}-1`;
+    try {
+      await db.transaction(async tx => {
+        const [project] = await tx.insert(projects).values({
+          id: projectId, configId, name: `Y05 rollback project ${marker}`, status: "active",
+        }).returning();
+        const [businessCase] = await tx.insert(businessCases).values({
+          id: caseId, configId, name: `Y05 rollback case ${marker}`, description: "Test-only approved measurement",
+          category: "Strategic value assessment", divisionName: "Y05 test segment", status: "approved", riskLevel: "low",
+          investment: "EUR 1000", linkedProjects: [], goNoGoCriteria: [], stakeholderFeedback: [], pipelineSchedule: [], aiRecommendations: [],
+        }).returning();
+        const intake = businessCaseIntakeSchema.parse({
+          name: businessCase.name, problem: "Validate dated outcome reconciliation.", intendedOutcome: "One measure reconciles to all views.",
+          sponsor: "Test sponsor", businessOwner: "Y05 owner", divisionId: "y05-test-segment", portfolioId: null,
+          valueStreamId: null, scope: "Temporary transaction only", alternatives: "No persistent fixture",
+          dependencies: "", risksAndMitigations: "Always roll the transaction back.", accountingType: "opex",
+          investment: 1000, currency: "EUR", documents: [],
+          criteria: [{ id: "fit", name: "Fit", weight: 50, score: 80, evidence: "Test only" },
+            { id: "value", name: "Value", weight: 50, score: 80, evidence: "Test only" }],
+          measures: [{ id: "outcome", objective: "Improve service", keyResult: "Reduce handling time", kpi: "Handling time",
+            category: "capacity", improvementDirection: "lower", baseline: 100, current: 20, target: 0, unit: "minutes",
+            period: "FY2026", targetDate: "2026-12-31", owner: "Y05 owner", cadence: "monthly", formula: "Mean minutes per case" }],
+          financials: { volume: 100, unitCost: 10, expectedBenefitPct: 25, operatingCost: 100, cashConversionPct: 50,
+            implementationCost: 1000, currency: "EUR", period: "FY2026" },
+          skillBundle: [{ skillId: "benefit-assurance", version: "1", trigger: "measurement", dependsOn: [], responsibility: "Assurance" }],
+          existingProjectId: project.id, existingBenefitId: null,
+        });
+        const record = newBusinessCaseLifecycle({ caseId: businessCase.id, configId, actorId: "y05-owner", intake });
+        record.stage = "approved";
+        record.projectId = project.id;
+        record.vroBenefitId = marker;
+        record.decisions.push({ id: marker, gate: "investment", decision: "approve", actorId: "y05-finance", actorRole: "admin",
+          notes: "Test-only approval", at: "2026-05-20T12:00:00.000Z", revision: 1, snapshot: structuredClone(intake) });
+
+        await tx.insert(kpis).values({
+          id: kpiId, configId, projectId: project.id, name: "Handling time", currentValue: "20", targetValue: "0",
+          baselineValue: "100", unit: "minutes", dataSource: "Approved strategic business case",
+        });
+        await tx.insert(okrs).values({ id: objectiveId, configId, businessUnitId: "y05-test-segment",
+          objective: "Improve service", overallProgress: "20" });
+        await tx.insert(keyResults).values({ id: krId, configId, okrId: objectiveId, description: "Reduce handling time",
+          currentValue: "20", targetValue: "0", baselineValue: "100", progress: "20", unit: "minutes" });
+        await tx.insert(projectMetrics).values({ configId, projectId: project.id, projectName: project.name,
+          metricKey, metricName: "Handling time", currentValue: "20", threshold: "0", unit: "minutes",
+          direction: "lower_is_better", agentOwner: "okr" });
+
+        // Near-match and foreign-scope rows must not be affected by this case's reconciliation.
+        const unrelatedKpi = { id: `unrelated-${marker}`, configId, projectId: project.id, name: "Unrelated KPI",
+          currentValue: "7", targetValue: "5", baselineValue: "10", unit: "count", dataSource: "Unrelated source" };
+        const foreignKpi = { id: `foreign-${marker}`, configId: foreignConfigId, projectId: project.id, name: "Foreign KPI",
+          currentValue: "8", targetValue: "5", baselineValue: "10", unit: "count", dataSource: "Foreign source" };
+        await tx.insert(kpis).values([unrelatedKpi, foreignKpi]);
+        const unrelatedObjectiveId = `unrelated-objective-${marker}`, foreignObjectiveId = `foreign-objective-${marker}`;
+        await tx.insert(okrs).values([
+          { id: unrelatedObjectiveId, configId, objective: "Unrelated objective", overallProgress: "13" },
+          { id: foreignObjectiveId, configId: foreignConfigId, objective: "Foreign objective", overallProgress: "17" },
+        ]);
+        await tx.insert(keyResults).values([
+          { id: `unrelated-kr-${marker}`, configId, okrId: unrelatedObjectiveId, description: "Unrelated KR", currentValue: "3", progress: "13" },
+          { id: `foreign-kr-${marker}`, configId: foreignConfigId, okrId: foreignObjectiveId, description: "Foreign KR", currentValue: "4", progress: "17" },
+        ]);
+        await tx.insert(projectMetrics).values([
+          { configId, projectId: project.id, projectName: project.name, metricKey: `unrelated-${marker}`,
+            metricName: "Unrelated metric", currentValue: "11", threshold: "9", unit: "count", agentOwner: "okr" },
+          { configId: foreignConfigId, projectId: project.id, projectName: project.name, metricKey,
+            metricName: "Foreign metric", currentValue: "12", threshold: "9", unit: "count", agentOwner: "okr" },
+        ]);
+        const unrelatedBefore = {
+          kpis: await tx.select().from(kpis).where(eq(kpis.id, unrelatedKpi.id)),
+          foreignKpis: await tx.select().from(kpis).where(eq(kpis.id, foreignKpi.id)),
+          okrs: await tx.select().from(okrs).where(eq(okrs.id, unrelatedObjectiveId)),
+          foreignOkrs: await tx.select().from(okrs).where(eq(okrs.id, foreignObjectiveId)),
+          keyResults: await tx.select().from(keyResults).where(eq(keyResults.id, `unrelated-kr-${marker}`)),
+          foreignKeyResults: await tx.select().from(keyResults).where(eq(keyResults.id, `foreign-kr-${marker}`)),
+          metrics: await tx.select().from(projectMetrics).where(eq(projectMetrics.metricKey, `unrelated-${marker}`)),
+          foreignMetrics: await tx.select().from(projectMetrics).where(eq(projectMetrics.configId, foreignConfigId)),
+        };
+
+        const [existingVro] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+        if (!existingVro) await tx.insert(vroPortfolioWorkspaces).values({ configId, state: createVroPortfolio() });
+        const [vroRow] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId)).for("update");
+        const vro = parseVroPortfolio(vroRow.state, configId);
+        vro.benefits.unshift({ id: marker, name: businessCase.name, projectId: project.id, owner: "Y05 owner", route: "Test-only",
+          phase: 0, baselinePeriod: "FY2026", version: 1, inputs: businessCaseVroInputs(intake.financials!),
+          adopted: true, metric: "Handling time", baseline: 100, target: 0, current: 20, unit: "minutes",
+          baselineReference: "Y05 temporary test baseline" });
+        await tx.update(vroPortfolioWorkspaces).set({ state: vro }).where(eq(vroPortfolioWorkspaces.configId, configId));
+
+        const observedAt = "2026-05-21T00:00:00.000Z";
+        const initial = createValueOperations(configId);
+        const unauthorizedEnvelope = { id: randomUUID(), expectedVersion: initial.version,
+          command: { type: "actual" as const, caseId, measureId: "outcome", value: 40, observedAt, evidence: "",
+            note: "Record dated Y05 measurement." } };
+        const initialSnapshot = structuredClone(initial);
+        assert.throws(() => applyValueOperation(initial, unauthorizedEnvelope, { id: "y05-viewer", role: "viewer" }, { record, now: "2026-05-22T00:00:00.000Z" }),
+          /authorized company editor/i);
+        assert.deepEqual(initial, initialSnapshot, "an unauthorized command must leave the operation state unchanged");
+
+        const state = applyValueOperation(initial, { ...unauthorizedEnvelope, id: randomUUID() },
+          { id: "y05-owner", role: "editor" }, { record, now: "2026-05-22T00:00:00.000Z" }).state;
+        await updateMeasuredViews(tx, record, state, false, "outcome");
+
+        const [measuredKpi] = await tx.select().from(kpis).where(eq(kpis.id, kpiId));
+        const [measuredKr] = await tx.select().from(keyResults).where(eq(keyResults.id, krId));
+        const [measuredObjective] = await tx.select().from(okrs).where(eq(okrs.id, objectiveId));
+        const [measuredMetric] = await tx.select().from(projectMetrics).where(and(
+          eq(projectMetrics.metricKey, metricKey), eq(projectMetrics.configId, configId)));
+        const [measuredVroRow] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+        const measuredBenefit = parseVroPortfolio(measuredVroRow.state, configId).benefits.find(benefit => benefit.id === marker)!;
+        assert.equal(measuredKpi.currentValue, "40");
+        assert.equal(measuredKpi.lastMeasuredDate, "2026-05-21");
+        assert.equal(measuredKpi.dataSource, "Owner measurement");
+        assert.equal(measuredKr.currentValue, "40");
+        assert.equal(measuredKr.progress, "60");
+        assert.equal(measuredKr.lastMeasuredDate, "2026-05-21");
+        assert.equal(measuredObjective.overallProgress, "60");
+        assert.equal(measuredMetric.currentValue, "40");
+        assert.equal(measuredBenefit.current, 40);
+        assert.deepEqual({
+          kpis: await tx.select().from(kpis).where(eq(kpis.id, unrelatedKpi.id)),
+          foreignKpis: await tx.select().from(kpis).where(eq(kpis.id, foreignKpi.id)),
+          okrs: await tx.select().from(okrs).where(eq(okrs.id, unrelatedObjectiveId)),
+          foreignOkrs: await tx.select().from(okrs).where(eq(okrs.id, foreignObjectiveId)),
+          keyResults: await tx.select().from(keyResults).where(eq(keyResults.id, `unrelated-kr-${marker}`)),
+          foreignKeyResults: await tx.select().from(keyResults).where(eq(keyResults.id, `foreign-kr-${marker}`)),
+          metrics: await tx.select().from(projectMetrics).where(eq(projectMetrics.metricKey, `unrelated-${marker}`)),
+          foreignMetrics: await tx.select().from(projectMetrics).where(eq(projectMetrics.configId, foreignConfigId)),
+        }, unrelatedBefore);
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+    assert.equal((await db.select().from(projects).where(eq(projects.id, projectId))).length, 0,
+      "the temporary project must not survive the test transaction");
+    assert.equal((await db.select().from(businessCases).where(eq(businessCases.id, caseId))).length, 0,
+      "the temporary approved case must not survive the test transaction");
   });

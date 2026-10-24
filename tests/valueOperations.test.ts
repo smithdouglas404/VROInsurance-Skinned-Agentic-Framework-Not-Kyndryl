@@ -123,6 +123,38 @@ test("committed material actual creates a grounded review, notification and one 
   assert.deepEqual(output.state.baselines, before.baselines);
   assert.equal(before.observations.length, 0);
 });
+test("Y06/Y08 non-production measurement runs deterministic assurance, mocked analysis and human review", () => {
+  const pending = run(workspace(), actual()).state;
+  const event = pending.events[0];
+  const evaluation = (event.snapshot as { evaluations: { material: boolean; atRisk: boolean; changePct: number }[] }).evaluations[0];
+  assert.equal(evaluation.material, true);
+  assert.equal(evaluation.atRisk, true);
+  assert.equal(evaluation.changePct, 30);
+  assert.equal(event.aiStatus, "queued", "A material saved measurement queues analysis; this test never calls a provider.");
+  assert.equal(pending.reviews[0].status, "pending");
+  assert.equal(pending.notifications[0].status, "waiting");
+
+  // Stand in for the provider boundary with a fixed response; no AI SDK or network is invoked.
+  event.aiStatus = "completed";
+  pending.analyses.push({ id: "mock-analysis-y06-y08", eventId: event.id, at: now,
+    text: "Mock analysis: the saved measurement is materially at risk; the owner should document a recovery plan and remeasure.",
+    error: null });
+  assert.match(pending.analyses[0].text, /^Mock analysis:/);
+  assert.equal(pending.events[0].aiStatus, "completed");
+
+  const rationale = "Reviewed the recovery plan and assigned the next measurement.";
+  const reviewed = run(pending, { type: "decide", reviewId: pending.reviews[0].id,
+    decision: "approve", note: rationale }).state;
+  assert.equal(reviewed.reviews[0].status, "approved");
+  assert.deepEqual(reviewed.reviews[0].decisions[0], {
+    id: reviewed.reviews[0].decisions[0].id, actor: owner.id, role: owner.role, decision: "approve", reason: rationale, at: now,
+  });
+  assert.equal(reviewed.notifications[0].status, "completed", "The human action updates the associated notification.");
+
+  const recovered = run(reviewed, { ...actual(10), observedAt: "2026-10-20T12:00:30.000Z" }).state;
+  assert.equal(recovered.reviews[0].status, "resolved");
+  assert.equal(recovered.notifications.find(n => n.reviewId === reviewed.reviews[0].id)?.status, "completed");
+});
 test("small changes recalculate without creating AI work or a human inbox item", () => {
   const out = run(workspace(), actual(22)).state;
   assert.equal(out.events[0].material, false);
