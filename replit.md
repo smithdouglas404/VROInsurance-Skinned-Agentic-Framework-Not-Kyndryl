@@ -2,7 +2,7 @@
 
 ## Overview
 
-White-Label Enterprise Transformation Dashboard with full SAFe PPM-ART ontology. Full-stack TypeScript app with MCP server integration for bidirectional sync to external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow, Planview, MS Project, Smartsheet, Rally, Monday, Asana), AI-powered analysis via Anthropic/xAI/Gemini/Perplexity, and per-tenant data isolation via `config_id` on all tenant-scoped tables.
+White-Label Enterprise Transformation Dashboard with full SAFe PPM-ART ontology. Full-stack TypeScript app with MCP server integrations for external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow, Planview, MS Project, Smartsheet, Rally and Monday), AI-powered analysis via Anthropic/xAI/Gemini/Perplexity, and per-tenant data isolation via `config_id` on tenant-scoped tables. Allianz's Asana delivery connection is separate: it reads one approved private Asana project and stores task-to-project mappings in Allianz only; it does not write to Asana.
 
 ## User Preferences
 
@@ -76,7 +76,7 @@ Use via Tailwind arbitrary values (`text-[var(--color-brand-primary)]`) or the t
 | Smartsheet | `smartsheetClient.ts` | Access Token |
 | Rally / Broadcom | `rallyClient.ts` | API Key (ZSESSIONID) |
 | Monday.com | `mondayClient.ts` | API Key |
-| Asana | `asanaClient.ts` | PAT / OAuth |
+| Asana | `server/asanaManagedClient.ts`, surfaced in PMO Agent → Asana work | Replit-managed connector; read-only for the approved private Allianz project. Do not enable the legacy PAT/OAuth adapter for Allianz. |
 | OpenProject | `openProjectClient.ts` | full CRUD + bidirectional sync at `/api/integrations/openproject/*` |
 
 ## Swappable AI provider (tenant-wide, $0 API option)
