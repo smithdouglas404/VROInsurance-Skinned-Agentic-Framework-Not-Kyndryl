@@ -18,6 +18,22 @@ export type BusinessCaseContribution = z.infer<typeof businessCaseContributionSc
 export const projectOpportunityTypeSchema = z.enum([
   "innovation", "revenue-generating", "cost-reduction", "efficiency",
 ]);
+export const projectTypeSchema = z.enum(["traditional", "use-case"]);
+export type ProjectType = z.infer<typeof projectTypeSchema>;
+export const projectBmadContentSchema = z.object({
+  brd: z.string().trim().min(100).max(12000),
+  trd: z.string().trim().min(100).max(12000),
+  openQuestions: z.array(z.string().trim().min(2).max(500)).max(20),
+  questionAnswers: z.array(z.object({ question: z.string().trim().min(2).max(500),
+    answer: z.string().trim().max(2000) }).strict()).max(20),
+  assumptions: z.array(z.string().trim().min(2).max(500)).max(20),
+  sources: z.array(z.string().trim().min(2).max(500)).max(30),
+}).strict();
+export type ProjectBmadContent = z.infer<typeof projectBmadContentSchema>;
+export type ProjectBmadDraft = ProjectBmadContent & {
+  version: number; sourceVersion: number; status: "generated" | "reviewed";
+  generatedAt: string; generatedBy: string; reviewedAt?: string; reviewedBy?: string;
+};
 
 export const investmentCriterionSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -200,6 +216,18 @@ export type BusinessCaseLifecycle = {
   skillRuns: Array<BusinessCaseSkillRun | LegacyBusinessCaseSkillRun>;
   scenarios: { id: string; name: string; at: string; actorId: string; inputs: BusinessCaseFinancials; result: ReturnType<typeof calculateCaseFinancials> }[];
   projectId: string | null;
+  projectApproval?: {
+    status: "draft" | "pending-approval" | "approved" | "returned" | "deferred" | "rejected";
+    divisionId: string;
+    portfolioId?: string | null;
+    valueStreamId?: string | null;
+    projectType?: z.infer<typeof projectTypeSchema> | null;
+    bmadDraft?: ProjectBmadDraft | null;
+    submittedAt: string | null;
+    submittedBy?: string | null;
+    submittedNotes?: string;
+    decisions: { id: string; actorId: string; actorRole: string; decision: "approve" | "return" | "defer" | "reject"; notes: string; at: string }[];
+  } | null;
   vroBenefitId: string | null;
   events: { id: string; type: string; actorId: string; at: string; revision: number; summary: string; snapshot?: unknown }[];
 };
@@ -240,7 +268,7 @@ export function newBusinessCaseLifecycle(input: {
     version: 1, revision: 1, stage: "draft",
     classification: { strategic: true, valueTracked: true, actorId: input.actorId, at: now },
     intake: businessCaseIntakeSchema.parse(input.intake),
-    contributions: [], questions: [], decisions: [], skillRuns: [], scenarios: [], projectId: null,
+    contributions: [], questions: [], decisions: [], skillRuns: [], scenarios: [], projectId: null, projectApproval: null,
     vroBenefitId: null,
     events: [{ id: `${input.caseId}:created`, type: input.intake.entryPoint === "business-case" ? "business_case_created" : "opportunity_created",
       actorId: input.actorId, at: now, revision: 1,

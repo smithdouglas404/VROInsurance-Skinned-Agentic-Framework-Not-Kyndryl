@@ -23,6 +23,7 @@ const secondary = "inline-flex items-center justify-center gap-1.5 rounded-lg bo
 const label = "mb-1 block text-[9px] font-bold uppercase tracking-[.12em] text-[#718078]";
 const when = (value?: string | null) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Not scheduled";
 const currency = (code: string, value: number) => formatCompactCurrency(value, code);
+const approvalKinds = ["sponsor", "executive", "investment", "project-approval"];
 const localDateTime = (date = new Date(Date.now() + 24 * 60 * 60 * 1000)) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
@@ -35,7 +36,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
       reply.role === "admin" && !linkedReview ? "open" :
       reply.actorId && (!linkedReview || linkedReview.recipient === reply.actorId) ? "mine" : "open");
   const [queue, setQueue] = useState<"approvals" | "oversight">(() =>
-    linkedReview && !["sponsor", "executive", "investment"].includes(linkedReview.kind) ? "oversight" : "approvals");
+    linkedReview && !approvalKinds.includes(linkedReview.kind) ? "oversight" : "approvals");
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
@@ -49,7 +50,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const allReviews = reply.state.reviews ?? [];
   useEffect(() => {
     if (!linkedReview) return;
-    setQueue(["sponsor", "executive", "investment"].includes(linkedReview.kind) ? "approvals" : "oversight");
+    setQueue(approvalKinds.includes(linkedReview.kind) ? "approvals" : "oversight");
     setFilter(current => linkedReview.status !== "pending" ? "history" :
       current === "history" || (current === "mine" && linkedReview.recipient !== reply.actorId) ? "open" : current);
     setNotes("");
@@ -57,7 +58,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allReviews.filter(review => {
-      const isApproval = ["sponsor", "executive", "investment"].includes(review.kind);
+      const isApproval = approvalKinds.includes(review.kind);
       if (queue === "approvals" ? !isApproval : isApproval) return false;
       const isHistory = review.status !== "pending";
       if (filter === "mine" && (isHistory || !reply.actorId || review.recipient !== reply.actorId)) return false;
@@ -95,7 +96,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
     </div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Action Inbox queues">
       {([["approvals", "Approvals"], ["oversight", "Oversight"]] as const).map(([id, title]) =>
-        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && (["sponsor", "executive", "investment"].includes(review.kind) === (id === "approvals"))).length}</button>)}
+        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && (approvalKinds.includes(review.kind) === (id === "approvals"))).length}</button>)}
     </div>
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(265px,.78fr)_minmax(0,1.7fr)]">
       <section className={`${panel} overflow-hidden`}>
@@ -138,7 +139,20 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
           <div className="grid gap-3 p-4 lg:grid-cols-[1.1fr_.9fr]">
             <div className="space-y-3">
               <div className="rounded-lg border border-[#e1e8e0] bg-[#f8faf6] p-3"><span className={label}>Submitted rationale</span><p className="whitespace-pre-wrap text-xs leading-5 text-[#53675a]">{selected.notes || "No rationale supplied."}</p></div>
-              {selected.kind === "executive" ? <div className="rounded-lg border border-[#e1e8e0] bg-[#f1f5ef] p-3">
+              {selected.kind === "project-approval" ? <div className="rounded-lg border border-[#e1e8e0] bg-[#f1f5ef] p-3">
+                <span className={label}>Separate project activation decision</span>
+                <p className="text-[11px] leading-4 text-[#52675b]">Business Case funding is already approved. This Admin review decides whether the draft project can be activated in its previously selected segment; it does not authorize or change case funding.</p>
+                <p className="mt-2 text-[10px] font-semibold text-[#41584b]">Selected segment · {reply.divisions.find(item => item.id === record?.projectApproval?.divisionId)?.name || "Not available"}</p>
+                {record?.projectApproval?.projectType && <p className="mt-1 text-[10px] text-[#52675b]">Project type · {record.projectApproval.projectType === "use-case" ? "Use Case" : "Traditional Project"}</p>}
+                {record?.projectApproval?.bmadDraft && <details className="mt-3 rounded-md border border-[#dce6da] bg-white p-3">
+                  <summary className="cursor-pointer text-[10px] font-bold text-[#41584b]">Review BRD / TRD · v{record.projectApproval.bmadDraft.version}</summary>
+                  <p className="mt-2 text-[10px] font-semibold text-[#52675b]">Business Requirements Document</p>
+                  <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-[10px] leading-4 text-[#596c60]">{record.projectApproval.bmadDraft.brd}</pre>
+                  <p className="mt-3 text-[10px] font-semibold text-[#52675b]">Technical Requirements Document</p>
+                  <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap text-[10px] leading-4 text-[#596c60]">{record.projectApproval.bmadDraft.trd}</pre>
+                  {record.projectApproval.bmadDraft.openQuestions.length > 0 && <div className="mt-3"><p className="text-[10px] font-semibold text-[#52675b]">Open questions</p><ul className="mt-1 list-disc pl-5 text-[10px] text-[#718078]">{record.projectApproval.bmadDraft.openQuestions.map((question, index) => <li key={index}>{question}</li>)}</ul></div>}
+                </details>}
+              </div> : selected.kind === "executive" ? <div className="rounded-lg border border-[#e1e8e0] bg-[#f1f5ef] p-3">
                 <span className={label}>Executive decision boundary</span>
                 <p className="text-[11px] leading-4 text-[#52675b]">Review the Business Case, evidence, proposed value and stakeholder input for this version. Approval advances to a separate funding decision; it does not authorize investment.</p>
                 <div className="mt-3 space-y-2 border-t border-[#dfe8dd] pt-2">

@@ -63,6 +63,22 @@ export interface APIProject {
   name: string;
   description: string;
   status: string;
+  projectType?: "traditional" | "use-case" | null;
+  projectBmad?: {
+    brd: string;
+    trd: string;
+    openQuestions: string[];
+    questionAnswers: { question: string; answer: string }[];
+    assumptions: string[];
+    sources: string[];
+    version: number;
+    sourceVersion: number;
+    status: "generated" | "reviewed";
+    generatedAt: string;
+    generatedBy: string;
+    reviewedAt?: string;
+    reviewedBy?: string;
+  } | null;
   recordedDeliveryStatus?: string | null;
   healthTrace?: import("@shared/projectHealth").ProjectHealthTrace;
   businessUnitId: string;

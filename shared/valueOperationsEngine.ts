@@ -23,6 +23,21 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
   const gate = record.stage === "draft" ? "sponsor"
     : record.stage === "executive-review" ? "executive"
     : record.stage === "investment-ready" ? "investment" : null;
+  if (record.projectApproval?.status === "pending-approval" &&
+      !state.reviews.some(r => r.caseId === record.caseId && r.kind === "project-approval" && r.status === "pending")) {
+    const review: ValueReview = { id: crypto.randomUUID(), caseId: record.caseId, kind: "project-approval", status: "pending",
+      caseVersion: record.version, revision: record.revision, sender: record.projectApproval.submittedBy || record.ownerActorId,
+      recipient: null, recipientRole: "admin", at: record.projectApproval.submittedAt || now, dueAt: null,
+      title: `Product Management approval: ${record.intake.name}`,
+      notes: record.projectApproval.submittedNotes ||
+        "Review the submitted project plan and approve, return, defer or reject it. Funding approval is a separate decision.",
+      snapshot: structuredClone(record.intake), sourceEventId: null,
+      payload: structuredClone(record.projectApproval), decisions: [] };
+    state.reviews.unshift(review);
+    addValueNotice(state, { id: review.id, caseId: record.caseId, reviewId: review.id, eventId: null, sender: review.sender,
+      recipient: "Company administrators", at: review.at, title: review.title, message: review.notes,
+      status: "waiting", readBy: [], href: `/value-operations?tab=inbox&case=${record.caseId}&review=${review.id}` });
+  }
   for (const review of state.reviews.filter(r => r.caseId === record.caseId && ["sponsor", "executive", "investment"].includes(r.kind))) {
     if (["returned", "deferred"].includes(review.status) && (record.revision > review.revision || record.stage === "converted")) review.status = "superseded";
     const decision = record.decisions.find(d => d.id === review.id || d.reviewId === review.id);
@@ -139,7 +154,8 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
       href: `/value-operations?tab=inbox&case=${r.caseId}` });
   } else if (c.type === "decide") {
     const review = state.reviews.find(r => r.id === c.reviewId) || fail(404, "Review not found.");
-    if (["investment", "executive", "sponsor"].includes(review.kind)) fail(400, "Use the case decision endpoint for sponsor, executive and funding gates.");
+    if (["investment", "executive", "sponsor", "project-approval"].includes(review.kind))
+      fail(400, "Use the authorized lifecycle endpoint for this approval gate.");
     if (review.status !== "pending") fail(409, "This review is no longer pending.");
     if (review.recipient && review.recipient !== actor.id) fail(403, "This action is assigned to another reviewer.");
     if (review.recipientRole === "admin" && (actor.role !== "admin" || actor.id === review.sender))
@@ -168,6 +184,8 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
   } else if (c.type === "resume") {
     owner();
     const r = needCase(), review = state.reviews.find(x => x.id === c.reviewId && x.caseId === r.caseId) || fail(404, "Review not found.");
+    if (review.kind === "project-approval")
+      fail(400, "Resubmit a returned or deferred project from Product Management so a fresh Admin review is recorded.");
     if (!["returned", "deferred"].includes(review.status)) fail(409, "Only a returned or deferred review can be resumed.");
     if (["sponsor", "executive", "investment"].includes(review.kind)) {
       review.status = "superseded";
@@ -216,7 +234,7 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     if (c.dependencies.includes(c.skillId) || new Set(c.dependencies).size !== c.dependencies.length) fail(400, "Skill dependencies must be unique and cannot reference itself.");
     if (c.dependencies.some(d => !state.activeSkills[d])) fail(400, "Activate dependencies before referencing them.");
     const version = Math.max(0, ...state.skills.filter(s => s.skillId === c.skillId).map(s => s.version)) + 1;
-    const skill: ValueSkill = { id: `${c.skillId}:${version}`, skillId: c.skillId, version, name: c.name, description: c.description,
+    const skill: ValueSkill = { id: `${c.skillId}:${version}`, skillId: c.skillId, version, skillKind: c.skillKind, name: c.name, description: c.description,
       instructions: c.instructions, segmentIds: c.segmentIds, projectTypes: c.projectTypes, triggers: c.triggers,
       dependencies: c.dependencies, rules: c.rules, fixtures: c.fixtures,
       profile: c.profile || state.skills.find(previous => previous.skillId === c.skillId)?.profile,

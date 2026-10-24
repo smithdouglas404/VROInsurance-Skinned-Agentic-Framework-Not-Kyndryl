@@ -1,5 +1,6 @@
+import type { ProjectBmadDraft, ProjectType } from "./businessCaseLifecycle";
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index, numeric, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index, numeric, primaryKey, customType } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { RecordProvenance, UnverifiedRecordProvenance } from "./dataProvenance";
@@ -256,6 +257,8 @@ export const projects = pgTable("projects", {
   name: text("name").notNull(),
   description: text("description"),
   status: text("status").default("active"),
+  projectType: text("project_type").$type<ProjectType | null>(),
+  projectBmad: jsonb("project_bmad").$type<ProjectBmadDraft | null>(),
   businessUnitId: varchar("business_unit_id"),
   divisionId: varchar("division_id"), // FK to divisions (added for SAFe hierarchy)
   portfolioId: varchar("portfolio_id"), // FK to portfolios (added for SAFe hierarchy)
@@ -311,6 +314,8 @@ export const projects = pgTable("projects", {
 export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
   createdAt: true,
+  projectType: true,
+  projectBmad: true,
 });
 
 export type InsertProject = z.infer<typeof insertProjectSchema>;
@@ -778,6 +783,8 @@ export const businessCaseLifecycles = pgTable("business_case_lifecycles", {
   tenant: index("business_case_lifecycles_tenant_idx").on(table.configId, table.updatedAt),
 }));
 
+const byteaBuffer = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
 export const businessCaseDocuments = pgTable("business_case_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   configId: text("config_id").notNull().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
@@ -787,10 +794,26 @@ export const businessCaseDocuments = pgTable("business_case_documents", {
   fileSize: integer("file_size").notNull(),
   pageCount: integer("page_count"),
   extractedText: text("extracted_text").notNull(),
+  fileData: byteaBuffer("file_data"),
   uploadedBy: text("uploaded_by").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => ({
   caseDocuments: index("business_case_documents_case_idx").on(table.configId, table.businessCaseId, table.createdAt),
+}));
+
+export const businessCaseDocumentUploads = pgTable("business_case_document_uploads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().references(() => whiteLabelConfigs.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  fileSize: integer("file_size").notNull(),
+  pageCount: integer("page_count"),
+  extractedText: text("extracted_text").notNull(),
+  fileData: byteaBuffer("file_data").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  actorUploads: index("business_case_document_uploads_actor_idx").on(table.configId, table.uploadedBy, table.createdAt),
 }));
 
 // Agent Discussions - Multi-agent collaboration threads

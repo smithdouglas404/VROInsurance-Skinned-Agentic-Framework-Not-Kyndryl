@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle, canPrepareInvestment, hasCompletedGuidedDiscovery } from "../shared/businessCaseLifecycle";
-import { createValueOperations, reconcileAllianzOpportunityPlanningSkill, selectedValueSkills, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
+import { createValueOperations, reconcileAllianzOpportunityPlanningSkill, selectedValueSkills, skillAuthoringEvaluationSchema,
+  VALUE_SKILL_AUTHORING_TEMPLATES, valueOperationsCommandSchema, type ValueOperationsCommand, type ValueOperationsState } from "../shared/valueOperations";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 import { activeSkillPins, defaultValueSkillPins, filterValueSkillCatalog, suggestValueSkills, validateValueSkillBundle, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "../shared/valueSkillLibrary";
 import { renderValueSkillPackage } from "../shared/valueSkillPackage";
@@ -204,6 +205,49 @@ test("drafts preserve prior versions and maintain business metadata and audit au
   assert.equal(state.activeSkills["benefit-assurance"], "benefit-assurance:1");
 });
 
+test("opportunity/product and Business Case authoring templates are complete, editable starting points", () => {
+  for (const kind of ["opportunity-product", "business-case"] as const) {
+    const template = VALUE_SKILL_AUTHORING_TEMPLATES[kind];
+    const evaluatedDraft = skillAuthoringEvaluationSchema.parse({
+      ...template, skillId: kind === "business-case" ? "business-case-analysis" : "opportunity-product-planning",
+    });
+    assert.equal(evaluatedDraft.skillKind, kind);
+    assert.ok(evaluatedDraft.profile?.inputs.length);
+    assert.ok(evaluatedDraft.profile?.outputs.length);
+    assert.ok(evaluatedDraft.profile?.controls.length);
+    assert.ok(evaluatedDraft.instructions.length > 100);
+    assert.match(evaluatedDraft.instructions, /human|person/i);
+  }
+  assert.notEqual(VALUE_SKILL_AUTHORING_TEMPLATES["opportunity-product"].name,
+    VALUE_SKILL_AUTHORING_TEMPLATES["business-case"].name);
+  assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["opportunity-product"].instructions, /BMAD/);
+  assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["business-case"].instructions, /funding gate/);
+  const html = renderToStaticMarkup(React.createElement(SkillProfileEditor, {
+    pending: false, onCommand: () => {}, onCancel: () => {}, onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }),
+  }));
+  assert.match(html, /Opportunity \/ Product skill/);
+  assert.match(html, /Business Case skill/);
+  assert.match(html, /Evaluate with managed LLM/);
+  assert.match(html, /Create from an editable best-practice template/);
+});
+
+test("managed skill evaluation schema is draft-only and does not mutate the saved library", () => {
+  const state = createValueOperations(configId), before = structuredClone(state);
+  const template = VALUE_SKILL_AUTHORING_TEMPLATES["business-case"];
+  const input = skillAuthoringEvaluationSchema.parse({ ...template, skillId: "business-case-analysis" });
+  assert.equal(input.skillKind, "business-case");
+  assert.deepEqual(state, before, "evaluation payload preparation does not create a version or modify history");
+  const saved = draft(state, {
+    skillId: input.skillId, skillKind: input.skillKind, name: input.name, description: input.description,
+    instructions: input.instructions, profile: input.profile, triggers: input.triggers, dependencies: input.dependencies,
+    rules: input.rules, fixtures: input.fixtures,
+  });
+  assert.equal(saved.skills[0].id, "business-case-analysis:1");
+  assert.equal(saved.skills[0].skillKind, "business-case");
+  assert.equal(saved.activeSkills["business-case-analysis"], undefined, "saving an authored revision does not auto-activate it");
+  assert.deepEqual(state.skills, before.skills, "new versions preserve the pre-existing saved library");
+});
+
 test("an exact passing test and recorded review precede administrator activation", () => {
   let state = draft(createValueOperations(configId));
   const versionId = state.skills[0].id;
@@ -345,7 +389,8 @@ test("the catalog exposes the maintained business contract and viewer-safe gover
   state.tests.push({ id: "test-skilled", versionId: "benefit-assurance:1", actor: "reviewer", at: "2026-10-20T11:01:00.000Z",
     passed: true, results: [{ name: "Material drop", passed: true, material: true, atRisk: true }] });
   const html = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
-    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));
+    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {},
+    onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }) }));
   for (const text of ["Required inputs", "Expected outputs", "Owner / contact", "Application tools and validators", "Reference files and source links", "Reviewer responsibilities", "execution history", "Dependencies", "Skill schematic", "Record review", "Retire version", "Filter skills", "Lifecycle stage", "Project type", "Status"])
     assert.ok(html.includes(text), text);
   assert.match(html, /disabled=""[^>]*>Record review/);
@@ -358,7 +403,7 @@ test("the catalog exposes the maintained business contract and viewer-safe gover
   assert.ok(html.includes('href="/value-operations?tab=inbox&amp;case=case-skilled&amp;review=review-skilled"'));
   const schematicHtml = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
     segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, initialTab: "schematic",
-    onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {} }));
+    onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {}, onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }) }));
   for (const text of ["Inputs", "Tools &amp; controls", "Human review", "Outputs &amp; measures", "Fixture results", "Affected measures",
     "Claim handling time", "Recorded execution results", "Reviewed the latest KPI change."])
     assert.ok(schematicHtml.includes(text), text);

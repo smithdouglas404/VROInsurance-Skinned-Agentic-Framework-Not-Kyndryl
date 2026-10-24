@@ -54,7 +54,7 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
       { id: "value-inbox", label: "Action Inbox", icon: Shield },
       { id: "opportunities", label: "Opportunities", icon: Sparkles },
       { id: "business-cases", label: "Business Cases", icon: Briefcase },
-      { id: "value-projects", label: "Projects", icon: LayoutGrid },
+      { id: "value-projects", label: "Product Management", icon: LayoutGrid },
       { id: "value-pmo", label: "PMO Agent", icon: Activity },
       { id: "value-agents", label: "Value Agents", icon: Bot },
       { id: "portfolios", label: "Segments", icon: Building2 },
@@ -74,7 +74,7 @@ const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios", "
 const valueNavRoutes: Record<string, string> = {
   "value-inbox": "/value-operations?tab=inbox",
   "opportunities": "/dashboard?tab=opportunities",
-  "value-projects": "/dashboard?tab=lifecycle",
+  "value-projects": "/product-management",
   "value-pmo": "/dashboard?tab=pmo",
   "value-agents": "/value-operations?tab=monitoring",
   "value-skills": "/value-operations?tab=skills",
@@ -93,7 +93,7 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const order = items.some(item => item.id === "value-inbox")
-    ? ["overview", "value-inbox", "value-pmo", "mna", "kpi-tracking", "vro-framework"]
+    ? ["overview", "value-inbox", "value-projects", "value-pmo", "mna", "kpi-tracking", "vro-framework"]
     : primaryNavOrder;
   return {
     primary: order.flatMap((id) => {

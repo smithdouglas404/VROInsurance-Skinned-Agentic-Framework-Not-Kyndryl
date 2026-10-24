@@ -20,6 +20,13 @@ test("oversight cannot bypass a named assignee and funding still requires explic
     assert.equal(canDecideValueReview({ ...review, kind }, record, { actorId: "reviewer", role: "admin" }), false);
   assert.equal(canDecideValueReview({ ...review, recipientRole: "owner" }, record, { actorId: "reviewer", role: "admin" }), false);
 });
+test("project activation review is an independent Admin-only Action Inbox decision", () => {
+  const projectReview: ValueReview = { ...review, kind: "project-approval", recipientRole: "admin" };
+  assert.equal(canDecideValueReview(projectReview, record, { actorId: "reviewer", role: "admin" }), true);
+  assert.equal(canDecideValueReview(projectReview, record, { actorId: "requester", role: "admin" }), false);
+  for (const role of ["editor", "cfo", "viewer"])
+    assert.equal(canDecideValueReview(projectReview, record, { actorId: "reviewer", role }), false);
+});
 test("executive approval is a separate Admin-only gate and respects named assignment", () => {
   const executive: ValueReview = { ...review, kind: "executive", caseVersion: 7 };
   const people = [

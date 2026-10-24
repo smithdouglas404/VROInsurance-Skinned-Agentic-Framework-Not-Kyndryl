@@ -21,6 +21,7 @@ export function canDecideValueReview(review: ValueReview, record: BusinessCaseLi
   if (review.kind === "executive") return actor.role === "admin";
   if (review.kind === "investment") return actor.role === "admin" ||
     (actor.role === "cfo" && actor.actorId !== sponsorApprovalActorId(record));
+  if (review.kind === "project-approval") return actor.role === "admin" && actor.actorId !== review.sender;
   if (review.recipientRole === "admin") return actor.role === "admin" && actor.actorId !== review.sender;
   if (review.recipientRole === "owner") return actor.actorId === record.ownerActorId || actor.role === "admin";
   return true;
@@ -33,6 +34,7 @@ export function canAssignValueReview(review: ValueReview, record: BusinessCaseLi
 export function canResumeValueReview(review: ValueReview, record: BusinessCaseLifecycle | undefined, actor: Reviewer) {
   return !!record && !!actor.actorId && ["admin", "editor"].includes(actor.role) &&
     (actor.actorId === record.ownerActorId || actor.role === "admin") &&
+    review.kind !== "project-approval" &&
     ["returned", "deferred"].includes(review.status) &&
     (!["sponsor", "executive", "investment"].includes(review.kind) || (record.revision === review.revision && ["returned", "deferred"].includes(record.stage)));
 }

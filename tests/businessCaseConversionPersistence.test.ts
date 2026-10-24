@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../server/db";
 import { accessPolicy } from "../server/roleMiddleware";
-import { registerBusinessCaseLifecycleRoutes } from "../server/businessCaseLifecycleRoutes";
+import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "../server/businessCaseLifecycleRoutes";
 import { synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, canPrepareInvestment, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
@@ -12,7 +12,7 @@ import { VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplate
 import { activeSkillPins } from "../shared/valueSkillLibrary";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
 import {
-  businessCases, businessCaseLifecycles, businessCaseDocuments, divisions, valueStreams, projects, milestones, features, stories, tasks,
+  businessCases, businessCaseLifecycles, businessCaseDocuments, businessCaseDocumentUploads, divisions, valueStreams, projects, milestones, features, stories, tasks,
   resources, risks, kpis, keyResults, valueOperationsWorkspaces, vroPortfolioWorkspaces,
 } from "../shared/schema";
 
@@ -32,14 +32,16 @@ test("funding decisions create one complete project, reject/defer safely, and ro
     const originalCapabilities = accessPolicy.capabilities;
     const handlers = new Map<string, Function>();
     const app = {
-      get() {},
+      get(path: string, ...callbacks: Function[]) { handlers.set(path, callbacks.at(-1)!); },
       post(path: string, ...callbacks: Function[]) { handlers.set(path, callbacks.at(-1)!); },
+      delete(path: string, ...callbacks: Function[]) { handlers.set(path, callbacks.at(-1)!); },
     };
     registerBusinessCaseLifecycleRoutes(app as any);
     const decide = handlers.get("/api/business-case-lifecycle/:id/decision")!;
     const createdIds: string[] = [];
     let assertions = 0;
     try {
+      await ensureBusinessCaseLifecycleSchema();
       await originalTransaction.call(db, async (tx: any) => {
         // The production handler still starts a transaction; the test supplies a
         // savepoint on the uncommitted fixture transaction rather than a new connection.
@@ -148,7 +150,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
           }, response);
           return { code, body, decisionId };
         }
-        async function invokeAction(path: string, body: unknown, id?: string) {
+        async function invokeAction(path: string, body: unknown, id?: string, userId = actorId) {
           let code = 200, output: any;
           const response = {
             status(value: number) { code = value; return response; },
@@ -156,10 +158,64 @@ test("funding decisions create one complete project, reject/defer safely, and ro
           };
           await handlers.get(path)!({
             params: { id }, headers: { "x-config-id": configId },
-            user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
+             user: { claims: { sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 } },
             isAuthenticated: () => true, body,
           }, response);
           return { code, body: output };
+        }
+        async function prepareProjectPlan(funded: any) {
+          const configured = await invokeAction("/api/business-case-lifecycle/:id/project-planning", {
+            action: "configure", expectedVersion: funded.version, projectType: "traditional",
+            notes: "Choose a traditional project for the integration fixture.",
+          }, funded.caseId);
+          assert.equal(configured.code, 200, JSON.stringify(configured.body));
+          const configuredLifecycle = configured.body.lifecycle;
+          const question = "Who owns the operating workflow after handover?";
+          const draft = structuredClone(configuredLifecycle);
+          draft.projectApproval.bmadDraft = {
+            brd: "# Business requirements\n\nThis transaction-local draft describes the problem, users, in-scope workflow, measurable outcome and acceptance criteria from the accepted fixture case.",
+            trd: "# Technical requirements\n\nThis transaction-local draft records the proposed system boundaries, integration needs, data controls, security, operational constraints and test plan for reviewer verification.",
+            openQuestions: [question], questionAnswers: [{ question, answer: "Unknown in this fixture; the project owner must confirm before implementation." }],
+            assumptions: ["No architecture choice is approved by this fixture."],
+            sources: ["Transaction-local accepted Business Case"], version: 1,
+            sourceVersion: configuredLifecycle.revision, status: "generated",
+            generatedAt: new Date().toISOString(), generatedBy: actorId,
+          };
+          draft.version++;
+          await tx.update(businessCaseLifecycles).set({ state: draft }).where(and(
+            eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, funded.caseId),
+          ));
+          const saved = await invokeAction("/api/business-case-lifecycle/:id/project-planning", {
+            action: "save-bmad", expectedVersion: draft.version,
+            bmad: {
+              brd: draft.projectApproval.bmadDraft.brd, trd: draft.projectApproval.bmadDraft.trd,
+              openQuestions: draft.projectApproval.bmadDraft.openQuestions,
+              questionAnswers: draft.projectApproval.bmadDraft.questionAnswers,
+              assumptions: draft.projectApproval.bmadDraft.assumptions, sources: draft.projectApproval.bmadDraft.sources,
+            },
+            notes: "Review the BRD and TRD fixture before project submission.",
+          }, funded.caseId);
+          assert.equal(saved.code, 200, JSON.stringify(saved.body));
+          assert.equal(saved.body.lifecycle.projectApproval.bmadDraft.status, "reviewed");
+          return saved.body.lifecycle;
+        }
+        async function downloadOriginal(caseId: string, documentId: string) {
+          let code = 200, output: Buffer | undefined;
+          const responseHeaders: Record<string, string> = {};
+          const response = {
+            status(value: number) { code = value; return response; },
+            json(value: any) { output = value; },
+            setHeader(name: string, value: string) { responseHeaders[name.toLowerCase()] = value; return response; },
+            send(value: Buffer) { output = value; return response; },
+          };
+          const routePath = `/api/business-case-lifecycle/${caseId}/documents/${documentId}/original`;
+          await handlers.get("/api/business-case-lifecycle/:id/documents/:documentId/original")!({
+            params: { id: caseId, documentId }, headers: { "x-config-id": configId },
+            originalUrl: routePath, path: routePath,
+            user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
+            isAuthenticated: () => true,
+          }, response);
+          return { code, body: output, headers: responseHeaders };
         }
 
         for (const decision of ["reject", "defer", "return"]) {
@@ -184,11 +240,104 @@ test("funding decisions create one complete project, reject/defer safely, and ro
           "an unauthorized funding attempt must leave the same case unconverted");
         actorRole = "admin";
         assertions++;
+        const promotionDocuments = [
+          { filename: "supporting-photo.jpg", mimeType: "image/jpeg", fileSize: 1024, pageCount: 1, fileData: Buffer.from("original JPEG bytes") },
+          { filename: "baseline.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileSize: 2048, pageCount: null, fileData: Buffer.from("original XLSX bytes") },
+          { filename: "business-brief.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileSize: 3072, pageCount: null, fileData: Buffer.from("original DOCX bytes") },
+          { filename: "proposal.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", fileSize: 4096, pageCount: 3, fileData: Buffer.from("original PPTX bytes") },
+        ];
+        await tx.insert(businessCaseDocuments).values(promotionDocuments.map(document => ({
+          configId, businessCaseId: state.caseId, ...document,
+          extractedText: `Transaction-local extracted content for ${document.filename}; retained with the opportunity after promotion.`,
+          uploadedBy: actorId,
+        })));
         const approved = await invoke(state, "approve");
         assert.equal(approved.code, 200, JSON.stringify(approved.body));
-        const converted = approved.body.lifecycle;
-        assert.equal(converted.stage, "converted");
-        assert.ok(converted.projectId);
+        const funded = approved.body.lifecycle;
+        assert.equal(funded.stage, "converted");
+        assert.ok(funded.projectId);
+        assert.equal(funded.projectApproval.status, "draft");
+        const retainedDocuments = await tx.select().from(businessCaseDocuments)
+          .where(eq(businessCaseDocuments.businessCaseId, funded.caseId));
+        assert.deepEqual(retainedDocuments.map(document => document.filename).sort(),
+          promotionDocuments.map(document => document.filename).sort(),
+          "promotion retains all image, Excel, Word and PowerPoint source documents on the same case");
+        assert.ok(retainedDocuments.every(document => document.configId === configId && document.businessCaseId === funded.caseId));
+        assert.deepEqual(retainedDocuments.map(document => document.fileData?.toString()).sort(),
+          promotionDocuments.map(document => document.fileData.toString()).sort(), "promotion preserves original file bytes");
+        const originalDownload = await downloadOriginal(funded.caseId, retainedDocuments[0].id);
+        assert.equal(originalDownload.code, 200, JSON.stringify(originalDownload.body));
+        assert.equal(originalDownload.headers["x-content-type-options"], "nosniff");
+        assert.match(originalDownload.headers["content-disposition"], /^attachment;/);
+        assert.ok(Buffer.isBuffer(originalDownload.body), "the original remains downloadable after promotion");
+        const [draftProject] = await tx.select().from(projects).where(eq(projects.id, funded.projectId));
+        assert.equal(draftProject.status, "draft");
+        assert.equal(draftProject.divisionId, null, "newly funded project stays outside its segment until human approval");
+        assert.equal(draftProject.portfolioId, null, "the draft must not roll up into a portfolio before approval");
+        assert.equal(draftProject.valueStreamId, null, "the draft must not appear as a live value-stream project before approval");
+        const blockedSubmission = await invokeAction("/api/business-case-lifecycle/:id/project-approval", {
+          expectedVersion: funded.version, action: "submit", notes: "Attempt submission without project planning.",
+        }, funded.caseId);
+        assert.equal(blockedSubmission.code, 400, "the project approval gate must require type selection and a reviewed plan");
+        const planned = await prepareProjectPlan(funded);
+        const [plannedProject] = await tx.select().from(projects).where(eq(projects.id, funded.projectId));
+        assert.equal(plannedProject.projectType, "traditional", "the plan type belongs to the existing project row");
+        assert.equal(plannedProject.projectBmad.status, "reviewed", "the BRD/TRD is persisted on the same project record");
+        const submitted = await invokeAction("/api/business-case-lifecycle/:id/project-approval", {
+          expectedVersion: planned.version, action: "submit", notes: "Submit the completed plan for separate approval.",
+        }, funded.caseId);
+        assert.equal(submitted.code, 200, JSON.stringify(submitted.body));
+        assert.equal(submitted.body.lifecycle.projectApproval.status, "pending-approval");
+        const [pendingProject] = await tx.select().from(projects).where(eq(projects.id, funded.projectId));
+        assert.equal(pendingProject.status, "pending approval");
+        assert.equal(pendingProject.divisionId, null);
+        assert.equal(pendingProject.portfolioId, null);
+        assert.equal(pendingProject.valueStreamId, null);
+        const [inboxRow] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        const projectReview = inboxRow.state.reviews.find((review: any) =>
+          review.caseId === funded.caseId && review.kind === "project-approval" && review.status === "pending");
+        assert.ok(projectReview, "submitting separately creates an Action Inbox approval request");
+        assert.equal(projectReview.payload.projectType, "traditional");
+        assert.equal(projectReview.payload.bmadDraft.status, "reviewed", "the approver receives the same saved project plan");
+        actorRole = "admin";
+        const productApproved = await invokeAction("/api/business-case-lifecycle/:id/project-approval", {
+          expectedVersion: submitted.body.lifecycle.version, action: "approve", reviewId: projectReview.id,
+          notes: "Admin approves the project plan for segment activation.",
+        }, funded.caseId, `${actorId}-independent-admin`);
+        assert.equal(productApproved.code, 200, JSON.stringify(productApproved.body));
+        const converted = productApproved.body.lifecycle;
+        assert.equal(converted.projectApproval.status, "approved");
+        const [activatedProject] = await tx.select().from(projects).where(eq(projects.id, converted.projectId));
+        assert.equal(activatedProject.divisionId, state.intake.divisionId);
+        assert.equal(activatedProject.portfolioId, state.intake.portfolioId);
+        assert.equal(activatedProject.valueStreamId, state.intake.valueStreamId);
+        for (const decision of ["return", "defer", "reject"] as const) {
+          const separateCase = await fixture();
+          const fundedCase = await invoke(separateCase, "approve");
+          assert.equal(fundedCase.code, 200, JSON.stringify(fundedCase.body));
+          const plannedCase = await prepareProjectPlan(fundedCase.body.lifecycle);
+          const submittedCase = await invokeAction("/api/business-case-lifecycle/:id/project-approval", {
+            expectedVersion: plannedCase.version, action: "submit",
+            notes: "Submit this independent draft for Product Management review.",
+          }, separateCase.caseId);
+          assert.equal(submittedCase.code, 200, JSON.stringify(submittedCase.body));
+          const [currentInbox] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+          const review = currentInbox.state.reviews.find((item: any) =>
+            item.caseId === separateCase.caseId && item.kind === "project-approval" && item.status === "pending");
+          assert.ok(review);
+          const recorded = await invokeAction("/api/business-case-lifecycle/:id/project-approval", {
+            expectedVersion: submittedCase.body.lifecycle.version, action: decision, reviewId: review.id,
+            notes: `Admin records the project decision to ${decision}.`,
+          }, separateCase.caseId, `${actorId}-${decision}-reviewer`);
+          assert.equal(recorded.code, 200, JSON.stringify(recorded.body));
+          assert.equal(recorded.body.lifecycle.projectApproval.status, decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected");
+          const [inactiveProject] = await tx.select().from(projects).where(eq(projects.id, recorded.body.lifecycle.projectId));
+          assert.equal(inactiveProject.status, "draft");
+          assert.equal(inactiveProject.divisionId, null, `${decision} leaves the project out of the active segment`);
+          const [updatedInbox] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+          assert.equal(updatedInbox.state.reviews.find((item: any) => item.id === review.id)?.status, decision === "return" ? "returned" : decision === "defer" ? "deferred" : "rejected");
+        }
+        assertions++;
         const [project] = await tx.select().from(projects).where(eq(projects.id, converted.projectId));
         assert.equal(project.divisionId, state.intake.divisionId);
         assert.equal(project.valueStreamId, state.intake.valueStreamId);
@@ -320,6 +469,8 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(linked.body.lifecycle.vroBenefitId, converted.vroBenefitId);
         assert.equal((await tx.select().from(projects).where(eq(projects.name, existingLink.intake.name))).length, 0);
         const [preserved] = await tx.select().from(projects).where(eq(projects.id, project.id));
+        assert.equal(preserved.status, project.status, "linking another approved case cannot change the active project status");
+        assert.equal(preserved.divisionId, project.divisionId, "linking another approved case cannot move the project between segments");
         assert.equal(preserved.budgetTotal, project.budgetTotal);
         assert.equal(preserved.description, project.description);
         assert.equal((await tx.select().from(milestones).where(eq(milestones.projectId, project.id))).length, planBefore.length);
@@ -350,12 +501,24 @@ test("funding decisions create one complete project, reject/defer safely, and ro
           skillBundle: pins, primarySkillId: "opportunity-discovery",
         };
         const sourceText = "Transaction-local discovery notes: assess service automation, handling effort, quality, ownership and investment. This is test input only.";
+        const additionalSources = [
+          { filename: "opportunity-photo.jpg", mimeType: "image/jpeg", fileSize: 1024, pageCount: 1, extractedText: "Transaction-local photo OCR context for the opportunity and its initial service workflow." },
+          { filename: "baseline.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileSize: 2048, pageCount: null, extractedText: "Transaction-local workbook extraction with a baseline measure and one reporting period." },
+          { filename: "business-brief.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileSize: 3072, pageCount: null, extractedText: "Transaction-local Word brief extraction with scope, operating context and supporting rationale." },
+          { filename: "proposal.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", fileSize: 4096, pageCount: 3, extractedText: "Transaction-local presentation extraction with proposed outcomes, risks and delivery assumptions." },
+        ];
+        const sourceUploads = [
+          { uploadId: randomUUID(), filename: "opportunity-notes.md", mimeType: "text/markdown",
+            fileSize: sourceText.length, pageCount: null, extractedText: sourceText },
+          ...additionalSources.map(source => ({ uploadId: randomUUID(), ...source })),
+        ].map(upload => ({ ...upload, fileData: Buffer.from(`Original upload bytes for ${upload.filename}`) }));
+        await tx.insert(businessCaseDocumentUploads).values(sourceUploads.map(upload => ({
+          id: upload.uploadId, configId, uploadedBy: actorId, filename: upload.filename, mimeType: upload.mimeType,
+          fileSize: upload.fileSize, pageCount: upload.pageCount, extractedText: upload.extractedText, fileData: upload.fileData,
+        })));
         const packet = {
           intake: intakeDraft, skillBundleConfirmed: true, classificationConfirmed: true,
-          sourceDocuments: [{
-            filename: "opportunity-notes.md", mimeType: "text/markdown",
-            fileSize: sourceText.length, pageCount: null, extractedText: sourceText,
-          }],
+          sourceDocuments: sourceUploads.map(upload => ({ uploadId: upload.uploadId })),
         };
         actorRole = "editor";
         const unconfirmed = await invokeAction("/api/business-case-lifecycle", { ...packet, classificationConfirmed: false });
@@ -369,9 +532,16 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.deepEqual(progressive.intake.skillBundle, pins);
         assert.equal(progressive.intake.divisionId, anchor.divisionId);
         const sources = await tx.select().from(businessCaseDocuments).where(eq(businessCaseDocuments.businessCaseId, progressive.caseId));
-        assert.equal(sources.length, 1);
-        assert.equal(sources[0].extractedText, sourceText);
-        assert.equal(sources[0].uploadedBy, actorId);
+        assert.equal(sources.length, 5, "multiple source files are saved on the Project Opportunity");
+        assert.deepEqual(sources.map(source => source.filename).sort(),
+          sourceUploads.map(source => source.filename).sort());
+        assert.equal(sources.find(source => source.filename === "opportunity-notes.md")?.extractedText, sourceText);
+        assert.ok(sources.every(source => source.uploadedBy === actorId));
+        assert.equal(sources.find(source => source.filename === "baseline.xlsx")?.fileData?.toString(),
+          sourceUploads.find(source => source.filename === "baseline.xlsx")?.fileData.toString());
+        assert.equal((await tx.select().from(businessCaseDocumentUploads)
+          .where(eq(businessCaseDocumentUploads.configId, configId))).some(upload => sourceUploads.some(saved => saved.uploadId === upload.id)), false,
+        "claimed source uploads are removed from the temporary owner-scoped staging area");
         assert.ok(canPrepareInvestment(progressive).length > 0);
         const updated = await invokeAction("/api/business-case-lifecycle/:id/update", {
           expectedVersion: progressive.version,
@@ -385,7 +555,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(updated.body.lifecycle.caseId, progressive.caseId);
         assert.equal(updated.body.lifecycle.revision, progressive.revision + 1);
         assert.equal(updated.body.lifecycle.projectId, null);
-        assert.equal((await tx.select().from(businessCaseDocuments).where(eq(businessCaseDocuments.businessCaseId, progressive.caseId))).length, 1);
+        assert.equal((await tx.select().from(businessCaseDocuments).where(eq(businessCaseDocuments.businessCaseId, progressive.caseId))).length, 5);
         assertions++;
 
         // Generated question persistence is set up as an explicit fixture; no AI
@@ -427,7 +597,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
       database.transaction = originalTransaction;
       accessPolicy.capabilities = originalCapabilities;
     }
-    assert.equal(assertions, 11);
+    assert.equal(assertions, 12);
     for (const id of createdIds) {
       assert.equal((await db.select().from(businessCases).where(and(eq(businessCases.id, id), eq(businessCases.configId, configId)))).length, 0);
     }
@@ -447,6 +617,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
     const app = {
       get() {},
       post(path: string, ...callbacks: Function[]) { handlers.set(path, callbacks.at(-1)!); },
+      delete() {},
     };
     registerBusinessCaseLifecycleRoutes(app as any);
     const createdIds: string[] = [];
@@ -531,7 +702,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           const review = state.reviews.find((item: any) =>
             item.caseId === caseId && item.kind === kind && item.status === "pending");
           assert.ok(review, `the ${kind} review should be pending for this lifecycle version`);
-          review.recipient = `demo:${configId}:admin`;
+          review.recipient = actorId;
           await tx.update(valueOperationsWorkspaces).set({ state })
             .where(eq(valueOperationsWorkspaces.configId, configId));
         }
@@ -643,10 +814,13 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         assert.equal(matchingProjects.length, 1, "funding creates exactly one project for the revised opportunity");
         const [project] = matchingProjects;
         assert.equal(project.id, converted.projectId);
-        assert.equal(project.divisionId, anchor.divisionId, "project remains linked to the exact selected business segment");
+        assert.equal(project.divisionId, null, "newly funded project remains out of its selected segment pending Product Management approval");
+        assert.equal(project.status, "draft");
+        assert.equal(converted.projectApproval.status, "draft");
+        assert.equal(converted.projectApproval.divisionId, anchor.divisionId, "the selected target segment is retained for later approval");
         assert.equal(project.valueStreamId, anchor.valueStreamId, "project remains linked to the exact selected value stream");
         assert.equal((await tx.select().from(divisions).where(and(
-          eq(divisions.configId, configId), eq(divisions.id, project.divisionId),
+          eq(divisions.configId, configId), eq(divisions.id, converted.projectApproval.divisionId),
         ))).length, 1);
         assert.equal((await tx.select().from(valueStreams).where(and(
           eq(valueStreams.configId, configId), eq(valueStreams.id, project.valueStreamId!),

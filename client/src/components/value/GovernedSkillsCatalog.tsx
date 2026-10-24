@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronRight, Download, FileCode2, History, Search, ShieldCheck } from "lucide-react";
-import type { ValueOperationsCommand, ValueOperationsState, ValueSkill } from "@shared/valueOperations";
+import type { ValueOperationsCommand, ValueOperationsState, ValueSkill, skillAuthoringEvaluationSchema } from "@shared/valueOperations";
+import type { z } from "zod";
 import { valueReviewHref } from "@shared/valueReviewInbox";
 import { filterValueSkillCatalog, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "@shared/valueSkillLibrary";
 import { renderValueSkillPackage } from "@shared/valueSkillPackage";
@@ -23,10 +24,11 @@ type Props = {
   onCommand: (command: ValueOperationsCommand) => void;
   onOpenCase: (id: string) => void;
   onDraftRevision: (skill: ValueSkill) => void;
+  onEvaluate: (draft: z.infer<typeof skillAuthoringEvaluationSchema>) => Promise<{ summary: string; gaps: string[]; followUpQuestions: string[] }>;
 };
 
 /** UI graduation only: every version, rule and usage link comes from the saved repository. */
-export function GovernedSkillsCatalog({ skills, activeVersions, segments, usage, canEdit, canAdmin, pending, governance, onCommand, onOpenCase, onDraftRevision, initialTab = "business" }: Props & { initialTab?: "business" | "technical" | "history" | "schematic" }) {
+export function GovernedSkillsCatalog({ skills, activeVersions, segments, usage, canEdit, canAdmin, pending, governance, onCommand, onOpenCase, onDraftRevision, onEvaluate, initialTab = "business" }: Props & { initialTab?: "business" | "technical" | "history" | "schematic" }) {
   const [search, setSearch] = useState("");
   const [segmentFilter, setSegmentFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
@@ -69,7 +71,7 @@ export function GovernedSkillsCatalog({ skills, activeVersions, segments, usage,
       <label className="text-xs text-[#60756a]">Status<select className="mt-1 w-full rounded-md border border-[#d5dfd7] bg-white px-2 py-2 text-xs" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="active">Active versions</option><option value="all">All statuses</option><option value="reviewed">Reviewed</option><option value="draft">Draft</option><option value="retired">Retired</option></select></label>
     </div>
     {canEdit && <button className="av-button" onClick={() => setEditing("new")}>Create a skill</button>}
-    {editing && <SkillProfileEditor key={`${editing}:${editing === "revision" ? selected?.id : "new"}`} source={editing === "revision" ? selected : undefined} pending={pending} onCommand={onCommand} onCancel={() => setEditing(null)} />}
+    {editing && <SkillProfileEditor key={`${editing}:${editing === "revision" ? selected?.id : "new"}`} source={editing === "revision" ? selected : undefined} pending={pending} onCommand={onCommand} onCancel={() => setEditing(null)} onEvaluate={onEvaluate} />}
     <div className="av-catalog-layout">
       <div className="av-catalog-cards" aria-label="Skills catalog">
         {visible.map(skill => <button key={skill.id} className="av-catalog-card" aria-pressed={selected?.id === skill.id} onClick={() => { setSelectedId(skill.id); setTab("business"); }}>

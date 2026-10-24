@@ -34,6 +34,79 @@ export type ValueSkill = {
   rules: ValueRules; fixtures: z.infer<typeof skillFixtureSchema>[];
   author: string; createdAt: string; changeReason: string;
   profile?: ValueSkillProfile;
+  skillKind?: "opportunity-product" | "business-case" | "general";
+};
+export type ValueSkillAuthoringKind = NonNullable<ValueSkill["skillKind"]>;
+export type ValueSkillAuthoringTemplate = Pick<ValueSkill, "name" | "description" | "instructions" | "triggers" |
+  "dependencies" | "rules" | "fixtures" | "profile" | "skillKind"> & { segmentIds: string[]; projectTypes: string[] };
+
+/** Editable starting points; templates guide authors but never create or activate a skill by themselves. */
+export const VALUE_SKILL_AUTHORING_TEMPLATES: Record<ValueSkillAuthoringKind, ValueSkillAuthoringTemplate> = {
+  "opportunity-product": {
+    skillKind: "opportunity-product", name: "Opportunity / product planning",
+    description: "Turn a defined user problem and evidence into a reviewable product opportunity, with scope, alternatives and unanswered questions.",
+    instructions: "Clarify the user, business problem and intended outcome. Separate evidence from assumptions; define in-scope and out-of-scope needs, alternatives including do-nothing, dependencies, risks and measurable outcomes. Identify missing or conflicting facts and ask focused follow-up questions. Cite supplied sources precisely. Return a proposal for human review only: do not invent requirements, promise benefits, approve investment, create a project, or start BMAD.",
+    segmentIds: [], projectTypes: [], triggers: ["investment"], dependencies: ["opportunity-discovery"],
+    rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
+    fixtures: [
+      { name: "Missing user evidence", baseline: 0, target: 100, previous: 0, current: 0, material: false, atRisk: true },
+      { name: "Outcome is progressing", baseline: 0, target: 100, previous: 70, current: 75, material: false, atRisk: false },
+    ],
+    profile: {
+      owner: "Opportunity owner", agent: "Opportunity and product planning agent",
+      value: "Produces a source-grounded opportunity definition with clear scope, alternatives, outcome measures and open questions.",
+      inputs: ["Saved opportunity problem, users, segment and intended outcome", "Stakeholder answers and supplied evidence", "Alternatives, dependencies, risks and proposed measures"],
+      outputs: ["Reviewable opportunity and product scope", "Evidence-linked findings and assumptions", "Open questions and proposed next steps"],
+      tools: ["Managed model gateway", "Version-pinned VRO guidance", "Source-reference review"],
+      references: [], opportunityTypes: ["innovation", "revenue-generating", "cost-reduction", "efficiency"], regulatoryTags: [],
+      reviewerResponsibilities: ["The opportunity owner validates scope, evidence and open questions.", "A human sponsor reviews the proposal; funding authority remains a separate gate."],
+      controls: ["Use only supplied facts and clearly label assumptions.", "Ask targeted questions when decision-critical information is missing.", "Keep proposals separate from saved intake until a person explicitly applies them.", "Do not start BMAD; it remains an explicit project-only action after case acceptance."],
+      strengths: ["Structured discovery rather than blank-page authoring", "Traceable evidence and unresolved questions"],
+      limitations: ["Does not validate business facts or approve investment", "Does not create projects or start BMAD"],
+    },
+  },
+  "business-case": {
+    skillKind: "business-case", name: "Business Case analysis",
+    description: "Assess a proposed investment using its saved assumptions, alternatives, financial case, measures, risks and evidence.",
+    instructions: "Review the supplied business problem, do-nothing and alternatives, investment, financial assumptions, owners, risks and outcome measures. Check whether each material claim is supported by supplied evidence, whether measures have a baseline, target, period and accountable owner, and whether dependencies and controls are addressed. Identify gaps and ask targeted follow-up questions before a decision. Never invent financials, benefits, approvals or evidence. Present analysis as advisory; only authorized human reviewers decide the funding gate.",
+    segmentIds: [], projectTypes: [], triggers: ["investment"], dependencies: ["opportunity-discovery"],
+    rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
+    fixtures: [
+      { name: "Unsubstantiated benefit", baseline: 0, target: 100, previous: 0, current: 0, material: false, atRisk: true },
+      { name: "Measured progress meets threshold", baseline: 0, target: 100, previous: 70, current: 75, material: false, atRisk: false },
+    ],
+    profile: {
+      owner: "Business case owner", agent: "Business Case analysis agent",
+      value: "Highlights evidence gaps and decision-relevant assumptions in a versioned, reviewable investment case.",
+      inputs: ["Saved problem, scope, do-nothing and alternatives", "Investment and financial assumptions with source evidence", "Owned baseline, target, cadence, risks, dependencies and controls"],
+      outputs: ["Evidence-grounded case analysis", "Financial and measurement assumption gaps", "Follow-up questions for the owner and reviewers"],
+      tools: ["Managed model gateway", "Saved case financial calculations", "Version-pinned VRO guidance"],
+      references: [], opportunityTypes: [], regulatoryTags: [],
+      reviewerResponsibilities: ["The case owner confirms facts, assumptions and measures.", "The sponsor assesses the case for review; authorized Admin / CFO retains funding authority."],
+      controls: ["Do not create or infer financial values, benefits or source evidence.", "Distinguish forecast, capacity and realized outcomes.", "Require human review; skill output cannot approve or authorize funding.", "Never start BMAD from opportunity or Business Case authoring."],
+      strengths: ["Connects evidence, assumptions and owned measures", "Makes decision gaps and follow-up explicit"],
+      limitations: ["Advisory analysis is not an investment decision", "Model output is not validated evidence or an approved baseline"],
+    },
+  },
+  general: {
+    skillKind: "general", name: "Governed value skill",
+    description: "A governed, reviewable skill for value operations with explicit inputs, outputs and human controls.",
+    instructions: "Use only supplied and traceable information. Identify uncertainty and missing decision inputs, ask focused follow-up questions, and provide an advisory proposal for human review. Never invent facts or bypass application controls and approval authority.",
+    segmentIds: [], projectTypes: [], triggers: ["measurement", "delivery", "investment"], dependencies: [],
+    rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
+    fixtures: [
+      { name: "Material outcome drop", baseline: 0, target: 100, previous: 80, current: 50, material: true, atRisk: true },
+      { name: "Stable healthy progress", baseline: 0, target: 100, previous: 80, current: 82, material: false, atRisk: false },
+    ],
+    profile: {
+      owner: "Skill owner", agent: "Value operations agent", value: "Provides traceable, advisory support to value operations.",
+      inputs: ["Saved case and relevant evidence"], outputs: ["Grounded findings and follow-up questions"],
+      controls: ["Use supplied facts only.", "Human review and application controls remain authoritative."],
+      strengths: ["Structured starting point"], limitations: ["Requires human validation"],
+      tools: ["Managed model gateway", "Version-pinned VRO guidance"], references: [], opportunityTypes: [], regulatoryTags: [],
+      reviewerResponsibilities: ["A responsible human reviews the skill's output."],
+    },
+  },
 };
 export type ValueObservation = {
   id: string; caseId: string; measureId: string; value: number; previous: number; observedAt: string;
@@ -56,7 +129,7 @@ export type ValueEvent = {
   aiStatus: "not-required" | "queued" | "running" | "completed" | "failed";
 };
 export type ValueReview = {
-  id: string; caseId: string; kind: "sponsor" | "executive" | "investment" | "amendment" | "correction" | "recommendation";
+  id: string; caseId: string; kind: "sponsor" | "executive" | "investment" | "project-approval" | "amendment" | "correction" | "recommendation";
   status: "pending" | "approved" | "rejected" | "returned" | "deferred" | "superseded" | "resolved";
   caseVersion: number; revision: number; sender: string; recipient: string | null; recipientRole: string;
   at: string; dueAt: string | null; title: string; notes: string; snapshot: BusinessCaseIntake;
@@ -95,7 +168,7 @@ export const valueOperationsCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reopen"), caseId: id, note: reason }).strict(),
   z.object({ type: z.literal("read"), notificationId: id }).strict(),
   z.object({ type: z.literal("attach"), caseId: id, versionIds: z.array(id).min(1).max(8), note: reason }).strict(),
-  z.object({ type: z.literal("draft-skill"), skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/), name: z.string().trim().min(3).max(160),
+  z.object({ type: z.literal("draft-skill"), skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/), skillKind: z.enum(["opportunity-product", "business-case", "general"]).default("general"), name: z.string().trim().min(3).max(160),
     description: z.string().trim().min(10).max(2000), instructions: z.string().trim().min(20).max(12000),
     segmentIds: z.array(id).max(30), projectTypes: z.array(id).max(20), triggers: z.array(z.enum(["measurement", "delivery", "investment"])).min(1).max(3),
     dependencies: z.array(id).max(8), rules: valueRuleSchema, fixtures: z.array(skillFixtureSchema).min(2).max(20),
@@ -106,12 +179,23 @@ export const valueOperationsCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("retire-skill"), versionId: id, note: reason }).strict(),
 ]);
 export type ValueOperationsCommand = z.infer<typeof valueOperationsCommandSchema>;
+export const skillAuthoringEvaluationSchema = z.object({
+  skillId: z.string().regex(/^[a-z][a-z0-9-]{2,79}$/),
+  skillKind: z.enum(["opportunity-product", "business-case", "general"]).default("general"),
+  name: z.string().trim().min(3).max(160), description: z.string().trim().min(10).max(2000),
+  instructions: z.string().trim().min(20).max(12000), segmentIds: z.array(id).max(30), projectTypes: z.array(id).max(20),
+  triggers: z.array(z.enum(["measurement", "delivery", "investment"])).min(1).max(3), dependencies: z.array(id).max(8),
+  rules: valueRuleSchema, fixtures: z.array(skillFixtureSchema).min(2).max(20), profile: valueSkillProfileSchema.optional(),
+  authoringAnswers: z.array(z.object({ question: z.string().trim().min(1).max(500),
+    answer: z.string().trim().max(2000) }).strict()).max(8).optional(),
+}).strict();
 export const valueOperationsEnvelopeSchema = z.object({
   id: z.string().uuid(), expectedVersion: z.number().int().positive(), command: valueOperationsCommandSchema,
 }).strict();
 export type ValueOperationsReply = {
   state: ValueOperationsState; cases: BusinessCaseLifecycle[];
   projects: { id: string; name: string; status: string; divisionId: string | null }[];
+  divisions: { id: string; name: string }[];
   reviewers: { id: string; name: string; role: string }[];
   demoPersonaModeEnabled: boolean;
   demoPersonas: { id: string; actorId: string; name: string; title: string; role: "admin" | "cfo" | "editor" }[];
@@ -131,6 +215,7 @@ export function evaluateValueRule(rules: ValueRules, input: { baseline: number; 
 export function createAllianzOpportunityPlanningSkill(): ValueSkill {
   return {
     id: "opportunity-planning:2", skillId: "opportunity-planning", version: 2,
+    skillKind: "opportunity-product",
     name: "Project Opportunity planning",
     description: "Guide an opportunity through staged discovery and produce a source-grounded planning draft before Business Case review.",
     instructions: [
@@ -206,6 +291,7 @@ export function createValueOperations(configId: string, includeAllianzOpportunit
   const rules = { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true };
   const skill: ValueSkill = {
     id: "benefit-assurance:1", skillId: "benefit-assurance", version: 1, name: "Value realization assurance",
+    skillKind: "business-case",
     description: "Trace operating measurements to approved value commitments and route material leakage to a human owner.",
     instructions: "Compare saved actuals against the approved baseline and targets. Explain material changes and recommend an accountable action. Never invent achieved benefits or approve investments. Preserve source values and require human review for baseline amendments.",
     segmentIds: [], projectTypes: [], triggers: ["measurement", "delivery", "investment"], dependencies: [], rules,
@@ -216,9 +302,11 @@ export function createValueOperations(configId: string, includeAllianzOpportunit
     ], author: "Application governance", createdAt: "2026-10-20T00:00:00.000Z", changeReason: "Shipped assurance controls; human approval authority is enforced separately.",
   };
   const discovery: ValueSkill = { ...structuredClone(skill), id: "opportunity-discovery:1", skillId: "opportunity-discovery",
+    skillKind: "opportunity-product",
     name: "Opportunity discovery", description: "Collect the decision inputs, alternatives, investment criteria and owned measurement plan.",
     triggers: ["investment"], instructions: "Ask focused questions about scope, do-nothing and alternatives, evidence, risks, investment criteria and measurement. Reuse answers already recorded. Do not fabricate a business case or approve its investment." };
   const policy: ValueSkill = { ...structuredClone(skill), id: "policy-review:1", skillId: "policy-review", name: "Policy and control alignment",
+    skillKind: "business-case",
     description: "Connect policy requirements and business controls to investment evidence.",
     triggers: ["investment"],
     instructions: "Identify the policy and control requirements supplied with this case, explain gaps, and recommend human review of missing evidence. Instructions are advisory and cannot bypass application authorization or provide investment approval." };

@@ -11,7 +11,7 @@ import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle 
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
-import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
   "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
@@ -53,7 +53,7 @@ type LifecycleReply = {
   cases: {
     businessCase: { id: string; name: string };
     lifecycle: BusinessCaseLifecycle;
-    sourceDocuments: { id: string; filename: string; mimeType: string; fileSize: number; pageCount: number | null; createdAt: string }[];
+    sourceDocuments: { id: string; filename: string; mimeType: string; fileSize: number; pageCount: number | null; originalAvailable: boolean; createdAt: string }[];
   }[];
   divisions: { id: string; name: string }[];
   portfolios: { id: string; name: string }[];
@@ -72,6 +72,7 @@ type LifecycleReply = {
 };
 
 type PendingSourceDocument = {
+  uploadId: string;
   filename: string;
   mimeType: string;
   fileSize: number;
@@ -165,6 +166,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [uploadingSource, setUploadingSource] = useState(false);
   const [sourceDocumentText, setSourceDocumentText] = useState<Record<string, string>>({});
   const [loadingSourceId, setLoadingSourceId] = useState<string | null>(null);
+  const [downloadingSourceId, setDownloadingSourceId] = useState<string | null>(null);
   const [automaticDiscovery, setAutomaticDiscovery] = useState<{ caseId: string; status: "running" | "complete" | "failed"; message?: string } | null>(null);
   useEffect(() => {
     const reply = data.data;
@@ -213,6 +215,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setContributionComment(prior?.comment || "");
   }, [lifecycle?.caseId, data.data?.actorId]);
   const earlyOpportunity = form.entryPoint === "opportunity" && (!lifecycle || isOpportunityRecord(lifecycle));
+  const previouslyAttachedSourceCount = editing && lifecycle ? selected?.sourceDocuments.length || 0 : 0;
+  const availableSourceSlots = Math.max(0, 5 - previouslyAttachedSourceCount - pendingSourceDocuments.length);
   const canEdit = data.data?.canEdit === true;
   const discoveryComplete = lifecycle ? hasCompletedGuidedDiscovery(lifecycle) : false;
   const canContinueDiscovery = lifecycle ? canContinueGuidedDiscovery(lifecycle) : false;
@@ -258,7 +262,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   };
   const uploadSourceDocument = async (file: File) => {
     setSourceUploadError("");
-  if (pendingSourceDocuments.length >= 5) {
+    if (previouslyAttachedSourceCount + pendingSourceDocuments.length >= 5) {
       setSourceUploadError("A Business Case can include up to five source documents.");
       return;
     }
@@ -277,6 +281,22 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       setUploadingSource(false);
     }
   };
+  const removePendingSourceDocument = async (uploadId: string) => {
+    setSourceUploadError("");
+    try {
+      const response = await tenantFetch(`/api/business-case-lifecycle/source-documents/${encodeURIComponent(uploadId)}`, {
+        method: "DELETE", headers: { "x-config-id": company.id },
+      });
+      if (!response.ok) {
+        let message = `Could not remove the pending file (${response.status})`;
+        try { message = (await response.json()).error || message; } catch { /* retain status message */ }
+        throw new Error(message);
+      }
+      setPendingSourceDocuments(previous => previous.filter(document => document.uploadId !== uploadId));
+    } catch (error) {
+      setSourceUploadError(error instanceof Error ? error.message : "Could not remove the pending file.");
+    }
+  };
   const loadSourceDocumentText = async (caseId: string, documentId: string) => {
     setLoadingSourceId(documentId);
     setSourceUploadError("");
@@ -287,6 +307,30 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       setSourceUploadError(error instanceof Error ? error.message : "Could not load the uploaded document text.");
     } finally {
       setLoadingSourceId(null);
+    }
+  };
+  const downloadSourceDocument = async (caseId: string, documentId: string, filename: string) => {
+    setDownloadingSourceId(documentId);
+    setSourceUploadError("");
+    try {
+      const response = await tenantFetch(`/api/business-case-lifecycle/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/original`, {
+        headers: { "x-config-id": company.id },
+      });
+      if (!response.ok) {
+        let message = `Download failed (${response.status})`;
+        try { message = (await response.json()).error || message; } catch { /* retain status message */ }
+        throw new Error(message);
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = window.document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      setSourceUploadError(error instanceof Error ? error.message : "Could not download the original file.");
+    } finally {
+      setDownloadingSourceId(null);
     }
   };
   const editCase = (item: BusinessCaseLifecycle) => {
@@ -330,8 +374,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     }
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
-      ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true }
-      : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true };
+      ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true }
+      : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
     setPendingSourceDocuments([]);
@@ -428,13 +472,13 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
        <label className="block space-y-1.5"><Label htmlFor="opportunity-metrics">Value metrics or KPI ideas</Label><Textarea id="opportunity-metrics" rows={3} maxLength={3000} placeholder="Optional: include any measures, baseline ideas, targets or units already known." value={form.valueMetricIdeas} onChange={e => updateForm("valueMetricIdeas", e.target.value)} /></label>
        <div className="rounded-md border p-3">
          <div className="flex flex-wrap items-center justify-between gap-3">
-           <div><p className="text-sm font-medium">Supporting files</p><p className="mt-1 text-xs text-muted-foreground">Add up to five PDF, PowerPoint, Excel, Word, image, CSV or text files. Extracted content stays linked to this opportunity for planning review.</p></div>
+           <div><p className="text-sm font-medium">Supporting files</p><p className="mt-1 text-xs text-muted-foreground">Add up to five PDF, PowerPoint, Excel, Word, JPEG/PNG image, CSV or text files (10 MB each). Original files and extracted content stay linked to this opportunity for planning review.</p></div>
            <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
              <Upload className="mr-2 h-4 w-4" />{uploadingSource ? "Reading…" : "Choose files"}
-             <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || pendingSourceDocuments.length >= 5}
+              <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || availableSourceSlots === 0}
                onChange={event => {
                  const files = Array.from(event.currentTarget.files || []);
-                 const available = Math.max(0, 5 - pendingSourceDocuments.length);
+                  const available = availableSourceSlots;
                  if (files.length > available) setSourceUploadError("Only five source documents can be attached to one case.");
                  void (async () => { for (const file of files.slice(0, available)) await uploadSourceDocument(file); })();
                  event.currentTarget.value = "";
@@ -443,7 +487,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
          </div>
          {sourceUploadError && <p role="alert" className="mt-2 text-sm text-destructive">{sourceUploadError}</p>}
          {pendingSourceDocuments.length > 0 && <div className="mt-3 space-y-2">
-           {pendingSourceDocuments.map((document, index) => <div key={`${document.filename}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/20 p-2 text-sm">
+             {pendingSourceDocuments.map((document, index) => <div key={document.uploadId} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/20 p-2 text-sm">
              <span className="flex items-center gap-2"><FileText className="h-4 w-4 shrink-0" />{document.filename}</span>
              <Button type="button" size="sm" variant="outline" onClick={() => setPendingSourceDocuments(previous => previous.filter((_, i) => i !== index))}>Remove</Button>
            </div>)}
@@ -581,13 +625,13 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <div className="rounded-md border p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm font-medium">Upload case details</p>
-             <p className="mt-1 text-xs text-muted-foreground">PDF, PowerPoint, Excel, Word, image, Markdown, CSV or text. Extracted content is attached to this case and available to guided discovery after you save.</p></div>
+              <p className="mt-1 text-xs text-muted-foreground">PDF, PowerPoint, Excel, Word, JPEG/PNG image, Markdown, CSV or text (10 MB each). Original files and extracted content are attached to this case after you save.</p></div>
           <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
             <Upload className="mr-2 h-4 w-4" />{uploadingSource ? "Reading…" : "Choose file"}
-             <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || pendingSourceDocuments.length >= 5}
+              <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || availableSourceSlots === 0}
                onChange={event => {
                  const files = Array.from(event.currentTarget.files || []);
-                 const available = Math.max(0, 5 - pendingSourceDocuments.length);
+                  const available = availableSourceSlots;
                  if (files.length > available) setSourceUploadError("Only five source documents can be attached to one case.");
                  void (async () => { for (const file of files.slice(0, available)) await uploadSourceDocument(file); })();
                  event.currentTarget.value = "";
@@ -596,7 +640,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         </div>
         {sourceUploadError && <p role="alert" className="mt-2 text-sm text-destructive">{sourceUploadError}</p>}
         {pendingSourceDocuments.length > 0 && <div className="mt-3 space-y-2">
-          {pendingSourceDocuments.map((document, index) => <div key={`${document.filename}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/20 p-2 text-sm">
+          {pendingSourceDocuments.map(document => <div key={document.uploadId} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/20 p-2 text-sm">
             <span className="flex items-center gap-2"><FileText className="h-4 w-4 shrink-0" />{document.filename}
               <span className="text-xs text-muted-foreground">{document.pageCount ? `${document.pageCount} pages / slides` : `${document.extractedText.length.toLocaleString()} characters`}</span></span>
             <div className="flex gap-2">
@@ -607,7 +651,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                 updateForm("problem", `${form.problem.trim()}${form.problem.trim() ? "\n\n" : ""}${label}\n${document.extractedText.slice(0, remaining)}`);
                 setSourceUploadError("");
               }}>Add excerpt to problem</Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setPendingSourceDocuments(previous => previous.filter((_, i) => i !== index))}>Remove</Button>
+              <Button type="button" size="sm" variant="outline" disabled={uploadingSource}
+                onClick={() => void removePendingSourceDocument(document.uploadId)}>Remove</Button>
             </div>
           </div>)}
         </div>}
@@ -986,6 +1031,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                  <span className="flex items-center gap-2"><FileText className="h-4 w-4" />{document.filename}
                    <span className="text-xs text-muted-foreground">{document.pageCount ? `${document.pageCount} pages / slides` : `${Math.ceil(document.fileSize / 1024)} KB`}</span></span>
+                  {canEdit && document.originalAvailable && <Button size="sm" variant="outline" disabled={downloadingSourceId === document.id}
+                    onClick={() => void downloadSourceDocument(lifecycle.caseId, document.id, document.filename)}>
+                    <Download className="mr-1 h-3.5 w-3.5" />{downloadingSourceId === document.id ? "Downloading…" : "Download original"}
+                  </Button>}
                  <Button size="sm" variant="outline" disabled={loadingSourceId === document.id || !!sourceDocumentText[document.id]}
                    onClick={() => void loadSourceDocumentText(lifecycle.caseId, document.id)}>
                    {sourceDocumentText[document.id] ? "Text loaded" : loadingSourceId === document.id ? "Loading…" : "View extracted text"}

@@ -149,6 +149,8 @@ export default function ProjectDetailPage() {
     },
   });
   const financialScenario = fullProject?.financialScenario;
+  const projectType = fullProject?.project?.projectType ?? null;
+  const projectBmad = fullProject?.project?.projectBmad ?? null;
   const linkedBusinessCase = (fullProject as any)?.businessCase || (fullProject as any)?.bc || null;
   const projectValueStreamId = (fullProject?.project as any)?.valueStreamId || "";
   const { data: projectValueStreams } = useQuery<{ valueStreams: Array<{ id: string; name: string }> }>({
@@ -796,6 +798,7 @@ export default function ProjectDetailPage() {
         <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") || "overview"} className="space-y-6">
           <TabsList className="bg-white shadow-sm flex-wrap">
             <TabsTrigger value="value" data-testid="tab-value">Value</TabsTrigger>
+            <TabsTrigger value="planning" data-testid="tab-planning">Planning</TabsTrigger>
             <TabsTrigger value="overview" data-testid="tab-overview">Delivery</TabsTrigger>
             <TabsTrigger value="features" data-testid="tab-features">Features & Stories</TabsTrigger>
             <TabsTrigger value="resources" data-testid="tab-resources">Resources</TabsTrigger>
@@ -878,6 +881,30 @@ export default function ProjectDetailPage() {
                 Financial details
               </Link>
             </div>
+          </TabsContent>
+
+          <TabsContent value="planning" className="space-y-6" data-testid="project-planning-tab">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Project requirements · BRD → TRD</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
+                  <div><p className="text-xs font-semibold text-slate-800">Project type</p><p className="mt-1 text-sm text-slate-600">{projectType === "use-case" ? "Use Case" : projectType === "traditional" ? "Traditional Project" : "Not selected"}</p></div>
+                  {projectBmad && <span className="rounded-full bg-slate-200 px-3 py-1 text-[10px] font-bold text-slate-700">BRD / TRD v{projectBmad.version} · {projectBmad.status}</span>}
+                </div>
+                {projectBmad ? <>
+                  <div className="rounded-lg border p-4" data-testid="project-bmad-brd"><h3 className="text-sm font-semibold">Business Requirements Document</h3><pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-slate-700">{projectBmad.brd}</pre></div>
+                  <div className="rounded-lg border p-4" data-testid="project-bmad-trd"><h3 className="text-sm font-semibold">Technical Requirements Document</h3><pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-slate-700">{projectBmad.trd}</pre></div>
+                  {!!projectBmad.openQuestions.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-900">Open questions</h3><ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-amber-900">{projectBmad.openQuestions.map((question, index) => {
+                    const answer = projectBmad.questionAnswers.find(item => item.question === question)?.answer;
+                    return <li key={`${question}-${index}`}>{question}{answer && <p className="mt-1 text-xs">Response: {answer}</p>}</li>;
+                  })}</ul></div>}
+                  {!!projectBmad.assumptions.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-900">Unapproved assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900">{projectBmad.assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {!!projectBmad.sources.length && <div className="text-xs text-slate-500">Source materials provided: {projectBmad.sources.join(" · ")}</div>}
+                </> : <div className="rounded-lg border border-dashed p-5 text-sm text-slate-600">No BRD / TRD draft has been saved for this project yet.</div>}
+                {projectType === "use-case" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Replit application generation is not connected in this workspace. No application or URL has been generated.</p>}
+                {["draft", "pending approval", "returned", "deferred"].includes((project.status || "").toLowerCase()) && <Link href={`/product-management?projectId=${encodeURIComponent(project.id)}`} className="inline-flex items-center rounded-md bg-[var(--color-brand-primary)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90">Continue planning in Product Management</Link>}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="overview" className="space-y-6">
