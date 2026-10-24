@@ -129,7 +129,10 @@ const HEALTH_STYLES: Record<ValueStreamCard["health"], { dot: string; chip: stri
 
 function fmtMetric(m: ImpactedMetric): string {
   if (m.value === null) return "—";
-  return `${m.value}${m.unit || ""}`;
+  const unit = m.unit?.trim();
+  if (!unit) return String(m.value);
+  const compactUnits = new Set(["%", "€", "$", "x", "×"]);
+  return `${m.value}${compactUnits.has(unit) ? "" : " "}${unit}`;
 }
 
 function metricHealth(m: ImpactedMetric, lowerIsBetter = false): "good" | "warn" | "bad" {

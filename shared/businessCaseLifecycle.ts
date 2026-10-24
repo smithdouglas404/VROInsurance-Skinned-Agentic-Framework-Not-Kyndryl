@@ -1,7 +1,23 @@
 import { z } from "zod";
 import { VALUE_PROJECT_PLAN_TEMPLATE_IDS } from "./valueProjectPlanTemplates";
+import { productDefinitionOutputSchema } from "./businessCaseDiscovery";
 
 export const strategicValueConfirmationSchema = z.literal(true);
+export const businessCaseContributionInputSchema = z.object({
+  vote: z.enum(["approve", "defer", "reject"]),
+  comment: z.string().trim().max(3000).default(""),
+}).strict();
+export const businessCaseContributionSchema = businessCaseContributionInputSchema.extend({
+  id: z.string().min(1),
+  actorId: z.string().min(1),
+  actorRole: z.string().min(1),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+}).strict();
+export type BusinessCaseContribution = z.infer<typeof businessCaseContributionSchema>;
+export const projectOpportunityTypeSchema = z.enum([
+  "innovation", "revenue-generating", "cost-reduction", "efficiency",
+]);
 
 export const investmentCriterionSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -53,6 +69,11 @@ export const businessCaseIntakeSchema = z.object({
   entryPoint: z.enum(["opportunity", "business-case"]).optional(),
   name: z.string().trim().min(3).max(180),
   problem: z.string().trim().max(4000),
+  opportunityType: projectOpportunityTypeSchema.nullable().default(null),
+  isRegulatory: z.boolean().default(false),
+  indicativeReturnEstimate: z.string().trim().max(100).default(""),
+  valueRealizationStatement: z.string().trim().max(2000).default(""),
+  valueMetricIdeas: z.string().trim().max(3000).default(""),
   intendedOutcome: z.string().trim().max(2000),
   sponsor: z.string().trim().max(160),
   businessOwner: z.string().trim().max(160),
@@ -65,7 +86,7 @@ export const businessCaseIntakeSchema = z.object({
   risksAndMitigations: z.string().trim().max(3000),
   regulatoryContext: z.array(z.string().trim().min(2).max(120)).max(30).optional(),
   accountingType: z.enum(["capex", "opex", "mixed", "undecided"]),
-  investment: z.number().finite().min(0).max(1e12),
+  investment: z.number().finite().min(0).max(1e12).nullable().default(null),
   currency: z.string().trim().min(3).max(3),
   documents: z.array(z.object({
     title: z.string().trim().min(1).max(200),
@@ -102,6 +123,16 @@ export const businessCaseIntakeSchema = z.object({
 });
 export type BusinessCaseIntake = z.infer<typeof businessCaseIntakeSchema>;
 
+/** Minimum fields for a crowdsourced Project Opportunity, before Business Case discovery. */
+export function projectOpportunityValidationIssues(intake: BusinessCaseIntake) {
+  const issues: string[] = [];
+  if (intake.name.trim().length < 3) issues.push("Add an opportunity title.");
+  if (intake.problem.trim().length < 10) issues.push("Add a basic description of at least 10 characters.");
+  if (!intake.divisionId.trim()) issues.push("Choose the business segment.");
+  if (!intake.opportunityType) issues.push("Choose an opportunity type.");
+  return issues;
+}
+
 /** Keep the first human-readable version of a repeated discovery question. */
 export function uniqueDiscoveryQuestions<T extends { question: string }>(
   questions: T[], existing: Array<{ question: string }> = [],
@@ -130,16 +161,23 @@ export const businessCaseSkillRunSchema = z.object({
   toolsInvoked: z.array(z.string().min(1)).min(1).max(30),
   findings: z.array(z.string().max(2000)).max(100),
   recommendations: z.array(z.string().max(2000)).max(100),
+  proposedChanges: z.array(z.object({
+    field: z.enum(["problem", "intendedOutcome", "scope", "alternatives", "dependencies", "risksAndMitigations", "indicativeReturnEstimate", "valueRealizationStatement", "valueMetricIdeas"]),
+    value: z.string().trim().min(1).max(3000),
+    rationale: z.string().trim().min(8).max(1000),
+    sourceReferences: z.array(z.string().trim().min(1).max(300)).max(8),
+  }).strict()).max(10).default([]),
+  productDefinition: productDefinitionOutputSchema.optional(),
   questionIds: z.array(z.string().min(1)).max(100),
 }).strict();
 export type BusinessCaseSkillRun = z.infer<typeof businessCaseSkillRunSchema>;
-export type LegacyBusinessCaseSkillRun = Omit<BusinessCaseSkillRun, "inputSnapshot" | "controlIds" | "toolsInvoked" | "recommendations"> &
-  Partial<Pick<BusinessCaseSkillRun, "inputSnapshot" | "controlIds" | "toolsInvoked" | "recommendations">>;
+export type LegacyBusinessCaseSkillRun = Omit<BusinessCaseSkillRun, "inputSnapshot" | "controlIds" | "toolsInvoked" | "recommendations" | "proposedChanges"> &
+  Partial<Pick<BusinessCaseSkillRun, "inputSnapshot" | "controlIds" | "toolsInvoked" | "recommendations" | "proposedChanges">>;
 
 /** Presentation classification, never an approval or authorization shortcut. */
 export function isOpportunityRecord(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
   if (record.intake.entryPoint === "business-case") return false;
-  if (["assessment-approved", "investment-ready", "approved", "converted"].includes(record.stage)) return false;
+  if (["assessment-approved", "executive-review", "investment-ready", "approved", "converted"].includes(record.stage)) return false;
   return !record.decisions.some(decision => decision.gate === "sponsor" && decision.decision === "approve-for-assessment");
 }
 
@@ -151,13 +189,14 @@ export type BusinessCaseLifecycle = {
   version: number;
   revision: number;
   classification: { strategic: true; valueTracked: true; actorId: string; at: string };
-  stage: "draft" | "assessment-approved" | "investment-ready" | "approved" | "returned" | "deferred" | "rejected" | "converted";
+  stage: "draft" | "assessment-approved" | "executive-review" | "investment-ready" | "approved" | "returned" | "deferred" | "rejected" | "converted";
   intake: BusinessCaseIntake;
+  contributions: BusinessCaseContribution[];
   questions: {
     id: string; question: string; required: boolean; suggestedBy: string; answered: string; answeredBy: string; answeredAt: string;
     evidence?: string; sourceDetails?: string;
   }[];
-  decisions: { id: string; reviewId?: string; gate: "sponsor" | "investment"; decision: string; actorId: string; actorRole: string; notes: string; at: string; revision: number; snapshot: BusinessCaseIntake }[];
+  decisions: { id: string; reviewId?: string; gate: "sponsor" | "executive" | "investment"; decision: string; actorId: string; actorRole: string; notes: string; at: string; revision: number; snapshot: BusinessCaseIntake }[];
   skillRuns: Array<BusinessCaseSkillRun | LegacyBusinessCaseSkillRun>;
   scenarios: { id: string; name: string; at: string; actorId: string; inputs: BusinessCaseFinancials; result: ReturnType<typeof calculateCaseFinancials> }[];
   projectId: string | null;
@@ -201,12 +240,41 @@ export function newBusinessCaseLifecycle(input: {
     version: 1, revision: 1, stage: "draft",
     classification: { strategic: true, valueTracked: true, actorId: input.actorId, at: now },
     intake: businessCaseIntakeSchema.parse(input.intake),
-    questions: [], decisions: [], skillRuns: [], scenarios: [], projectId: null,
+    contributions: [], questions: [], decisions: [], skillRuns: [], scenarios: [], projectId: null,
     vroBenefitId: null,
     events: [{ id: `${input.caseId}:created`, type: input.intake.entryPoint === "business-case" ? "business_case_created" : "opportunity_created",
       actorId: input.actorId, at: now, revision: 1,
       summary: input.intake.entryPoint === "business-case" ? "Business Case entered for value assessment." : "Opportunity entered for value assessment." }],
   };
+}
+
+export function recordStakeholderInput(
+  state: BusinessCaseLifecycle,
+  input: z.infer<typeof businessCaseContributionInputSchema>,
+  actorId: string,
+  actorRole: string,
+  at: string,
+  id: string,
+): BusinessCaseLifecycle {
+  const next = structuredClone(state);
+  const prior = next.contributions.find(contribution => contribution.actorId === actorId);
+  const contribution = {
+    id: prior?.id || id, actorId, actorRole, vote: input.vote, comment: input.comment,
+    createdAt: prior?.createdAt || at, updatedAt: at,
+  };
+  if (prior) {
+    const index = next.contributions.findIndex(item => item.actorId === actorId);
+    next.contributions[index] = contribution;
+  } else {
+    next.contributions.push(contribution);
+  }
+  next.version++;
+  next.events.unshift({
+    id, type: "stakeholder_input_saved", actorId, at, revision: state.revision,
+    summary: `Stakeholder input recorded: ${input.vote}.`,
+    snapshot: { previous: prior ? structuredClone(prior) : null, current: structuredClone(contribution) },
+  });
+  return next;
 }
 
 export function hasCompletedGuidedDiscovery(state: BusinessCaseLifecycle) {
@@ -224,7 +292,16 @@ export function canContinueGuidedDiscovery(state: BusinessCaseLifecycle) {
   const latestRunAt = state.events
     .filter(event => event.type === "discovery_completed" && event.revision === state.revision)
     .sort((a, b) => b.at.localeCompare(a.at))[0]?.at;
-  return Boolean(latestRunAt && state.questions.some(question => question.answeredAt && question.answeredAt > latestRunAt));
+  const latestGuidedRun = state.skillRuns
+    .filter(run => run.status === "completed" && run.inputRevision === state.revision &&
+      (run.skillId === "assessment-orchestration" || run.skillId === "opportunity-discovery"))
+    .sort((a, b) => b.at.localeCompare(a.at))[0];
+  const analyzedStakeholderInput = (latestGuidedRun?.inputSnapshot as { stakeholderInput?: unknown[] } | undefined)?.stakeholderInput ?? [];
+  const stakeholderInputChanged = JSON.stringify(state.contributions) !== JSON.stringify(analyzedStakeholderInput);
+  return Boolean(latestRunAt && (
+    state.questions.some(question => question.answeredAt && question.answeredAt > latestRunAt) ||
+    stakeholderInputChanged
+  ));
 }
 
 export function saveDiscoveryAnswer(
@@ -257,7 +334,8 @@ export function saveDiscoveryAnswer(
 
 export function canPrepareInvestment(state: BusinessCaseLifecycle) {
   const issues: string[] = [];
-  if (state.stage !== "assessment-approved" && state.stage !== "investment-ready") issues.push("Sponsor approval for assessment is required.");
+  if (!["assessment-approved", "executive-review", "investment-ready"].includes(state.stage))
+    issues.push("Sponsor approval for assessment is required.");
   if (state.decisions.find(d => d.gate === "sponsor" && d.revision === state.revision && d.decision === "approve-for-assessment") == null)
     issues.push("The current case revision needs sponsor approval for assessment.");
   if (!hasCompletedGuidedDiscovery(state))
@@ -268,6 +346,8 @@ export function canPrepareInvestment(state: BusinessCaseLifecycle) {
       state.intake.scope.trim().length < 5 || state.intake.alternatives.trim().length < 4 ||
       state.intake.risksAndMitigations.trim().length < 10)
     issues.push("Complete the problem, outcome, sponsor, owner, scope, alternatives and risk details before funding review.");
+  if (state.intake.investment == null || state.intake.investment <= 0)
+    issues.push("Enter the requested investment amount before funding review.");
   if (state.intake.criteria.length < 2) issues.push("Evaluate at least two investment criteria.");
   if (state.intake.criteria.some(c => c.score === null || !c.evidence.trim())) issues.push("Evaluate each investment criterion and attach its rationale.");
   if (state.intake.criteria.some(c => c.minimumScore != null && c.score != null && c.score < c.minimumScore))
@@ -289,6 +369,7 @@ export function lifecycleCaseSummary(state: Pick<BusinessCaseLifecycle, "stage">
   const stage = {
     draft: ["draft", "Approve for assessment"],
     "assessment-approved": ["review", "Discovery"],
+    "executive-review": ["review", "Executive review"],
     "investment-ready": ["review", "CFO / Finance funding review"],
     approved: ["approved", "Execution"],
     converted: ["approved", "Execution"],

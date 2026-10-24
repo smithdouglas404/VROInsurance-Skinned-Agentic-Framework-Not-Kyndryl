@@ -199,6 +199,7 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const pipeline = useMemo(() => ({
     draft: cases.filter(item => item.lifecycle.stage === "draft" || item.lifecycle.stage === "returned").length,
     assessment: cases.filter(item => item.lifecycle.stage === "assessment-approved").length,
+    executive: cases.filter(item => item.lifecycle.stage === "executive-review").length,
     ready: cases.filter(item => item.lifecycle.stage === "investment-ready").length,
     approved: cases.filter(item => item.lifecycle.stage === "approved" || item.lifecycle.stage === "converted").length,
     deferred: cases.filter(item => item.lifecycle.stage === "deferred" || item.lifecycle.stage === "rejected").length,
@@ -347,7 +348,8 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
                       <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
                         <StageCount label="Assess" count={pipeline.draft} current={pipeline.draft > 0} />
                         <StageCount label="Sponsor approved" count={pipeline.assessment} current={pipeline.assessment > 0} />
-                        <StageCount label="Decision ready" count={pipeline.ready} current={pipeline.ready > 0} />
+                        <StageCount label="Executive review" count={pipeline.executive} current={pipeline.executive > 0} />
+                        <StageCount label="Funding review" count={pipeline.ready} current={pipeline.ready > 0} />
                         <StageCount label="Approved / live" count={pipeline.approved} current={pipeline.approved > 0} />
                         <StageCount label="Deferred / closed" count={pipeline.deferred} current={false} />
                       </div>

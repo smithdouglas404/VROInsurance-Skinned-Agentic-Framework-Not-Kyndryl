@@ -25,6 +25,7 @@ export function valueSkillProfile(skill: ValueSkill): ValueSkillProfile {
       "Versioned deterministic fixture runner",
     ],
     references: [],
+    opportunityTypes: [],
     regulatoryTags: [],
     reviewerResponsibilities: [
       "The assigned business sponsor reviews scope and evidence; this review does not authorize funding.",
@@ -40,6 +41,7 @@ export function valueSkillProfile(skill: ValueSkill): ValueSkillProfile {
     ...saved,
     tools: saved?.tools?.length ? saved.tools : defaults.tools,
     references: saved?.references ?? defaults.references,
+    opportunityTypes: saved?.opportunityTypes ?? defaults.opportunityTypes,
     regulatoryTags: saved?.regulatoryTags ?? defaults.regulatoryTags,
     reviewerResponsibilities: saved?.reviewerResponsibilities?.length ? saved.reviewerResponsibilities : defaults.reviewerResponsibilities,
   };
@@ -47,7 +49,7 @@ export function valueSkillProfile(skill: ValueSkill): ValueSkillProfile {
 
 const valueSkillProfileFields: Array<keyof ValueSkillProfile> = [
   "owner", "agent", "value", "inputs", "outputs", "controls", "tools", "references",
-  "regulatoryTags", "reviewerResponsibilities", "strengths", "limitations",
+  "opportunityTypes", "regulatoryTags", "reviewerResponsibilities", "strengths", "limitations",
 ];
 
 /** Shows how a saved version inherits application defaults and which fields its version explicitly overrides. */
@@ -98,18 +100,25 @@ export function suggestValueSkills(
   intake: BusinessCaseIntake,
 ) {
   const normalize = (value: string) => value.trim().toLowerCase();
-  const requestedRegulations = new Set((intake.regulatoryContext ?? []).map(normalize));
+  const requestedRegulations = new Set([
+    ...(intake.regulatoryContext ?? []).map(normalize),
+    ...(intake.isRegulatory ? ["regulatory"] : []),
+  ]);
   return skills.flatMap(skill => {
     if (activeVersions[skill.skillId] !== skill.id) return [];
     if (intake.skillBundle.some(pin => pin.skillId === skill.skillId)) return [];
     const profile = valueSkillProfile(skill);
     const matchedRegulations = (profile.regulatoryTags ?? []).filter(tag => requestedRegulations.has(normalize(tag)));
+    const matchedOpportunityType = !!intake.opportunityType &&
+      (profile.opportunityTypes ?? []).includes(intake.opportunityType);
+    if ((profile.opportunityTypes ?? []).length && !matchedOpportunityType) return [];
     if (skill.segmentIds.length && !skill.segmentIds.includes(intake.divisionId)) return [];
     if (skill.projectTypes.length && !skill.projectTypes.includes(intake.accountingType)) return [];
     if ((profile.regulatoryTags ?? []).length && !matchedRegulations.length) return [];
     const reasons = [
       ...(skill.segmentIds.includes(intake.divisionId) ? ["Segment match"] : []),
       ...(skill.projectTypes.includes(intake.accountingType) ? ["Work type match"] : []),
+      ...(matchedOpportunityType && intake.opportunityType ? [`Opportunity type: ${intake.opportunityType.replaceAll("-", " ")}`] : []),
       ...matchedRegulations.map(tag => `Regulation: ${tag}`),
     ];
     return reasons.length ? [{ skill, reasons }] : [];
@@ -170,7 +179,8 @@ export function activeSkillPins(skills: ValueSkill[], activeSkills: Record<strin
 
 /** Seed a new case with the active KPI assurance skill, even if its default profile was retired. */
 export function defaultValueSkillPins(skills: ValueSkill[], activeSkills: Record<string, string>) {
-  const preferred = ["opportunity-discovery", "benefit-assurance"].filter(id => Boolean(activeSkills[id]));
+  const preferred = ["opportunity-discovery", "opportunity-planning", "benefit-assurance"]
+    .filter(id => Boolean(activeSkills[id]));
   const measurement = skills.find(skill =>
     activeSkills[skill.skillId] === skill.id && skill.triggers.includes("measurement"));
   if (measurement && !preferred.includes(measurement.skillId)) preferred.push(measurement.skillId);

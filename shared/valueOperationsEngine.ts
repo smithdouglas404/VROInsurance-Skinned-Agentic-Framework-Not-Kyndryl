@@ -20,8 +20,10 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
     if (approval) state.baselines.push({ caseId: record.caseId, at: approval.at, actor: approval.actorId,
       decisionId: approval.id, intake: structuredClone(approval.snapshot) });
   }
-  const gate = record.stage === "draft" ? "sponsor" : record.stage === "investment-ready" ? "investment" : null;
-  for (const review of state.reviews.filter(r => r.caseId === record.caseId && ["sponsor", "investment"].includes(r.kind))) {
+  const gate = record.stage === "draft" ? "sponsor"
+    : record.stage === "executive-review" ? "executive"
+    : record.stage === "investment-ready" ? "investment" : null;
+  for (const review of state.reviews.filter(r => r.caseId === record.caseId && ["sponsor", "executive", "investment"].includes(r.kind))) {
     if (["returned", "deferred"].includes(review.status) && (record.revision > review.revision || record.stage === "converted")) review.status = "superseded";
     const decision = record.decisions.find(d => d.id === review.id || d.reviewId === review.id);
     if (decision && !review.decisions.some(d => d.id === decision.id)) {
@@ -40,12 +42,12 @@ export function synchronizeValueCase(state: ValueOperationsState, record: Busine
     const review: ValueReview = { id: crypto.randomUUID(), caseId: record.caseId, kind: gate, status: "pending",
       caseVersion: record.version, revision: record.revision, sender: record.ownerActorId,
       recipient: null, recipientRole: gate === "sponsor" ? "editor" : "admin",
-      at: now, dueAt: null, title: `${gate === "sponsor" ? "Business sponsor review" : "CFO / Finance funding review"}: ${record.intake.name}`,
+      at: now, dueAt: null, title: `${gate === "sponsor" ? "Business sponsor review" : gate === "executive" ? "Executive review" : "CFO / Finance funding review"}: ${record.intake.name}`,
       notes: "Review the frozen case, criteria, measures and evidence before deciding.", snapshot: structuredClone(record.intake),
       sourceEventId: null, decisions: [] };
     state.reviews.unshift(review);
     addValueNotice(state, { id: review.id, caseId: record.caseId, reviewId: review.id, eventId: null, sender: review.sender,
-      recipient: review.recipient || (gate === "sponsor" ? "Business sponsors" : "Finance reviewers"), at: now, title: review.title, message: review.notes,
+      recipient: review.recipient || (gate === "sponsor" ? "Business sponsors" : gate === "executive" ? "Company administrators" : "Finance reviewers"), at: now, title: review.title, message: review.notes,
       status: "waiting", readBy: [], href: `/value-operations?tab=inbox&case=${record.caseId}` });
   }
 }
@@ -137,7 +139,7 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
       href: `/value-operations?tab=inbox&case=${r.caseId}` });
   } else if (c.type === "decide") {
     const review = state.reviews.find(r => r.id === c.reviewId) || fail(404, "Review not found.");
-    if (["investment", "sponsor"].includes(review.kind)) fail(400, "Use the case decision endpoint for investment and sponsor gates.");
+    if (["investment", "executive", "sponsor"].includes(review.kind)) fail(400, "Use the case decision endpoint for sponsor, executive and funding gates.");
     if (review.status !== "pending") fail(409, "This review is no longer pending.");
     if (review.recipient && review.recipient !== actor.id) fail(403, "This action is assigned to another reviewer.");
     if (review.recipientRole === "admin" && (actor.role !== "admin" || actor.id === review.sender))
@@ -167,9 +169,9 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     owner();
     const r = needCase(), review = state.reviews.find(x => x.id === c.reviewId && x.caseId === r.caseId) || fail(404, "Review not found.");
     if (!["returned", "deferred"].includes(review.status)) fail(409, "Only a returned or deferred review can be resumed.");
-    if (["sponsor", "investment"].includes(review.kind)) {
+    if (["sponsor", "executive", "investment"].includes(review.kind)) {
       review.status = "superseded";
-      r.stage = review.kind === "sponsor" ? "draft" : "investment-ready"; r.version++;
+      r.stage = review.kind === "sponsor" ? "draft" : review.kind === "executive" ? "executive-review" : "investment-ready"; r.version++;
       r.events.unshift({ id: envelope.id, type: "review_resumed", actorId: actor.id, at: now, revision: r.revision, summary: c.note });
       synchronizeValueCase(state, r, now);
     } else {

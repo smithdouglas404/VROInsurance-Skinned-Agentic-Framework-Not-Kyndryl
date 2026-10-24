@@ -41,23 +41,29 @@ V46 requires the existing Business Case widget look and feel, colors, square geo
 
 V47 reinforces that the deliverable is logical flow and passed data, not a collection of screens. Retain functionality and compare typography to the existing application. Small prototype labels are a real readability issue; do not attribute them solely to canvas zoom. The owner allows useful redesign but not loss of visual identity, contextual information or operating behavior.
 
-The agent-change radio choice was not supplied. The exact additional comment is **“agree fileds and proposed changes”**. Carry this forward as the owner's requested direction to accommodate agreed-field changes and proposed changes, while asking which fields, limits and approval boundaries apply. It is not unlimited write permission.
+The later agent-change answer is **“Propose changes; a person applies them”**; the exact additional comment is **“agree fileds and proposed changes”**. Do not grant agents silent write access. Source-fed values remain protected; the owner separately authorized edits to planning fields and source-correction proposals for review.
+
+**Later confirmed operating rules (2026-10-24):** agents may analyze and propose changes; a person applies them. Run analysis after material saved changes, not every keystroke. Suggest skills from opportunity type, segment and regulation, then require a person to confirm the bundle. Protect source-fed values; allow planning-field edits and route source corrections for review. Keep forecast, released capacity, cash-converted and Finance-validated value distinct; roll up adopted benefits only. Simulation uses an isolated scenario copy and never mutates source records. For the demo, use development-only personas; the Admin can perform all demo functions and may approve the same demo case. This does not grant production roles or authority. When native Claude Skills execution is unavailable, keep app-owned controls and Replit-supported AI behavior and show native execution as blocked.
+
+The answer to “where should required opportunity information be captured?” was that opportunity submissions may originate in Asana, Teams, Excel or other sources, with Asana the current candidate for a structured crowdsourced front door. VRO remains canonical. After the human review gate, contributors may enrich the Business Case. This does not authorize writing to the connected private Asana delivery project.
+
+The 2026-10-24 Business Case screenshot clarification is explicit: keep the existing widget appearance and the Investment, Go / No-Go and Stakeholders review tabs; Pipeline and AI Insights remain available; AIOps is optional and must not block the funding gate. See V75 and its correctly labeled visual references in `allianz-vro-owner-verbatim.md`.
 
 ## Decision register — ask about unresolved items before implementation
 
 | ID | Question | Why it blocks work | Status |
 |---|---|---|---|
 | Q01 | Main-screen composition | V44: Value Streams with a compact value summary. | ANSWERED |
-| Q02 | Which fields may agents update automatically, within which limits, and which changes must be proposed for approval? | V44 comment: “agree fileds and proposed changes”; no radio selection, field list or limits supplied. | PARTIALLY ANSWERED — details required |
-| Q03 | Which events should run agents automatically, and should they also run on a schedule? | The owner asked for agents operating independently, not only a manual question/refresh button. | OPEN |
+| Q02 | Which fields may agents update automatically, within which limits, and which changes must be proposed for approval? | Agent changes are proposals only; a person applies them. Source-fed values remain protected; planning edits and source-correction proposals are distinct. | ANSWERED FOR CURRENT WORKFLOW |
+| Q03 | Should agents also run on a schedule in addition to material saved changes? | Material saved changes trigger analysis; every keystroke does not. Schedule cadence was not specified. | PARTIALLY ANSWERED — schedule remains open |
 | Q04 | Inbox composition | V44: one Action Inbox with approval and oversight tabs; notification history remains distinct from actionable review. | ANSWERED |
-| Q05 | Which roles may approve/reject/defer each intake, executive, CFO and agent-proposed action? | Roles, delegation, quorum and escalation cannot be invented. Existing separate gates remain required. | OPEN |
-| Q06 | What may simulation change, how is randomness bounded, and may a scenario update the current demo record directly? | Randomness, distributions, affected fields, duration, reset and adoption are unspecified. | OPEN |
-| Q07 | Which agents, skills and enforced rules apply to each opportunity/project type and segment, and who owns their versions? | A catalog entry is not a verified runtime or an authorization rule. | OPEN |
-| Q08 | Which source-owned values, planning inputs and targets may people edit, and from which screens? | Ingestion does not establish editing authority; no blanket read-only or writable policy is approved. | OPEN |
-| Q09 | How should project benefits roll into value streams, and what constitutes realized, converted or Finance-validated value? | Avoid double-counting or inventing a financial aggregation policy. | OPEN |
+| Q05 | Which roles may approve/reject/defer each intake, executive, CFO and agent-proposed action? | Demo uses development-only personas; sponsor review and funding approval remain separate gates, but the demo Admin may perform both. Production identity and authority still need server-side verification. | ANSWERED FOR DEMO; PRODUCTION VERIFICATION OPEN |
+| Q06 | What may simulation change, how is randomness bounded, and may a scenario update the current demo record directly? | Simulation must use an isolated scenario copy and never mutate source records. Exact ranges, duration, reset and adoption rules are still unspecified. | PARTIALLY ANSWERED — limits remain open |
+| Q07 | Which agents, skills and enforced rules apply to each opportunity/project type and segment, and who owns their versions? | Suggest skills from type, segment and regulation; a person confirms the bundle. Detailed skill ownership and runtime proof remain acceptance work. | ANSWERED FOR ASSIGNMENT; RUNTIME/OWNERSHIP VERIFICATION OPEN |
+| Q08 | Which source-owned values, planning inputs and targets may people edit, and from which screens? | Protect source-fed values; allow edits to planning fields and submit source corrections for review. | ANSWERED FOR CURRENT WORKFLOW |
+| Q09 | How should project benefits roll into value streams, and what constitutes realized, converted or Finance-validated value? | Keep forecast, released capacity, cash-converted and Finance-validated value separate; roll up adopted benefits only. | ANSWERED FOR ROLLUP RULE |
 | Q10 | Which earlier conversation/export or canvas wording is missing from the available record? | Needed before certifying historical verbatim completeness. | OPEN |
-| Q11 | Which runtime will execute native Claude Skills, given the previously reported HTTP 405? | Verify capability through an actual supported request; do not rename prompt execution as native Skills. | OPEN |
+| Q11 | Which runtime will execute native Claude Skills, given the previously reported HTTP 405? | Keep app-owned rules and Replit-supported AI active; explicitly show native execution as blocked until a capability-tested compatible runtime is available. | ANSWERED FOR FALLBACK; NATIVE RUNTIME BLOCKED |
 | Q12 | Skills Library visual treatment | V53: Allianz colors with the reference catalog layout. Retain the application's palette; use the supplied catalog/detail organization rather than the external site's dark theme. | ANSWERED |
 
 ## Task implementation breakdown
@@ -231,7 +237,7 @@ Sources: V28–V32, V42, V45–V47; original screenshots.
 - [ ] Mark sandbox-only adapters clearly in the handoff; never migrate a local no-op or sample provider as if it were the production implementation.
 - [ ] Run before/after tests demonstrating that data changes still trigger the existing downstream behavior, and that the new workflow adds its required connections.
 - [ ] Do not describe inventory or a typecheck as proof that the complete agent framework has passed regression testing.
-- [ ] Keep the same master handoff filename and add later owner wording verbatim; do not silently replace source quotations with a new summary.
+- [x] Keep the same master handoff filename and add later owner wording verbatim; do not silently replace source quotations with a new summary. Evidence: `allianz-vro-owner-verbatim.md` preserves the owner’s later flow, metrics/VDT wording, form answers and supplied screen images.
 
 ### T17 — Data handoffs, non-regression integration and readable connected experience
 Sources: V12–V17, V33–V34, V40–V47.

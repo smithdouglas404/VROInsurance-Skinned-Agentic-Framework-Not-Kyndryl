@@ -11,6 +11,7 @@ export function renderValueSkillPackage(skill: ValueSkill): string {
     `- Owner/contact: ${profile.owner}`, `- Agent: ${profile.agent}`, "",
     "## Applicability", `- Segments: ${skill.segmentIds.join(", ") || "All configured segments"}`,
     `- Project types: ${skill.projectTypes.join(", ") || "All configured project types"}`,
+    `- Opportunity types: ${profile.opportunityTypes?.join(", ") || "No opportunity-type restriction"}`,
     `- Regulations and control areas: ${profile.regulatoryTags?.join(", ") || "No regulation tags configured"}`,
     `- Triggers: ${skill.triggers.join(", ")}`, `- Dependencies: ${skill.dependencies.join(", ") || "None"}`, "",
     "## Required inputs", ...profile.inputs.map(value => `- ${value}`), "", "## Instructions", skill.instructions, "",

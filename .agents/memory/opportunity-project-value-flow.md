@@ -37,10 +37,24 @@ close/supersede the obsolete packet rather than inventing an approval.
 
 ## Crowdsourced opportunity intake
 
-An initial Project Opportunity requires a title, basic description, business segment, and opportunity type. The owner's starting opportunity types are innovation, revenue-generating, cost reduction, efficiency, and regulatory; keep the taxonomy extensible and confirm whether a primary type plus cross-cutting types or a multi-select best fits. Indicative ROI/return, requested investment, Value Realization statements/measures, and attachments are optional at first submission. Multiple files (including JPEG/images, Excel, Word, and PowerPoint) and freeform narrative should be supported.
+An initial Project Opportunity requires a title, basic description, business segment, and one primary opportunity type. Primary types are innovation, revenue-generating, cost reduction, and efficiency; regulatory nature is a separate cross-cutting flag. Keep the taxonomy extensible. Indicative ROI/return, requested investment, Value Realization statements/measures, and attachments are optional at first submission. Multiple files (including JPEG/images, Excel, Word, and PowerPoint) and freeform narrative should be supported.
+
+Preserve the existing Allianz Business Case widget presentation. Investment, Go / No-Go, and Stakeholders are required review tabs; Pipeline and AI Insights remain available, while AIOps is optional and cannot gate funding readiness.
+
+**Why:** The owner clarified that regulatory is a distinct dimension, not a fifth mutually-exclusive opportunity type, and asked to retain the existing Business Case screen layout and required tabs.
+
+**How to apply:** Keep the distinction in intake fields and skill applicability. Reuse the existing Business Case widgets and approval logic; add optional analysis without making AIOps a prerequisite for a human funding decision.
 
 Asana is a candidate structured front door for crowdsourced opportunity submissions, alongside evidence contributed from sources such as Teams and Excel. VRO remains the canonical opportunity and Business Case record: it owns normalized fields, source links, review history, votes/comments, lifecycle state, approvals, and the final project links. A freeform Asana task is not sufficient intake, and crowd votes are advisory rather than formal Business Case or funding approval.
 
 **Why:** The owner wants people to contribute opportunity information from multiple systems, review and vote on a shared plan, then enrich an approved opportunity into a detailed Business Case whose segment, baselines, KPI/OKR links, and value assumptions become foundational to its project.
 
 **How to apply:** If Asana is used for intake, create a separate structured opportunity-intake source and obtain explicit scope authorization before connecting it; do not repurpose the current read-only delivery project. Ingest contributions idempotently into one VRO opportunity, retain source/provenance and version history, and let agents propose missing-field questions or changes. Run the versioned planning skill on submission and material saved changes/uploads, not every keystroke. Advance the same record to Business Case planning only through the designated human gate; crowd votes do not constitute formal approval. After Business Case approval, preserve its segment, Value Stream, baseline, KPI/OKR, and financial definitions when creating the project. Keep the current Asana delivery connector read-only unless the owner explicitly approves a scope change.
+
+## VRO-native BMAD-inspired planning
+
+Use an Allianz-scoped, app-owned, versioned planning skill inspired by BMAD's staged discovery and product-definition workflow; do not install or claim execution of the full BMAD runtime or native Claude Skills API. Each eligible saved revision may produce a product-definition/BRD draft with cited scope, requirements, assumptions/risks/dependencies, acceptance criteria, open questions, and the exact KPI/OKR measure snapshot from that revision. Preserve earlier drafts with their input revision and pinned skill version.
+
+**Why:** The owner chose a VRO-native BMAD-inspired skill after the native Skills gateway failed, and directed that agents propose changes while people review/apply them. Unknown or conflicting facts must become questions, not assumptions.
+
+**How to apply:** Run after material saved changes or evidence uploads, not keystrokes. Keep the current input untouched; show source references and linked measures; retain revision history. Never let a generated draft change case data, approve a gate, authorize funding, or create a project.

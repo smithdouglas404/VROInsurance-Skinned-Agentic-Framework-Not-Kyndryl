@@ -10,6 +10,7 @@ import { activeSkillPins, defaultValueSkillPins, filterValueSkillCatalog, sugges
 import { renderValueSkillPackage } from "../shared/valueSkillPackage";
 import { GovernedSkillsCatalog } from "../client/src/components/value/GovernedSkillsCatalog";
 import { SkillProfileEditor } from "../client/src/components/value/SkillProfileEditor";
+import { BusinessCaseProductDefinition } from "../client/src/components/BusinessCaseProductDefinition";
 
 const editor = { id: "test-owner", role: "editor" }, admin = { id: "test-admin", role: "admin" };
 const configId = "isolated-skill-library";
@@ -83,6 +84,57 @@ test("new cases keep an active KPI measurement skill; unchanged legacy pins rema
   const replacementPins = defaultValueSkillPins(library.skills, library.activeSkills);
   assert.ok(replacementPins.some(pin => pin.skillId === "benefit-assurance" && pin.version === "2"),
     "new cases use an active replacement instead of a retired default");
+});
+test("Allianz opportunity planning is versioned, depends on discovery and joins new opportunity bundles", () => {
+  const otherTenant = createValueOperations(configId);
+  assert.equal(otherTenant.skills.some(skill => skill.skillId === "opportunity-planning"), false);
+
+  const library = createValueOperations(configId, true);
+  const pins = defaultValueSkillPins(library.skills, library.activeSkills);
+  const discoveryIndex = pins.findIndex(pin => pin.skillId === "opportunity-discovery");
+  const planningIndex = pins.findIndex(pin => pin.skillId === "opportunity-planning");
+  assert.ok(discoveryIndex >= 0);
+  assert.ok(planningIndex > discoveryIndex, "the question-and-answer discovery step comes before product definition");
+  assert.ok(pins[planningIndex].dependsOn.includes("opportunity-discovery"));
+  const skill = library.skills.find(item => item.skillId === "opportunity-planning");
+  assert.equal(skill?.version, 1);
+  assert.match(skill?.instructions ?? "", /BMAD-inspired/);
+  assert.match(skill?.profile?.limitations.join(" ") ?? "", /not a full BMAD installation/);
+});
+test("the product definition widget shows its saved version, evidence, measures and earlier drafts", () => {
+  const markup = renderToStaticMarkup(React.createElement(BusinessCaseProductDefinition, {
+    productDefinition: {
+      summary: "Reduce avoidable service rework.",
+      inScope: [{ statement: "Review the current intake flow.", sourceReferences: ["Saved opportunity intake"] }],
+      outOfScope: [],
+      requirements: [{ statement: "Measure the current processing baseline.", sourceReferences: ["Ops report.pdf · Page 2"] }],
+      assumptionsRisksDependencies: [],
+      acceptanceCriteria: [{ statement: "The baseline has an accountable owner.", sourceReferences: [] }],
+      openQuestions: ["Which source owns the service baseline?"],
+    },
+    skillVersion: "1",
+    inputRevision: 3,
+    measures: [{
+      id: "measure-1", objective: "Reduce rework", keyResult: "Lower the rework rate", kpi: "Rework rate",
+      baseline: 18, target: 10, unit: "%", period: "FY2027", owner: "Operations lead",
+    }],
+    previousVersions: [{
+      productDefinition: {
+        summary: "Earlier saved definition.",
+        inScope: [], outOfScope: [],
+        requirements: [{ statement: "Use the source baseline.", sourceReferences: ["Saved opportunity intake"] }],
+        assumptionsRisksDependencies: [], acceptanceCriteria: [], openQuestions: [],
+      },
+      skillVersion: "1",
+      inputRevision: 2,
+    }],
+  }));
+  assert.ok(markup.includes("Product definition / BRD"));
+  assert.match(markup, /revision 3/);
+  assert.match(markup, /Ops report\.pdf · Page 2/);
+  assert.match(markup, /Rework rate/);
+  assert.match(markup, /Earlier saved versions \(1\)/);
+  assert.match(markup, /Earlier saved definition/);
 });
 function run(state: ValueOperationsState, command: ValueOperationsCommand, actor = editor, record?: ReturnType<typeof caseRecord>) {
   return applyValueOperation(state, { id: randomUUID(), expectedVersion: state.version, command }, actor, record ? { record } : {});

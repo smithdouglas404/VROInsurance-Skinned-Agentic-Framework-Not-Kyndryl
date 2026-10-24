@@ -35,7 +35,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
       reply.role === "admin" && !linkedReview ? "open" :
       reply.actorId && (!linkedReview || linkedReview.recipient === reply.actorId) ? "mine" : "open");
   const [queue, setQueue] = useState<"approvals" | "oversight">(() =>
-    linkedReview && !["sponsor", "investment"].includes(linkedReview.kind) ? "oversight" : "approvals");
+    linkedReview && !["sponsor", "executive", "investment"].includes(linkedReview.kind) ? "oversight" : "approvals");
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
@@ -49,7 +49,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const allReviews = reply.state.reviews ?? [];
   useEffect(() => {
     if (!linkedReview) return;
-    setQueue(["sponsor", "investment"].includes(linkedReview.kind) ? "approvals" : "oversight");
+    setQueue(["sponsor", "executive", "investment"].includes(linkedReview.kind) ? "approvals" : "oversight");
     setFilter(current => linkedReview.status !== "pending" ? "history" :
       current === "history" || (current === "mine" && linkedReview.recipient !== reply.actorId) ? "open" : current);
     setNotes("");
@@ -57,7 +57,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allReviews.filter(review => {
-      const isApproval = review.kind === "sponsor" || review.kind === "investment";
+      const isApproval = ["sponsor", "executive", "investment"].includes(review.kind);
       if (queue === "approvals" ? !isApproval : isApproval) return false;
       const isHistory = review.status !== "pending";
       if (filter === "mine" && (isHistory || !reply.actorId || review.recipient !== reply.actorId)) return false;
@@ -72,10 +72,13 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
     filtered.find(review => review.caseId === selectedCaseId) ??
     filtered[0];
   const record = selected ? reply.cases.find(item => item.caseId === selected.caseId) : undefined;
-  const gate = !!selected && ["sponsor", "investment"].includes(selected.kind);
-  const mayDecide = selected ? canDecideValueReview(selected, record, actor) : false;
-  const mayAssign = selected ? canAssignValueReview(selected, record, actor) : false;
-  const mayResume = selected ? canResumeValueReview(selected, record, actor) : false;
+  const gate = !!selected && ["sponsor", "executive", "investment"].includes(selected.kind);
+  const mayDecide = selected ? canDecideValueReview(selected, record, actor) &&
+    (selected.kind !== "executive" || reply.demoPersonaModeEnabled) : false;
+  const mayAssign = selected ? canAssignValueReview(selected, record, actor) &&
+    (selected.kind !== "executive" || reply.demoPersonaModeEnabled) : false;
+  const mayResume = selected ? canResumeValueReview(selected, record, actor) &&
+    (selected.kind !== "executive" || reply.demoPersonaModeEnabled) : false;
   const eligible = selected && gate ? eligibleValueGateReviewers(selected, record, reply.reviewers) : [];
   const linkedProjectId = record?.projectId ?? selected?.snapshot.existingProjectId;
   const project = linkedProjectId ? reply.projects.find(item => item.id === linkedProjectId) : undefined;
@@ -92,7 +95,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
     </div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Action Inbox queues">
       {([["approvals", "Approvals"], ["oversight", "Oversight"]] as const).map(([id, title]) =>
-        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && ((review.kind === "sponsor" || review.kind === "investment") === (id === "approvals"))).length}</button>)}
+        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && (["sponsor", "executive", "investment"].includes(review.kind) === (id === "approvals"))).length}</button>)}
     </div>
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(265px,.78fr)_minmax(0,1.7fr)]">
       <section className={`${panel} overflow-hidden`}>
@@ -103,7 +106,7 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
           </div>
           <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
             <label className="relative"><Search size={13} className="absolute left-2.5 top-2.5 text-[#819087]" /><input className={`${input} pl-8`} value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a case or review" aria-label="Search reviews" /></label>
-            <select className={`${input} w-auto`} aria-label="Review type" value={kind} onChange={e => setKind(e.target.value)}><option value="all">All types</option>{["sponsor", "investment", "amendment", "correction", "recommendation"].map(item => <option key={item} value={item}>{item}</option>)}</select>
+            <select className={`${input} w-auto`} aria-label="Review type" value={kind} onChange={e => setKind(e.target.value)}><option value="all">All types</option>{["sponsor", "executive", "investment", "amendment", "correction", "recommendation"].map(item => <option key={item} value={item}>{item}</option>)}</select>
           </div>
           <div className="mt-2 flex justify-between text-[10px] text-[#849189]"><span>{filtered.length} {filter === "history" ? "history records" : "reviews"}</span><span>{reply.actorId ? "Assigned work is identity-matched" : "Sign in to see assigned work"}</span></div>
         </div>
@@ -135,10 +138,21 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
           <div className="grid gap-3 p-4 lg:grid-cols-[1.1fr_.9fr]">
             <div className="space-y-3">
               <div className="rounded-lg border border-[#e1e8e0] bg-[#f8faf6] p-3"><span className={label}>Submitted rationale</span><p className="whitespace-pre-wrap text-xs leading-5 text-[#53675a]">{selected.notes || "No rationale supplied."}</p></div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              {selected.kind === "executive" ? <div className="rounded-lg border border-[#e1e8e0] bg-[#f1f5ef] p-3">
+                <span className={label}>Executive decision boundary</span>
+                <p className="text-[11px] leading-4 text-[#52675b]">Review the Business Case, evidence, proposed value and stakeholder input for this version. Approval advances to a separate funding decision; it does not authorize investment.</p>
+                <div className="mt-3 space-y-2 border-t border-[#dfe8dd] pt-2">
+                  <p className="text-[10px] font-semibold text-[#41584b]">Advisory stakeholder input</p>
+                  {record?.contributions.length ? record.contributions.map(item => <div key={item.id} className="rounded-md bg-white p-2 text-[10px] text-[#52675b]">
+                    <span className="font-semibold capitalize">{item.actorRole.replaceAll("_", " ")} · {item.vote}</span>
+                    {item.comment && <p className="mt-1 whitespace-pre-wrap">{item.comment}</p>}
+                  </div>) : <p className="text-[10px] text-[#748279]">No stakeholder input was submitted. This does not prevent the independent executive decision.</p>}
+                </div>
+                {!reply.demoPersonaModeEnabled && <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-900">Executive approval authority has not been configured for this environment.</p>}
+              </div> : <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-lg bg-[#f1f5ef] p-3"><span className={label}>Sponsor / operating case</span><p className="text-[11px] leading-4 text-[#52675b]">{selected.snapshot.businessOwner} owns delivery and the promised outcome. Sponsor: {selected.snapshot.sponsor}.</p><p className="mt-2 text-[10px] text-[#41584b]">{selected.snapshot.intendedOutcome}</p></div>
-                <div className="rounded-lg bg-[#eff3f3] p-3"><span className={label}>Independent investment view</span><p className="text-[11px] leading-4 text-[#52675b]">Finance weighs alternatives, evidence, risk and affordability independently of the sponsor’s delivery case.</p><p className="mt-2 text-[10px] font-semibold text-[#41584b]">Requested investment · {currency(selected.snapshot.currency, selected.snapshot.investment)} · {selected.snapshot.accountingType}</p></div>
-              </div>
+                <div className="rounded-lg bg-[#eff3f3] p-3"><span className={label}>Independent investment view</span><p className="text-[11px] leading-4 text-[#52675b]">Finance weighs alternatives, evidence, risk and affordability independently of the sponsor’s delivery case.</p><p className="mt-2 text-[10px] font-semibold text-[#41584b]">Requested investment · {selected.snapshot.investment == null ? "—" : currency(selected.snapshot.currency, selected.snapshot.investment)} · {selected.snapshot.accountingType}</p></div>
+              </div>}
               {selected.snapshot.financials && <div className="rounded-lg border border-[#e4eae3] px-3 py-2.5"><span className={label}>Financial assumptions · {selected.snapshot.financials.period}</span><div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-[#5b6e62] sm:grid-cols-3"><span>Implementation {currency(selected.snapshot.financials.currency, selected.snapshot.financials.implementationCost)}</span><span>Operating {currency(selected.snapshot.financials.currency, selected.snapshot.financials.operatingCost)}</span><span>Volume {new Intl.NumberFormat("en-GB").format(selected.snapshot.financials.volume)}</span><span>Unit cost {currency(selected.snapshot.financials.currency, selected.snapshot.financials.unitCost)}</span><span>Expected benefit {selected.snapshot.financials.expectedBenefitPct}%</span><span>Cash conversion {selected.snapshot.financials.cashConversionPct}%</span></div></div>}
               <div className="rounded-lg border border-[#e4eae3] px-3 py-2.5"><span className={label}>Investment criteria</span><div className="divide-y divide-[#e9eee8]">{selected.snapshot.criteria.map(item => <div key={item.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0"><div className="min-w-0 flex-1"><b className="text-[10px] text-[#455a4e]">{item.name}</b><p className="mt-0.5 text-[10px] leading-4 text-[#78877e]">{item.evidence || "No evidence rationale in snapshot."}</p></div><span className="shrink-0 font-mono text-[9px] text-[#688073]">{item.weight}% · {item.score == null ? "unscored" : `${item.score}/100`}</span></div>)}</div></div>
               <div className="rounded-lg border border-[#e4eae3] px-3 py-2.5"><span className={label}>Outcome measures · frozen snapshot</span><div className="divide-y divide-[#e9eee8]">{selected.snapshot.measures.map(measure => <div key={measure.id} className="py-2 first:pt-0 last:pb-0"><div className="flex flex-wrap justify-between gap-2"><b className="text-xs text-[#455a4e]">{measure.kpi}</b><span className="font-mono text-xs text-[#688073]">{measure.baseline}{measure.unit} → {measure.target}{measure.unit}</span></div><p className="mt-0.5 text-xs leading-4 text-[#78877e]">{measure.objective} · {measure.owner} · {measure.period} · due {measure.targetDate}{measure.baselinePeriod ? ` · baseline period ${measure.baselinePeriod}` : ""}</p>{measure.baselineReference && <p className="text-xs text-[#87938a]">Baseline reference: {measure.baselineReference}</p>}<p className="text-xs text-[#87938a]">Formula: {measure.formula}</p></div>)}</div></div>
@@ -162,10 +176,10 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
                   <label><span className={label}>Eligible gate reviewer</span><select className={input} value={reviewerId} onChange={e => setReviewerId(e.target.value)}><option value="">Choose reviewer</option>{eligible.map(person => <option key={person.id} value={person.id}>{person.name} · {person.role}</option>)}</select></label>
                   <label><span className={label}>Future due date</span><input className={input} type="datetime-local" min={localDateTime(new Date())} value={dueAt} onChange={e => setDueAt(e.target.value)} /></label>
                   <label><span className={label}>Assignment reason</span><textarea className={input} rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="At least five characters" /></label>
-                  <button className={secondary} disabled={busy || !reviewerId || !eligible.some(person => person.id === reviewerId) || !dueAt || Date.parse(dueAt) <= Date.now() || notes.trim().length < 5} onClick={() => onCommand({ type: "assign", caseId: selected.caseId, gate: selected.kind as "sponsor" | "investment", reviewerId, dueAt: new Date(dueAt).toISOString(), note: notes.trim() })}><UserRound size={12} /> Assign reviewer</button>
+                  <button className={secondary} disabled={busy || !reviewerId || !eligible.some(person => person.id === reviewerId) || !dueAt || Date.parse(dueAt) <= Date.now() || notes.trim().length < 5} onClick={() => onCommand({ type: "assign", caseId: selected.caseId, gate: selected.kind as "sponsor" | "executive" | "investment", reviewerId, dueAt: new Date(dueAt).toISOString(), note: notes.trim() })}><UserRound size={12} /> Assign reviewer</button>
                 </div>}
                 {(mayDecide || mayResume) && <><label><span className={label}>{mayResume ? "Resume / decision reason" : "Decision rationale · at least 5 characters"}</span><textarea className={input} rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Record the decision rationale" /></label>
-                  <div className="mt-2 flex flex-wrap gap-1.5">{mayDecide && (["approve", "return", "defer", "reject"] as Decision[]).map(decision => <button key={decision} className={decision === "approve" ? primary : secondary} disabled={busy || notes.trim().length < 5} onClick={() => submitDecision(decision)}><Check size={12} />{decision === "approve" && selected.kind === "sponsor" ? "Approve for assessment" : decision[0].toUpperCase() + decision.slice(1)}</button>)}{mayResume && <button className={secondary} disabled={busy || notes.trim().length < 5} onClick={() => onCommand({ type: "resume", reviewId: selected.id, note: notes.trim() })}><RotateCcw size={12} /> Resume review</button>}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">{mayDecide && (["approve", "return", "defer", "reject"] as Decision[]).map(decision => <button key={decision} className={decision === "approve" ? primary : secondary} disabled={busy || notes.trim().length < 5} onClick={() => submitDecision(decision)}><Check size={12} />{decision === "approve" && selected.kind === "sponsor" ? "Approve for assessment" : decision === "approve" && selected.kind === "executive" ? "Executive approve with comments" : decision === "approve" && selected.kind === "investment" ? "Approve funding" : decision === "reject" && selected.kind === "executive" ? "Reject with comments" : decision[0].toUpperCase() + decision.slice(1)}</button>)}{mayResume && <button className={secondary} disabled={busy || notes.trim().length < 5} onClick={() => onCommand({ type: "resume", reviewId: selected.id, note: notes.trim() })}><RotateCcw size={12} /> Resume review</button>}</div>
                 </>}
                 <p className="mt-2 text-[9px] leading-4 text-[#819087]">Authority is evaluated against the saved actor ID, exact role and case lifecycle—not display names or public read access.</p>
               </div> : <div className="rounded-lg bg-[#f2f5f1] px-3 py-2.5 text-[10px] leading-4 text-[#75847a]"><ShieldCheck size={12} className="mr-1 inline" />Read-only for this identity or state. A public view does not grant decision authority.</div>}

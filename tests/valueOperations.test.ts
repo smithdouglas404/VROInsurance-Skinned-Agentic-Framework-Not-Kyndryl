@@ -365,3 +365,54 @@ test("commands and review decisions cannot be applied to a different case in the
   assert.throws(() => run(pending, { type: "decide", reviewId: pending.reviews[0].id, decision: "approve",
     note: "Attempt a different case decision" }, owner, { ...record(), caseId: "other-case" }), /does not belong/);
 });
+test("executive approval opens funding review but does not itself approve investment or create a project", () => {
+  const lifecycle = structuredClone(record());
+  lifecycle.stage = "executive-review";
+  lifecycle.projectId = null;
+  lifecycle.version = 7;
+  lifecycle.decisions = [];
+  const state = createValueOperations(lifecycle.configId);
+  synchronizeValueCase(state, lifecycle, now);
+  const executiveReview = state.reviews.find(item => item.caseId === lifecycle.caseId && item.kind === "executive");
+  assert.ok(executiveReview);
+  assert.equal(executiveReview?.status, "pending");
+  assert.equal(executiveReview?.recipientRole, "admin");
+  assert.equal(state.reviews.some(item => item.caseId === lifecycle.caseId && item.kind === "investment"), false);
+
+  const executiveApproved = structuredClone(lifecycle);
+  executiveApproved.stage = "investment-ready";
+  executiveApproved.version++;
+  executiveApproved.decisions.unshift({
+    id: "executive-approval", reviewId: executiveReview!.id, gate: "executive", decision: "approve",
+    actorId: "admin", actorRole: "admin", notes: "Executive approved the case for funding review.",
+    at: now, revision: executiveApproved.revision, snapshot: structuredClone(executiveApproved.intake),
+  });
+  synchronizeValueCase(state, executiveApproved, now);
+  assert.equal(state.reviews.find(item => item.id === executiveReview!.id)?.status, "approved");
+  assert.equal(state.reviews.some(item => item.caseId === lifecycle.caseId && item.kind === "investment" && item.status === "pending"), true);
+  assert.equal(executiveApproved.projectId, null);
+  assert.equal(state.baselines.some(item => item.caseId === lifecycle.caseId), false);
+});
+test("production inbox keeps executive review read-only until its authority is configured", () => {
+  const lifecycle = structuredClone(record());
+  lifecycle.stage = "executive-review";
+  lifecycle.version = 7;
+  lifecycle.decisions = [];
+  const state = createValueOperations(lifecycle.configId);
+  synchronizeValueCase(state, lifecycle, now);
+  const html = inboxHtml(inboxReply(state, lifecycle, finance));
+  assert.match(html, /Executive approval authority has not been configured/);
+  assert.doesNotMatch(html, /Assign reviewer|Executive approve with comments|Reject with comments/);
+});
+test("owner-authorized Admin demo exposes the formal executive approve and reject actions", () => {
+  const lifecycle = structuredClone(record());
+  lifecycle.stage = "executive-review";
+  lifecycle.version = 7;
+  lifecycle.decisions = [];
+  const state = createValueOperations(lifecycle.configId);
+  synchronizeValueCase(state, lifecycle, now);
+  const html = inboxHtml({ ...inboxReply(state, lifecycle, finance), demoPersonaModeEnabled: true });
+  assert.match(html, /Executive decision boundary/);
+  assert.match(html, /Executive approve with comments/);
+  assert.match(html, /Reject with comments/);
+});

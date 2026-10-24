@@ -92,6 +92,7 @@ export function GovernedSkillsCatalog({ skills, activeVersions, segments, usage,
             <h3>Application tools and validators</h3><ul>{profile?.tools?.map(tool => <li key={tool}>{tool}</li>)}</ul>
             <h3>Reference files and source links</h3>{profile?.references?.length ? <ul>{profile.references.map(reference => <li key={reference}>{reference}</li>)}</ul> : <p>No reference files or source links are attached to this version.</p>}
             <h3>Regulations and control areas</h3><p>{profile?.regulatoryTags?.length ? profile.regulatoryTags.join(" · ") : "No regulation tags configured"}</p>
+            <h3>Opportunity types</h3><p>{profile?.opportunityTypes?.length ? profile.opportunityTypes.map(type => type.replaceAll("-", " ")).join(" · ") : "Available for any opportunity type"}</p>
             <h3>Reviewer responsibilities</h3><ul>{profile?.reviewerResponsibilities?.map(item => <li key={item}>{item}</li>)}</ul>
             <h3>Where the agent applies this skill</h3><p>{selected.triggers.join(" · ")}</p>
             <h3>Applicability</h3><p>Segments: {selected.segmentIds.length ? selected.segmentIds.join(" · ") : "All configured segments"}<br />Project types: {selected.projectTypes.length ? selected.projectTypes.join(" · ") : "All configured project types"}</p>

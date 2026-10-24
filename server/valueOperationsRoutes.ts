@@ -16,7 +16,7 @@ import { businessCaseLifecycles, businessCases, keyResults, kpis, okrs, projectM
 import { users } from "@shared/models/auth";
 import type { BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { applyValueOperation, synchronizeValueCase, ValueOperationError } from "@shared/valueOperationsEngine";
-import { createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
+import { createAllianzOpportunityPlanningSkill, createValueOperations, recordValueObservation, selectedValueSkills, valueOperationsEnvelopeSchema,
   type ValueOperationsState, type ValueOperationsReply } from "@shared/valueOperations";
 import { parseVroPortfolio } from "@shared/vroPortfolio";
 import { publishValueFinanceReviews } from "@shared/valueFinanceReviews";
@@ -53,6 +53,12 @@ export async function ensureValueOperationsSchema() {
         error: "Analysis was interrupted by a server restart. Ask a question explicitly to retry; no paid replay was started." });
     }
     if (row.configId === ALLIANZ_VRO_CONFIG_ID) {
+      const planningSkill = createAllianzOpportunityPlanningSkill();
+      if (!state.skills.some(skill => skill.skillId === planningSkill.skillId)) {
+        state.skills.push(planningSkill);
+        state.activeSkills[planningSkill.skillId] = planningSkill.id;
+        changed = true;
+      }
       changed = reconcileFinancialNarratives(state, new Date().toISOString(), randomUUID) || changed;
       const cases = await db.select({ state: businessCaseLifecycles.state }).from(businessCaseLifecycles)
         .where(eq(businessCaseLifecycles.configId, row.configId));
@@ -68,7 +74,9 @@ function parseState(raw: ValueOperationsState, id: string) {
   return raw;
 }
 async function lockWorkspace(tx: Tx, configId: string) {
-  await tx.insert(valueOperationsWorkspaces).values({ configId, state: createValueOperations(configId) }).onConflictDoNothing();
+  await tx.insert(valueOperationsWorkspaces).values({
+    configId, state: createValueOperations(configId, configId === ALLIANZ_VRO_CONFIG_ID),
+  }).onConflictDoNothing();
   const [row] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId)).for("update");
   return structuredClone(parseState(row.state, configId));
 }
@@ -96,7 +104,7 @@ export async function valueCaseSkills(configId: string, record: BusinessCaseLife
 }
 export async function valueCaseSkillLibrary(configId: string) {
   const [row] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId)).limit(1);
-  return row ? parseState(row.state, configId) : createValueOperations(configId);
+  return row ? parseState(row.state, configId) : createValueOperations(configId, configId === ALLIANZ_VRO_CONFIG_ID);
 }
 export async function validateValueCaseSkillsTx(tx: Tx, configId: string, intake: BusinessCaseIntake, previous?: BusinessCaseIntake) {
   try { validateValueSkillBundle(await lockWorkspace(tx, configId), intake, previous); }
@@ -371,7 +379,8 @@ export function registerValueOperationsRoutes(app: Express) {
       caseRows(identity.configId), storage.getProjects(identity.configId), identity.actorId ? roster(identity.configId) : Promise.resolve([]),
       db.select({ id: kpis.id, dataSource: kpis.dataSource }).from(kpis).where(eq(kpis.configId, identity.configId)),
     ]);
-    const state = rows[0] ? parseState(rows[0].state, identity.configId) : createValueOperations(identity.configId);
+    const state = rows[0] ? parseState(rows[0].state, identity.configId)
+      : createValueOperations(identity.configId, identity.configId === ALLIANZ_VRO_CONFIG_ID);
     state.notifications = state.notifications.map(n => ({ ...n, href: valueReviewHref(n.caseId, n.reviewId) }));
     state.analyses = state.analyses.map(analysis => {
       const event = state.events.find(e => e.id === analysis.eventId);
@@ -413,6 +422,8 @@ export function registerValueOperationsRoutes(app: Express) {
       const envelope = valueOperationsEnvelopeSchema.parse(req.body), c = envelope.command;
       const identity = await who(req, c.type !== "read");
       if (!identity.actorId) throw new ValueOperationError(403, "Sign in to save shared notification read status.");
+      if (c.type === "assign" && c.gate === "executive" && !identity.demoPersonaModeEnabled)
+        throw new ValueOperationError(403, "Executive review assignment is disabled until production executive authority is configured.");
       const [initial] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, identity.configId)).limit(1);
       const caseId = "caseId" in c ? c.caseId : "reviewId" in c ? initial?.state.reviews.find(r => r.id === c.reviewId)?.caseId : undefined;
       const people = [
@@ -459,7 +470,8 @@ export function registerValueOperationsRoutes(app: Express) {
         eq(businessCaseLifecycles.businessCaseId, body.caseId))).limit(1);
       if (!row) throw new ValueOperationError(404, "Value case not found in this company.");
       const [workspace] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, identity.configId)).limit(1);
-      const state = workspace?.state || createValueOperations(identity.configId), record = row.state as BusinessCaseLifecycle;
+      const state = workspace?.state || createValueOperations(identity.configId, identity.configId === ALLIANZ_VRO_CONFIG_ID),
+        record = row.state as BusinessCaseLifecycle;
       const event = body.eventId ? state.events.find(e => e.caseId === record.caseId && e.id === body.eventId) : null;
       if (body.eventId && !event) throw new ValueOperationError(404, "The event does not belong to this case.");
       const [segmentCatalog, streamCatalog] = await Promise.all([

@@ -71,6 +71,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
           const intake = businessCaseIntakeSchema.parse({
             name: `Rollback conversion ${marker} ${createdIds.length}`,
             problem: "Manual service work increases handling effort and operating costs.",
+          opportunityType: "efficiency",
             intendedOutcome: "Reduce handling effort while preserving service quality.",
             sponsor: "Transaction-local sponsor", businessOwner: "Transaction-local owner",
             divisionId: anchor.divisionId, portfolioId: anchor.portfolioId,
@@ -344,6 +345,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         const intakeDraft = {
           ...state.intake, name: `Progressive intake ${marker}`,
           problem: "Initial opportunity to improve service work",
+          opportunityType: "efficiency",
           intendedOutcome: "", scope: "", financials: null,
           skillBundle: pins, primarySkillId: "opportunity-discovery",
         };
@@ -480,6 +482,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         const intake = businessCaseIntakeSchema.parse({
           name: projectName,
           problem: "Manual service work increases handling effort and operating costs.",
+          opportunityType: "efficiency",
           intendedOutcome: "Reduce handling effort while preserving service quality.",
           sponsor: "Transaction-local sponsor", businessOwner: "Transaction-local owner",
           divisionId: anchor.divisionId, portfolioId: anchor.portfolioId, valueStreamId: anchor.valueStreamId,
@@ -512,21 +515,23 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
             status(value: number) { code = value; return response; },
             json(value: any) { output = value; },
           };
+          const routePath = id ? path.replace(":id", id) : path;
           await handlers.get(path)!({
-            params: { id }, headers: { "x-config-id": configId },
+            params: { id }, headers: { "x-config-id": configId, "x-vro-demo-persona": "admin" },
+            originalUrl: routePath, path: routePath,
             user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
             isAuthenticated: () => true, body,
           }, response);
           return { code, body: output };
         }
-        async function assignPendingReview(caseId: string, kind: "sponsor" | "investment") {
+        async function assignPendingReview(caseId: string, kind: "sponsor" | "executive" | "investment") {
           const [workspace] = await tx.select().from(valueOperationsWorkspaces)
             .where(eq(valueOperationsWorkspaces.configId, configId));
           const state = structuredClone(workspace.state);
           const review = state.reviews.find((item: any) =>
             item.caseId === caseId && item.kind === kind && item.status === "pending");
           assert.ok(review, `the ${kind} review should be pending for this lifecycle version`);
-          review.recipient = actorId;
+          review.recipient = `demo:${configId}:admin`;
           await tx.update(valueOperationsWorkspaces).set({ state })
             .where(eq(valueOperationsWorkspaces.configId, configId));
         }
@@ -596,14 +601,32 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         await tx.update(businessCaseLifecycles).set({ state: assessment })
           .where(eq(businessCaseLifecycles.businessCaseId, opportunity.caseId));
 
+        const previousDeployment = process.env.REPLIT_DEPLOYMENT;
+        process.env.REPLIT_DEPLOYMENT = "1";
+        const productionBlocked = await invoke("/api/business-case-lifecycle/:id/ready", {
+          expectedVersion: assessment.version,
+        }, opportunity.caseId);
+        if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+        else process.env.REPLIT_DEPLOYMENT = previousDeployment;
+        assert.equal(productionBlocked.code, 403, JSON.stringify(productionBlocked.body));
+        assert.equal(productionBlocked.body.error, "Executive review cannot be opened until production executive authority is configured.");
+
         const prepared = await invoke("/api/business-case-lifecycle/:id/ready", {
           expectedVersion: assessment.version,
         }, opportunity.caseId);
         assert.equal(prepared.code, 200, JSON.stringify(prepared.body));
-        assert.equal(prepared.body.lifecycle.stage, "investment-ready");
+        assert.equal(prepared.body.lifecycle.stage, "executive-review");
+        await assignPendingReview(opportunity.caseId, "executive");
+        const executive = await invoke("/api/business-case-lifecycle/:id/decision", {
+          expectedVersion: prepared.body.lifecycle.version, decisionId: randomUUID(), gate: "executive",
+          decision: "approve", notes: "Executive approves the versioned business case.",
+        }, opportunity.caseId);
+        assert.equal(executive.code, 200, JSON.stringify(executive.body));
+        assert.equal(executive.body.lifecycle.stage, "investment-ready");
+        assert.equal(executive.body.lifecycle.decisions[0].gate, "executive");
         await assignPendingReview(opportunity.caseId, "investment");
         const funding = await invoke("/api/business-case-lifecycle/:id/decision", {
-          expectedVersion: prepared.body.lifecycle.version, decisionId: randomUUID(), gate: "investment",
+          expectedVersion: executive.body.lifecycle.version, decisionId: randomUUID(), gate: "investment",
           decision: "approve", notes: "Funding approved for the revised opportunity.",
         }, opportunity.caseId);
         assert.equal(funding.code, 200, JSON.stringify(funding.body));

@@ -5,9 +5,12 @@ import {
   businessCaseSkillRunSchema,
   uniqueDiscoveryQuestions,
   canContinueGuidedDiscovery,
+  businessCaseContributionInputSchema,
+  recordStakeholderInput,
   saveDiscoveryAnswer,
   strategicValueConfirmationSchema,
   isOpportunityRecord,
+  projectOpportunityValidationIssues,
   canPrepareInvestment,
   canMapProjectToBusinessSegment,
   calculateCaseFinancials,
@@ -81,6 +84,35 @@ function intake() {
     existingBenefitId: null,
   });
 }
+
+test("Project Opportunity requires title, description, segment and primary type while return and value fields stay optional", () => {
+  const incomplete = {
+    ...intake(),
+    name: "xy",
+    problem: "short",
+    divisionId: "",
+    opportunityType: null,
+  } as ReturnType<typeof businessCaseIntakeSchema.parse>;
+  assert.deepEqual(projectOpportunityValidationIssues(incomplete), [
+    "Add an opportunity title.",
+    "Add a basic description of at least 10 characters.",
+    "Choose the business segment.",
+    "Choose an opportunity type.",
+  ]);
+
+  const withOnlyRequiredFields = businessCaseIntakeSchema.parse({
+    ...intake(),
+    opportunityType: "innovation",
+    investment: null,
+    indicativeReturnEstimate: "",
+    valueRealizationStatement: "",
+    valueMetricIdeas: "",
+    isRegulatory: true,
+  });
+  assert.deepEqual(projectOpportunityValidationIssues(withOnlyRequiredFields), []);
+  assert.equal(withOnlyRequiredFields.investment, null);
+  assert.equal(withOnlyRequiredFields.isRegulatory, true);
+});
 
 test("cash model separates gross benefit, net capacity and cash conversion", () => {
   const result = calculateCaseFinancials(intake().financials!);
@@ -215,7 +247,7 @@ test("skill execution evidence requires a versioned input snapshot, control trac
     inputSnapshot: { caseId: "case-1", revision: 2, intake: { investment: 100 } },
     controlIds: ["businessCaseIntakeSchema", "canPrepareInvestment"],
     toolsInvoked: ["canPrepareInvestment", "calculateCaseFinancials"],
-    findings: ["financial-bridge-calculated"], recommendations: [], questionIds: [],
+    findings: ["financial-bridge-calculated"], recommendations: [], proposedChanges: [], questionIds: [],
   };
   assert.deepEqual(businessCaseSkillRunSchema.parse(run), run);
   assert.throws(() => businessCaseSkillRunSchema.parse({ ...run, toolsInvoked: [] }));
@@ -336,6 +368,44 @@ test("follow-up discovery is available only after a new saved answer or correcti
   assert.equal(canContinueGuidedDiscovery(corrected.state), true, "a corrected answer remains available to an explicit follow-up pass");
   corrected.state.events.push({ id: "discovery-complete-2", type: "discovery_completed", actorId: "sponsor-1", at: "2026-10-20T12:00:02.000Z", revision: state.revision, summary: "Follow-up saved." });
   assert.equal(canContinueGuidedDiscovery(corrected.state), false, "the next pass again requires a newer saved answer or correction");
+});
+
+test("stakeholder votes are structured and enable an explicit skill follow-up", () => {
+  assert.deepEqual(businessCaseContributionInputSchema.parse({ vote: "defer" }), { vote: "defer", comment: "" });
+  assert.throws(() => businessCaseContributionInputSchema.parse({ vote: "pending", comment: "" }));
+  const state = newBusinessCaseLifecycle({
+    caseId: "case-stakeholder-input", configId: "tenant-1", actorId: "sponsor-1", intake: intake(), now: "2026-10-20T12:00:00.000Z",
+  });
+  state.skillRuns.push({
+    id: "discovery-run", skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: state.revision,
+    status: "completed", at: "2026-10-20T12:00:00.000Z", actorId: "sponsor-1", summary: "Initial review.", findings: [], questionIds: [],
+  });
+  state.events.push({
+    id: "discovery-complete", type: "discovery_completed", actorId: "sponsor-1", at: "2026-10-20T12:00:00.000Z",
+    revision: state.revision, summary: "Initial review.",
+  });
+  const contributed = recordStakeholderInput(state,
+    businessCaseContributionInputSchema.parse({ vote: "defer", comment: "Clarify service capacity before approval." }),
+    "segment-lead-1", "editor", "2026-10-20T12:01:00.000Z", "contribution-event-1");
+  assert.equal(state.contributions.length, 0, "recording feedback does not mutate the prior lifecycle snapshot");
+  assert.equal(contributed.contributions.length, 1);
+  assert.equal(canContinueGuidedDiscovery(contributed), true, "a new stakeholder vote/comment enables one evidence-based follow-up");
+  const revisedContribution = recordStakeholderInput(contributed,
+    businessCaseContributionInputSchema.parse({ vote: "approve", comment: "Capacity is now confirmed." }),
+    "segment-lead-1", "editor", "2026-10-20T12:01:30.000Z", "contribution-event-2");
+  assert.equal(revisedContribution.contributions.length, 1, "an actor edits their own vote instead of inflating the contributor count");
+  assert.equal(revisedContribution.events[0].snapshot.previous.vote, "defer", "the previous vote remains in the audit event");
+  const followUp = structuredClone(revisedContribution);
+  followUp.events.push({
+    id: "discovery-complete-2", type: "discovery_completed", actorId: "sponsor-1", at: "2026-10-20T12:02:00.000Z",
+    revision: followUp.revision, summary: "Follow-up review.",
+  });
+  followUp.skillRuns.push({
+    id: "discovery-run-2", skillId: "opportunity-discovery", skillVersion: "1.0", inputRevision: followUp.revision,
+    status: "completed", at: "2026-10-20T12:02:00.000Z", actorId: "sponsor-1", summary: "Follow-up review.",
+    findings: [], questionIds: [], inputSnapshot: { stakeholderInput: structuredClone(followUp.contributions) },
+  });
+  assert.equal(canContinueGuidedDiscovery(followUp), false, "the next pass needs a newer saved answer or contribution");
 });
 
 test("investment decision records an immutable snapshot and allows an Admin owner to approve the same case", () => {

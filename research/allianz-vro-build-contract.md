@@ -1,6 +1,6 @@
 # Allianz VRO — integrated experience and implementation coverage
 
-Date: 2026-10-20.
+Original contract date: 2026-10-20. Updated: 2026-10-24.
 
 **This is an implementation interpretation, not a verbatim transcript.** The source record is [allianz-vro-owner-verbatim.md](allianz-vro-owner-verbatim.md), with original images and uploaded documents. Later owner clarifications take precedence.
 
@@ -14,9 +14,13 @@ Date: 2026-10-20.
 
 **Logical integration/readability — V47:** The owner requires passed data and retained dynamic functionality, not screens alone. The agent instructions now include a stage-by-stage logical data contract and a baseline/reuse/bind/connect/regression/acceptance sequence. Some prototype typography was genuinely smaller than the source; inspect rendered sizes and canvas scaling separately. T17 is explicit acceptance scope.
 
-## Current task-record state — 2026-10-20
+**Owner clarification — V75:** A Project Opportunity has one primary type (innovation, revenue-generating, cost reduction or efficiency) and a separate regulatory flag; requested investment, indicative return and value measures remain optional at first submission. Preserve the existing Business Case widget presentation. Investment, Go / No-Go and Stakeholders are required review tabs; AIOps is optional and must not gate funding approval. See the verbatim wording and six linked images in `allianz-vro-owner-verbatim.md`, the current acceptance rows Z01, Z02 and Z07 in `.local/tasks/vro-completion-checklist.md`, and the evidence below.
 
-The latest project-task lookup reports #167, #170, #171, #172 and #173 as Merged, and #174 as In Progress. The #174 dependencies (#171 and #172) are Merged; #174 remains open for its own remaining implementation and acceptance checks. The verbatim V21 queue excerpt below records an earlier snapshot where #172 was waiting. Preserve it as historical source wording, not current queue state. The expanded checklist separately records which live-session requirements still lack evidence.
+## Historical task-record state — 2026-10-20
+
+The project-task lookup recorded #167, #170, #171, #172 and #173 as Merged, and #174 as In Progress. The verbatim V21 queue excerpt below records an earlier snapshot where #172 was waiting. Preserve these as historical source wording, not current queue state.
+
+As of 2026-10-24, this build session is assigned #174 and has not completed its acceptance check. The single active checklist `.local/tasks/vro-completion-checklist.md` contains 287 unique rows: 276 checked and 11 open. No #174 completion validation has been run while those open rows remain.
 
 ## 1. The product being designed
 

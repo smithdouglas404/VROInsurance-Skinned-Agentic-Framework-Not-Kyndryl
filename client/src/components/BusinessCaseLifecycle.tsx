@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activeSkillPins, defaultValueSkillPins, suggestValueSkills, valueSkillProfile } from "@shared/valueSkillLibrary";
 import type { ValueSkill } from "@shared/valueOperations";
-import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery } from "@shared/businessCaseLifecycle";
+import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery, projectOpportunityValidationIssues } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
@@ -10,6 +10,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
+import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
@@ -64,6 +65,7 @@ type LifecycleReply = {
   role: string;
   canEdit: boolean;
   canApproveInvestment: boolean;
+  canContribute: boolean;
   demoPersonaModeEnabled: boolean;
   demoPersonas: { id: string; actorId: string; name: string; title: string; role: "admin" | "cfo" | "editor" }[];
   activeDemoPersonaId: string | null;
@@ -78,11 +80,22 @@ type PendingSourceDocument = {
 };
 
 const newId = () => globalThis.crypto.randomUUID();
+const OPPORTUNITY_TYPES = [
+  ["innovation", "Innovation"],
+  ["revenue-generating", "Revenue-generating"],
+  ["cost-reduction", "Cost reduction"],
+  ["efficiency", "Efficiency"],
+] as const;
 function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" | "activeSkills">): BusinessCaseIntake {
+  const skillBundle = library ? defaultValueSkillPins(library.skills, library.activeSkills) : [
+    { skillId: "opportunity-discovery", version: "1.0", trigger: "After submission and material saved changes", dependsOn: [], responsibility: "Project Opportunity and Business Case planning" },
+    { skillId: "benefit-assurance", version: "1", trigger: "Prepare the investment packet", dependsOn: ["opportunity-discovery"], responsibility: "Baseline, benefits and financial bridge" },
+  ];
   return {
-    name: "", problem: "", intendedOutcome: "", sponsor: "", businessOwner: "", divisionId: "",
+    name: "", problem: "", opportunityType: null, isRegulatory: false, indicativeReturnEstimate: "", valueRealizationStatement: "", valueMetricIdeas: "",
+    intendedOutcome: "", sponsor: "", businessOwner: "", divisionId: "",
     portfolioId: null, valueStreamId: null, scope: "", alternatives: "Do nothing: maintain the current operating model.",
-    dependencies: "", risksAndMitigations: "", regulatoryContext: [], accountingType: "undecided", investment: 0, currency, documents: [],
+    dependencies: "", risksAndMitigations: "", regulatoryContext: [], accountingType: "undecided", investment: null, currency, documents: [],
     criteria: [
       { id: "strategic", name: "Strategic fit and investment objective", weight: 35, score: null, minimumScore: null, evidence: "" },
       { id: "economics", name: "Financial and total-cost case", weight: 35, score: null, minimumScore: null, evidence: "" },
@@ -95,11 +108,8 @@ function emptyIntake(currency: string, library?: Pick<LifecycleReply, "skills" |
       owner: "", cadence: "quarterly", formula: "Define the numerator, denominator and reporting population.",
     }],
     financials: null,
-    skillBundle: library ? defaultValueSkillPins(library.skills, library.activeSkills) : [
-      { skillId: "opportunity-discovery", version: "1.0", trigger: "Sponsor approves assessment", dependsOn: [], responsibility: "Guided opportunity questions and answer history" },
-      { skillId: "benefit-assurance", version: "1", trigger: "Prepare the investment packet", dependsOn: ["opportunity-discovery"], responsibility: "Baseline, benefits and financial bridge" },
-    ],
-    primarySkillId: null,
+    skillBundle,
+    primarySkillId: skillBundle[0]?.skillId || null,
     existingProjectId: null, existingBenefitId: null, projectTemplateId: null,
   };
 }
@@ -112,6 +122,7 @@ function labelForStage(stage: string) {
   return ({
     draft: "In assessment",
     "assessment-approved": "Discovery",
+    "executive-review": "Executive review",
     "investment-ready": "Funding review",
     approved: "Approved",
     converted: "In delivery",
@@ -154,15 +165,17 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [uploadingSource, setUploadingSource] = useState(false);
   const [sourceDocumentText, setSourceDocumentText] = useState<Record<string, string>>({});
   const [loadingSourceId, setLoadingSourceId] = useState<string | null>(null);
+  const [automaticDiscovery, setAutomaticDiscovery] = useState<{ caseId: string; status: "running" | "complete" | "failed"; message?: string } | null>(null);
   useEffect(() => {
     const reply = data.data;
     if (!reply || initialPinsLoaded.current) return;
     initialPinsLoaded.current = true;
     if (!selectedId) {
-      setForm(current => ({ ...current, skillBundle: emptyIntake(reply.currency, reply).skillBundle }));
+      const defaults = emptyIntake(reply.currency, reply);
+      setForm(current => ({ ...current, skillBundle: defaults.skillBundle, primarySkillId: defaults.primarySkillId }));
       setSkillBundleConfirmed(false);
     }
-  }, [data.data, selectedId]);
+  }, [data.data, selectedId, form.entryPoint]);
   const [addLink, setAddLink] = useState({ title: "", url: "", note: "" });
   const [scenarioInputs, setScenarioInputs] = useState<ScenarioInputs | null>(null);
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
@@ -174,6 +187,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [selectedMeasureId, setSelectedMeasureId] = useState("");
   const [skillBundleConfirmed, setSkillBundleConfirmed] = useState(false);
   const [decisionNotes, setDecisionNotes] = useState("");
+  const [contributionVote, setContributionVote] = useState<"approve" | "defer" | "reject" | "">("");
+  const [contributionComment, setContributionComment] = useState("");
   const operation = useMutation({
     mutationFn: ({ url, body }: { url: string; body?: unknown }) => requestJson(url, body, company.id),
     onSuccess: async () => Promise.all([
@@ -192,6 +207,12 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     (view === "opportunities" ? isOpportunityRecord(item.lifecycle) : !isOpportunityRecord(item.lifecycle)));
   const selected = cases.find(c => c.lifecycle.caseId === selectedId) || (!editing ? cases[0] : undefined);
   const lifecycle = selected?.lifecycle;
+  useEffect(() => {
+    const prior = lifecycle?.contributions.find(item => item.actorId === data.data?.actorId);
+    setContributionVote(prior?.vote || "");
+    setContributionComment(prior?.comment || "");
+  }, [lifecycle?.caseId, data.data?.actorId]);
+  const earlyOpportunity = form.entryPoint === "opportunity" && (!lifecycle || isOpportunityRecord(lifecycle));
   const canEdit = data.data?.canEdit === true;
   const discoveryComplete = lifecycle ? hasCompletedGuidedDiscovery(lifecycle) : false;
   const canContinueDiscovery = lifecycle ? canContinueGuidedDiscovery(lifecycle) : false;
@@ -217,7 +238,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           !(value as BusinessCaseIntake["skillBundle"]).some(pin => pin.skillId === next.primarySkillId)) next.primarySkillId = null;
       return next;
     });
-    if (["divisionId", "accountingType", "regulatoryContext", "skillBundle", "primarySkillId"].includes(String(field))) setSkillBundleConfirmed(false);
+   if (["divisionId", "accountingType", "regulatoryContext", "opportunityType", "isRegulatory", "skillBundle", "primarySkillId"].includes(String(field))) setSkillBundleConfirmed(false);
   };
   const moveSkill = (index: number, direction: -1 | 1) => {
     const targetIndex = index + direction;
@@ -237,8 +258,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   };
   const uploadSourceDocument = async (file: File) => {
     setSourceUploadError("");
-    if (pendingSourceDocuments.length >= 3) {
-      setSourceUploadError("Attach up to three documents when saving a case.");
+  if (pendingSourceDocuments.length >= 5) {
+      setSourceUploadError("A Business Case can include up to five source documents.");
       return;
     }
     setUploadingSource(true);
@@ -280,29 +301,78 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setEditing(true);
   };
   const submit = async () => {
-    if (!classificationConfirmed) {
+    const isEarlyOpportunity = form.entryPoint === "opportunity" && (!lifecycle || isOpportunityRecord(lifecycle));
+    if (isEarlyOpportunity) {
+      const issues = projectOpportunityValidationIssues(form);
+      if (issues.length) {
+        setClassificationError(issues.join(" "));
+        return;
+      }
+    }
+    if (!isEarlyOpportunity && !classificationConfirmed) {
       setClassificationError("Confirm that this case belongs in strategic value tracking before saving.");
       return;
     }
-    if (!skillBundleConfirmed) {
+    if (!isEarlyOpportunity && !skillBundleConfirmed) {
       setBundleError("Review and confirm the pinned skill bundle before saving this assessment.");
       return;
     }
-    if (!form.primarySkillId || !form.skillBundle.some(pin => pin.skillId === form.primarySkillId)) {
+    if (isEarlyOpportunity && !skillBundleConfirmed) {
+      setBundleError("Review and confirm the suggested planning skills before submitting this opportunity.");
+      return;
+    }
+    const intakeForSave = isEarlyOpportunity && !form.primarySkillId
+      ? { ...form, primarySkillId: form.skillBundle[0]?.skillId || null }
+      : form;
+    if (!intakeForSave.primarySkillId || !intakeForSave.skillBundle.some(pin => pin.skillId === intakeForSave.primarySkillId)) {
       setBundleError("Select the primary responsibility from the pinned skill bundle.");
       return;
     }
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
-      ? { expectedVersion: lifecycle.version, intake: form, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true }
-      : { intake: form, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true };
+      ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true }
+      : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments, skillBundleConfirmed: true, classificationConfirmed: true };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
     setPendingSourceDocuments([]);
-    setSelectedId(result.lifecycle?.caseId || result.caseId);
+    const caseId = result.lifecycle?.caseId || result.caseId;
+    setSelectedId(caseId);
     await queryClient.invalidateQueries({ queryKey: key });
+    const shouldRunDiscovery = !lifecycle || JSON.stringify(intakeForSave) !== JSON.stringify(lifecycle.intake) || pendingSourceDocuments.length > 0;
+    if (shouldRunDiscovery && result.lifecycle?.version) void runAutomaticDiscovery(caseId, result.lifecycle.version);
   };
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
+  const runAutomaticDiscovery = async (caseId: string, expectedVersion: number) => {
+    setAutomaticDiscovery({ caseId, status: "running" });
+    try {
+      await requestJson(`/api/business-case-lifecycle/${encodeURIComponent(caseId)}/discover`, { expectedVersion }, company.id);
+      setAutomaticDiscovery({ caseId, status: "complete" });
+    } catch (error) {
+      setAutomaticDiscovery({
+        caseId, status: "failed",
+        message: error instanceof Error ? error.message : "Planning review could not complete.",
+      });
+    }
+    await queryClient.invalidateQueries({ queryKey: key });
+  };
+  const saveStakeholderInput = async () => {
+    if (!lifecycle || !contributionVote) return;
+    const result = await operation.mutateAsync({
+      url: `/api/business-case-lifecycle/${encodeURIComponent(lifecycle.caseId)}/contributions`,
+      body: { expectedVersion: lifecycle.version, vote: contributionVote, comment: contributionComment },
+    });
+    if (result.lifecycle?.version) void runAutomaticDiscovery(lifecycle.caseId, result.lifecycle.version);
+  };
+  const saveDiscoveryAnswer = async (questionId: string, answered: string, evidence: string, sourceDetails: string) => {
+    if (!lifecycle) return;
+    const result = await operation.mutateAsync({
+      url: `/api/business-case-lifecycle/${lifecycle.caseId}/answer`,
+      body: {
+        expectedVersion: lifecycle.version, questionId, answer: answered, evidence, sourceDetails,
+      },
+    });
+    if (result.lifecycle?.version) void runAutomaticDiscovery(lifecycle.caseId, result.lifecycle.version);
+  };
   const startNew = (entryPoint: "opportunity" | "business-case" = view === "business-cases" ? "business-case" : "opportunity") => {
     setSelectedId(null);
     const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
@@ -310,7 +380,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setSelectedMeasureId(nextIntake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
     setSourceUploadError("");
-    setClassificationConfirmed(false);
+    setClassificationConfirmed(entryPoint === "opportunity");
     setClassificationError("");
     setSkillBundleConfirmed(false);
     setScenarioInputs(null);
@@ -329,13 +399,79 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   </CardContent></Card>;
 
   if (editing) return <div className="space-y-5" data-testid="strategic-opportunity-intake">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-xl font-semibold">{lifecycle ? "Revise assessment inputs" : form.entryPoint === "business-case" ? "New Business Case" : "New opportunity"}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Choose a business segment. CapEx/OpEx describes accounting, not whether a case can be value-tracked.</p></div>
+     <div className="flex flex-wrap items-center justify-between gap-3">
+       <div><h2 className="text-xl font-semibold">{earlyOpportunity ? lifecycle ? "Update Project Opportunity" : "Project Opportunity" : lifecycle ? "Revise assessment inputs" : form.entryPoint === "business-case" ? "New Business Case" : "Business Case planning"}</h2>
+         <p className="mt-1 text-sm text-muted-foreground">{earlyOpportunity
+           ? "Start with the essentials. The planning skill and contributors can add detail before the Business Case review."
+           : "Complete the assessment inputs before sponsor and funding review. CapEx/OpEx describes accounting, not value-tracking eligibility."}</p></div>
        <Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Back to pipeline</Button>
     </div>
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-    <Card><CardHeader><CardTitle>{form.entryPoint === "business-case" ? "Business Case details and placement" : "Opportunity details and placement"}</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
+     {earlyOpportunity ? <>
+     <Card><CardHeader><CardTitle>Project Opportunity</CardTitle></CardHeader><CardContent className="space-y-4">
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-title">Title</Label><Input id="opportunity-title" required maxLength={180} value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-description">Basic description</Label><Textarea id="opportunity-description" required rows={4} maxLength={4000} value={form.problem} onChange={e => updateForm("problem", e.target.value)} /></label>
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-segment">Business segment</Label><select id="opportunity-segment" required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.divisionId} onChange={e => updateForm("divisionId", e.target.value)}>
+         <option value="">Choose a segment</option>{data.data?.divisions.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-type">Opportunity type</Label><select id="opportunity-type" required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.opportunityType || ""} onChange={e => updateForm("opportunityType", (e.target.value || null) as BusinessCaseIntake["opportunityType"])}>
+         <option value="">Choose a type</option>{OPPORTUNITY_TYPES.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+       </select></label>
+       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isRegulatory} onChange={e => updateForm("isRegulatory", e.target.checked)} />This opportunity is regulatory in nature</label>
+       {classificationError && <p role="alert" className="text-sm text-destructive">{classificationError}</p>}
+     </CardContent></Card>
+     <Card><CardHeader><CardTitle>Optional estimates and supporting information</CardTitle></CardHeader><CardContent className="space-y-4">
+       <div className="grid gap-3 md:grid-cols-2">
+         <label className="space-y-1.5"><Label htmlFor="opportunity-investment">Requested investment ({form.currency})</Label><Input id="opportunity-investment" type="number" min="0" step="any" placeholder="Optional" value={form.investment ?? ""} onChange={e => updateForm("investment", e.target.value === "" ? null : Number(e.target.value))} /></label>
+         <label className="space-y-1.5"><Label htmlFor="opportunity-roi">Indicative return estimate</Label><Input id="opportunity-roi" placeholder="Optional; include value, percentage or range" value={form.indicativeReturnEstimate} onChange={e => updateForm("indicativeReturnEstimate", e.target.value)} /></label>
+       </div>
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-value-statement">Value Realization statement</Label><Textarea id="opportunity-value-statement" rows={3} maxLength={2000} placeholder="Optional: describe the operating improvement and how it may create value." value={form.valueRealizationStatement} onChange={e => updateForm("valueRealizationStatement", e.target.value)} /></label>
+       <label className="block space-y-1.5"><Label htmlFor="opportunity-metrics">Value metrics or KPI ideas</Label><Textarea id="opportunity-metrics" rows={3} maxLength={3000} placeholder="Optional: include any measures, baseline ideas, targets or units already known." value={form.valueMetricIdeas} onChange={e => updateForm("valueMetricIdeas", e.target.value)} /></label>
+       <div className="rounded-md border p-3">
+         <div className="flex flex-wrap items-center justify-between gap-3">
+           <div><p className="text-sm font-medium">Supporting files</p><p className="mt-1 text-xs text-muted-foreground">Add up to five PDF, PowerPoint, Excel, Word, image, CSV or text files. Extracted content stays linked to this opportunity for planning review.</p></div>
+           <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
+             <Upload className="mr-2 h-4 w-4" />{uploadingSource ? "Reading…" : "Choose files"}
+             <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || pendingSourceDocuments.length >= 5}
+               onChange={event => {
+                 const files = Array.from(event.currentTarget.files || []);
+                 const available = Math.max(0, 5 - pendingSourceDocuments.length);
+                 if (files.length > available) setSourceUploadError("Only five source documents can be attached to one case.");
+                 void (async () => { for (const file of files.slice(0, available)) await uploadSourceDocument(file); })();
+                 event.currentTarget.value = "";
+               }} />
+           </label>
+         </div>
+         {sourceUploadError && <p role="alert" className="mt-2 text-sm text-destructive">{sourceUploadError}</p>}
+         {pendingSourceDocuments.length > 0 && <div className="mt-3 space-y-2">
+           {pendingSourceDocuments.map((document, index) => <div key={`${document.filename}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted/20 p-2 text-sm">
+             <span className="flex items-center gap-2"><FileText className="h-4 w-4 shrink-0" />{document.filename}</span>
+             <Button type="button" size="sm" variant="outline" onClick={() => setPendingSourceDocuments(previous => previous.filter((_, i) => i !== index))}>Remove</Button>
+           </div>)}
+         </div>}
+       </div>
+       <div className="rounded-md border p-3">
+         <div className="flex flex-wrap items-start justify-between gap-3">
+           <div><p className="text-sm font-medium">Planning skills</p><p className="mt-1 text-xs text-muted-foreground">Suggested from the selected segment, opportunity type and regulatory flag. A person confirms the skills before they run.</p></div>
+           <Button type="button" variant={skillBundleConfirmed ? "secondary" : "outline"} disabled={!form.divisionId || !form.opportunityType} onClick={() => {
+             if (!data.data) return;
+             try {
+               const additions = activeSkillPins(data.data.skills, data.data.activeSkills, skillSuggestions.map(item => item.skill.skillId));
+               const next = [...form.skillBundle, ...additions.filter(pin => !form.skillBundle.some(item => item.skillId === pin.skillId))];
+               if (next.length > 6) throw new Error("The suggested skills exceed the six-skill limit. Remove one before confirming.");
+               updateForm("skillBundle", next);
+               setSkillBundleConfirmed(true);
+               setBundleError("");
+             } catch (error) { setBundleError(error instanceof Error ? error.message : "Review the suggested skill dependencies."); }
+           }}>{skillBundleConfirmed ? "Skills confirmed" : "Confirm suggested skills"}</Button>
+         </div>
+         {skillSuggestions.length > 0 ? <ul className="mt-3 space-y-1 text-sm">
+           {skillSuggestions.map(({ skill, reasons }) => <li key={skill.id}><strong>{skill.name}</strong> · v{skill.version}<span className="block text-xs text-muted-foreground">{reasons.join(" · ")}</span></li>)}
+         </ul> : <p className="mt-3 text-xs text-muted-foreground">No additional skills match this intake yet. The standard discovery, benefit and measurement skills remain available.</p>}
+         {bundleError && <p role="alert" className="mt-2 text-sm text-destructive">{bundleError}</p>}
+         <p className="mt-3 text-xs text-muted-foreground">After submission, the confirmed discovery skill reviews the saved opportunity and new evidence, raises questions and makes recommendations. It does not edit the submission.</p>
+       </div>
+     </CardContent></Card>
+     </> : <Card><CardHeader><CardTitle>{form.entryPoint === "business-case" ? "Business Case details and placement" : "Business Case details and placement"}</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
       <label className="space-y-1.5"><Label>{form.entryPoint === "business-case" ? "Business Case name" : "Opportunity name"}</Label><Input value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Sponsor</Label><Input value={form.sponsor} onChange={e => updateForm("sponsor", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Business owner</Label><Input value={form.businessOwner} onChange={e => updateForm("businessOwner", e.target.value)} /></label>
@@ -347,7 +483,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         <option value="">Choose later</option>{data.data?.valueStreams.filter(s => !form.portfolioId || s.portfolioId === form.portfolioId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <label className="space-y-1.5"><Label>Accounting treatment</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.accountingType} onChange={e => updateForm("accountingType", e.target.value as BusinessCaseIntake["accountingType"])}>
         {["undecided", "capex", "opex", "mixed"].map(t => <option value={t} key={t}>{t.toUpperCase()}</option>)}</select></label>
-      <label className="space-y-1.5"><Label>Investment amount ({form.currency})</Label><Input type="number" min="0" value={form.investment} onChange={e => updateForm("investment", Number(e.target.value))} /></label>
+       <label className="space-y-1.5"><Label>Investment amount ({form.currency})</Label><Input type="number" min="0" placeholder="Optional during assessment" value={form.investment ?? ""} onChange={e => updateForm("investment", e.target.value === "" ? null : Number(e.target.value))} /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Problem or opportunity</Label><Textarea rows={3} value={form.problem} onChange={e => updateForm("problem", e.target.value)} /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Intended strategic outcome</Label><Textarea rows={2} value={form.intendedOutcome} onChange={e => updateForm("intendedOutcome", e.target.value)} /></label>
       <label className="space-y-1.5 md:col-span-2"><Label>Scope</Label><Textarea rows={2} value={form.scope} onChange={e => updateForm("scope", e.target.value)} /></label>
@@ -362,14 +498,15 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
          <span className="block text-xs text-muted-foreground">{getValueProjectPlanTemplate(form.projectTemplateId)?.description || "The selected plan fills in the project workplan before it appears under the business segment."}</span></label>}
       {form.existingProjectId && <label className="space-y-1.5 md:col-span-2"><Label>Existing adopted VRO benefit (optional)</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.existingBenefitId || ""} onChange={e => updateForm("existingBenefitId", e.target.value || null)}>
         <option value="">Create a new value case for this project and period</option>{data.data?.existingBenefits.filter(b => b.projectId === form.existingProjectId).map(b => <option key={b.id} value={b.id}>{b.name} · {b.baselinePeriod}</option>)}</select></label>}
-      <div className="md:col-span-2 rounded-md border p-3 text-sm">
+       <div className="md:col-span-2 rounded-md border p-3 text-sm">
         <label className="flex items-start gap-2"><input type="checkbox" checked={classificationConfirmed} onChange={e => { setClassificationConfirmed(e.target.checked); setClassificationError(""); }} aria-label="Strategic and value-tracked" />
           <span><strong>Strategic and value-tracked</strong><span className="block text-muted-foreground">This explicit intake decision includes the case in the focused value pipeline. Accounting treatment does not determine eligibility.</span></span></label>
         {classificationError && <p role="alert" className="mt-2 text-sm text-destructive">{classificationError}</p>}
       </div>
-    </CardContent></Card>
+     </CardContent></Card>}
 
-    <Card><CardHeader><CardTitle>Investment criteria and measurement contract</CardTitle></CardHeader><CardContent className="space-y-5">
+     {!earlyOpportunity && <>
+     <Card><CardHeader><CardTitle>Investment criteria and measurement contract</CardTitle></CardHeader><CardContent className="space-y-5">
       <div className="space-y-3">{form.criteria.map((criterion, index) => <div key={criterion.id} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1.4fr_100px_120px_2fr]">
         <div className="text-sm font-medium">{criterion.name}<div className="text-xs text-muted-foreground">Weight {criterion.weight}%</div></div>
         <label className="space-y-1 text-xs"><Label>Score / 100</Label><Input type="number" min="0" max="100" value={criterion.score ?? ""} onChange={e => updateForm("criteria", form.criteria.map((item, i) => i === index ? { ...item, score: e.target.value === "" ? null : Number(e.target.value) } : item))} /></label>
@@ -422,7 +559,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
     <Card><CardHeader><CardTitle>Financial assumptions and supporting sources</CardTitle></CardHeader><CardContent className="space-y-4">
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!financials} onChange={e => updateForm("financials", e.target.checked
-        ? { volume: 0, unitCost: 0, expectedBenefitPct: 0, operatingCost: 0, cashConversionPct: 0, implementationCost: form.investment, currency: form.currency, period: "Annual" }
+        ? { volume: 0, unitCost: 0, expectedBenefitPct: 0, operatingCost: 0, cashConversionPct: 0, implementationCost: form.investment ?? 0, currency: form.currency, period: "Annual" }
         : null)} /><span>Include an explicit operating-to-cash bridge</span></label>
       {financials && <div className="grid gap-3 md:grid-cols-3">
         {([
@@ -444,11 +581,17 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <div className="rounded-md border p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm font-medium">Upload case details</p>
-            <p className="mt-1 text-xs text-muted-foreground">PDF, PowerPoint, Markdown, CSV or text. Extracted content is attached to this case and available to guided discovery after you save.</p></div>
+             <p className="mt-1 text-xs text-muted-foreground">PDF, PowerPoint, Excel, Word, image, Markdown, CSV or text. Extracted content is attached to this case and available to guided discovery after you save.</p></div>
           <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">
             <Upload className="mr-2 h-4 w-4" />{uploadingSource ? "Reading…" : "Choose file"}
-            <input className="sr-only" type="file" accept=".pdf,.pptx,.txt,.md,.csv" disabled={uploadingSource || pendingSourceDocuments.length >= 3}
-              onChange={event => { const file = event.currentTarget.files?.[0]; if (file) void uploadSourceDocument(file); event.currentTarget.value = ""; }} />
+             <input className="sr-only" type="file" multiple accept=".pdf,.pptx,.xlsx,.docx,.jpg,.jpeg,.png,.txt,.md,.csv" disabled={uploadingSource || pendingSourceDocuments.length >= 5}
+               onChange={event => {
+                 const files = Array.from(event.currentTarget.files || []);
+                 const available = Math.max(0, 5 - pendingSourceDocuments.length);
+                 if (files.length > available) setSourceUploadError("Only five source documents can be attached to one case.");
+                 void (async () => { for (const file of files.slice(0, available)) await uploadSourceDocument(file); })();
+                 event.currentTarget.value = "";
+               }} />
           </label>
         </div>
         {sourceUploadError && <p role="alert" className="mt-2 text-sm text-destructive">{sourceUploadError}</p>}
@@ -549,10 +692,14 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>
       <p className="text-sm text-muted-foreground">Create the opportunity with the details available now. Guided discovery and reviewer feedback can fill gaps; incomplete measures and evidence block funding approval.</p>
-    </CardContent></Card>
-     <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource || !classificationConfirmed || !skillBundleConfirmed || !form.primarySkillId ||
-      (!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) && !lifecycle)}
-       onClick={() => void submit()}>{operation.isPending ? "Saving…" : lifecycle ? "Save revised assessment" : form.entryPoint === "business-case" ? "Create Business Case" : "Create opportunity"}</Button><Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Cancel</Button></div>
+     </CardContent></Card>
+     </>}
+     <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource ||
+        (earlyOpportunity
+          ? (!skillBundleConfirmed || !form.primarySkillId)
+          : (!classificationConfirmed || !skillBundleConfirmed || !form.primarySkillId ||
+            (!form.skillBundle.some(pin => data.data?.skills.find(skill => skill.id === `${pin.skillId}:${Number(pin.version)}`)?.triggers.includes("measurement")) && !lifecycle)))}
+        onClick={() => void submit()}>{operation.isPending ? "Saving…" : earlyOpportunity ? lifecycle ? "Save Project Opportunity" : "Submit Project Opportunity" : lifecycle ? "Save revised assessment" : "Create Business Case"}</Button><Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Cancel</Button></div>
   </div>;
 
   const casesList = cases;
@@ -596,7 +743,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
             }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.businessCase.name}</span><Badge variant="outline">{labelForStage(item.lifecycle.stage)}</Badge></div>
-             <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""} · {item.lifecycle.intake.accountingType.toUpperCase()}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}</span>
           </button>)}
         </CardContent></Card>
       </div>
@@ -610,34 +757,161 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Sponsor / business owner</p><p className="mt-1 text-sm">{lifecycle.intake.sponsor} / {lifecycle.intake.businessOwner}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Value Stream</p><p className="mt-1 text-sm">{valueStreamName(lifecycle.intake.valueStreamId) || "Choose a Value Stream"}</p></div>
-            <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Investment estimate</p><p className="mt-1 text-sm">{compactMoney(lifecycle.intake.investment, lifecycle.intake.currency)}</p></div>
+            <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Investment estimate</p><p className="mt-1 text-sm">{lifecycle.intake.investment == null ? "—" : compactMoney(lifecycle.intake.investment, lifecycle.intake.currency)}</p></div>
              <div className="rounded border p-3"><p className="text-xs text-muted-foreground">{lifecycle.projectId ? "Approved project" : lifecycle.intake.existingProjectId ? "Proposed existing project" : "Project plan template"}</p><p className="mt-1 text-sm">{lifecycle.projectId
                ? data.data?.projects.find(project => project.id === lifecycle.projectId)?.name || getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Approved project"
                : lifecycle.intake.existingProjectId
                  ? `${data.data?.projects.find(project => project.id === lifecycle.intake.existingProjectId)?.name || "Selected existing project"} · linked after funding approval`
                  : getValueProjectPlanTemplate(lifecycle.intake.projectTemplateId)?.name || "Choose before funding approval"}</p></div>
           </div>
-          <div className="rounded-md bg-muted/40 p-3 text-sm"><strong>Problem:</strong> {lifecycle.intake.problem}<p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "None listed"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p>{lifecycle.intake.regulatoryContext?.length ? <p className="mt-1"><strong>Applicable regulations:</strong> {lifecycle.intake.regulatoryContext.join(", ")}</p> : null}</div>
+           <div className="rounded-md bg-muted/40 p-3 text-sm">
+             {lifecycle.intake.opportunityType && <p><strong>Opportunity type:</strong> {lifecycle.intake.opportunityType.replaceAll("-", " ")}{lifecycle.intake.isRegulatory ? " · Regulatory" : ""}</p>}
+             {lifecycle.intake.indicativeReturnEstimate && <p className="mt-1"><strong>Indicative return estimate:</strong> {lifecycle.intake.indicativeReturnEstimate}</p>}
+             <strong>Problem:</strong> {lifecycle.intake.problem}
+             {lifecycle.intake.valueRealizationStatement && <p className="mt-1"><strong>Value Realization statement:</strong> {lifecycle.intake.valueRealizationStatement}</p>}
+             {lifecycle.intake.valueMetricIdeas && <p className="mt-1"><strong>Value metric ideas:</strong> {lifecycle.intake.valueMetricIdeas}</p>}
+             <p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "—"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p>{lifecycle.intake.regulatoryContext?.length ? <p className="mt-1"><strong>Applicable regulations:</strong> {lifecycle.intake.regulatoryContext.join(", ")}</p> : null}
+           </div>
           <div className="grid gap-2 md:grid-cols-2"><div className="rounded border p-3"><h3 className="text-sm font-semibold">Investment criteria</h3>{lifecycle.intake.criteria.map(c => <div key={c.id} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.name} <span className="text-xs text-muted-foreground">({c.weight}%{c.minimumScore != null ? ` · minimum ${c.minimumScore}` : ""})</span></span><span className={c.minimumScore != null && c.score != null && c.score < c.minimumScore ? "font-medium text-red-700" : ""}>{c.score === null ? "Pending" : `${c.score}/100${c.minimumScore != null && c.score < c.minimumScore ? " · below minimum" : ""}`}</span></div>)}</div>
             <div className="rounded border p-3"><h3 className="text-sm font-semibold">Outcome and measures</h3>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: baseline {m.baseline}{m.unit} → current {m.current}{m.unit} → target {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p>{m.baselinePeriod && <p className="text-xs text-muted-foreground">Baseline period: {m.baselinePeriod}</p>}{m.baselineReference && <p className="text-xs text-muted-foreground">Baseline reference: {m.baselineReference}</p>}</div>)}</div></div>
-          <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Decision gates</h3></div>
-             <div className="grid gap-3 md:grid-cols-2"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
+           <div className="rounded-md border p-4">
+             <div className="flex flex-wrap items-start justify-between gap-3">
+               <div>
+                 <h3 className="text-sm font-semibold">Stakeholder review</h3>
+                 <p className="mt-1 text-sm text-muted-foreground">Advisory input is recorded separately; it does not replace sponsor or funding approval.</p>
+               </div>
+               <Badge variant="outline">{lifecycle.contributions.length} submitted</Badge>
+             </div>
+             <div className="mt-3 grid gap-2 sm:grid-cols-3">
+               {(["approve", "defer", "reject"] as const).map(vote => (
+                 <div key={vote} className="rounded border bg-muted/20 p-2 text-center">
+                   <p className="text-lg font-semibold">{lifecycle.contributions.filter(item => item.vote === vote).length}</p>
+                   <p className="text-sm capitalize text-muted-foreground">{vote}</p>
+                 </div>
+               ))}
+             </div>
+             {lifecycle.contributions.length > 0 ? <div className="mt-3 space-y-2">
+               {lifecycle.contributions.map(item => (
+                 <div key={item.id} className="rounded border p-3">
+                   <div className="flex flex-wrap items-center justify-between gap-2">
+                     <p className="text-sm font-medium">{item.actorRole.replaceAll("_", " ")} · {item.vote}</p>
+                     <p className="text-xs text-muted-foreground">{new Date(item.updatedAt).toLocaleString()}</p>
+                   </div>
+                   {item.comment && <p className="mt-1 whitespace-pre-wrap text-sm">{item.comment}</p>}
+                 </div>
+               ))}
+               {lifecycle.events.some(event => event.type === "stakeholder_input_saved") && <details className="rounded border p-3">
+                 <summary className="cursor-pointer text-sm font-medium">Stakeholder input history</summary>
+                 <div className="mt-2 space-y-2">
+                   {lifecycle.events.filter(event => event.type === "stakeholder_input_saved").map(event => {
+                     const saved = (event.snapshot as { current?: { actorRole?: string; vote?: string; comment?: string } } | undefined)?.current;
+                     return <div key={event.id} className="border-t pt-2 text-sm">
+                       <p className="font-medium">{saved?.actorRole?.replaceAll("_", " ") || "Contributor"} · {saved?.vote || "Position"} · {new Date(event.at).toLocaleString()}</p>
+                       {saved?.comment && <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{saved.comment}</p>}
+                     </div>;
+                   })}
+                 </div>
+               </details>}
+             </div> : <p className="mt-3 text-sm text-muted-foreground">No stakeholder input yet.</p>}
+             {data.data?.canContribute ? <div className="mt-4 grid gap-3 border-t pt-4 md:grid-cols-[minmax(180px,0.45fr)_minmax(0,1fr)_auto] md:items-end">
+               <label className="block text-sm font-medium">Your position
+                 <select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={contributionVote}
+                   onChange={event => setContributionVote(event.target.value as typeof contributionVote)} disabled={!["draft", "assessment-approved", "returned"].includes(lifecycle.stage)}>
+                   <option value="">Choose a position</option>
+                   <option value="approve">Approve</option>
+                   <option value="defer">Defer</option>
+                   <option value="reject">Reject</option>
+                 </select>
+               </label>
+               <label className="block text-sm font-medium">Comment
+                 <Textarea className="mt-1" rows={2} maxLength={3000} value={contributionComment}
+                   onChange={event => setContributionComment(event.target.value)} placeholder="Add context or conditions for your position"
+                   disabled={!["draft", "assessment-approved", "returned"].includes(lifecycle.stage)} />
+               </label>
+               <Button size="sm" variant="outline" disabled={!contributionVote || !data.data?.canContribute || operation.isPending ||
+                 !["draft", "assessment-approved", "returned"].includes(lifecycle.stage)}
+                 onClick={() => void saveStakeholderInput()}>{operation.isPending ? "Saving…" : "Save input"}</Button>
+             </div> : <p className="mt-3 text-sm text-muted-foreground"><a className="underline" href="/api/login">Sign in</a> to submit stakeholder input.</p>}
+           </div>
+           <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Decision gates</h3></div>
+             <div className="grid gap-3 md:grid-cols-3"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                  {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Assign and decide this gate in the Action Inbox so the reviewer, due date, and rationale are recorded together.</p>
                    <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open sponsor review</Link></div>
                    : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "sponsor")?.decision || "Pending"}</Badge>}</div>
-               <div className="rounded border p-3 text-sm"><strong>2. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">An assigned company Admin or CFO reviews the version-bound funding packet. An Admin may approve the same case they sponsored.</p>
-                {lifecycle.stage === "assessment-approved" && !discoveryComplete && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/discover`, { expectedVersion: lifecycle.version })}><Sparkles className="mr-1 h-4 w-4" />Run guided discovery</Button>}
-                 {lifecycle.stage === "assessment-approved" && discoveryComplete && canContinueDiscovery && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/discover`, { expectedVersion: lifecycle.version })}><Sparkles className="mr-1 h-4 w-4" />Continue guided discovery</Button>}
+               <div className="rounded border p-3 text-sm"><strong>2. Executive review</strong><p className="my-1 text-xs text-muted-foreground">The executive records a version-bound decision and comments after assessment. Approval advances to funding review; it does not authorize funding.</p>
+                 {lifecycle.stage === "executive-review"
+                   ? <div className="space-y-2"><p className="text-xs text-muted-foreground">The executive decision is waiting in the Action Inbox.</p>
+                     <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>
+                   : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "executive")?.decision || "After discovery"}</Badge>}</div>
+               <div className="rounded border p-3 text-sm"><strong>3. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">An assigned company Admin or CFO reviews the version-bound funding packet. An Admin may approve the same case they sponsored.</p>
+                {(lifecycle.stage === "draft" || lifecycle.stage === "assessment-approved") && !discoveryComplete && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => void runAutomaticDiscovery(lifecycle.caseId, lifecycle.version)}><Sparkles className="mr-1 h-4 w-4" />Run planning review</Button>}
+                  {(lifecycle.stage === "draft" || lifecycle.stage === "assessment-approved") && discoveryComplete && canContinueDiscovery && <Button size="sm" variant="outline" disabled={operation.isPending || automaticDiscovery?.status === "running"} onClick={() => void runAutomaticDiscovery(lifecycle.caseId, lifecycle.version)}><Sparkles className="mr-1 h-4 w-4" />Continue planning review</Button>}
                  {lifecycle.stage === "assessment-approved" && discoveryComplete && !canContinueDiscovery && <p className="text-xs text-muted-foreground">Save a new answer, correction or supporting source to enable another discovery pass.</p>}
                 {lifecycle.stage === "assessment-approved" && lifecycle.questions.some(q => q.required && !q.answered.trim()) && <p className="mt-2 text-xs text-amber-700">Answer the required discovery questions below before preparing a decision packet.</p>}
-                 {lifecycle.stage === "assessment-approved" && !lifecycle.projectId && !lifecycle.intake.existingProjectId && !lifecycle.intake.projectTemplateId && <p className="mt-2 text-xs text-amber-700">Choose a project plan template in the assessment inputs before preparing this funding packet.</p>}
-                {lifecycle.stage === "assessment-approved" && canEdit && <div className="mt-2"><Textarea className="mb-2" placeholder="Assessment findings and investment rationale" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/ready`, { expectedVersion: lifecycle.version })}>Prepare investment packet</Button></div>}
+                 {lifecycle.stage === "assessment-approved" && !lifecycle.projectId && !lifecycle.intake.existingProjectId && !lifecycle.intake.projectTemplateId && <p className="mt-2 text-xs text-amber-700">Choose a project plan template before submitting for executive review.</p>}
+                {lifecycle.stage === "assessment-approved" && canEdit && <div className="mt-2"><Textarea className="mb-2" placeholder="Assessment findings for executive review" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/ready`, { expectedVersion: lifecycle.version })}>Submit for executive review</Button></div>}
+                 {lifecycle.stage === "executive-review" && <div><p className="mb-2 text-xs text-muted-foreground">Executive review is open for revision {lifecycle.revision}. Approval moves this case to the separate funding review.</p>
+                   <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>}
                  {lifecycle.stage === "investment-ready" && <div><p className="mb-2 text-xs text-muted-foreground">Packet prepared for revision {lifecycle.revision}. Funding is decided by the assigned Admin or CFO in the Action Inbox; approval creates or links the project.</p>
                    {(data.data?.canEdit || data.data?.canApproveInvestment) && <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open funding review</Link>}
                    {!data.data?.canEdit && !data.data?.canApproveInvestment && <p className="text-xs">Waiting for the assigned company Admin or CFO to review this funding packet.</p>}</div>}
               </div></div>
           </div>
-          {lifecycle.questions.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Discovery questions and answers</h3>
+           {automaticDiscovery?.caseId === lifecycle.caseId && <div role="status" className={`rounded border p-3 text-sm ${automaticDiscovery.status === "failed" ? "border-amber-300 bg-amber-50 text-amber-900" : "bg-muted/30"}`}>
+             {automaticDiscovery.status === "running" ? "Planning review is running on the saved opportunity." : automaticDiscovery.status === "complete" ? "Planning review completed. Questions, findings, recommendations and the versioned product definition are ready for human review." : `Planning review did not complete: ${automaticDiscovery.message || "Try again when ready."}`}
+           </div>}
+           {lifecycle.skillRuns.some(run => run.skillId === "assessment-orchestration" && run.status === "completed") && <details className="rounded border p-3">
+             <summary className="cursor-pointer text-sm font-semibold">Planning review findings and recommendations</summary>
+             {(() => {
+               const run = lifecycle.skillRuns.find(item => item.skillId === "assessment-orchestration" && item.status === "completed");
+               if (!run) return null;
+               return <div className="mt-3 space-y-3 text-sm">
+                 <p>{run.summary}</p>
+                 {run.findings.length > 0 && <div><h4 className="font-medium">Findings</h4><ul className="mt-1 list-disc space-y-1 pl-5">{run.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul></div>}
+                 {(run.recommendations ?? []).length > 0 && <div><h4 className="font-medium">Recommendations</h4><ul className="mt-1 list-disc space-y-1 pl-5">{(run.recommendations ?? []).map((recommendation, index) => <li key={index}>{recommendation}</li>)}</ul></div>}
+                 {(run.proposedChanges ?? []).length > 0 && <div><h4 className="font-medium">Proposed field changes</h4><div className="mt-2 space-y-2">
+                   {(run.proposedChanges ?? []).map((proposal, index) => {
+                     const availableInOpportunity = ["problem", "indicativeReturnEstimate", "valueRealizationStatement", "valueMetricIdeas"].includes(proposal.field);
+                     const canApply = canEdit && editingAllowed && (!earlyOpportunity || availableInOpportunity);
+                     return <div key={`${proposal.field}-${index}`} className="rounded border bg-background p-3">
+                       <div className="flex flex-wrap items-start justify-between gap-3">
+                         <div className="min-w-0 flex-1">
+                           <p className="font-medium">{proposal.field.replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase())}</p>
+                           <p className="mt-1 whitespace-pre-wrap">{proposal.value}</p>
+                           <p className="mt-1 text-xs text-muted-foreground">{proposal.rationale}</p>
+                           <p className="mt-1 text-xs text-muted-foreground">Sources: {proposal.sourceReferences.join(" · ") || "No source reference provided"}</p>
+                         </div>
+                         <Button size="sm" variant="outline" disabled={!canApply} onClick={() => {
+                           setForm(current => ({ ...current, [proposal.field]: proposal.value }));
+                           setSelectedId(lifecycle.caseId);
+                           setEditing(true);
+                           setPendingSourceDocuments([]);
+                           setSkillBundleConfirmed(true);
+                           setClassificationConfirmed(true);
+                         }}>{canApply ? "Review in form" : earlyOpportunity && !availableInOpportunity ? "Available in Business Case" : "Read only"}</Button>
+                       </div>
+                     </div>;
+                   })}
+                 </div></div>}
+               </div>;
+             })()}
+           </details>}
+           {(() => {
+             const planningRuns = lifecycle.skillRuns
+               .filter(item => item.skillId === "opportunity-planning" && item.status === "completed" && item.productDefinition)
+               .sort((a, b) => b.inputRevision - a.inputRevision || b.at.localeCompare(a.at));
+             const run = planningRuns[0];
+             if (!run?.productDefinition) return null;
+             const measures = (run.inputSnapshot as { intake?: BusinessCaseIntake }).intake?.measures ?? [];
+             return <BusinessCaseProductDefinition productDefinition={run.productDefinition}
+               skillVersion={run.skillVersion} inputRevision={run.inputRevision} measures={measures}
+               previousVersions={planningRuns.slice(1).flatMap(version => version.productDefinition ? [{
+                 productDefinition: version.productDefinition,
+                 skillVersion: version.skillVersion,
+                 inputRevision: version.inputRevision,
+               }] : [])} />;
+           })()}
+           {lifecycle.questions.length > 0 && <div className="rounded border p-3"><h3 className="mb-1 text-sm font-semibold">Planning questions and answers</h3><p className="mb-3 text-xs text-muted-foreground">Contributors can add answers and supporting evidence before sponsor review. Each saved response triggers a new planning review.</p>
             {lifecycle.questions.map(q => {
               const answerEvents = lifecycle.events.filter(event => event.type === "discovery_answered" &&
                 (event.snapshot as { questionId?: string } | undefined)?.questionId === q.id);
@@ -645,21 +919,22 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                 <p className="text-sm font-medium">{q.question}{q.required && <span className="ml-2 text-xs font-normal text-muted-foreground">Required for funding review</span>}</p>
                 <div className="mt-2 grid gap-3 md:grid-cols-2">
                   <label className="block text-sm">Answer
-                    <Textarea className="mt-1" aria-label={`Answer: ${q.question}`} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Record the owner's response" onChange={e => setAnswerDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerDrafts[q.id] ?? q.answered} />
+                    <Textarea className="mt-1" aria-label={`Answer: ${q.question}`} disabled={!canEdit || !["draft", "assessment-approved"].includes(lifecycle.stage)} placeholder="Record the owner's response" onChange={e => setAnswerDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerDrafts[q.id] ?? q.answered} />
                   </label>
                   <label className="block text-sm">Supporting evidence
-                    <Textarea className="mt-1" aria-label={`Evidence: ${q.question}`} rows={2} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Add the evidence or correction that supports the answer" onChange={e => setAnswerEvidenceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerEvidenceDrafts[q.id] ?? q.evidence ?? ""} />
+                    <Textarea className="mt-1" aria-label={`Evidence: ${q.question}`} rows={2} disabled={!canEdit || !["draft", "assessment-approved"].includes(lifecycle.stage)} placeholder="Add the evidence or correction that supports the answer" onChange={e => setAnswerEvidenceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerEvidenceDrafts[q.id] ?? q.evidence ?? ""} />
                   </label>
                   <label className="block text-sm md:col-span-2">Source details
-                    <Input className="mt-1" aria-label={`Source details: ${q.question}`} disabled={!canEdit || lifecycle.stage !== "assessment-approved"} placeholder="Document, page, owner or link" onChange={e => setAnswerSourceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerSourceDrafts[q.id] ?? q.sourceDetails ?? ""} />
+                    <Input className="mt-1" aria-label={`Source details: ${q.question}`} disabled={!canEdit || !["draft", "assessment-approved"].includes(lifecycle.stage)} placeholder="Document, page, owner or link" onChange={e => setAnswerSourceDrafts(previous => ({ ...previous, [q.id]: e.target.value }))} value={answerSourceDrafts[q.id] ?? q.sourceDetails ?? ""} />
                   </label>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">Saved by {q.answeredBy || "—"}{q.answeredAt ? ` · ${new Date(q.answeredAt).toLocaleString()}` : ""}</p>
-                  <Button size="sm" variant="outline" disabled={!canEdit || operation.isPending || lifecycle.stage !== "assessment-approved" || !(answerDrafts[q.id] ?? q.answered).trim()}
-                    onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/answer`, { expectedVersion: lifecycle.version, questionId: q.id,
-                      answer: answerDrafts[q.id] ?? q.answered, evidence: answerEvidenceDrafts[q.id] ?? q.evidence ?? "",
-                      sourceDetails: answerSourceDrafts[q.id] ?? q.sourceDetails ?? "" })}>Save answer and evidence</Button>
+                  <Button size="sm" variant="outline" disabled={!canEdit || operation.isPending || !["draft", "assessment-approved"].includes(lifecycle.stage) || !(answerDrafts[q.id] ?? q.answered).trim()}
+                    onClick={() => void saveDiscoveryAnswer(q.id,
+                      answerDrafts[q.id] ?? q.answered,
+                      answerEvidenceDrafts[q.id] ?? q.evidence ?? "",
+                      answerSourceDrafts[q.id] ?? q.sourceDetails ?? "")}>Save answer and evidence</Button>
                 </div>
                 {answerEvents.length > 0 && <details className="mt-2 rounded border p-2">
                   <summary className="cursor-pointer text-xs font-medium">Answer history ({answerEvents.length})</summary>

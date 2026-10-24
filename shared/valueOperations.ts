@@ -21,6 +21,7 @@ export const valueSkillProfileSchema = z.object({
   controls: z.array(z.string().trim().min(2).max(500)).min(1).max(20),
   tools: z.array(z.string().trim().min(2).max(500)).min(1).max(20).optional(),
   references: z.array(z.string().trim().min(2).max(1000)).max(30).optional(),
+  opportunityTypes: z.array(z.enum(["innovation", "revenue-generating", "cost-reduction", "efficiency"])).max(4).optional(),
   regulatoryTags: z.array(z.string().trim().min(2).max(120)).max(30).optional(),
   reviewerResponsibilities: z.array(z.string().trim().min(2).max(500)).min(1).max(20).optional(),
   strengths: z.array(z.string().trim().min(2).max(400)).max(12),
@@ -55,7 +56,7 @@ export type ValueEvent = {
   aiStatus: "not-required" | "queued" | "running" | "completed" | "failed";
 };
 export type ValueReview = {
-  id: string; caseId: string; kind: "sponsor" | "investment" | "amendment" | "correction" | "recommendation";
+  id: string; caseId: string; kind: "sponsor" | "executive" | "investment" | "amendment" | "correction" | "recommendation";
   status: "pending" | "approved" | "rejected" | "returned" | "deferred" | "superseded" | "resolved";
   caseVersion: number; revision: number; sender: string; recipient: string | null; recipientRole: string;
   at: string; dueAt: string | null; title: string; notes: string; snapshot: BusinessCaseIntake;
@@ -87,7 +88,7 @@ export const valueOperationsCommandSchema = z.discriminatedUnion("type", [
     evidence: z.string().url().max(2000), note: reason }).strict(),
   z.object({ type: z.literal("amendment"), caseId: id, investment: z.number().finite().min(0).max(1e12),
     financials: businessCaseFinancialsSchema.nullable(), measures: z.array(businessCaseMeasureSchema).min(1).max(20), note: reason }).strict(),
-  z.object({ type: z.literal("assign"), caseId: id, gate: z.enum(["sponsor", "investment"]), reviewerId: id, dueAt: z.string().datetime(), note: reason }).strict(),
+  z.object({ type: z.literal("assign"), caseId: id, gate: z.enum(["sponsor", "executive", "investment"]), reviewerId: id, dueAt: z.string().datetime(), note: reason }).strict(),
   z.object({ type: z.literal("decide"), reviewId: id, decision: z.enum(["approve", "reject", "return", "defer"]), note: reason }).strict(),
   z.object({ type: z.literal("resume"), reviewId: id, note: reason }).strict(),
   z.object({ type: z.literal("close"), caseId: id, note: reason }).strict(),
@@ -127,7 +128,64 @@ export function evaluateValueRule(rules: ValueRules, input: { baseline: number; 
     (previousProgress >= rules.minimumProgressPct) !== (progress >= rules.minimumProgressPct),
     atRisk: progress < rules.minimumProgressPct };
 }
-export function createValueOperations(configId: string): ValueOperationsState {
+export function createAllianzOpportunityPlanningSkill(): ValueSkill {
+  return {
+    id: "opportunity-planning:1", skillId: "opportunity-planning", version: 1,
+    name: "Project Opportunity planning",
+    description: "Guide an opportunity through staged discovery and produce a source-grounded, versioned product definition before Business Case review.",
+    instructions: [
+      "Use a BMAD-inspired sequence: clarify the business problem and users, refine scope and requirements, identify assumptions and dependencies, then define acceptance criteria and open questions.",
+      "Create a concise product definition from saved opportunity fields, stakeholder input, answers and uploaded sources. Cite claims with exact source references. Use 'Saved opportunity intake' only for claims directly present in saved fields.",
+      "When a fact, decision, requirement, measure or source is missing or conflicting, leave it unresolved and ask a targeted question. Do not fill gaps with assumptions, invent requirements, or treat AI output as validated.",
+      "Keep the product definition as a versioned proposal. Never overwrite intake, approve the case, create a project, or authorize funding; a person reviews and applies changes.",
+      "Carry the saved business segment, opportunity type, value measures, OKR/KPI links, and source references forward. Do not create new measures unless the owner supplies them.",
+      "This is an application-owned BMAD-inspired planning skill running through the managed model gateway. It is not the external BMAD framework runtime or the native Claude Skills API.",
+    ].join(" "),
+    segmentIds: [], projectTypes: [], triggers: ["investment"],
+    dependencies: ["opportunity-discovery"],
+    rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
+    fixtures: [
+      { name: "No measured progress", baseline: 0, target: 100, previous: 0, current: 0, material: false, atRisk: true },
+      { name: "Progress reaches healthy range", baseline: 0, target: 100, previous: 70, current: 75, material: false, atRisk: false },
+    ],
+    author: "Application governance", createdAt: "2026-10-24T00:00:00.000Z",
+    changeReason: "Owner-approved Allianz VRO planning workflow; staged, source-grounded product definition with human application.",
+    profile: {
+      owner: "Allianz Value Office",
+      agent: "Project Opportunity planning agent",
+      value: "Turns a crowdsourced opportunity and its evidence into a reviewable product definition, clear questions and traceable Business Case inputs.",
+      inputs: [
+        "Saved opportunity title, description, segment, type and regulatory context",
+        "Saved value measures, stakeholder input and answered discovery questions",
+        "Uploaded source documents and their extracted text with available page, slide, sheet or paragraph references",
+      ],
+      outputs: [
+        "Versioned product definition with scope, requirements, assumptions, acceptance criteria and open questions",
+        "Source-grounded findings and targeted follow-up questions",
+        "Proposed field changes for a person to review and apply",
+      ],
+      controls: [
+        "Runs after saved material changes, not on every keystroke",
+        "Keeps source-fed facts and human-entered values unchanged until an authorized person applies a proposal",
+        "Preserves each analysis against its input revision and pinned skill version",
+        "Does not approve, reject, authorize funding or create a project",
+      ],
+      tools: ["Managed model gateway", "Version-pinned VRO skill guidance", "Source document extraction and reference display"],
+      references: ["https://docs.bmad-method.org/reference/workflow-map"],
+      opportunityTypes: ["innovation", "revenue-generating", "cost-reduction", "efficiency"],
+      regulatoryTags: [],
+      reviewerResponsibilities: [
+        "The opportunity owner answers questions and confirms or corrects the product definition.",
+        "The assigned business sponsor reviews the Business Case; this does not authorize funding.",
+        "A company Admin or CFO decides the separate funding gate.",
+      ],
+      strengths: ["Phased discovery with saved-stage history", "Requirements and measures remain linked to the source opportunity"],
+      limitations: ["BMAD-inspired workflow, not a full BMAD installation", "Model proposals require human review and are not validated business facts"],
+    },
+  };
+}
+
+export function createValueOperations(configId: string, includeAllianzOpportunityPlanning = false): ValueOperationsState {
   const rules = { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true };
   const skill: ValueSkill = {
     id: "benefit-assurance:1", skillId: "benefit-assurance", version: 1, name: "Value realization assurance",
@@ -147,8 +205,10 @@ export function createValueOperations(configId: string): ValueOperationsState {
     description: "Connect policy requirements and business controls to investment evidence.",
     triggers: ["investment"],
     instructions: "Identify the policy and control requirements supplied with this case, explain gaps, and recommend human review of missing evidence. Instructions are advisory and cannot bypass application authorization or provide investment approval." };
-  return { schemaVersion: 1, configId, version: 1, skills: [skill, discovery, policy],
-    activeSkills: { [skill.skillId]: skill.id, [discovery.skillId]: discovery.id, [policy.skillId]: policy.id },
+  const opportunityPlanning = includeAllianzOpportunityPlanning ? createAllianzOpportunityPlanningSkill() : null;
+  const skills = [skill, discovery, policy, ...(opportunityPlanning ? [opportunityPlanning] : [])];
+  return { schemaVersion: 1, configId, version: 1, skills,
+    activeSkills: Object.fromEntries(skills.map(item => [item.skillId, item.id])),
     tests: [], attachments: {}, baselines: [], observations: [], events: [], reviews: [], notifications: [], analyses: [],
     closedCases: {}, sourceFingerprints: {}, caseVersions: {}, commands: [], skillHistory: [] };
 }

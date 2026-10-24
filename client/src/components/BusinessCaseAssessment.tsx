@@ -6,6 +6,7 @@ import { tenantFetch } from "@/lib/queryClient";
 import { useEffect, useState } from 'react';
 import { useCompanyConfig, useCompanyConfigResolved } from '../lib/company-config-context';
 import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
+import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { isOpportunityRecord, type BusinessCaseLifecycle as LifecycleRecord } from "@shared/businessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { useQuery } from '@tanstack/react-query';
@@ -563,8 +564,16 @@ export function BusinessCaseAssessment() {
   const [detailTab, setDetailTab] = useState('investment');
   const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
   const [votes, setVotes] = useState<Record<string, Record<number, 'up' | 'down'>>>({});
+  const [stakeholderVoteDraft, setStakeholderVoteDraft] = useState<"approve" | "defer" | "reject" | "">("");
+  const [stakeholderCommentDraft, setStakeholderCommentDraft] = useState("");
+  const [stakeholderSaveError, setStakeholderSaveError] = useState("");
+  const [stakeholderSavePending, setStakeholderSavePending] = useState(false);
   const deepLinkedCaseId = new URLSearchParams(window.location.search).get("case");
-  const lifecycleClassification = useQuery<{ cases: { lifecycle: LifecycleRecord }[] }>({
+  const lifecycleClassification = useQuery<{
+    cases: { lifecycle: LifecycleRecord }[];
+    actorId?: string;
+    canContribute?: boolean;
+  }>({
     queryKey: ["/api/business-case-lifecycle", { configId: companyConfig.id }],
     enabled: companyConfigResolved && companyConfig.id === ALLIANZ_VRO_CONFIG_ID,
     queryFn: async () => {
@@ -576,6 +585,10 @@ export function BusinessCaseAssessment() {
     },
     staleTime: 10_000,
   });
+  const selectedLifecycle = selectedCase
+    ? lifecycleClassification.data?.cases.find(item => item.lifecycle.caseId === selectedCase.id)?.lifecycle
+    : undefined;
+  const myStakeholderContribution = selectedLifecycle?.contributions.find(item => item.actorId === lifecycleClassification.data?.actorId);
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
@@ -615,6 +628,11 @@ export function BusinessCaseAssessment() {
     setActiveTab("cases");
     setDetailTab("investment");
   }, [companyConfig.id, deepLinkedCaseId, tenantBcData]);
+  useEffect(() => {
+    setStakeholderVoteDraft(myStakeholderContribution?.vote || "");
+    setStakeholderCommentDraft(myStakeholderContribution?.comment || "");
+    setStakeholderSaveError("");
+  }, [selectedCase?.id, lifecycleClassification.data?.actorId]);
 
   if (!isDefault && isLoadingBc) {
     return (
@@ -641,6 +659,34 @@ export function BusinessCaseAssessment() {
       .filter(row => companyConfig.id !== ALLIANZ_VRO_CONFIG_ID ||
         !lifecycleClassification.data?.cases.some(item => item.lifecycle.caseId === row.id && isOpportunityRecord(item.lifecycle)))
       .map(normalizeDbBusinessCase) as BusinessCase[];
+  const saveStakeholderContribution = async () => {
+    if (!selectedLifecycle || !stakeholderVoteDraft) return;
+    setStakeholderSavePending(true);
+    setStakeholderSaveError("");
+    try {
+      const headers = new Headers({ "Content-Type": "application/json", "x-config-id": companyConfig.id });
+      const contributionResponse = await tenantFetch(
+        `/api/business-case-lifecycle/${encodeURIComponent(selectedLifecycle.caseId)}/contributions`,
+        { method: "POST", headers, body: JSON.stringify({
+          expectedVersion: selectedLifecycle.version, vote: stakeholderVoteDraft, comment: stakeholderCommentDraft,
+        }) },
+      );
+      const contributionResult = await contributionResponse.json();
+      if (!contributionResponse.ok) throw new Error(contributionResult.error || "Stakeholder input could not be saved.");
+      const discoveryResponse = await tenantFetch(
+        `/api/business-case-lifecycle/${encodeURIComponent(selectedLifecycle.caseId)}/discover`,
+        { method: "POST", headers, body: JSON.stringify({ expectedVersion: contributionResult.lifecycle.version }) },
+      );
+      const discoveryResult = await discoveryResponse.json();
+      if (!discoveryResponse.ok) throw new Error(`Input saved; planning review did not complete: ${discoveryResult.error || "provider unavailable"}`);
+      await lifecycleClassification.refetch();
+    } catch (error) {
+      setStakeholderSaveError(error instanceof Error ? error.message : "Stakeholder input could not be saved.");
+      await lifecycleClassification.refetch();
+    } finally {
+      setStakeholderSavePending(false);
+    }
+  };
 
   const handleVote = (caseId: string, recIdx: number, direction: 'up' | 'down') => {
     setVotes(prev => ({
@@ -1142,6 +1188,84 @@ export function BusinessCaseAssessment() {
                             </div>
                           ))}
                         </div>
+                        {selectedLifecycle && <div className="mt-5 rounded-lg border p-4">
+                          <div className="mb-4 rounded-md border bg-white p-3">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <h3 className="text-sm font-semibold">Formal executive decision</h3>
+                                <p className="mt-1 text-sm text-muted-foreground">Separate from advisory stakeholder votes. Executive approval advances the case to the CFO / funding review; it does not authorize funding.</p>
+                              </div>
+                              <Badge variant="outline">
+                                {selectedLifecycle.stage === "executive-review"
+                                  ? "Pending"
+                                  : selectedLifecycle.decisions.find(item => item.gate === "executive")?.decision || "Not submitted"}
+                              </Badge>
+                            </div>
+                            {selectedLifecycle.stage === "executive-review" && <a
+                              className="mt-3 inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium underline-offset-4 hover:underline"
+                              href={`/value-operations?tab=inbox&case=${encodeURIComponent(selectedLifecycle.caseId)}`}
+                            >Open executive review in Action Inbox</a>}
+                          </div>
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="text-sm font-semibold">Live stakeholder input</h3>
+                              <p className="mt-1 text-sm text-muted-foreground">Advisory positions are saved with comments and reviewed by the planning agent. They do not count as formal approval.</p>
+                            </div>
+                            <Badge variant="outline">{selectedLifecycle.contributions.length} contributors</Badge>
+                          </div>
+                          <div className="mt-3 grid grid-cols-3 gap-2">
+                            {(["approve", "defer", "reject"] as const).map(position => (
+                              <div key={position} className="rounded-md border bg-gray-50 p-2 text-center">
+                                <div className="text-lg font-semibold">{selectedLifecycle.contributions.filter(item => item.vote === position).length}</div>
+                                <div className="text-sm capitalize text-muted-foreground">{position}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mt-3 space-y-2">
+                            {selectedLifecycle.contributions.map(item => (
+                              <div key={item.id} className="rounded-md border bg-gray-50 p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-sm font-medium">{item.actorRole.replaceAll("_", " ")} · {item.vote}</span>
+                                  <span className="text-xs text-muted-foreground">{new Date(item.updatedAt).toLocaleString()}</span>
+                                </div>
+                                {item.comment && <p className="mt-1 whitespace-pre-wrap text-sm">{item.comment}</p>}
+                              </div>
+                            ))}
+                            {selectedLifecycle.events.some(event => event.type === "stakeholder_input_saved") && <details className="rounded-md border p-3">
+                              <summary className="cursor-pointer text-sm font-medium">Input history</summary>
+                              <div className="mt-2 space-y-2">
+                                {selectedLifecycle.events.filter(event => event.type === "stakeholder_input_saved").map(event => {
+                                  const saved = (event.snapshot as { current?: { actorRole?: string; vote?: string; comment?: string } } | undefined)?.current;
+                                  return <div key={event.id} className="border-t pt-2 text-sm">
+                                    <p className="font-medium">{saved?.actorRole?.replaceAll("_", " ") || "Contributor"} · {saved?.vote || "Position"} · {new Date(event.at).toLocaleString()}</p>
+                                    {saved?.comment && <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{saved.comment}</p>}
+                                  </div>;
+                                })}
+                              </div>
+                            </details>}
+                            {selectedLifecycle.contributions.length === 0 && <p className="text-sm text-muted-foreground">No live stakeholder input has been submitted for this case.</p>}
+                          </div>
+                          {lifecycleClassification.data?.canContribute && ["draft", "assessment-approved", "returned"].includes(selectedLifecycle.stage) &&
+                            <div className="mt-4 grid gap-3 border-t pt-4 md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-end">
+                              <label className="block text-sm font-medium">Your position
+                                <select className="mt-1 h-10 w-full rounded-md border bg-white px-3 text-sm" value={stakeholderVoteDraft}
+                                  onChange={event => setStakeholderVoteDraft(event.target.value as typeof stakeholderVoteDraft)}>
+                                  <option value="">Choose</option>
+                                  <option value="approve">Approve</option>
+                                  <option value="defer">Defer</option>
+                                  <option value="reject">Reject</option>
+                                </select>
+                              </label>
+                              <label className="block text-sm font-medium">Comment
+                                <textarea className="mt-1 min-h-20 w-full rounded-md border bg-white p-2 text-sm" maxLength={3000}
+                                  value={stakeholderCommentDraft} onChange={event => setStakeholderCommentDraft(event.target.value)}
+                                  placeholder="Add context or conditions for your position" />
+                              </label>
+                              <Button size="sm" variant="outline" disabled={!stakeholderVoteDraft || stakeholderSavePending}
+                                onClick={() => void saveStakeholderContribution()}>{stakeholderSavePending ? "Saving…" : "Save input"}</Button>
+                            </div>}
+                          {stakeholderSaveError && <p role="alert" className="mt-2 text-sm text-red-700">{stakeholderSaveError}</p>}
+                        </div>}
                       </TabsContent>
 
                       <TabsContent value="pipeline" className="space-y-4">
@@ -1241,6 +1365,54 @@ export function BusinessCaseAssessment() {
                       </TabsContent>
 
                       <TabsContent value="ai" className="space-y-3">
+                        {selectedLifecycle && (() => {
+                          const latestReview = selectedLifecycle.skillRuns.find(run => run.skillId === "assessment-orchestration" && run.status === "completed");
+                          const planningRuns = selectedLifecycle.skillRuns
+                            .filter(run => run.skillId === "opportunity-planning" && run.status === "completed" && run.productDefinition)
+                            .sort((a, b) => b.inputRevision - a.inputRevision || b.at.localeCompare(a.at));
+                          const planningRun = planningRuns[0];
+                          const productDefinition = planningRun?.productDefinition;
+                          const previousVersions = planningRuns.slice(1).flatMap(run =>
+                            run.productDefinition ? [{
+                              productDefinition: run.productDefinition,
+                              skillVersion: run.skillVersion,
+                              inputRevision: run.inputRevision,
+                            }] : []);
+                          const measures = planningRun
+                            ? ((planningRun.inputSnapshot as { intake?: { measures?: Array<{
+                                id: string; objective: string; keyResult: string; kpi: string; baseline: number;
+                                target: number; unit: string; period: string; owner: string;
+                              }> } }).intake?.measures ?? [])
+                            : [];
+                          return <Card className="border-blue-200 bg-blue-50/60" data-testid="business-case-planning-review">
+                            <CardHeader className="pb-2">
+                              <CardTitle className="flex items-center gap-2 text-sm"><Sparkles size={16} />Project Opportunity planning review</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-3 text-sm">
+                              <p className="text-muted-foreground">
+                                {selectedLifecycle.intake.opportunityType?.replaceAll("-", " ") || "Direct Business Case"}
+                                {selectedLifecycle.intake.isRegulatory ? " · Regulatory" : ""}
+                                {selectedLifecycle.intake.indicativeReturnEstimate ? ` · Indicative return: ${selectedLifecycle.intake.indicativeReturnEstimate}` : ""}
+                              </p>
+                              {latestReview ? <>
+                                <p>{latestReview.summary}</p>
+                                {latestReview.findings.length > 0 && <div><h3 className="font-medium">Findings</h3><ul className="mt-1 list-disc space-y-1 pl-5">{latestReview.findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul></div>}
+                                {(latestReview.recommendations ?? []).length > 0 && <div><h3 className="font-medium">Recommendations for review</h3><ul className="mt-1 list-disc space-y-1 pl-5">{(latestReview.recommendations ?? []).map((recommendation, index) => <li key={index}>{recommendation}</li>)}</ul></div>}
+                                {(latestReview.proposedChanges ?? []).length > 0 && <div><h3 className="font-medium">Proposed field changes</h3><ul className="mt-1 list-disc space-y-2 pl-5">{(latestReview.proposedChanges ?? []).map((proposal, index) => <li key={index}><strong>{proposal.field}</strong>: {proposal.value}<span className="block text-xs text-muted-foreground">{proposal.rationale} · Sources: {proposal.sourceReferences.join(", ") || "No source reference provided"}</span></li>)}</ul></div>}
+                                {productDefinition && planningRun && <BusinessCaseProductDefinition
+                                  productDefinition={productDefinition}
+                                  skillVersion={planningRun.skillVersion}
+                                  inputRevision={planningRun.inputRevision}
+                                  measures={measures}
+                                  previousVersions={previousVersions}
+                                />}
+                              </> : <p className="text-muted-foreground">The planning skill has not completed a review for this saved version yet.</p>}
+                              {(selectedLifecycle.questions.length > 0 || (latestReview?.proposedChanges?.length || 0) > 0) && <a className="inline-flex items-center gap-1 font-medium underline" href={`/business-cases?view=value-pipeline&case=${encodeURIComponent(selectedLifecycle.caseId)}`}>
+                                Review questions and proposed changes <ArrowRight size={13} />
+                              </a>}
+                            </CardContent>
+                          </Card>;
+                        })()}
                         {selectedCase.aiRecommendations.map((rec, idx) => (
                           <motion.div
                             key={idx}
