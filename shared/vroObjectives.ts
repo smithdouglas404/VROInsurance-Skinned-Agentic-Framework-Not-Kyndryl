@@ -15,6 +15,7 @@ export interface VroObjectiveProject {
   annualTechRunEuros: number;
   annualAmortizationEuros: number;
   annualVolume: number;
+  workloadUnits?: { unit: string; annualVolume: number }[];
   serviceVolume?: number;
   capacityVolume?: number;
   capacityFteOverride?: number;
@@ -34,6 +35,48 @@ export interface VroObjectiveProject {
   slaTargetHours?: number;
   qualityPercent?: number;
   qualityTargetPercent?: number;
+}
+
+export interface VroAccountingPolicy {
+  capitalizableImplementationPercent: number;
+  capitalizationYears: number;
+  effectiveTaxRatePercent: number;
+}
+
+export const DEFAULT_VRO_ACCOUNTING_POLICY: VroAccountingPolicy = {
+  capitalizableImplementationPercent: 70,
+  capitalizationYears: 5,
+  effectiveTaxRatePercent: 30,
+};
+
+export function calculateVroAccountingImpact(
+  projects: VroObjectiveProject[],
+  policy: VroAccountingPolicy,
+) {
+  if (
+    !Number.isFinite(policy.capitalizableImplementationPercent) ||
+    policy.capitalizableImplementationPercent < 0 ||
+    policy.capitalizableImplementationPercent > 100 ||
+    !Number.isInteger(policy.capitalizationYears) ||
+    policy.capitalizationYears < 1 ||
+    policy.capitalizationYears > 20 ||
+    !Number.isFinite(policy.effectiveTaxRatePercent) ||
+    policy.effectiveTaxRatePercent < 0 ||
+    policy.effectiveTaxRatePercent > 60
+  ) throw new Error("Invalid VRO accounting assumption");
+
+  const unique = [...new Map(projects.map(project => [project.projectId, project])).values()];
+  const totals = aggregateVroObjectives(unique);
+  const annualAmortizationEuros = unique.reduce((sum, project) =>
+    sum + project.investmentEuros * policy.capitalizableImplementationPercent / 100 / policy.capitalizationYears, 0);
+  const pretaxContributionEuros = totals.netContributionEuros + totals.amortizationEuros - annualAmortizationEuros;
+  const taxEffectEuros = Math.max(0, pretaxContributionEuros) * policy.effectiveTaxRatePercent / 100;
+  return {
+    annualAmortizationEuros,
+    pretaxContributionEuros,
+    taxEffectEuros,
+    afterTaxContributionEuros: pretaxContributionEuros - taxEffectEuros,
+  };
 }
 
 export function valueForecastIndex(baselineEuros: number, scenarioEuros: number) {
@@ -260,6 +303,7 @@ export function buildVroObjectiveProjects(
         investmentEuros: f.implementationCost, annualTechRunEuros: f.operatingCost + economics.annualAiRunCosts,
         annualAmortizationEuros: f.implementationCost / 5,
         annualVolume: f.volume, capacityVolume: f.volume,
+        workloadUnits: [{ unit: "work items", annualVolume: f.volume }],
         baselineAutomationRate: 0,
         automationRate: f.unitCost > 0 ? economics.grossAnnualBenefit / (f.volume * f.unitCost) : 0,
         minutesPerManualUnit: f.unitCost / costPerFte * hoursPerFte * 60,
@@ -334,6 +378,10 @@ export function buildVroObjectiveProjects(
       annualTechRunEuros: scenario.annualOperatingEuros,
       annualAmortizationEuros: scenario.investmentEuros / 5,
       annualVolume, capacityVolume, capacityFteOverride, baselineAutomationRate, automationRate, minutesPerManualUnit,
+      workloadUnits: [...new Set(rows.map(row => row.driver.unit.trim()))].map(unit => ({
+        unit,
+        annualVolume: rows.filter(row => row.driver.unit.trim() === unit).reduce((sum, row) => sum + row.volume, 0),
+      })),
       hoursPerFte, costPerFte, cashConversionRate: weightedCashRate,
       vendorBaselineEuros, vendorSpendEuros,
       contractedVendorEuros,

@@ -4,9 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, Dices, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
-import { aggregateVroObjectives, calculateVroObjectiveProject, valueForecastIndex, type VroObjectiveProject } from "@shared/vroObjectives";
+import {
+  aggregateVroObjectives, calculateVroAccountingImpact, calculateVroObjectiveProject,
+  DEFAULT_VRO_ACCOUNTING_POLICY, valueForecastIndex, type VroAccountingPolicy, type VroObjectiveProject,
+} from "@shared/vroObjectives";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { buildVroServiceCatalog, type VroServiceCatalogEntry } from "@shared/vroServiceCatalog";
+import { buildVroOeStrategyBridge } from "@shared/vroOeStrategyBridge";
 import "./vro-objectives-panel.css";
 
 type AllianzReportMetric = {
@@ -145,6 +150,7 @@ export function VroObjectivesPanel() {
   const [scenarioAnswer, setScenarioAnswer] = useState<ScenarioAnswer | null>(null);
   const [scenarioError, setScenarioError] = useState("");
   const [scenarioPending, setScenarioPending] = useState(false);
+  const [accountingPolicy, setAccountingPolicy] = useState<VroAccountingPolicy>(DEFAULT_VRO_ACCOUNTING_POLICY);
 
   const objectivesQuery = useQuery({
     queryKey: ["vro-objectives", configId],
@@ -165,6 +171,18 @@ export function VroObjectivesPanel() {
   const totals = useMemo(() => aggregateVroObjectives(projects), [projects]);
   const aiProjects = useMemo(() => projects.filter(p => p.aiEnabled || p.technologyEnabled), [projects]);
   const aiTotals = useMemo(() => aggregateVroObjectives(aiProjects), [aiProjects]);
+  const serviceCatalog = useMemo(
+    () => buildVroServiceCatalog(projects, accountingPolicy),
+    [projects, accountingPolicy],
+  );
+  const oeStrategyBridge = useMemo(
+    () => buildVroOeStrategyBridge(projects, accountingPolicy),
+    [projects, accountingPolicy],
+  );
+  const accountingImpact = useMemo(
+    () => calculateVroAccountingImpact(projects, accountingPolicy),
+    [projects, accountingPolicy],
+  );
 
   useEffect(() => {
     setOpenObjective(null);
@@ -174,6 +192,10 @@ export function VroObjectivesPanel() {
     setScenarioAnswer(null);
     setScenarioError("");
   }, [configId, objectivesQuery.data]);
+
+  useEffect(() => {
+    setAccountingPolicy(DEFAULT_VRO_ACCOUNTING_POLICY);
+  }, [configId]);
 
   const selectedScenarioProject = projects.find(project => project.projectId === scenarioProjectId) ?? projects[0];
   const scenarioProject = useMemo(() => {
@@ -423,6 +445,11 @@ export function VroObjectivesPanel() {
           <ValueDriverTree
             totals={totals}
             currency={currency}
+            serviceCatalog={serviceCatalog}
+            oeStrategyBridge={oeStrategyBridge}
+            accountingPolicy={accountingPolicy}
+            accountingImpact={accountingImpact}
+            onAccountingPolicyChange={setAccountingPolicy}
             underwritingBridge={objectivesQuery.data!.underwritingBridge}
             coreRoeBridge={objectivesQuery.data!.coreRoeBridge}
             groupOperatingProfitMetric={objectivesQuery.data!.reportObjectives
@@ -761,11 +788,17 @@ function reportMetricValue(value: number | null, unit: string) {
 }
 
 function ValueDriverTree({
-  totals, currency, underwritingBridge, coreRoeBridge, groupOperatingProfitMetric, groupCoreRoeMetric,
+  totals, currency, serviceCatalog, oeStrategyBridge, accountingPolicy, accountingImpact, onAccountingPolicyChange,
+  underwritingBridge, coreRoeBridge, groupOperatingProfitMetric, groupCoreRoeMetric,
   pcOperatingProfitMetric, operatingProfitTargetEuros,
 }: {
   totals: ReturnType<typeof aggregateVroObjectives>;
   currency: string;
+  serviceCatalog: VroServiceCatalogEntry[];
+  oeStrategyBridge: ReturnType<typeof buildVroOeStrategyBridge>;
+  accountingPolicy: VroAccountingPolicy;
+  accountingImpact: ReturnType<typeof calculateVroAccountingImpact>;
+  onAccountingPolicyChange: (policy: VroAccountingPolicy) => void;
   underwritingBridge: VroObjectivesResponse["underwritingBridge"];
   coreRoeBridge: VroObjectivesResponse["coreRoeBridge"];
   groupOperatingProfitMetric: AllianzReportMetric | null;
@@ -780,6 +813,47 @@ function ValueDriverTree({
     <summary><span><span className="vro-objectives__eyebrow">Value driver tree</span><strong>Group financial goals → project drivers</strong></span><ChevronDown size={17} /></summary>
     <div className="vro-driver-tree__body">
       <p className="vro-driver-tree__caveat">Trace Group measures to the projects and operating inputs that support them. Project contribution stays separate from Group results.</p>
+      <section className="vro-accounting-model" aria-labelledby="vro-accounting-model-title" data-testid="vro-accounting-model">
+        <div>
+          <h3 id="vro-accounting-model-title">Financial model assumptions</h3>
+          <p>Adjust capitalization and tax inputs to see their effect on the portfolio. Run costs and vendor charges stay in operating expense; unconverted capacity is not cash.</p>
+        </div>
+        <div className="vro-accounting-model__controls">
+          <label>
+            <span>Capitalizable implementation share <strong>{accountingPolicy.capitalizableImplementationPercent}%</strong></span>
+            <input aria-label="Capitalizable implementation share" type="range" min="0" max="100" step="5"
+              value={accountingPolicy.capitalizableImplementationPercent}
+              onChange={event => onAccountingPolicyChange({
+                ...accountingPolicy, capitalizableImplementationPercent: Number(event.target.value),
+              })} />
+          </label>
+          <label>
+            <span>Amortization period <strong>{accountingPolicy.capitalizationYears} years</strong></span>
+            <select aria-label="Amortization period" value={accountingPolicy.capitalizationYears}
+              onChange={event => onAccountingPolicyChange({
+                ...accountingPolicy, capitalizationYears: Number(event.target.value),
+              })}>
+              {Array.from({ length: 20 }, (_, index) => index + 1).map(years =>
+                <option value={years} key={years}>{years} years</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Effective tax rate <strong>{accountingPolicy.effectiveTaxRatePercent}%</strong></span>
+            <input aria-label="Effective tax rate" type="range" min="0" max="60" step="1"
+              value={accountingPolicy.effectiveTaxRatePercent}
+              onChange={event => onAccountingPolicyChange({
+                ...accountingPolicy, effectiveTaxRatePercent: Number(event.target.value),
+              })} />
+          </label>
+        </div>
+        <div className="vro-accounting-model__results" aria-live="polite">
+          <span>Annual amortization<strong>{readCurrency(accountingImpact.annualAmortizationEuros, currency)}</strong></span>
+          <span>Pre-tax contribution<strong>{readCurrency(accountingImpact.pretaxContributionEuros, currency)}</strong></span>
+          <span>Tax effect<strong>−{readCurrency(accountingImpact.taxEffectEuros, currency)}</strong></span>
+          <span>After-tax contribution<strong>{readCurrency(accountingImpact.afterTaxContributionEuros, currency)}</strong></span>
+        </div>
+        <p className="vro-accounting-model__note">The tax effect is applied only to positive contribution; no tax benefit is assumed for a loss. These controls change this view's scenario, not saved project or Finance records.</p>
+      </section>
       <div className="vro-driver-tree__group-target">
         <span><strong>Allianz Group Operating Profit</strong><small>FY2026 outlook</small></span>
         <strong>{readCurrency(operatingProfitTargetEuros, currency)}</strong>
@@ -848,6 +922,46 @@ function ValueDriverTree({
         <span>Quality attainment: {readPercent(totals.qualityAchievementPercent)}</span>
         <span>Annual volume: project-level input</span>
       </div>
+      <details className="vro-service-catalog" data-testid="vro-service-catalog">
+        <summary><span><strong>Service map</strong><small>ITIL service value chain · {serviceCatalog.length} service groups · {serviceCatalog.reduce((count, item) => count + item.projects.length, 0)} linked projects</small></span><ChevronDown size={16} /></summary>
+        {serviceCatalog.length === 0 ? <p>No service records are available.</p> : (
+          <div className="vro-driver-tree__branch">
+            {serviceCatalog.map(service => <article className="vro-driver-tree__node" key={service.id}>
+              <strong>{service.name}</strong>
+              <span>{service.operatingEntity} · {service.serviceHub} · {service.provider}</span>
+              <p>{service.purpose}</p>
+              <span>{readCurrency(service.annualTechnologyCostEuros, currency)} annual technology cost</span>
+              <ul>
+                <li>ITIL activities: {service.itilActivities.join(" · ")}</li>
+                {service.projects.map(project => <li key={project.id}>
+                  {project.name} · {readCurrency(project.annualTechnologyCostEuros, currency)}
+                  {project.workloadUnits.map(unit => ` · ${readCurrency(unit.costPerUnitEuros, currency)} / ${unit.unit}`).join("")}
+                  {project.slaHours !== undefined && project.slaTargetHours !== undefined
+                    ? ` · SLA ${readNumber(project.slaHours, 1)} / ${readNumber(project.slaTargetHours, 1)} hours` : ""}
+                  {project.qualityPercent !== undefined && project.qualityTargetPercent !== undefined
+                    ? ` · quality ${readPercent(project.qualityPercent)} / ${readPercent(project.qualityTargetPercent)}` : ""}
+                  {project.businessCases.length ? ` · case: ${project.businessCases.map(item => item.name).join(", ")}` : ""}
+                </li>)}
+              </ul>
+            </article>)}
+          </div>
+        )}
+      </details>
+      <details className="vro-service-catalog" data-testid="vro-oe-strategy-bridge">
+        <summary><span><strong>Operating entity strategy targets</strong><small>Growth · Margin Expansion · Capital Efficiency</small></span><ChevronDown size={16} /></summary>
+        <p className="vro-accounting-model__note">Each operating entity rolls up its linked project inputs. Targets use the investment and operating-expense denominators shown here.</p>
+        <div className="vro-driver-tree__branch">
+          {oeStrategyBridge.map(entity => <article className="vro-driver-tree__node" key={entity.divisionId}>
+            <strong>{entity.operatingEntity}</strong>
+            <span>{entity.projectCount} linked projects · {readCurrency(entity.investmentDenominator, currency)} investment · {readCurrency(entity.operatingExpenseDenominator, currency)} annual operating expense</span>
+            <ul>
+              <li>Growth: {readCurrency(entity.growth.currentEuros, currency)} first-year cash / {readCurrency(entity.growth.targetEuros, currency)} target ({readPercent(entity.growth.targetPercent)} of investment)</li>
+              <li>Margin expansion: {readCurrency(entity.margin.currentEuros, currency)} pre-tax contribution / {readCurrency(entity.margin.targetEuros, currency)} target ({readPercent(entity.margin.targetPercent)} of operating expense)</li>
+              <li>Capital efficiency: {readCurrency(entity.capital.currentEuros, currency)} after-tax contribution / {readCurrency(entity.capital.targetEuros, currency)} target ({readPercent(entity.capital.targetPercent)} of investment)</li>
+            </ul>
+          </article>)}
+        </div>
+      </details>
     </div>
   </details>;
 }
