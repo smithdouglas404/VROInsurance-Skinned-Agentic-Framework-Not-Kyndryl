@@ -14,7 +14,7 @@
 
 ## 1. Readiness checklist — complete before the client session
 
-This is a runbook, not a claim that the live session has been rehearsed. The current Allianz lifecycle has three editable opportunity drafts and one direct Business Case; all four have a segment and Value Stream, but none is linked to a project yet. Four sponsor reviews are pending and unassigned. Existing portfolio projects and benefits do not automatically become approved lifecycle cases.
+This is a runbook, not a claim that the live session has been rehearsed. The current dashboard shows 4 Opportunities, 28 Business Cases and 27 value-linked projects. The remaining 30 projects stay in Segments and PMO without a Business Case link (57 projects total). Review the selected case’s current stage, project link and reviewer assignments during rehearsal; these counts do not prove that a specific approval flow has been completed.
 
 - [ ] Confirm the selected company is Allianz.
 - [ ] Confirm the main dashboard and relevant value stream load.
@@ -84,7 +84,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Say:** “Leadership needs to see whether investments are producing outcomes, which benefits need attention, and who owns the next action.”
 
-**Proof point:** The dashboard is the summary; deeper work remains attached to the underlying stream, case and project.
+**Proof point:** The dashboard is the summary; deeper work remains attached to the underlying stream, case and project. It shows the 4 / 28 / 27 lifecycle counts, 30 projects without a Business Case link, the compact value cards and the five objectives with the expandable Value Driver Tree.
 
 **Avoid:** Adding up all visible figures. Forecast, validated value and risk are different measures, and may refer to different subsets.
 
@@ -160,7 +160,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Calculation checks:** At 30% conversion, annual cash benefit is €891K. At 60%, it is €1.782M. Do not assert the old €1.64M total without a separate deduction. Do not promise six-month payback without the implementation investment and calculation basis.
 
-**Then show the Value Driver Tree:** Group Operating Profit / Core RoE → Net Underwriting Result → operating drivers: automation rate, claims cost/speed and quality, FTE/cost per FTE, vendor-contract deviations and technology/AI run cost. The owner-supplied bridge is `Δ FTE efficiency × cost/FTE + third-party spend reduction − tech amortization`. Explain that capitalization, tax and other cost classifications need an approved policy input; do not present a default accounting assumption as Allianz policy. Keep the application’s published P&C denominator as operating insurance revenue, not relabeled earned premiums.
+**Then show the Value Driver Tree:** Group Operating Profit / Core RoE → Net Underwriting Result → operating drivers: automation rate, claims cost/speed and quality, FTE/cost per FTE, vendor-contract deviations and technology/AI run cost. The owner-supplied bridge is `Δ FTE efficiency × cost/FTE + third-party spend reduction − tech amortization`. The tree now also exposes annual amortization, pre-tax contribution, tax effect, after-tax contribution, project-to-service cost mapping and OE Growth / Margin Expansion / Capital Efficiency targets. Its capitalizable share, amortization period and tax rate are editable scenario assumptions—not Allianz-approved policy or published OE targets. Keep the application’s published P&C denominator as operating insurance revenue, not relabeled earned premiums.
 
 **Scope check:** The policy model and value-case financial bridge may have different input structures. Do not imply they are synchronized automatically. Use an explicit project/benefit association and adoption path where supported; inspect the actual linked benefit before claiming a portfolio contribution.
 
@@ -250,7 +250,7 @@ Replace placeholders with the IDs captured during rehearsal. Use existing projec
 
 **Optional:** Show a previously prepared revision and its fixture results. Do not activate a new rule during the primary walkthrough unless its effects have been rehearsed.
 
-**Runtime wording:** Describe the current implementation as versioned application-owned instructions and enforced controls with the Replit-supported AI path. Native Claude Skills execution remains blocked by the gateway’s HTTP 405 response. Do not claim that a catalog entry, prompt or application validator is a native Skill run.
+**Runtime wording:** Describe the current implementation as versioned application-owned instructions and enforced controls with the configured Replit-supported AI path. Native Claude Skills execution remains blocked by the gateway’s HTTP 405 response. Do not claim that a catalog entry, prompt or application validator is a native Skill run.
 
 ### Step 13 — Close at the portfolio
 
@@ -306,4 +306,4 @@ Keep it separate from the shared walkthrough:
 
 ### Current verification boundary
 
-Latest verification (2026-10-23): `npm run check` passed; the focused VRO portfolio/inbox/skills/Finance/persistence suite passed 54/54; rollback-only PostgreSQL checks for case-to-project conversion and value-measurement reconciliation passed; `.agents/outputs/vro-main-app-verification.mjs` passed after the latest application restart with no browser runtime errors. Its connected journey used an isolated fixture and removed it; it did not alter shared Allianz records. Development personas and role checks were exercised, not production authentication. The latest recorded shared lifecycle state remains three opportunity drafts and one direct Business Case with no lifecycle project link; sponsor reviews remain unassigned. Native Claude Skills execution remains blocked by HTTP 405. The complete test suite, a production release, and an owner-approved shared case-to-project rehearsal are not claimed. Recheck counts and assignments immediately before the client session.
+Latest verification (2026-10-24): `npm run check` passed and the focused VRO accounting, service-map, OE-target and objectives suite passed 15/15. The rendered `/dashboard` and `/dashboard/vro` pages loaded without browser runtime errors; the current API returned 57 VRO projects and 32 total case records, presented on the dashboard as 4 Opportunities and 28 Business Cases. It reports 27 value-linked projects and 30 projects without a Business Case link. The three project-to-case links for AI Transformation, DORA and India JV resolve to their corresponding project names. This pass reviewed the rendered page, APIs and current walkthrough; it did not rehearse a new opportunity through both approvals and project conversion, or perform an owner-approved shared case-to-project action. Native Claude Skills execution remains blocked by HTTP 405. Do not claim a live approval rehearsal, a production release or full-suite verification from these checks. Recheck counts and assignments immediately before the client session.

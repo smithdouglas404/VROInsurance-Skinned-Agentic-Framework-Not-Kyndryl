@@ -9,7 +9,7 @@
 
 **Presenter companion:** [Demo walkthrough](../demos/allianz-vro-demo-walkthrough.md).
 
-**Presenter preparation:** Use one approved policy-amendment case and its linked project. The current Allianz lifecycle contains three editable opportunity drafts and one direct Business Case; none is linked to a project, and four sponsor reviews are pending and unassigned. This presentation does not create a case, record an approval, or establish that the live demonstration has been rehearsed.
+**Presenter preparation:** The current dashboard shows 4 Opportunities, 28 Business Cases, 27 value-linked projects and 30 other projects that remain in Segments and PMO without a Business Case link (57 projects total). Choose and verify the specific case, project, segment and reviewer assignments immediately before presenting. The end-to-end approval/conversion rehearsal is not established by these counts; this presentation does not create a case or record an approval.
 
 ---
 
@@ -167,7 +167,7 @@ Group Operating Profit / Core RoE
 
 > Realized value (€) = (Δ FTE efficiency × cost/FTE) + third-party spend reduction − technology amortization
 
-**Speaker note:** “The tree makes assumptions visible and traceable. Capitalization, tax effects and non-personnel classifications must be configured to the applicable policy; they are not inferred from this equation. Keep each measure’s published accounting definition—for example, do not relabel Allianz’s P&C operating-insurance-revenue basis as earned premiums.”
+**Speaker note:** “The tree makes assumptions visible and traceable. The app exposes editable capitalization, amortization and tax inputs; values shown are planning assumptions, not an approved Allianz accounting policy. Keep each measure’s published accounting definition—for example, do not relabel Allianz’s P&C operating-insurance-revenue basis as earned premiums.”
 
 **Visual/demo cue:** Expand the VDT, follow a group/segment result into its operating drivers, then open the linked project and its cost-conversion actions.
 
@@ -228,7 +228,7 @@ Group Operating Profit / Core RoE
 
 **Speaker notes**
 
-“The business can inspect the expertise guiding the analysis. The application enforces review and baseline controls, while Claude uses the saved instructions to generate contextual questions and analysis. We distinguish that implementation from native Claude Skills execution; we do not claim an execution capability merely because a skill name appears on a screen.”
+“The business can inspect the expertise guiding the analysis. The application enforces review and baseline controls, while its configured Replit-supported AI path uses saved instructions for contextual questions and analysis. Native Claude Skills execution remains blocked by the current gateway response; we do not claim an execution capability merely because a skill name appears on a screen.”
 
 **Visual/demo cue:** Open Skills only after showing the business outcome and the agent response.
 
