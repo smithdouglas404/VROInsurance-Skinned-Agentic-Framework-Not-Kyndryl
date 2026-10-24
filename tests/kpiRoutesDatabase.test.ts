@@ -42,8 +42,8 @@ test("real KPI handlers persist scoped PostgreSQL edits and retain division cont
     });
     invalidateConfigCache();
   });
-  await ensureKpiEntrySchema();
-  await ensureKpiEntrySchema(); // Startup DDL must be safe to replay.
+  // Startup DDL must be safe to replay, including concurrent app/test startup.
+  await Promise.all([ensureKpiEntrySchema(), ensureKpiEntrySchema()]);
   await db.insert(whiteLabelConfigs).values([
     { id: tenantA, companyName: `KPI test A ${tag}`, status: "draft" },
     { id: tenantB, companyName: `KPI test B ${tag}`, status: "draft" },
