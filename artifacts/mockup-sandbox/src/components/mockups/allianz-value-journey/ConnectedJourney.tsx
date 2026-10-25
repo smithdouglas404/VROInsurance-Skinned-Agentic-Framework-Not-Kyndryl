@@ -831,36 +831,57 @@ export function ConnectedJourney() {
     else if (association.kind === "Opportunity") openOpportunity(association.id);
     else nav(association.kind === "Segment" ? "segment" : "home");
   };
-  const navItems = [
-    { id: "home" as View, label: "Value overview", icon: Activity },
-    { id: "action-inbox" as View, label: "Action Inbox", icon: ShieldCheck },
-    { id: "opportunities" as View, label: "Opportunities", icon: GitBranch },
-    { id: "business-cases" as View, label: "Business cases", icon: FileQuestion },
-    { id: "projects" as View, label: "Projects", icon: BriefcaseBusiness },
-    { id: "pmo" as View, label: "PMO Agent", icon: Activity },
-    { id: "agents" as View, label: "Value Agents", icon: BrainCircuit },
-    { id: "segment" as View, label: "Segments", icon: Target },
-    { id: "skills" as View, label: "Skills library", icon: Layers3 },
-  ];
   const pageNames: Record<View, string> = { home: "Value overview", "action-inbox": "Action Inbox", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", agents: "Value Agents", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Notification Center" };
+  const flowSteps: { id: View; step: string; title: string; detail: string; active: boolean; count: number | null }[] = [
+    { id: "home", step: "01", title: "Portfolio", detail: "returns & targets", active: view === "home" || view === "stream", count: null },
+    { id: "opportunities", step: "02", title: "Opportunity", detail: "intake & GO / NO-GO", active: view === "opportunities", count: totals.opportunityCount },
+    { id: "business-cases", step: "03", title: "Business Case", detail: "executive & funding gate", active: view === "business-cases" || view === "case", count: totals.caseCount },
+    { id: "projects", step: "04", title: "Project", detail: "segment & delivery", active: view === "projects" || view === "project" || view === "pmo", count: totals.projectCount },
+    { id: "kpis", step: "05", title: "Value proof", detail: "streams & project KPIs", active: view === "kpis", count: kpiRegister.length },
+    { id: "skills", step: "06", title: "Governance", detail: "skills & agent controls", active: view === "skills" || view === "agents", count: null },
+  ];
+  const openWorkspace = (next: View, event: ReactMouseEvent<HTMLButtonElement>) => {
+    nav(next);
+    event.currentTarget.closest("details")?.removeAttribute("open");
+  };
 
   return <div className="allianz-journey">
     <div className="aj-shell">
-      <aside className="aj-side" aria-label="Allianz workspace navigation">
-        <div className="aj-brand"><img className="aj-brand-logo" src="/__mockup/images/allianz-logo.svg" alt="Allianz" /><div className="aj-brandname">Value office<span>Opportunity to value</span></div></div>
-        <div className="aj-nav-label">Investment lifecycle</div>
-        <nav className="aj-nav">{navItems.map(item => { const Icon = item.icon; return <button key={item.id} type="button" aria-label={item.label} aria-current={view === item.id ? "page" : undefined} onClick={() => nav(item.id)}><Icon aria-hidden="true" /><span>{item.label}</span>{item.id === "action-inbox" && <span className="aj-nav-count">{pendingHumanActions}</span>}</button>; })}
-          <div className="aj-nav-label">Context</div>
-          <button type="button" aria-label="Portfolio" onClick={() => nav("portfolio")}><BriefcaseBusiness /><span>Portfolio</span></button>
-          <button type="button" aria-label="M&A" onClick={() => nav("ma")}><Scale /><span>M&A</span></button>
-          <button type="button" aria-label="KPIs" onClick={() => nav("kpis")}><ListChecks /><span>KPIs</span></button>
-          <button type="button" aria-label="VRO Framework" onClick={() => nav("framework")}><BookOpen /><span>VRO Framework</span></button>
-          <div className="aj-nav-label">Activity</div><button type="button" aria-label="Notification Center" aria-current={view === "inbox" ? "page" : undefined} onClick={() => nav("inbox")}><Bell /><span>Notification Center</span><span className="aj-nav-count">{notices.filter(n => n.status === "Waiting").length}</span></button>
-        </nav>
-        <div className="aj-side-foot">Connected record chain · Opportunity → Business Case → Project → Value</div>
-      </aside>
       <div className="aj-main">
-        <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open Action Inbox" onClick={() => nav("action-inbox")}><ShieldCheck /><span>{pendingHumanActions}</span></button></div></header>
+        <header className="aj-topbar">
+          <button className="aj-cockpit-brand" type="button" onClick={() => nav("home")} aria-label="Allianz Value Office portfolio home">
+            <img src="/__mockup/images/allianz-logo.svg" alt="" /><span>Allianz Value<small>Portfolio cockpit</small></span>
+          </button>
+          <div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div>
+          <div className="aj-top-actions"><label className="sr-only" htmlFor="aj-role">View portfolio scope</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="View portfolio scope"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-inbox-cta" aria-label={`Open Action Inbox, ${pendingHumanActions} items requiring review`} onClick={() => nav("action-inbox")}><ShieldCheck /><span>Action Inbox</span><b>{pendingHumanActions}</b></button></div>
+        </header>
+        <nav className="aj-workflow-nav" aria-label="Opportunity-to-value workflow">
+          <div className="aj-workflow-path">
+            {flowSteps.map((step, index) => <div className="aj-workflow-item" key={step.step}>
+              <button type="button" className={step.active ? "aj-workflow-step is-active" : "aj-workflow-step"}
+                aria-current={step.active ? "step" : undefined}
+                aria-label={`${step.step} ${step.title}${step.count === null ? "" : `, ${step.count} records`}. ${step.detail}`}
+                onClick={() => nav(step.id)}>
+                <span className="aj-workflow-index">{step.step}</span>
+                <span className="aj-workflow-label"><strong>{step.title}{step.count === null ? "" : <i>{step.count}</i>}</strong><small>{step.detail}</small></span>
+              </button>
+              {index < flowSteps.length - 1 && <ArrowRight className="aj-workflow-arrow" size={15} aria-hidden="true" />}
+            </div>)}
+          </div>
+          <details className="aj-workspace-menu">
+            <summary aria-label="Open related workspaces"><Layers3 size={16} /><span>More</span><ChevronDown size={13} /></summary>
+            <div className="aj-workspace-menu-panel" role="group" aria-label="Related workspaces">
+              <p>CONNECTED WORKSPACES</p>
+              <button type="button" onClick={e => openWorkspace("pmo", e)}><Activity />PMO Agent</button>
+              <button type="button" onClick={e => openWorkspace("agents", e)}><BrainCircuit />Value Agents</button>
+              <button type="button" onClick={e => openWorkspace("segment", e)}><Target />Business Segments</button>
+              <button type="button" onClick={e => openWorkspace("portfolio", e)}><BriefcaseBusiness />Portfolio inventory</button>
+              <button type="button" onClick={e => openWorkspace("ma", e)}><Scale />M&amp;A</button>
+              <button type="button" onClick={e => openWorkspace("framework", e)}><BookOpen />VRO Framework</button>
+              <button type="button" onClick={e => openWorkspace("inbox", e)}><Bell />Notification Center<span>{notices.filter(n => n.status === "Waiting").length}</span></button>
+            </div>
+          </details>
+        </nav>
         <main className="aj-page" key={view}>
           {view === "home" && <HomeDashboard
             streams={streams}
@@ -1111,6 +1132,38 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       <button className="aj-home-summary-count" onClick={openProjects}><span>Linked Projects</span><strong>{totals.projectCount}</strong></button>
       <button className="aj-btn aj-btn-primary aj-home-action-link" onClick={openActionInbox}><span>Action Inbox · human decisions</span><b>{pendingActions}</b></button>
     </div>
+    <section className="aj-investment-flow" aria-labelledby="aj-investment-flow-title">
+      <div className="aj-investment-flow-heading">
+        <div><span className="aj-label">One connected investment journey</span><h2 id="aj-investment-flow-title">Opportunity → value realization</h2></div>
+        <p>Each record carries its segment and evidence forward. People—not the agent—make the GO / NO-GO and funding decisions.</p>
+      </div>
+      <div className="aj-investment-flow-steps">
+        <button type="button" onClick={openOpportunities}>
+          <span className="aj-investment-flow-index">01 · INTAKE</span><strong>Project opportunity <b>{opportunities.length}</b></strong>
+          <span>Crowdsourced context, indicative value and linked Skills review.</span>
+          <small>{opportunities.filter(record => record.status === "Assessment" || record.status === "HOLD").length} in assessment or on hold</small>
+        </button>
+        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Human<br />GO / NO-GO</small></span>
+        <button type="button" onClick={openBusinessCases}>
+          <span className="aj-investment-flow-index">02 · BUSINESS PLAN</span><strong>Business Case <b>{cases.length}</b></strong>
+          <span>Deepened investment, evidence, value measures and segment.</span>
+          <small>{cases.filter(record => record.status === "Executive review").length} executive · {cases.filter(record => record.status === "Funding review").length} funding review</small>
+        </button>
+        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Separate<br />CFO funding</small></span>
+        <button type="button" onClick={openProjects}>
+          <span className="aj-investment-flow-index">03 · DELIVERY</span><strong>Projects &amp; PMO <b>{projects.length}</b></strong>
+          <span>A funded Case becomes its segment-assigned Project.</span>
+          <small>{cases.filter(record => record.status === "Approved" && Boolean(record.projectId)).length} funded Cases linked to Projects</small>
+        </button>
+        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Measure<br />benefits</small></span>
+        <button type="button" onClick={openKpis}>
+          <span className="aj-investment-flow-index">04 · VALUE PROOF</span><strong>KPIs &amp; outcomes <b>{projects.reduce((count, project) => count + project.measures.length, 0)}</b></strong>
+          <span>Project measures roll into their stream, not a duplicate total.</span>
+          <small>{streams.length} value streams · measured projects only</small>
+        </button>
+      </div>
+      <div className="aj-investment-flow-foot"><ShieldCheck size={15} /><span><b>Human gates stay explicit.</b> Opportunity GO opens Business Case review; executive review and CFO funding remain separate. Agents can explain or propose a change, not approve it.</span><button type="button" onClick={openActionInbox}>Open Human Review Inbox <ArrowRight size={14} /></button></div>
+    </section>
     <nav className="aj-dashboard-tabs" role="tablist" aria-label="Value realization home detail">
       {dashboardTabs.map(tab => <button key={tab.id} type="button" role="tab"
         id={`aj-home-tab-${tab.id}`} aria-selected={homeTab === tab.id}

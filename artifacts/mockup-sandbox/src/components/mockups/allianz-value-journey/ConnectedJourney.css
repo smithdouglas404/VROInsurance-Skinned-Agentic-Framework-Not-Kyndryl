@@ -94,6 +94,58 @@
 .allianz-journey .aj-vr-proof-detail li > span { color:#315a4d; font:500 11px var(--aj-mono); }
 .allianz-journey .aj-vr-proof-detail .aj-link { justify-content:start; padding:0; text-align:left; font-size:11px; }
 .allianz-journey .aj-evidence-visuals { display:grid; gap:17px; margin-top:22px; }
+.allianz-journey .aj-shell { display:flex; flex-direction:column; min-height:100dvh; }
+.allianz-journey .aj-main { min-width:0; width:100%; }
+.allianz-journey .aj-topbar { display:grid; grid-template-columns:auto minmax(90px,1fr) auto; min-height:70px; }
+.allianz-journey .aj-cockpit-brand { display:inline-flex; align-items:center; gap:10px; min-width:0; padding:0; border:0; color:#163c56; background:none; text-align:left; cursor:pointer; }
+.allianz-journey .aj-cockpit-brand img { display:block; width:39px; height:31px; object-fit:contain; }
+.allianz-journey .aj-cockpit-brand > span { display:grid; gap:2px; font:750 14px/1.15 var(--aj-display); white-space:nowrap; }
+.allianz-journey .aj-cockpit-brand small { color:#6c7f8c; font:600 10px var(--aj-body); letter-spacing:.035em; }
+.allianz-journey .aj-top-actions { justify-content:flex-end; }
+.allianz-journey .aj-inbox-cta { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:8px 13px; border-color:#c7d7cb; color:#155c49; background:#f5faf5; }
+.allianz-journey .aj-inbox-cta b { display:grid; min-width:22px; height:22px; padding:0 5px; place-items:center; border-radius:11px; color:#fff; background:#a64a42; font:650 12px var(--aj-mono); }
+.allianz-journey .aj-workflow-nav { position:sticky; top:70px; z-index:9; display:flex; align-items:stretch; gap:10px; width:100%; padding:8px clamp(18px,3vw,42px); border-bottom:1px solid #d8e2e7; background:rgba(243,247,249,.97); box-shadow:0 3px 12px rgba(32,66,82,.04); backdrop-filter:blur(14px); }
+.allianz-journey .aj-workflow-path { display:grid; flex:1; grid-template-columns:repeat(6,minmax(0,1fr)); min-width:0; }
+.allianz-journey .aj-workflow-item { position:relative; display:flex; min-width:0; align-items:center; }
+.allianz-journey .aj-workflow-step { display:flex; flex:1; align-items:center; gap:10px; min-width:0; min-height:53px; padding:7px 10px; border:1px solid transparent; border-radius:7px; color:#445d6d; background:transparent; text-align:left; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
+.allianz-journey .aj-workflow-step:hover { border-color:#d2e0e4; background:#fff; }
+.allianz-journey .aj-workflow-step.is-active { border-color:#bfd7c9; color:#145b4a; background:#fff; box-shadow:0 2px 8px rgba(23,66,52,.06); }
+.allianz-journey .aj-workflow-index { display:grid; flex:none; width:30px; height:30px; place-items:center; border:1px solid #d2dfe3; border-radius:50%; color:#476778; background:#f7fafb; font:600 11px var(--aj-mono); }
+.allianz-journey .aj-workflow-step.is-active .aj-workflow-index { border-color:#15795e; color:#fff; background:#15795e; }
+.allianz-journey .aj-workflow-label { display:grid; gap:3px; min-width:0; }
+.allianz-journey .aj-workflow-label strong { display:flex; align-items:center; gap:6px; overflow:hidden; font-size:13px; white-space:nowrap; text-overflow:ellipsis; }
+.allianz-journey .aj-workflow-label strong i { display:grid; min-width:20px; height:20px; padding:0 5px; place-items:center; border-radius:12px; color:#486174; background:#edf2f3; font:500 10px var(--aj-mono); font-style:normal; }
+.allianz-journey .aj-workflow-label small { overflow:hidden; color:#71818a; font-size:11px; white-space:nowrap; text-overflow:ellipsis; }
+.allianz-journey .aj-workflow-arrow { position:absolute; right:-7px; z-index:1; flex:none; color:#9cadb2; }
+.allianz-journey .aj-workspace-menu { position:relative; flex:none; align-self:stretch; }
+.allianz-journey .aj-workspace-menu > summary { display:flex; align-items:center; justify-content:center; gap:7px; min-width:86px; min-height:53px; padding:7px 11px; border:1px solid #d5e0e4; border-radius:7px; color:#445d6d; background:#fff; font-size:13px; font-weight:650; cursor:pointer; list-style:none; }
+.allianz-journey .aj-workspace-menu > summary::-webkit-details-marker { display:none; }
+.allianz-journey .aj-workspace-menu[open] > summary { color:#155d4b; border-color:#bfd7c9; }
+.allianz-journey .aj-workspace-menu-panel { position:absolute; top:calc(100% + 8px); right:0; z-index:30; display:grid; width:260px; gap:3px; padding:10px; border:1px solid #d8e3e2; border-radius:9px; background:#fff; box-shadow:0 14px 38px rgba(26,54,65,.17); }
+.allianz-journey .aj-workspace-menu-panel p { margin:3px 8px 6px; color:#71808a; font-size:10px; font-weight:700; letter-spacing:.11em; }
+.allianz-journey .aj-workspace-menu-panel button { display:flex; align-items:center; gap:10px; min-height:39px; padding:8px; border:0; border-radius:6px; color:#344e60; background:transparent; text-align:left; font:600 13px var(--aj-body); cursor:pointer; }
+.allianz-journey .aj-workspace-menu-panel button:hover { color:#145b4a; background:#f1f6f3; }
+.allianz-journey .aj-workspace-menu-panel button svg { width:16px; height:16px; flex:none; }
+.allianz-journey .aj-workspace-menu-panel button span { display:grid; width:22px; height:22px; margin-left:auto; place-items:center; border-radius:50%; color:#fff; background:#a64a42; font:600 11px var(--aj-mono); }
+.allianz-journey .aj-investment-flow { margin:8px 0 25px; padding:20px clamp(16px,2.3vw,27px) 15px; border:1px solid #d7e2e8; border-top:3px solid #19775d; border-radius:9px; background:linear-gradient(112deg,#fff 0%,#fbfcf8 59%,#f3f7f4 100%); box-shadow:0 4px 15px rgba(29,65,78,.045); }
+.allianz-journey .aj-investment-flow-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:15px; }
+.allianz-journey .aj-investment-flow-heading h2 { margin:3px 0 0; color:#203f52; font:750 19px/1.25 var(--aj-display); letter-spacing:-.035em; }
+.allianz-journey .aj-investment-flow-heading p { max-width:540px; margin:0; color:#61737d; font-size:13px; line-height:1.5; }
+.allianz-journey .aj-investment-flow-steps { display:grid; grid-template-columns:minmax(0,1fr) 57px minmax(0,1fr) 57px minmax(0,1fr) 57px minmax(0,1fr); align-items:stretch; gap:5px; }
+.allianz-journey .aj-investment-flow-steps > button { display:grid; align-content:start; gap:7px; min-width:0; min-height:144px; padding:15px; border:1px solid #d9e3e5; border-radius:8px; color:#314e5e; background:#fff; text-align:left; cursor:pointer; transition:transform .15s,border-color .15s,box-shadow .15s; }
+.allianz-journey .aj-investment-flow-steps > button:hover { transform:translateY(-2px); border-color:#a4c6b5; box-shadow:0 5px 14px rgba(32,74,57,.08); }
+.allianz-journey .aj-investment-flow-index { color:#19775d; font-size:10px; font-weight:750; letter-spacing:.085em; }
+.allianz-journey .aj-investment-flow-steps > button > strong { display:flex; align-items:center; gap:7px; font:700 15px/1.35 var(--aj-display); }
+.allianz-journey .aj-investment-flow-steps > button > strong b { display:grid; min-width:24px; height:24px; padding:0 6px; place-items:center; border-radius:13px; color:#205945; background:#eaf3ed; font:600 11px var(--aj-mono); }
+.allianz-journey .aj-investment-flow-steps > button > span:not(.aj-investment-flow-index) { color:#687985; font-size:12px; line-height:1.5; }
+.allianz-journey .aj-investment-flow-steps > button > small { align-self:end; padding-top:6px; border-top:1px solid #edf0ec; color:#697c84; font-size:11px; line-height:1.45; }
+.allianz-journey .aj-investment-flow-link { display:grid; align-content:center; justify-items:center; gap:5px; color:#719083; text-align:center; }
+.allianz-journey .aj-investment-flow-link small { color:#61746e; font-size:10px; font-weight:650; line-height:1.35; }
+.allianz-journey .aj-investment-flow-foot { display:flex; align-items:center; gap:9px; margin-top:11px; padding-top:11px; border-top:1px solid #e2e9e4; color:#526974; font-size:12px; line-height:1.45; }
+.allianz-journey .aj-investment-flow-foot > svg { flex:none; color:#21775b; }
+.allianz-journey .aj-investment-flow-foot > span { flex:1; }
+.allianz-journey .aj-investment-flow-foot button { display:flex; align-items:center; gap:6px; flex:none; padding:7px 10px; border:1px solid #bdd4c6; border-radius:6px; color:#175f49; background:#fff; font:650 12px var(--aj-body); cursor:pointer; }
+.allianz-journey .aj-investment-flow-foot button:hover { background:#edf5ef; }
 .allianz-journey .aj-vr-outcome-chart { min-width:0; padding:20px clamp(15px,2.4vw,27px) 16px; border:1px solid var(--aj-line); border-radius:10px; background:linear-gradient(123deg,#fffefa 0%,#f7f8ef 72%,#edf3e8 100%); box-shadow:0 4px 16px rgba(23,61,60,.045); }
 .allianz-journey .aj-vr-outcome-chart > header { display:flex; justify-content:space-between; align-items:end; gap:15px; }
 .allianz-journey .aj-vr-outcome-chart h3 { margin:3px 0 4px; color:#173d3c; font:700 21px var(--aj-display); letter-spacing:-.035em; }
@@ -326,4 +378,49 @@
   .allianz-journey .aj-home-vro-summary .pvo-metric-label svg { flex:0 0 14px; width:14px; height:14px; }
   .allianz-journey .aj-home-vro-summary .pvo-metric strong { font-size:20px; line-height:1.1; overflow-wrap:anywhere; }
   .allianz-journey .aj-home-vro-summary .pvo-metric small { font-size:9px; line-height:1.25; }
+}
+
+@media (max-width:1080px) {
+  .allianz-journey .aj-workflow-nav { align-items:flex-start; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; }
+  .allianz-journey .aj-workflow-path { display:flex; flex:0 0 auto; width:max-content; }
+  .allianz-journey .aj-workflow-item { flex:0 0 170px; }
+  .allianz-journey .aj-workspace-menu { position:sticky; right:0; z-index:3; margin-left:auto; padding-left:7px; background:#f3f7f9; }
+}
+@media (max-width:760px) {
+  .allianz-journey .aj-shell { display:flex; min-height:100dvh; padding-bottom:0; }
+  .allianz-journey .aj-topbar { position:sticky; top:0; z-index:11; grid-template-columns:minmax(0,1fr) auto; min-height:59px; gap:8px; padding:7px 12px; }
+  .allianz-journey .aj-cockpit-brand { gap:7px; }
+  .allianz-journey .aj-cockpit-brand img { width:32px; height:27px; }
+  .allianz-journey .aj-cockpit-brand > span { font-size:12px; }
+  .allianz-journey .aj-cockpit-brand small { font-size:9px; }
+  .allianz-journey .aj-crumb { display:none; }
+  .allianz-journey .aj-top-actions { gap:4px; }
+  .allianz-journey .aj-topbar .aj-select { width:88px; max-width:88px; min-width:0; padding:7px 8px; font-size:11px; }
+  .allianz-journey .aj-inbox-cta { min-height:36px; gap:5px; padding:5px 7px; font-size:0; }
+  .allianz-journey .aj-inbox-cta svg { width:18px; height:18px; }
+  .allianz-journey .aj-inbox-cta b { min-width:19px; height:19px; font-size:10px; }
+  .allianz-journey .aj-workflow-nav { position:sticky; top:59px; z-index:10; gap:4px; padding:6px 8px; }
+  .allianz-journey .aj-workflow-path { gap:1px; }
+  .allianz-journey .aj-workflow-item { flex-basis:140px; }
+  .allianz-journey .aj-workflow-step { min-height:45px; gap:7px; padding:5px 7px; }
+  .allianz-journey .aj-workflow-index { width:26px; height:26px; font-size:10px; }
+  .allianz-journey .aj-workflow-label strong { font-size:12px; }
+  .allianz-journey .aj-workflow-label small { font-size:10px; }
+  .allianz-journey .aj-workflow-arrow { right:-5px; width:12px; }
+  .allianz-journey .aj-workspace-menu { min-width:66px; padding-left:4px; }
+  .allianz-journey .aj-workspace-menu > summary { min-width:64px; min-height:45px; gap:4px; padding:5px 6px; font-size:11px; }
+  .allianz-journey .aj-workspace-menu-panel { position:fixed; top:auto; right:8px; width:min(280px,calc(100vw - 16px)); max-height:70dvh; overflow:auto; }
+  .allianz-journey .aj-investment-flow { margin:6px 0 20px; padding:15px 13px 12px; }
+  .allianz-journey .aj-investment-flow-heading { display:grid; gap:5px; }
+  .allianz-journey .aj-investment-flow-heading h2 { font-size:18px; }
+  .allianz-journey .aj-investment-flow-heading p { font-size:12px; }
+  .allianz-journey .aj-investment-flow-steps { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .allianz-journey .aj-investment-flow-steps > button { min-height:0; padding:12px; }
+  .allianz-journey .aj-investment-flow-steps > button > strong { font-size:14px; }
+  .allianz-journey .aj-investment-flow-link { grid-template-columns:22px auto; justify-content:start; justify-items:start; gap:6px; min-height:29px; padding-left:14px; text-align:left; }
+  .allianz-journey .aj-investment-flow-link svg { transform:rotate(90deg); }
+  .allianz-journey .aj-investment-flow-link small br { display:none; }
+  .allianz-journey .aj-investment-flow-foot { align-items:flex-start; flex-wrap:wrap; font-size:12px; }
+  .allianz-journey .aj-investment-flow-foot > span { flex:1 1 calc(100% - 30px); }
+  .allianz-journey .aj-investment-flow-foot button { margin-left:24px; }
 }

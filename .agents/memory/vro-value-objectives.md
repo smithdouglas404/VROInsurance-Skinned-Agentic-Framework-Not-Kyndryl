@@ -29,19 +29,16 @@ executive presentation, but has not approved copying that design or its delivery
 widgets. Keep portfolio value prominent, retain expandable linked-project streams,
 and leave detailed delivery metrics in PMO rather than making them the home-page focus.
 
-The uploaded dark Value Realization Workspace was an intermediate reference, not
-the final visual direction. The owner subsequently asked to restore the earlier
-fuller, scrollable overview in the existing site's light Allianz colors, with larger
-text, value streams, charts and deeper evidence. Preserve left-menu access to the
-other workspaces; the overview does not replace those destinations.
-Top-level financial numbers must expose their formulas, itemized contributing records,
-periods and baseline/current distinction; AI explanations do not replace the arithmetic.
+The owner explicitly confirmed liking the earlier information-rich value overview,
+but wants that depth incorporated into the uploaded cockpit's flow, not a return to
+traditional left-menu navigation. Preserve readable site styling, stream accordions,
+charts, project/case/KPI evidence and access to all existing workspaces.
 
-**Why:** After viewing the dark source-based design, the owner said it was too small
-and preferred the earlier information-rich overview. They also emphasized that a
-value-realization lead must be able to challenge numbers and trace project/case rollups.
+**Why:** The owner said “this is the one that I really liked” about the fuller overview,
+then clarified that the uploaded reference was intended to move toward one cockpit
+experience, rather than separate screens reached primarily through a left sidebar.
 
-**How to apply:** Use the site's light shell and readable widgets rather than treating
-the dark reference as binding. Preserve the existing application workflows when
-integrating it, and distinguish prototype examples from live calculations. Do not
-treat an investment request or project budget as Finance approval.
+**How to apply:** Combine the earlier overview's information with contextual flow
+navigation and drilldowns. Do not mistake approval of its content for approval of its
+old navigation, or present a navigation-only adaptation as a complete source integration.
+
