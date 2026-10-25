@@ -23,6 +23,7 @@ import { publishValueFinanceReviews } from "@shared/valueFinanceReviews";
 import { getVroDemoPersonaState } from "./vroDemoPersonas";
 import { validateValueSkillBundle } from "@shared/valueSkillLibrary";
 import type { BusinessCaseIntake } from "@shared/businessCaseLifecycle";
+import { renderEccCapabilitiesDashboard } from "./eccDashboard";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -429,6 +430,22 @@ export function registerValueOperationsRoutes(app: Express) {
   app.get("/api/value-operations", async (req, res) => {
     try { const identity = await who(req); await reconcileValueOperations(identity.configId); res.setHeader("Cache-Control", "no-store"); res.json(await reply(identity)); }
     catch (error) { failure(res, error); }
+  });
+  app.get("/api/value-operations/ecc/dashboard", async (req, res) => {
+    try {
+      const configId = req.query.configId;
+      if (configId !== ALLIANZ_VRO_CONFIG_ID) throw new ValueOperationError(403, "Select the Allianz Value workspace.");
+      const scopedRequest = Object.create(req) as Request;
+      Object.defineProperty(scopedRequest, "headers", {
+        value: { ...req.headers, "x-config-id": configId },
+        configurable: true,
+      });
+      await who(scopedRequest);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'");
+      res.type("html").send(renderEccCapabilitiesDashboard());
+    } catch (error) { failure(res, error); }
   });
   app.post("/api/value-operations/skills/evaluate", async (req, res) => {
     try {
