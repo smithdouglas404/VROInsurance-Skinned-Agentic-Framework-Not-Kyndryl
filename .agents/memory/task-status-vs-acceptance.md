@@ -21,3 +21,11 @@ current authoritative record and the relevant acceptance checklist, then record
 concrete evidence. If the source cannot be checked in the current mode, state
 that limitation once, leave reconciliation unchecked, and never infer merge
 eligibility from a stale local note.
+
+## Manual Linear mirror and isolation
+
+Keep Allianz VRO work in its dedicated “Allianz VRO — Unified Workbench” Linear project. Do not move or update issues in the owner's other projects. Keep synchronization manual unless the owner explicitly requests automation.
+
+**Why:** The owner disabled automatic synchronization, requested a manual requirements/task sync, and specifically warned that their other Linear project must remain separate.
+
+**How to apply:** Resolve the dedicated project before writes, reuse its existing documents/issues on subsequent syncs, preserve exact source Markdown alongside readable copies, and distinguish synced requirements from implemented or verified application behavior.

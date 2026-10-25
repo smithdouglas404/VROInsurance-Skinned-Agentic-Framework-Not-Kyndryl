@@ -1120,3 +1120,13 @@ I hope I didn't lose everything because I asked you to move everything into the 
 ```text
 So what the fuck are we going to do? Are you going to go back and look at the context and then move me to build? You had asked me to move to build, and then you said you were moving to build. So what's going on?
 ```
+
+## Manual Linear synchronization and project isolation
+
+```text
+I need you to perform a sync to Linear because I've removed the automatic sync. So I need you to go ahead and sync all of these things into Linear so that we can get going Also, how are you going to, and did you do the screen redesign for all the other screens? Is that one of the activities here is to make sure that those things are done based on the logic that I've talked about?
+```
+
+```text
+You might need to create a section just for Linear because I have another project in there, so be careful
+```
