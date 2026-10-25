@@ -197,10 +197,20 @@ export function isOpportunityRecord(record: Pick<BusinessCaseLifecycle, "intake"
   return !record.decisions.some(decision => decision.gate === "sponsor" && decision.decision === "approve-for-assessment");
 }
 
+/** A new Business Case may be prepared from a saved, still-editable opportunity.
+ * Deferred, rejected and already-progressed records must continue through their
+ * existing review path rather than being copied into a second case.
+ */
+export function canCreateBusinessCaseFromOpportunity(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
+  return isOpportunityRecord(record) && ["draft", "returned"].includes(record.stage);
+}
+
 export type BusinessCaseLifecycle = {
   schemaVersion: 1;
   caseId: string;
   configId: string;
+  /** Set only when a separately created Business Case was sourced from an Opportunity. */
+  sourceOpportunityId?: string | null;
   ownerActorId: string;
   version: number;
   revision: number;

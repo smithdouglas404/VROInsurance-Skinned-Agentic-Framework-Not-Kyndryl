@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight, Plus, RefreshCw, Settings2,
+  ArrowRight, Bell, ChevronDown, ChevronRight, RefreshCw, Settings2,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
@@ -625,9 +625,6 @@ export function AllianzValueHome() {
         <p>Understand your investment portfolio, track returns against targets, and explore the projects delivering value.</p>
       </div>
       <div className="av-actions">
-        <Link href="/value-office" className="av-button"><ArrowRight size={16} />Explore portfolio</Link>
-        <Link href="/dashboard?tab=business-cases&view=value-pipeline" className="av-button"><BriefcaseBusiness size={16} />Create Business Case</Link>
-        <Link href="/dashboard?tab=opportunities" className="av-button av-button-primary"><Plus size={16} />Create opportunity</Link>
         <CustomizePanel sections={sections} setSections={setSections} onSave={saveLayout} onReset={resetLayout} storageNotice={storageNotice} />
       </div>
     </header>

@@ -18,7 +18,7 @@ import {
 } from "@shared/schema";
 import { getModel } from "./aiModels";
 import {
-  businessCaseFinancialsSchema, businessCaseIntakeSchema, businessCaseContributionInputSchema, businessCaseSkillRunSchema, canContinueGuidedDiscovery, canMapProjectToBusinessSegment, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
+  businessCaseFinancialsSchema, businessCaseIntakeSchema, businessCaseContributionInputSchema, businessCaseSkillRunSchema, canContinueGuidedDiscovery, canCreateBusinessCaseFromOpportunity, canMapProjectToBusinessSegment, canPrepareInvestment, hasCompletedGuidedDiscovery, calculateCaseFinancials, newBusinessCaseLifecycle,
   projectOpportunityValidationIssues, isOpportunityRecord, recordStakeholderInput,
   projectBmadContentSchema, projectTypeSchema, saveDiscoveryAnswer, snapshotInvestmentDecision, lifecycleCaseSummary, strategicValueConfirmationSchema, uniqueDiscoveryQuestions,
   type BusinessCaseLifecycle, type ProjectBmadDraft, type ProjectType,
@@ -45,6 +45,8 @@ const sourceDocumentsSchema = z.array(uploadedSourceSchema).max(5).default([]);
 const createIntakeEnvelopeSchema = z.object({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
   classificationConfirmed: strategicValueConfirmationSchema,
+  sourceOpportunityId: z.string().trim().min(1).max(120).optional(),
+  expectedOpportunityVersion: z.number().int().positive().optional(),
   asanaSource: asanaIntakeSourceSchema.optional(),
 }).strict();
 const updateSchemaWithDocuments = envelopeSchema.extend({
@@ -211,6 +213,33 @@ function validateState(raw: unknown, id: string, configId: string): BusinessCase
   return state;
 }
 
+function retainOpportunityDetails(
+  source: BusinessCaseLifecycle["intake"],
+  submitted: BusinessCaseLifecycle["intake"],
+): BusinessCaseLifecycle["intake"] {
+  const next = { ...source, ...submitted, entryPoint: "business-case" as const };
+  const keepSourceWhenBlank = [
+    "name", "problem", "opportunityType", "divisionId", "indicativeReturnEstimate",
+    "valueRealizationStatement", "valueMetricIdeas", "intendedOutcome", "sponsor",
+    "businessOwner", "scope", "alternatives", "dependencies", "risksAndMitigations",
+  ] as const;
+  for (const key of keepSourceWhenBlank) {
+    const value = submitted[key];
+    if (value == null || (typeof value === "string" && !value.trim())) {
+      (next as any)[key] = source[key];
+    }
+  }
+  if (!submitted.documents.length) next.documents = source.documents;
+  if (!submitted.criteria.length) next.criteria = source.criteria;
+  if (!submitted.measures.length) next.measures = source.measures;
+  if (!submitted.financials) next.financials = source.financials;
+  if (!submitted.skillBundle.length) {
+    next.skillBundle = source.skillBundle;
+    next.primarySkillId = source.primarySkillId;
+  }
+  return businessCaseIntakeSchema.parse(next);
+}
+
 export function registerBusinessCaseLifecycleRoutes(app: Express) {
   const editor: RequestHandler = accessPolicy.requireRoles("admin", "editor");
   const admin: RequestHandler = accessPolicy.requireRoles("admin");
@@ -316,6 +345,23 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         activeDemoPersonaId: who.activeDemoPersonaId,
          canEdit: who.role === "admin" || who.role === "editor", canApproveInvestment: who.canApproveInvestment,
          canContribute: Boolean(authenticatedUserId(req) && who.role) });
+    } catch (error) { respondError(res, error); }
+  });
+
+  app.get("/api/business-case-lifecycle/opportunities", async (req, res) => {
+    try {
+      const who = await reader(req);
+      const rows = await db.select().from(businessCaseLifecycles)
+        .where(eq(businessCaseLifecycles.configId, who.configId));
+      const states = rows.map(row => validateState(row.state, row.businessCaseId, who.configId));
+      const linkedOpportunityIds = new Set(states.flatMap(state => state.sourceOpportunityId ? [state.sourceOpportunityId] : []));
+      const opportunities = states.filter(state => canCreateBusinessCaseFromOpportunity(state) && !linkedOpportunityIds.has(state.caseId))
+        .map(lifecycle => ({
+          id: lifecycle.caseId, name: lifecycle.intake.name, stage: lifecycle.stage,
+          version: lifecycle.version, intake: lifecycle.intake,
+        }));
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ configId: who.configId, canEdit: who.role === "admin" || who.role === "editor", opportunities });
     } catch (error) { respondError(res, error); }
   });
 
@@ -457,7 +503,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     try {
       const who = await actor(req);
       const envelope = createIntakeEnvelopeSchema.parse(req.body);
-      const intake = envelope.intake;
+      let intake = envelope.intake;
+      const entryPoint = intake.entryPoint || "opportunity";
+      if (entryPoint === "business-case" && (!envelope.sourceOpportunityId || !envelope.expectedOpportunityVersion))
+        throw new VroInputError("Choose a saved, eligible Project Opportunity before creating a Business Case.");
+      if (entryPoint !== "business-case" && (envelope.sourceOpportunityId || envelope.expectedOpportunityVersion))
+        throw new VroInputError("Only a Business Case may reference a source Project Opportunity.");
       const sourceDocumentUploads = envelope.sourceDocuments;
       if (envelope.asanaSource && intake.entryPoint !== "opportunity")
         throw new VroInputError("Asana intake creates an opportunity, not an approved Business Case or project.");
@@ -477,6 +528,28 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         if (asanaSource) {
           const existing = await existingAsanaOpportunityTx(tx, who, asanaSource);
           if (existing) { alreadyLinked = true; return validateState(existing.lifecycle, existing.businessCase.id, who.configId); }
+        }
+        let sourceOpportunity: BusinessCaseLifecycle | null = null;
+        if (entryPoint === "business-case") {
+          const [sourceRow] = await tx.select().from(businessCaseLifecycles).where(and(
+            eq(businessCaseLifecycles.configId, who.configId),
+            eq(businessCaseLifecycles.businessCaseId, envelope.sourceOpportunityId!),
+          )).for("update");
+          if (!sourceRow) throw new VroInputError("The selected Project Opportunity is no longer available in this company.");
+          sourceOpportunity = validateState(sourceRow.state, sourceRow.businessCaseId, who.configId);
+          if (!canCreateBusinessCaseFromOpportunity(sourceOpportunity))
+            throw new VroInputError("This Project Opportunity is no longer eligible to start a separate Business Case. Continue it through its existing review.");
+          if (sourceOpportunity.version !== envelope.expectedOpportunityVersion)
+            throw new VroConflictError("The Project Opportunity changed. Refresh the pipeline and select it again.");
+          const linkedCases = await tx.select()
+            .from(businessCaseLifecycles)
+            .where(eq(businessCaseLifecycles.configId, who.configId));
+          const alreadyUsed = linkedCases.some(row => {
+            const state = validateState(row.state, row.businessCaseId, who.configId);
+            return state.sourceOpportunityId === sourceOpportunity!.caseId;
+          });
+          if (alreadyUsed) throw new VroInputError("A Business Case is already linked to this Project Opportunity. Open that case instead of creating a duplicate.");
+          intake = retainOpportunityDetails(sourceOpportunity.intake, intake);
         }
         await validateValueCaseSkillsTx(tx, who.configId, intake);
         const [division] = await tx.select({ id: divisions.id }).from(divisions)
@@ -516,8 +589,30 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           goNoGoCriteria: intake.criteria, stakeholderFeedback: [], pipelineSchedule: [], aiRecommendations: [],
           score: null, strategicAlignment: null,
         }).returning();
+        if (sourceOpportunity) {
+          const sourceDocuments = await tx.select({
+            filename: businessCaseDocuments.filename, mimeType: businessCaseDocuments.mimeType,
+            fileSize: businessCaseDocuments.fileSize, pageCount: businessCaseDocuments.pageCount,
+            extractedText: businessCaseDocuments.extractedText, fileData: businessCaseDocuments.fileData,
+          }).from(businessCaseDocuments).where(and(
+            eq(businessCaseDocuments.configId, who.configId),
+            eq(businessCaseDocuments.businessCaseId, sourceOpportunity.caseId),
+          ));
+          if (sourceDocuments.length) await tx.insert(businessCaseDocuments).values(sourceDocuments.map(document => ({
+            configId: who.configId, businessCaseId: businessCase.id, ...document, uploadedBy: who.userId,
+          })));
+        }
         const sourceDocuments = await persistSourceDocuments(tx, who, businessCase.id, sourceDocumentUploads);
         const state = newBusinessCaseLifecycle({ caseId: businessCase.id, configId: who.configId, actorId: who.userId, intake });
+        if (sourceOpportunity) {
+          state.sourceOpportunityId = sourceOpportunity.caseId;
+          state.events.unshift({
+            id: crypto.randomUUID(), type: "business_case_created_from_opportunity", actorId: who.userId,
+            at: new Date().toISOString(), revision: state.revision,
+            summary: `Business Case created from Project Opportunity "${sourceOpportunity.intake.name}". The source opportunity remains unchanged.`,
+            snapshot: { sourceOpportunityId: sourceOpportunity.caseId, sourceOpportunityVersion: sourceOpportunity.version },
+          });
+        }
         if (asanaSource) {
           state.events.unshift({
             id: crypto.randomUUID(), type: "asana_opportunity_imported", actorId: who.userId,

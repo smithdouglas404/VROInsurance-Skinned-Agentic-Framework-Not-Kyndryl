@@ -5,7 +5,7 @@ import {
   Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot, Activity,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
-  LayoutGrid, Pin, Plus, ChartNoAxesCombined, ChevronDown, MoreHorizontal, BookOpen as BookIcon
+  LayoutGrid, Pin, Plus, ChartNoAxesCombined, ChevronDown, MoreHorizontal, BookOpen as BookIcon, CircleHelp
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -13,9 +13,11 @@ import { useAllAgentsSummary } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { tenantFetch } from '@/lib/queryClient';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import type { DashboardLayout } from '@shared/schema';
 import { ALLIANZ_VRO_CONFIG_ID } from '@shared/vroAgent';
+import { portfolioProjectHealth } from '@shared/vroPortfolio';
 
 interface NavItem {
   id: string;
@@ -50,11 +52,8 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   const items = coreNavItems.filter((item) => !hidden.has(item.id));
   if (configId === ALLIANZ_VRO_CONFIG_ID) {
     return [
-      { id: "overview", label: "Value overview", icon: BarChart3 },
-      { id: "value-map", label: "Portfolio map", icon: Network },
+      { id: "value-realization", label: "Value Realization", icon: ChartNoAxesCombined },
       { id: "value-inbox", label: "Action Inbox", icon: Shield },
-      { id: "opportunities", label: "Opportunities", icon: Sparkles },
-      { id: "business-cases", label: "Investment Cases", icon: Briefcase },
       { id: "value-projects", label: "Product Management", icon: LayoutGrid },
       { id: "value-pmo", label: "PMO Agent", icon: Activity },
       { id: "value-agents", label: "Value Agents", icon: Bot },
@@ -72,10 +71,19 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
 }
 
 const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios", "vro-agent"];
+const valueRealizationChildren: NavItem[] = [
+  { id: "overview", label: "Overview", icon: BarChart3 },
+  { id: "create-opportunity", label: "Create Opportunity", icon: Plus },
+  { id: "create-business-case", label: "Create Business Case", icon: Briefcase },
+  { id: "value-map", label: "Explore Portfolio", icon: Network },
+];
 const valueNavRoutes: Record<string, string> = {
+  "value-realization": "/dashboard?tab=overview",
   "value-inbox": "/value-operations?tab=inbox",
   "value-map": "/value-office",
   "opportunities": "/dashboard?tab=opportunities",
+  "create-opportunity": "/dashboard?tab=opportunities&create=opportunity",
+  "create-business-case": "/dashboard?tab=business-cases&view=value-pipeline&create=business-case",
   "value-projects": "/product-management",
   "value-pmo": "/dashboard?tab=pmo",
   "value-agents": "/value-operations?tab=monitoring",
@@ -100,8 +108,8 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const order = items.some(item => item.id === "value-inbox")
-    ? ["overview", "value-map", "opportunities", "business-cases", "value-projects", "kpi-tracking", "value-pmo",
-      "value-inbox", "value-skills", "value-agents", "portfolios"]
+    ? ["value-realization", "value-inbox", "value-projects", "kpi-tracking", "value-pmo",
+      "value-skills", "value-agents", "portfolios"]
     : primaryNavOrder;
   return {
     primary: order.flatMap((id) => {
@@ -210,11 +218,62 @@ export function MobileMenuButton() {
 export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }: AgentSidebarProps) {
   const [location, setLocation] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [valueRealizationOpen, setValueRealizationOpen] = useState(false);
   const agentSummary = useAllAgentsSummary();
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
   const { companySlug, id: companyConfigId } = useCompanyConfig();
   const navItems = visibleNavItems(companySlug, companyConfigId);
   const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
+  const isAllianzVro = companyConfigId === ALLIANZ_VRO_CONFIG_ID;
+  const opportunitiesQuery = useQuery<{
+    configId: string; canEdit: boolean;
+    opportunities: { id: string; name: string; stage: string; version: number }[];
+  }>({
+    queryKey: ["business-case-opportunities", companyConfigId],
+    enabled: isAllianzVro,
+    staleTime: 10_000,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/business-case-lifecycle/opportunities", {
+        headers: { "x-config-id": companyConfigId },
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not check saved Project Opportunities.");
+      if (body.configId !== companyConfigId || !Array.isArray(body.opportunities))
+        throw new Error("Opportunity records belong to another company or are incomplete.");
+      return body;
+    },
+  });
+  const portfolioQuery = useQuery<{
+    state: { configId: string };
+    projects: { id: string; name: string; status: string }[];
+  }>({
+    queryKey: ["vro-portfolio", companyConfigId],
+    enabled: isAllianzVro,
+    staleTime: 15_000,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/vro-portfolio", {
+        headers: { "x-config-id": companyConfigId },
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not load portfolio project statuses.");
+      if (body.state?.configId !== companyConfigId || !Array.isArray(body.projects))
+        throw new Error("Portfolio project statuses are unavailable for this company.");
+      return body;
+    },
+  });
+  const portfolioHealth = portfolioProjectHealth(
+    portfolioQuery.data?.projects,
+    portfolioQuery.isLoading && !portfolioQuery.data,
+  );
+  const hasEligibleOpportunity = (opportunitiesQuery.data?.opportunities.length || 0) > 0;
+  const valueChildActive = valueRealizationChildren.some(item => {
+    if (item.id === "create-opportunity" && location.startsWith("/dashboard") &&
+        new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("tab") === "opportunities") return true;
+    if (item.id === "create-business-case" && location.startsWith("/dashboard") &&
+        new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("view") === "value-pipeline") return true;
+    return isValueNavActive(item.id, location);
+  });
+  const valueGroupExpanded = valueRealizationOpen || valueChildActive;
   
   const isOnDashboard = location === '/dashboard' || location === '/';
 
@@ -322,6 +381,105 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
     return button;
   };
 
+  const renderValueRealizationGroup = () => {
+    const healthClass = portfolioHealth.state === "red" ? "bg-red-600"
+      : portfolioHealth.state === "amber" ? "bg-amber-500"
+        : portfolioHealth.state === "green" ? "bg-emerald-600" : "bg-gray-400";
+    const healthText = portfolioQuery.isError ? "Status unavailable"
+      : portfolioHealth.state === "loading" ? "Loading health"
+        : portfolioHealth.state === "unknown" ? "Health unknown"
+          : `${portfolioHealth.label} · ${portfolioHealth.projectCount}`;
+    const parent = (
+      <button
+        type="button"
+        onClick={() => setValueRealizationOpen(open => !open)}
+        className={cn(
+          "w-full px-3 py-2 rounded-lg transition-all text-left flex items-center gap-3",
+          valueChildActive ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700",
+          collapsed && "justify-center px-2",
+        )}
+        data-testid="nav-value-realization"
+        aria-label={`Value Realization. Portfolio health: ${healthText}`}
+        aria-expanded={valueGroupExpanded}
+        aria-controls="sidebar-value-realization-content"
+      >
+        <ChartNoAxesCombined className={cn("h-4 w-4 flex-shrink-0", valueChildActive ? "text-white" : "text-gray-500")} />
+        {!collapsed && <>
+          <span className="text-sm font-medium">Value Realization</span>
+          <span className="ml-auto flex items-center gap-1.5 text-[10px] font-medium" title={healthText}>
+            <span className={cn("h-2 w-2 rounded-full", healthClass)} aria-hidden="true" />
+            <span className={valueChildActive ? "text-white/80" : "text-gray-500"}>{healthText}</span>
+          </span>
+          <ChevronDown className={cn("h-4 w-4 flex-shrink-0 transition-transform", valueGroupExpanded && "rotate-180")} />
+        </>}
+      </button>
+    );
+    return <div key="value-realization" data-testid="value-realization-nav-group">
+      {collapsed ? <Tooltip>
+        <TooltipTrigger asChild>{parent}</TooltipTrigger>
+        <TooltipContent side="right">Value Realization · Portfolio health: {healthText}</TooltipContent>
+      </Tooltip> : parent}
+      {valueGroupExpanded && <div id="sidebar-value-realization-content" className="ml-3 mt-1 space-y-0.5 border-l border-gray-200 pl-2" data-testid="value-realization-nav-children">
+        {valueRealizationChildren.map(item => {
+          const Icon = item.icon;
+          const isBusinessCase = item.id === "create-business-case";
+          const isCreate = item.id === "create-opportunity";
+          const permissionReady = opportunitiesQuery.data?.canEdit !== false;
+          const disabled = (isBusinessCase && (!hasEligibleOpportunity || !permissionReady || opportunitiesQuery.isLoading || opportunitiesQuery.isError))
+            || (isCreate && !permissionReady);
+          const reason = opportunitiesQuery.isError
+            ? "Saved opportunities could not be checked. Refresh the page and try again."
+            : !permissionReady
+              ? "Sign in with an Editor or Admin account to create records."
+              : !hasEligibleOpportunity && isBusinessCase
+                ? "Save a Project Opportunity first. Then select it to start a Business Case."
+                : "";
+          const active = isValueNavActive(item.id, location) ||
+            (item.id === "overview" && isValueNavActive("overview", location)) ||
+            (item.id === "value-map" && location.startsWith("/value-office"));
+          const button = <button
+            key={item.id}
+            type="button"
+            onClick={() => !disabled && handleNavClick(item.id)}
+            disabled={disabled}
+            title={disabled ? reason : undefined}
+            aria-label={disabled ? `${item.label}. ${reason}` : item.label}
+            aria-current={active ? "page" : undefined}
+            data-testid={`nav-${item.id}`}
+            className={cn(
+              "w-full px-2.5 py-2 rounded-md text-left flex items-center gap-2.5 text-sm transition-colors",
+              active ? "bg-gray-100 text-gray-900 font-semibold" : "text-gray-600 hover:bg-gray-50",
+              disabled && "cursor-not-allowed text-gray-400 opacity-70 hover:bg-transparent",
+            )}
+          >
+            <Icon className="h-4 w-4 flex-shrink-0" />
+            {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+            {disabled && !collapsed && <CircleHelp className="ml-auto h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />}
+          </button>;
+          return collapsed ? <Tooltip key={item.id}><TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent side="right">{item.label}{disabled ? ` · ${reason}` : ""}</TooltipContent></Tooltip> : button;
+        })}
+        {!collapsed && !opportunitiesQuery.isLoading && !opportunitiesQuery.isError && !hasEligibleOpportunity &&
+          <p className="px-2.5 pt-1 text-xs text-gray-500" data-testid="business-case-disabled-reason">
+            Save a Project Opportunity first. Then select it to start a Business Case.
+          </p>}
+        {!collapsed && <div className="px-2.5 pt-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Portfolio health · {healthText}</p>
+          {portfolioQuery.isError && <p className="mt-1 text-xs text-gray-500">Project status data could not be loaded; no health rating is inferred.</p>}
+          {!portfolioQuery.isError && portfolioHealth.state === "unknown" && <p className="mt-1 text-xs text-gray-500">No current portfolio project statuses are available.</p>}
+          {!portfolioQuery.isError && portfolioHealth.drivers.length > 0 && <ul className="mt-1 space-y-1">
+            {portfolioHealth.drivers.map(project => <li key={project.id}>
+              <Link href={`/project/${encodeURIComponent(project.id)}`} onClick={closeMobile}
+                className="flex items-center justify-between gap-2 text-xs text-gray-600 hover:text-[var(--color-brand-primary)]">
+                <span className="truncate">{project.name}</span><span className="shrink-0">{project.status}</span>
+              </Link>
+            </li>)}
+          </ul>}
+        </div>}
+      </div>}
+    </div>;
+  };
+
   const sidebarContent = (
     <>
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
@@ -349,7 +507,9 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           </div>
         )}
         <div className="px-2 space-y-0.5">
-          {primaryNavItems.map((item) => renderNavButton(item))}
+          {primaryNavItems.map((item) => item.id === "value-realization"
+            ? renderValueRealizationGroup()
+            : renderNavButton(item))}
         </div>
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />

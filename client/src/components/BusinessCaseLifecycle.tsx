@@ -5,7 +5,7 @@ import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscove
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
@@ -76,6 +76,18 @@ type LifecycleReply = {
   demoPersonaModeEnabled: boolean;
   demoPersonas: { id: string; actorId: string; name: string; title: string; role: "admin" | "cfo" | "editor" }[];
   activeDemoPersonaId: string | null;
+};
+type OpportunityChoice = {
+  id: string;
+  name: string;
+  stage: string;
+  version: number;
+  intake: BusinessCaseIntake;
+};
+type OpportunityChoicesReply = {
+  configId: string;
+  canEdit: boolean;
+  opportunities: OpportunityChoice[];
 };
 
 type PendingSourceDocument = {
@@ -158,15 +170,24 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const configResolved = useCompanyConfigResolved();
   const queryClient = useQueryClient();
   const key = ["/api/business-case-lifecycle", { configId: company.id }];
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const data = useQuery<LifecycleReply>({
     queryKey: key,
     queryFn: () => requestJson("/api/business-case-lifecycle", undefined, company.id),
     enabled: configResolved && company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
   });
+  const opportunityChoices = useQuery<OpportunityChoicesReply>({
+    queryKey: ["business-case-opportunities", company.id],
+    queryFn: () => requestJson("/api/business-case-lifecycle/opportunities", undefined, company.id),
+    enabled: configResolved && company.id === ALLIANZ_VRO_CONFIG_ID,
+    staleTime: 10_000,
+  });
   const [form, setForm] = useState<BusinessCaseIntake>(() => ({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint: view === "business-cases" ? "business-case" : "opportunity" }));
   const initialPinsLoaded = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
+  const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
   const [editing, setEditing] = useState(false);
   const [pendingAsanaSource, setPendingAsanaSource] = useState<{ taskGid: string; fingerprint: string } | null>(null);
   const [pendingAsanaReviewId, setPendingAsanaReviewId] = useState<string | null>(null);
@@ -221,6 +242,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
   const cases = (data.data?.cases || []).filter(item => view === "all" ||
     (view === "opportunities" ? isOpportunityRecord(item.lifecycle) : !isOpportunityRecord(item.lifecycle)));
+  const sourceOpportunityName = (id: string) =>
+    data.data?.cases.find(item => item.lifecycle.caseId === id)?.businessCase.name || id;
   const selected = cases.find(c => c.lifecycle.caseId === selectedId) || (!editing ? cases[0] : undefined);
   const lifecycle = selected?.lifecycle;
   useEffect(() => {
@@ -352,6 +375,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setPendingAsanaReviewId(null);
     setPendingAsanaSource(null);
     setSelectedId(item.caseId);
+    setSelectedOpportunityId(item.sourceOpportunityId || "");
     setForm(structuredClone(item.intake));
     setSelectedMeasureId(item.intake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
@@ -393,6 +417,13 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setPendingAsanaReviewId(review.id);
   }, [asanaReviewId, asanaSync.data, data.data, canEdit]);
   const submit = async () => {
+    const selectedOpportunity = opportunityChoices.data?.opportunities.find(item => item.id === selectedOpportunityId);
+    if (!editing || !lifecycle) {
+      if (form.entryPoint === "business-case" && !selectedOpportunity) {
+        setClassificationError("Choose a saved, eligible Project Opportunity before creating a Business Case.");
+        return;
+      }
+    }
     const isEarlyOpportunity = form.entryPoint === "opportunity" && (!lifecycle || isOpportunityRecord(lifecycle));
     if (isEarlyOpportunity) {
       const issues = projectOpportunityValidationIssues(form);
@@ -425,6 +456,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
         ...(pendingAsanaReviewId ? { asanaReviewId: pendingAsanaReviewId } : {}) }
       : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
+        ...(selectedOpportunity ? {
+          sourceOpportunityId: selectedOpportunity.id,
+          expectedOpportunityVersion: selectedOpportunity.version,
+        } : {}),
         ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}) };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
@@ -433,6 +468,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setPendingAsanaReviewId(null);
     const caseId = result.lifecycle?.caseId || result.caseId;
     setSelectedId(caseId);
+    setSelectedOpportunityId("");
     const shouldLinkAsana = !editing && createAsanaAfterSave && !pendingAsanaSource;
     setCreateAsanaAfterSave(false);
     if (shouldLinkAsana) {
@@ -483,6 +519,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setAsanaReviewError("");
     setPendingAsanaSource(null);
     setSelectedId(null);
+    setSelectedOpportunityId("");
     const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
     setForm(nextIntake);
     setSelectedMeasureId(nextIntake.measures[0]?.id || "");
@@ -494,6 +531,26 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setScenarioInputs(null);
     setEditing(true);
   };
+  const processedCreateAction = useRef("");
+  useEffect(() => {
+    const create = new URLSearchParams(search).get("create");
+    if (!create || editing || data.isLoading || data.isError || !data.data) return;
+    if (create === "opportunity" && view === "opportunities") {
+      if (processedCreateAction.current === `${view}:${create}`) return;
+      processedCreateAction.current = `${view}:${create}`;
+      startNew("opportunity");
+      const nextSearch = new URLSearchParams(search);
+      nextSearch.delete("create");
+      setLocation(`${window.location.pathname}${nextSearch.toString() ? `?${nextSearch}` : ""}`);
+    } else if (create === "business-case" && view === "business-cases" && opportunityChoices.data) {
+      if (processedCreateAction.current === `${view}:${create}`) return;
+      processedCreateAction.current = `${view}:${create}`;
+      startNew("business-case");
+      const nextSearch = new URLSearchParams(search);
+      nextSearch.delete("create");
+      setLocation(`${window.location.pathname}${nextSearch.toString() ? `?${nextSearch}` : ""}`);
+    }
+  }, [search, view, editing, data.isLoading, data.isError, data.data, opportunityChoices.data, setLocation]);
   const reviewAsanaIntake = (source: AsanaOpportunityPreview) => {
     const fields = source.fields;
     if (!fields || source.issues.length) return;
@@ -538,6 +595,41 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
        <Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Back to pipeline</Button>
     </div>
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+    {!lifecycle && form.entryPoint === "business-case" && <Card>
+      <CardHeader><CardTitle>Start from a saved Project Opportunity</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <label className="block space-y-1.5 text-sm">
+          <Label htmlFor="business-case-source-opportunity">Project Opportunity</Label>
+          <select id="business-case-source-opportunity" data-testid="business-case-source-opportunity"
+            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+            value={selectedOpportunityId}
+            disabled={opportunityChoices.isLoading || !opportunityChoices.data?.opportunities.length}
+            onChange={event => {
+              const id = event.target.value;
+              setSelectedOpportunityId(id);
+              const source = opportunityChoices.data?.opportunities.find(item => item.id === id);
+              if (!source) return;
+              const copied = structuredClone(source.intake);
+              copied.entryPoint = "business-case";
+              setForm(copied);
+              setSelectedMeasureId(copied.measures[0]?.id || "");
+              setClassificationConfirmed(false);
+              setClassificationError("");
+              setSkillBundleConfirmed(false);
+              setBundleError("");
+              setPendingSourceDocuments([]);
+            }}>
+            <option value="">{opportunityChoices.isLoading ? "Loading saved opportunities…" : "Choose an eligible Project Opportunity"}</option>
+            {opportunityChoices.data?.opportunities.map(opportunity =>
+              <option key={opportunity.id} value={opportunity.id}>{opportunity.name} · {labelForStage(opportunity.stage)}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-muted-foreground">Opportunity details and uploaded source files are carried into the Business Case. The original opportunity remains unchanged; sponsor, human review and funding approvals still apply.</p>
+        {!opportunityChoices.isLoading && !opportunityChoices.isError && !opportunityChoices.data?.opportunities.length &&
+          <p className="text-sm text-amber-800">Save an eligible Project Opportunity first. A rejected, deferred or already-progressed record cannot start a second Business Case.</p>}
+        {opportunityChoices.isError && <p role="alert" className="text-sm text-destructive">Saved opportunities could not be checked. Refresh and try again.</p>}
+      </CardContent>
+    </Card>}
      {earlyOpportunity ? <>
      <Card><CardHeader><CardTitle>Project Opportunity</CardTitle></CardHeader><CardContent className="space-y-4">
        <label className="block space-y-1.5"><Label htmlFor="opportunity-title">Title</Label><Input id="opportunity-title" required maxLength={180} value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
@@ -833,6 +925,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
        {!asanaSync.data?.settings.enabled && <span className="text-slate-500">Enable planning sync first.</span>}
      </label>}
      <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource ||
+       (!lifecycle && form.entryPoint === "business-case" && !opportunityChoices.data?.opportunities.some(item => item.id === selectedOpportunityId)) ||
         (earlyOpportunity
           ? (!skillBundleConfirmed || !form.primarySkillId)
           : (!classificationConfirmed || !skillBundleConfirmed || !form.primarySkillId ||
@@ -863,12 +956,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     />}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. A Business Case can also be entered directly. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></div>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. Every new Business Case starts from a saved eligible Project Opportunity. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></div>
        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
         <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
-         <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link>
-         {canEdit && view !== "business-cases" && <Button onClick={() => startNew("opportunity")}><FilePlus2 className="mr-2 h-4 w-4" />New opportunity</Button>}
-         {canEdit && view !== "opportunities" && <Button variant="outline" onClick={() => startNew("business-case")}><FilePlus2 className="mr-2 h-4 w-4" />New Business Case</Button>}</div>
+         <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link></div>
     </div>
      {!canEdit && data.data?.role !== "cfo" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
        <span>Read-only company view. Sign in with an editor account to create or change cases; funding decisions require an assigned company administrator or CFO.</span>
@@ -881,7 +972,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">
       <div className="space-y-3">
         <Card><CardHeader><CardTitle className="text-base">Assessment pipeline <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="space-y-2">
-          {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "Create a Business Case directly, or continue an opportunity after assessment." : "Create an opportunity to begin its assessment."}</p>}
+          {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "No Business Cases yet. Create one from a saved Project Opportunity using the Value Realization menu." : "No Project Opportunities yet. Create one from the Value Realization menu."}</p>}
           {casesList.map(item => <button key={item.lifecycle.caseId} data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
             aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
             onClick={() => {
@@ -890,14 +981,18 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
             }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
              <div className="flex flex-col items-start gap-1 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2"><span className="min-w-0 font-medium">{item.businessCase.name}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></div>
-              <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}{item.lifecycle.sourceOpportunityId ? ` · From Opportunity: ${sourceOpportunityName(item.lifecycle.sourceOpportunityId)}` : ""}</span>
           </button>)}
         </CardContent></Card>
       </div>
 
       {lifecycle ? <div className="space-y-4">
         <Card><CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-          <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p></div>
+          <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p>
+            {lifecycle.sourceOpportunityId && <Link className="mt-2 inline-flex text-sm text-primary underline" href={`/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}`}>
+              From Project Opportunity: {sourceOpportunityName(lifecycle.sourceOpportunityId)}
+            </Link>}
+          </div>
           <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
            {!editing && <AsanaCaseLink companyId={company.id} record={lifecycle} canEdit={canEdit} />}
@@ -1186,8 +1281,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         </CardContent></Card>
       </div> : <Card><CardContent className="flex min-h-72 flex-col items-center justify-center gap-3 p-6 text-center">
         <Workflow className="h-8 w-8 text-muted-foreground" /><h3 className="text-lg font-semibold">Start a strategic assessment</h3>
-        <p className="max-w-md text-sm text-muted-foreground">Start from a prepared opportunity, create a new opportunity, or enter a direct Business Case. Each record is assigned to a business segment and can carry a project plan template.</p>
-        {canEdit && <div className="flex flex-wrap gap-2"><Button onClick={() => startNew("opportunity")}>New opportunity</Button><Button variant="outline" onClick={() => startNew("business-case")}>New Business Case</Button></div>}
+        <p className="max-w-md text-sm text-muted-foreground">Create opportunities from the Value Realization menu. A Business Case can be started only from a saved eligible opportunity, and carries its segment and supporting details forward.</p>
       </CardContent></Card>}
     </div>
   </div>;

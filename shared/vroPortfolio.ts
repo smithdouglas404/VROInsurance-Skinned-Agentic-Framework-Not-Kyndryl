@@ -11,6 +11,42 @@ export interface VroProjectSummary {
   valueStreamId: string | null; owner: string; description: string;
   portfolioId?: string | null; portfolioName?: string; theme?: string;
 }
+export type PortfolioHealthState = "red" | "amber" | "green" | "loading" | "unknown";
+export interface PortfolioHealth {
+  state: PortfolioHealthState;
+  label: string;
+  drivers: Pick<VroProjectSummary, "id" | "name" | "status">[];
+  projectCount: number;
+}
+/** Conservative rollup of source project statuses; missing or unfamiliar values
+ * never produce a green portfolio signal.
+ */
+export function portfolioProjectHealth(
+  projects: Pick<VroProjectSummary, "id" | "name" | "status">[] | undefined,
+  loading = false,
+): PortfolioHealth {
+  if (loading) return { state: "loading", label: "Loading", drivers: [], projectCount: 0 };
+  if (!projects?.length) return { state: "unknown", label: "Unknown", drivers: [], projectCount: 0 };
+  const classify = (status: unknown): "red" | "amber" | "green" | "unknown" => {
+    const normalized = (typeof status === "string" ? status : "").trim().toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
+    if (/\b(critical|blocked)\b/.test(normalized)) return "red";
+    if (/\b(at risk|delayed|amber|red)\b/.test(normalized)) return "amber";
+    if (/\b(on track|green)\b/.test(normalized)) return "green";
+    return "unknown";
+  };
+  const statuses = projects.map(project => ({ ...project, band: classify(project.status || "") }));
+  const state: PortfolioHealthState = statuses.some(item => item.band === "red")
+    ? "red"
+    : statuses.some(item => item.band === "amber" || item.band === "unknown")
+      ? "amber"
+      : "green";
+  return {
+    state,
+    label: state === "red" ? "Critical" : state === "amber" ? "At risk" : "On track",
+    drivers: statuses.filter(item => item.band !== "green").map(({ id, name, status }) => ({ id, name, status: status || "Status unavailable" })),
+    projectCount: projects.length,
+  };
+}
 export interface VroBenefit {
   id: string; name: string; projectId: string | null; owner: string; route: string; phase: number;
   baselinePeriod: string; version: number; inputs: VroInputs; adopted: boolean;

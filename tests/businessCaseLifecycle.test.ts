@@ -12,6 +12,7 @@ import {
   isOpportunityRecord,
   projectOpportunityValidationIssues,
   canPrepareInvestment,
+  canCreateBusinessCaseFromOpportunity,
   canMapProjectToBusinessSegment,
   calculateCaseFinancials,
   newBusinessCaseLifecycle,
@@ -21,16 +22,29 @@ import { canDecideValueReview, eligibleValueGateReviewers } from "../shared/valu
 import type { ValueReview } from "../shared/valueOperations";
 import { instantiateValueProjectPlan, VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
 
-test("direct Business Case entry is distinct from opportunity intake without skipping investment controls", () => {
+test("new Business Cases must come from eligible saved opportunities while retaining review controls", () => {
   assert.equal(strategicValueConfirmationSchema.parse(true), true);
   assert.equal(strategicValueConfirmationSchema.safeParse(false).success, false, "the API contract cannot infer eligibility from accounting fields");
   const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
   assert.equal(isOpportunityRecord(normal), true);
   assert.equal(Object.hasOwn(normal.intake, "entryPoint"), false);
+  assert.equal(canCreateBusinessCaseFromOpportunity(normal), true);
   const direct = newBusinessCaseLifecycle({ caseId: "direct-case", configId: "tenant-1", actorId: "owner-1", intake: { ...intake(), entryPoint: "business-case" }, now: "2026-10-20T12:00:00Z" });
   assert.equal(direct.stage, "draft");
   assert.equal(isOpportunityRecord(direct), false);
+  assert.equal(canCreateBusinessCaseFromOpportunity(direct), false);
   assert.ok(canPrepareInvestment(direct).length > 0);
+});
+
+test("only a draft or returned Project Opportunity may start a separate Business Case", () => {
+  const source = newBusinessCaseLifecycle({ caseId: "source", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
+  assert.equal(canCreateBusinessCaseFromOpportunity(source), true);
+  source.stage = "returned";
+  assert.equal(canCreateBusinessCaseFromOpportunity(source), true);
+  for (const stage of ["assessment-approved", "executive-review", "investment-ready", "approved", "deferred", "rejected", "converted"] as const) {
+    source.stage = stage;
+    assert.equal(canCreateBusinessCaseFromOpportunity(source), false, `${stage} cannot bypass its current lifecycle`);
+  }
 });
 
 test("a returned Business Case retains its identity after a recorded sponsor GO", () => {
