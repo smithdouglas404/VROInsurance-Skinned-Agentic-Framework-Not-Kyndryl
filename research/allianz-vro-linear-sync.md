@@ -53,6 +53,14 @@ returned success. INN-405 received a confirmed-policy link superseding the
 earlier pending-decision label and remains Todo. No full-document read-back
 was attempted and no runtime permission enforcement is claimed complete.
 
+## New-session handoff
+
+- Local source: `handoff.md`, uploaded as an exact Markdown attachment.
+- [Linear handoff document](https://linear.app/smithfamilyusa/document/allianz-vro-complete-next-session-handoff-366-requirements-60ab99ac3cb9).
+- The save acknowledgement succeeded; INN-398 and INN-389 now link to this
+  handoff. It does not assert that the remote document was read back or that
+  their Todo scope is done.
+
 Local validation confirms 366 unique requirements (299 historically checked,
 67 open), coverage of all 66 MON/MAI/ADM requirements in the existing feature
 mapping, balanced Markdown fences and unchanged text for the six original
