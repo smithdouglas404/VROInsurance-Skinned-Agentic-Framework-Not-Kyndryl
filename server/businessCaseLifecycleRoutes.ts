@@ -853,20 +853,24 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             const progress = outcomeProgress(measure);
             const trend = measure.current > measure.baseline ? "up" : measure.current < measure.baseline ? "down" : "stable";
             const sourceUrl = current.intake.documents[0]?.url || null;
+            const baselineReference = measure.baselineReference?.trim();
+            const measureSource = baselineReference
+              ? `Approved strategic business case; baseline reference: ${baselineReference}`
+              : "Approved strategic business case";
             await tx.insert(keyResults).values({
               id: keyResultId, okrId: objectiveId, description: measure.keyResult, metricName: measure.kpi,
               currentValue: String(measure.current), targetValue: String(measure.target), baselineValue: String(measure.baseline),
-              unit: measure.unit, progress: String(Math.round(progress)), trend, dataSource: "Approved strategic business case",
+              unit: measure.unit, progress: String(Math.round(progress)), trend, dataSource: measureSource,
               dataSourceUrl: sourceUrl, lastMeasuredDate: now.slice(0, 10), configId: who.configId,
             });
             await tx.insert(kpis).values({
               id: `business-case:${current.caseId}:kpi:${index + 1}`, projectId, businessUnitId: current.intake.divisionId,
               name: measure.kpi, description: `${measure.objective} — ${measure.keyResult}. ${measure.formula}`,
               category: measure.category, currentValue: String(measure.current), targetValue: String(measure.target),
-              baselineValue: String(measure.baseline), unit: measure.unit, trend, dataSource: "Approved strategic business case",
+              baselineValue: String(measure.baseline), unit: measure.unit, trend, dataSource: measureSource,
               dataSourceUrl: sourceUrl, dataSourceDate: now.slice(0, 10), measurementFrequency: measure.cadence,
               lastMeasuredDate: now.slice(0, 10), improvementDirection: measure.improvementDirection,
-              reportingPeriod: measure.period, configId: who.configId,
+              reportingPeriod: measure.period, entryOrigin: "owner_entered", configId: who.configId,
             });
             await tx.insert(projectMetrics).values({
               projectId, projectName: projectRow.name, metricKey: `business-case-${current.caseId}-${index + 1}`,

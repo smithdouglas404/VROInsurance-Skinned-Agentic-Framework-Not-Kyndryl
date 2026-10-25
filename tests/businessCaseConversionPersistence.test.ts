@@ -13,7 +13,7 @@ import { activeSkillPins } from "../shared/valueSkillLibrary";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
 import {
   businessCases, businessCaseLifecycles, businessCaseDocuments, businessCaseDocumentUploads, divisions, valueStreams, projects, milestones, features, stories, tasks,
-  resources, risks, kpis, keyResults, valueOperationsWorkspaces, vroPortfolioWorkspaces,
+  resources, risks, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces, vroPortfolioWorkspaces,
 } from "../shared/schema";
 
 /**
@@ -202,6 +202,8 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         async function downloadOriginal(caseId: string, documentId: string) {
           let code = 200, output: Buffer | undefined;
           const responseHeaders: Record<string, string> = {};
+          const originalSelect = database.select;
+          database.select = (...args: unknown[]) => tx.select(...args);
           const response = {
             status(value: number) { code = value; return response; },
             json(value: any) { output = value; },
@@ -209,12 +211,16 @@ test("funding decisions create one complete project, reject/defer safely, and ro
             send(value: Buffer) { output = value; return response; },
           };
           const routePath = `/api/business-case-lifecycle/${caseId}/documents/${documentId}/original`;
-          await handlers.get("/api/business-case-lifecycle/:id/documents/:documentId/original")!({
-            params: { id: caseId, documentId }, headers: { "x-config-id": configId },
-            originalUrl: routePath, path: routePath,
-            user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
-            isAuthenticated: () => true,
-          }, response);
+          try {
+            await handlers.get("/api/business-case-lifecycle/:id/documents/:documentId/original")!({
+              params: { id: caseId, documentId }, headers: { "x-config-id": configId },
+              originalUrl: routePath, path: routePath,
+              user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
+              isAuthenticated: () => true,
+            }, response);
+          } finally {
+            database.select = originalSelect;
+          }
           return { code, body: output, headers: responseHeaders };
         }
 
@@ -346,6 +352,41 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(project.budgetUnit, "EUR");
         assert.ok(project.startDate < project.endDate);
         assert.equal(project.okrObjective, state.intake.measures[0].objective);
+        const [initialKpi] = await tx.select().from(kpis)
+          .where(eq(kpis.id, `business-case:${state.caseId}:kpi:1`));
+        assert.equal(initialKpi?.projectId, project.id);
+        assert.equal(initialKpi?.businessUnitId, state.intake.divisionId);
+        assert.equal(initialKpi?.name, "Handling minutes");
+        assert.equal(initialKpi?.currentValue, "90");
+        assert.equal(initialKpi?.baselineValue, "100");
+        assert.equal(initialKpi?.targetValue, "70");
+        assert.equal(initialKpi?.unit, "minutes");
+        assert.equal(initialKpi?.reportingPeriod, "FY2027");
+        assert.equal(initialKpi?.improvementDirection, "lower");
+        assert.equal(initialKpi?.measurementFrequency, "monthly");
+        assert.equal(initialKpi?.entryOrigin, "owner_entered");
+        assert.match(initialKpi?.dataSource ?? "", /Transaction-local fixture only/);
+        const [initialResult] = await tx.select().from(keyResults)
+          .where(eq(keyResults.id, `business-case:${state.caseId}:key-result:1`));
+        assert.equal(initialResult?.metricName, "Handling minutes");
+        assert.equal(initialResult?.description, "Reduce handling minutes");
+        assert.equal(initialResult?.currentValue, "90");
+        assert.equal(initialResult?.baselineValue, "100");
+        assert.equal(initialResult?.targetValue, "70");
+        assert.equal(initialResult?.unit, "minutes");
+        assert.match(initialResult?.dataSource ?? "", /Transaction-local fixture only/);
+        const [linkedObjective] = await tx.select().from(okrs)
+          .where(eq(okrs.id, `business-case:${state.caseId}:objective:1`));
+        assert.equal(initialResult?.okrId, linkedObjective?.id);
+        assert.equal(linkedObjective?.objective, "Reduce effort");
+        const [initialProjectMetric] = await tx.select().from(projectMetrics)
+          .where(eq(projectMetrics.metricKey, `business-case-${state.caseId}-1`));
+        assert.equal(initialProjectMetric?.projectId, project.id);
+        assert.equal(initialProjectMetric?.metricName, "Handling minutes");
+        assert.equal(initialProjectMetric?.currentValue, "90");
+        assert.equal(initialProjectMetric?.previousValue, "100");
+        assert.equal(initialProjectMetric?.threshold, "70");
+        assert.equal(initialProjectMetric?.direction, "lower_is_better");
         assert.match(project.description, /Accountable business owner: Transaction-local owner/);
         for (const table of [milestones, features, stories, tasks, resources, risks, kpis]) {
           assert.ok((await tx.select().from(table).where(eq(table.projectId, project.id))).length > 0, `template populated ${table[Symbol.for("drizzle:Name")]}`);
@@ -357,6 +398,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         const [portfolio] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
         assert.equal(portfolio.state.benefits.filter((b: any) => b.projectId === project.id).length, 1);
         const convertedBenefit = portfolio.state.benefits.find((b: any) => b.projectId === project.id);
+        assert.equal(convertedBenefit.baselineReference, "Transaction-local fixture only");
         assert.equal(convertedBenefit.inputs.adoptionPct, 100);
         assert.equal(convertedBenefit.inputs.expectedBenefitPct, 25);
         assert.equal(convertedBenefit.inputs.annualOperatingCost, 1_000);
@@ -391,6 +433,13 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.ok(findingNotice);
         assert.equal(findingNotice.eventId, measurementEvent.id);
         await updateMeasuredViews(tx, converted, valueState, false, "effort");
+        const [measuredKpi] = await tx.select().from(kpis)
+          .where(eq(kpis.id, `business-case:${state.caseId}:kpi:1`));
+        assert.equal(measuredKpi?.currentValue, "100");
+        assert.equal(measuredKpi?.dataSource, "Owner measurement");
+        const [measuredProjectMetric] = await tx.select().from(projectMetrics)
+          .where(eq(projectMetrics.metricKey, `business-case-${state.caseId}-1`));
+        assert.equal(measuredProjectMetric?.currentValue, "100");
         const ownerAction = applyValueOperation(valueState, { id: randomUUID(), expectedVersion: valueState.version,
           command: { type: "decide", reviewId: recommendation.id, decision: "approve",
             note: "Owner accepts the recovery plan and will measure the next reporting period." } },
@@ -455,7 +504,22 @@ test("funding decisions create one complete project, reject/defer safely, and ro
         assert.equal(retried.body.duplicate, true);
         assert.equal(retried.body.lifecycle.projectId, project.id);
         assert.equal((await tx.select().from(projects).where(eq(projects.name, state.intake.name))).length, 1);
-        assert.equal((await tx.select().from(kpis).where(eq(kpis.projectId, project.id))).length, 1);
+        const [finalKpi] = await tx.select().from(kpis)
+          .where(eq(kpis.id, `business-case:${state.caseId}:kpi:1`));
+        assert.equal(finalKpi?.currentValue, "100");
+        assert.equal(finalKpi?.baselineValue, "100");
+        assert.equal(finalKpi?.targetValue, "65");
+        assert.equal(finalKpi?.dataSource, "Owner measurement");
+        assert.equal(finalKpi?.entryOrigin, "owner_entered");
+        const [finalResult] = await tx.select().from(keyResults)
+          .where(eq(keyResults.id, `business-case:${state.caseId}:key-result:1`));
+        assert.equal(finalResult?.currentValue, "100");
+        assert.equal(finalResult?.baselineValue, "100");
+        assert.equal(finalResult?.targetValue, "65");
+        const [finalProjectMetric] = await tx.select().from(projectMetrics)
+          .where(eq(projectMetrics.metricKey, `business-case-${state.caseId}-1`));
+        assert.equal(finalProjectMetric?.currentValue, "100");
+        assert.equal(finalProjectMetric?.threshold, "65");
         assert.equal((await invoke(state, "approve")).code, 409, "a second stale decision cannot create another project");
         assertions++;
 
@@ -622,7 +686,9 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
     registerBusinessCaseLifecycleRoutes(app as any);
     const createdIds: string[] = [];
     let projectName = "";
+  const originalNodeEnv = process.env.NODE_ENV;
     try {
+    process.env.NODE_ENV = "development";
       await originalTransaction.call(db, async (tx: any) => {
         // Every route-owned transaction is a savepoint beneath this transaction.
         // Throwing below (or any failed assertion) leaves all tenant writes rolled back.
@@ -702,7 +768,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           const review = state.reviews.find((item: any) =>
             item.caseId === caseId && item.kind === kind && item.status === "pending");
           assert.ok(review, `the ${kind} review should be pending for this lifecycle version`);
-          review.recipient = actorId;
+          review.recipient = `demo:${configId}:admin`;
           await tx.update(valueOperationsWorkspaces).set({ state })
             .where(eq(valueOperationsWorkspaces.configId, configId));
         }
@@ -818,12 +884,13 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         assert.equal(project.status, "draft");
         assert.equal(converted.projectApproval.status, "draft");
         assert.equal(converted.projectApproval.divisionId, anchor.divisionId, "the selected target segment is retained for later approval");
-        assert.equal(project.valueStreamId, anchor.valueStreamId, "project remains linked to the exact selected value stream");
+        assert.equal(converted.projectApproval.valueStreamId, anchor.valueStreamId, "the exact selected value stream is retained for later approval");
+        assert.equal(project.valueStreamId, null, "the pending project does not roll up to its stream before Product Management approval");
         assert.equal((await tx.select().from(divisions).where(and(
           eq(divisions.configId, configId), eq(divisions.id, converted.projectApproval.divisionId),
         ))).length, 1);
         assert.equal((await tx.select().from(valueStreams).where(and(
-          eq(valueStreams.configId, configId), eq(valueStreams.id, project.valueStreamId!),
+          eq(valueStreams.configId, configId), eq(valueStreams.id, converted.projectApproval.valueStreamId!),
         ))).length, 1);
         const [caseRow] = await tx.select().from(businessCases).where(and(
           eq(businessCases.configId, configId), eq(businessCases.id, opportunity.caseId),
@@ -837,6 +904,8 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
     } finally {
       database.transaction = originalTransaction;
       accessPolicy.capabilities = originalCapabilities;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
     }
     for (const id of createdIds) {
       assert.equal((await db.select().from(businessCases).where(and(

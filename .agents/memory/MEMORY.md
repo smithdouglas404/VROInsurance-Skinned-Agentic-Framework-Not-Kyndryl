@@ -36,6 +36,7 @@
 - [Unmatched source-extraction review](unmatched-source-extraction-review.md) — preserve unmatched candidate rows, not just counts, so later reviewers can verify them against the source.
 - [Access policy](auth-access-policy.md) — Allianz development VRO uses sessionless role personas; production, other tenants and platform administration stay protected.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
+- [KPI display labels](kpi-display-labels.md) — use business-facing metric names; keep modeled/source provenance in separate source and period details.
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
 - [Regional financial scope](regional-financial-scope.md) — show country-level figures only as labeled subsets; never substitute them for regional totals or change the metric basis.
 - [Modeled planning progress](modeled-planning-progress.md) — Allianz needs varied synthetic delivery states and complete AIOps coverage; do not freeze all 22 packages at Planning, 0/3.

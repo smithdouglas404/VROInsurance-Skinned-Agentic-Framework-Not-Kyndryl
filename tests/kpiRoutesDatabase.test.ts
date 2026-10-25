@@ -127,6 +127,7 @@ test("real KPI handlers persist scoped PostgreSQL edits and retain division cont
   assert.equal(persisted.targetValue, "0");
   assert.equal(persisted.improvementDirection, "lower");
   assert.equal(persisted.reportingPeriod, "Q2 2026");
+  assert.equal(persisted.entryOrigin, "owner_entered");
   assert.equal(persisted.configId, tenantA);
   let history = (await request("GET", `/api/kpis/${id}/history`)).body.history;
   assert.equal(history.length, 1);
@@ -194,7 +195,9 @@ test("real KPI handlers persist scoped PostgreSQL edits and retain division cont
   assert.equal((await request("POST", "/api/kpis", { ...data, projectId: projectB })).status, 400);
   assert.equal((await request("POST", "/api/kpis", { ...data, businessUnitId: divisionB })).status, 400);
   assert.equal((await request("PATCH", `/api/kpis/${id}`, { configId: tenantB })).status, 403);
-  assert.equal((await request("PATCH", `/api/kpis/${reportedId}`, data)).status, 404);
+  const protectedSourceUpdate = await request("PATCH", `/api/kpis/${reportedId}`, data);
+  assert.equal(protectedSourceUpdate.status, 400);
+  assert.match(protectedSourceUpdate.body.error, /source correction/i);
   const read = await request("GET", "/api/kpis");
   assert.equal(read.body.canEdit, true);
   assert.equal(read.body.canViewHistory, true);

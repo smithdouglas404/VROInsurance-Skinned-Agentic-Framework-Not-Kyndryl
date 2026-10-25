@@ -36,6 +36,7 @@ import { registerCoPilotRoutes } from "./copilot";
 import { registerAdminSeedRoutes } from "./adminSeedRoutes";
 import { registerSegmentStrategyRoutes } from "./segmentStrategyRoutes";
 import { registerBusinessOutcomesRoutes } from "./businessOutcomesRoutes";
+import { ensureVroFocusBillingSchema, registerVroFocusBillingRoutes } from "./vroFocusBillingRoutes";
 import { registerBusinessOutcomeRecordRoutes } from "./businessOutcomeRecordRoutes";
 import { registerPlanningAssumptionsRoutes } from "./planningAssumptionsRoutes";
 import { databasePlanningAssumptionsStore } from "./planningAssumptionsStore";
@@ -390,6 +391,12 @@ export async function registerRoutes(
       (await databasePlanningAssumptionsStore.load(configId)).scenario,
     listOutcomeRecords: (configId) =>
       listOutcomeRecordsForOverlay(databaseBusinessOutcomeRecordRepository, configId),
+  });
+  await ensureVroFocusBillingSchema();
+  registerVroFocusBillingRoutes(app, {
+    storage,
+    getExplicitRequestConfigId,
+    requireOwnerApproval: accessPolicy.requireRoles("admin"),
   });
   await registerBusinessOutcomeRecordRoutes(app);
   registerPlanningAssumptionsRoutes(app);

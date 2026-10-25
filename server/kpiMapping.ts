@@ -6,6 +6,7 @@ import type { DivisionKpi } from "@shared/schema";
  */
 export interface DbKpiShape {
   id: string;
+  entryOrigin: "source_fed";
   name: string;
   description: string | null;
   category: string | null;
@@ -51,6 +52,7 @@ export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
   const sourcePeriod = d.source?.match(/\breported current year (\d{4})\b/i)?.[1] ?? null;
   return {
     id: d.id,
+    entryOrigin: "source_fed",
     name: d.name,
     description: null,
     category: categorizeKpi(d.name),

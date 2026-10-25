@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import {
   createProjectKpiDraft,
   saveProjectKpi,
+  type OwnerKpiScope,
   type EditableProjectKpi,
   type ProjectKpiDraft,
 } from "@/lib/projectKpiForm";
@@ -14,21 +15,25 @@ import {
 interface Props {
   configId: string;
   projects: KpiProjectCoverage[];
+  businessSegments?: Array<{ id: string; name: string }>;
   record?: EditableProjectKpi;
   initialProjectId?: string;
+  initialScope?: OwnerKpiScope;
   isActive: () => boolean;
   onSaved: () => Promise<void>;
   onCancel: () => void;
 }
 
-export function ProjectKpiForm({ configId, projects, record, initialProjectId, isActive, onSaved, onCancel }: Props) {
-  const [draft, setDraft] = useState(() => createProjectKpiDraft(record, initialProjectId));
+export function ProjectKpiForm({ configId, projects, businessSegments = [], record, initialProjectId, initialScope = "project", isActive, onSaved, onCancel }: Props) {
+  const [draft, setDraft] = useState(() => createProjectKpiDraft(record, initialProjectId, initialScope));
   const [changeReason, setChangeReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const project = projects.find((item) => item.projectId === draft.projectId);
+  const scope = draft.scope || "project";
+  const canChooseOwner = scope === "organization" || (scope === "business-segment" ? businessSegments.length > 0 : projects.length > 0);
   const update = <K extends keyof ProjectKpiDraft>(key: K, value: ProjectKpiDraft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
 
@@ -40,7 +45,7 @@ export function ProjectKpiForm({ configId, projects, record, initialProjectId, i
     setSaving(true);
     setError("");
     try {
-      await saveProjectKpi({ configId, isActive, draft, projects, recordId: record?.id, changeReason, signal: controller.signal });
+      await saveProjectKpi({ configId, isActive, draft, projects, businessSegments, recordId: record?.id, changeReason, signal: controller.signal });
       await onSaved();
     } catch (cause) {
       if (!controller.signal.aborted && isActive()) setError(cause instanceof Error ? cause.message : "KPI could not be saved.");
@@ -53,19 +58,38 @@ export function ProjectKpiForm({ configId, projects, record, initialProjectId, i
   return (
     <form onSubmit={submit} className="space-y-4" data-testid="project-kpi-form">
       <p className="text-sm text-muted-foreground">
-        Enter an approved target and verified measurement evidence. Do not estimate or copy company/division context into a project outcome.
+        Enter an approved target and verified measurement evidence at the selected scope. Source-fed organizational and segment facts remain read-only.
         If no actual is available, explicitly mark it unavailable and explain the gap in the evidence.
       </p>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <fieldset disabled={saving} className="space-y-4">
         <div className="space-y-1">
-          <Label htmlFor="kpi-project">Owning project</Label>
-          <select id="kpi-project" required disabled={!!record} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60" value={draft.projectId} onChange={(event) => update("projectId", event.target.value)}>
-            <option value="">Select a project</option>
-            {projects.map((item) => <option key={item.projectId} value={item.projectId}>{item.projectName}</option>)}
+          <Label htmlFor="kpi-scope">Tracking scope</Label>
+          <select id="kpi-scope" required disabled={!!record} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60" value={scope} onChange={(event) => update("scope", event.target.value as OwnerKpiScope)}>
+            <option value="organization">Organization</option>
+            <option value="business-segment">Business segment</option>
+            <option value="project">Project</option>
           </select>
-          <p className="text-xs text-muted-foreground" data-testid="kpi-owning-division">Division: {project ? project.divisionName : "Select an owning project first"} (set by project ownership)</p>
-          {record && <p className="text-xs text-muted-foreground">Project ownership is fixed for existing KPIs and cannot be reassigned.</p>}
+          {scope === "project" && (
+            <div className="space-y-1">
+              <Label htmlFor="kpi-project">Owning project</Label>
+              <select id="kpi-project" required disabled={!!record} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60" value={draft.projectId} onChange={(event) => update("projectId", event.target.value)}>
+                <option value="">Select a project</option>
+                {projects.map((item) => <option key={item.projectId} value={item.projectId}>{item.projectName}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground" data-testid="kpi-owning-division">Division: {project ? project.divisionName : "Select an owning project first"} (set by project ownership)</p>
+            </div>
+          )}
+          {scope === "business-segment" && (
+            <div className="space-y-1">
+              <Label htmlFor="kpi-business-segment">Owning business segment</Label>
+              <select id="kpi-business-segment" required disabled={!!record} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60" value={draft.businessUnitId} onChange={(event) => update("businessUnitId", event.target.value)}>
+                <option value="">Select a business segment</option>
+                {businessSegments.map((segment) => <option key={segment.id} value={segment.id}>{segment.name}</option>)}
+              </select>
+            </div>
+          )}
+          {record && <p className="text-xs text-muted-foreground">KPI scope and ownership are fixed; existing project and business links cannot be reassigned.</p>}
         </div>
         <div className="space-y-1">
           <Label htmlFor="kpi-name">KPI name</Label>
@@ -131,7 +155,7 @@ export function ProjectKpiForm({ configId, projects, record, initialProjectId, i
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button type="submit" disabled={saving || !projects.length || (!!record && !changeReason.trim())}>{saving ? "Saving…" : record ? "Save changes" : "Create project KPI"}</Button>
+          <Button type="submit" disabled={saving || !canChooseOwner || (!!record && !changeReason.trim())}>{saving ? "Saving…" : record ? "Save changes" : "Create KPI"}</Button>
         </div>
       </fieldset>
     </form>

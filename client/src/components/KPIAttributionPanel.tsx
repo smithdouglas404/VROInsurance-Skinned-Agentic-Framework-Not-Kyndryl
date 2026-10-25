@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   FileText,
   FolderKanban,
   History,
@@ -19,6 +20,7 @@ import {
   RefreshCw,
   Target,
   Unlink,
+  Upload,
 } from "lucide-react";
 import type {
   KpiCoverage,
@@ -37,10 +39,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
-import { isEditableProjectKpi } from "@/lib/projectKpiForm";
+import { isEditableOwnerKpi, type OwnerKpiScope } from "@/lib/projectKpiForm";
 import { ProjectKpiForm } from "@/components/ProjectKpiForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCapabilities } from "@/hooks/use-capabilities";
+import { createKpiWorkbookTemplate } from "@/lib/kpiSpreadsheet";
+import { KpiSpreadsheetImport } from "@/components/KpiSpreadsheetImport";
 
 interface DbKpi {
   id: string;
@@ -61,6 +65,7 @@ interface DbKpi {
   dataSourceDate: string | null;
   measurementFrequency: string | null;
   lastMeasuredDate: string | null;
+  entryOrigin?: string | null;
 }
 
 interface KpiResponse {
@@ -68,9 +73,10 @@ interface KpiResponse {
   coverage: KpiCoverage;
   canEdit: boolean;
   canViewHistory: boolean;
+  businessSegments: Array<{ id: string; name: string }>;
 }
 
-const KPI_COVERAGE_CACHE_REVISION = "project-entry-v3";
+const KPI_COVERAGE_CACHE_REVISION = "owner-scopes-v4";
 
 const statusPresentation: Record<KpiMeasurementStatus, { label: string; color: string; border: string }> = {
   "on-track": { label: "On Track", color: "text-emerald-700 bg-emerald-50 border-emerald-200", border: "border-l-emerald-500" },
@@ -229,6 +235,17 @@ function KpiHistory({ configId, kpiId }: { configId: string; kpiId: string }) {
   );
 }
 
+function displayKpiName(name: string): string {
+  // Keep provenance in the source/period details, not in the business-facing KPI title.
+  return name.replace(/\s+\(modeled\)$/i, "");
+}
+
+function displayKpiOrigin(kpi: DbKpi): string {
+  if (kpi.entryOrigin === "owner_entered") return "Owner-entered";
+  if (/\b(synthetic|modeled|scenario)\b/i.test(kpi.dataSource ?? "")) return "Scenario data · read-only";
+  return "Source-fed · read-only; corrections require source review";
+}
+
 export function KPIAttributionPanel() {
   const config = useCompanyConfig();
   const capabilities = useCapabilities();
@@ -245,7 +262,8 @@ export function KPIAttributionPanel() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [projectFilter, setProjectFilter] = useState("all");
   const [divisionFilter, setDivisionFilter] = useState("all");
-  const [editor, setEditor] = useState<{ configId: string; record?: DbKpi; projectId?: string } | null>(null);
+  const [editor, setEditor] = useState<{ configId: string; record?: DbKpi; projectId?: string; scope?: OwnerKpiScope } | null>(null);
+  const [showSpreadsheetImport, setShowSpreadsheetImport] = useState(false);
   const currentContext = useRef({ configId: config.id, resolved: isConfigResolved, canEdit: false });
 
   useEffect(() => {
@@ -263,6 +281,7 @@ export function KPIAttributionPanel() {
     setProjectFilter("all");
     setDivisionFilter("all");
     setEditor(null);
+    setShowSpreadsheetImport(false);
   }, [config.id]);
 
   const changeTab = (value: string) => {
@@ -294,6 +313,7 @@ export function KPIAttributionPanel() {
   });
 
   const kpis = query.data?.kpis ?? [];
+  const ownerSegments = query.data?.businessSegments ?? [];
   const coverage = query.data?.coverage;
   // Both responses are derived from the same server policy. Requiring both
   // keeps controls closed during tenant switches or if either request is stale.
@@ -301,9 +321,14 @@ export function KPIAttributionPanel() {
   const canViewHistory = capabilities.isAuthenticated && capabilities.role !== null
     && capabilities.configId === config.id && !query.isError && query.data?.canViewHistory === true;
   currentContext.current = { configId: config.id, resolved: isConfigResolved, canEdit };
-  const openCreate = (projectId?: string) => setEditor({ configId: config.id, projectId });
-  const canEditRecord = (record: DbKpi) => canEdit && isEditableProjectKpi(
-    record, coverage?.metrics.find((metric) => metric.metricId === record.id), coverage?.projects ?? [],
+  const openCreate = (projectId?: string) => setEditor({
+    configId: config.id, projectId, scope: projectId ? "project" : "organization",
+  });
+  const canEditRecord = (record: DbKpi) => canEdit && isEditableOwnerKpi(
+    record,
+    coverage?.metrics.find((metric) => metric.metricId === record.id),
+    coverage?.projects ?? [],
+    query.data?.businessSegments ?? [],
   );
   const metricCoverage = useMemo(
     () => new Map((coverage?.metrics ?? []).map((metric) => [metric.metricId, metric])),
@@ -393,7 +418,7 @@ export function KPIAttributionPanel() {
     const rows = filteredKpis.map((kpi) => {
       const annotation = metricCoverage.get(kpi.id)!;
       return [
-        kpi.id, kpi.name, kpi.category, kpi.currentValue, kpi.baselineValue, kpi.targetValue, kpi.unit,
+        kpi.id, displayKpiName(kpi.name), kpi.category, kpi.currentValue, kpi.baselineValue, kpi.targetValue, kpi.unit,
         annotation.status, annotation.statusReason, annotation.scope.type, annotation.scope.id, annotation.scope.name,
         annotation.projectLinks.map((link) => link.projectId).join("; "),
         annotation.projectLinks.map((link) => link.projectName).join("; "),
@@ -409,6 +434,20 @@ export function KPIAttributionPanel() {
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `kpi-project-mapping-${config.companySlug || "export"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadKpiTemplate = () => {
+    const blob = new Blob([createKpiWorkbookTemplate()], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `project-kpi-template-${config.companySlug || "company"}.xlsx`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -481,19 +520,39 @@ export function KPIAttributionPanel() {
 
   return (
     <div className="space-y-6" data-testid="kpi-section">
+      {showSpreadsheetImport && canEdit && (
+        <KpiSpreadsheetImport
+          key={`kpi-import-${config.id}`}
+          configId={config.id}
+          kpis={kpis}
+          metrics={coverage.metrics}
+          projects={coverage.projects}
+          businessSegments={ownerSegments}
+          isActive={() => currentContext.current.configId === config.id && currentContext.current.resolved && currentContext.current.canEdit}
+          onClose={() => setShowSpreadsheetImport(false)}
+          onImported={async () => {
+            await queryClient.invalidateQueries({ queryKey: ["kpis", config.id] });
+            if (currentContext.current.configId === config.id) setShowSpreadsheetImport(false);
+          }}
+        />
+      )}
       {editor && editor.configId === config.id && canEdit && (
         <Dialog open onOpenChange={(open) => { if (!open) setEditor(null); }}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
-              <DialogTitle>{editor.record ? "Edit project-owned KPI" : "Add project-owned KPI"}</DialogTitle>
-              <DialogDescription>Record project delivery evidence for {config.companyName}. Business context remains read-only.</DialogDescription>
+              <DialogTitle>{editor.record ? "Edit owner-entered KPI" : "Add KPI"}</DialogTitle>
+              <DialogDescription>
+                Add organization, business-segment, or project evidence for {config.companyName}. Source-fed business facts remain read-only and are never overwritten.
+              </DialogDescription>
             </DialogHeader>
             <ProjectKpiForm
               key={`${editor.configId}-${editor.record?.id ?? "new"}-${editor.projectId ?? ""}`}
               configId={editor.configId}
               projects={coverage.projects}
+              businessSegments={ownerSegments}
               record={editor.record}
               initialProjectId={editor.projectId}
+              initialScope={editor.scope}
               isActive={() => currentContext.current.configId === editor.configId && currentContext.current.resolved && currentContext.current.canEdit}
               onCancel={() => setEditor(null)}
               onSaved={async () => {
@@ -516,7 +575,9 @@ export function KPIAttributionPanel() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canEdit && <Button size="sm" onClick={() => openCreate(projectFilter === "all" ? undefined : projectFilter)} disabled={!coverage.projects.length}><Plus size={14} className="mr-2" />Add project KPI</Button>}
+          {canEdit && <Button size="sm" onClick={() => openCreate(projectFilter === "all" ? undefined : projectFilter)}><Plus size={14} className="mr-2" />Add KPI</Button>}
+          {canEdit && <Button variant="outline" size="sm" onClick={() => setShowSpreadsheetImport(true)}><Upload size={14} className="mr-2" />Import Excel</Button>}
+          <Button variant="outline" size="sm" onClick={downloadKpiTemplate}><Download size={14} className="mr-2" />Excel template</Button>
           <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
             <RefreshCw size={14} className={`mr-2 ${query.isFetching ? "animate-spin" : ""}`} />Refresh
           </Button>
@@ -532,8 +593,8 @@ export function KPIAttributionPanel() {
           <AlertTitle>KPI records are read-only</AlertTitle>
           <AlertDescription>
             {capabilities.isAuthenticated
-              ? "Your tenant role can view KPI coverage but cannot create or edit project KPIs."
-              : "Project KPI editing is temporarily unavailable for this tenant."}
+              ? "Your tenant role can view KPI coverage but cannot create or edit owner-entered KPIs."
+              : "KPI editing is temporarily unavailable for this tenant."}
           </AlertDescription>
         </Alert>
       )}
@@ -635,7 +696,7 @@ export function KPIAttributionPanel() {
                             {presentation.label}
                           </Badge>
                         </div>
-                        <h3 className="mt-3 font-semibold">{kpi.name}</h3>
+                        <h3 className="mt-3 font-semibold">{displayKpiName(kpi.name)}</h3>
                         <div className="mt-2 flex items-baseline gap-2">
                           <span className="text-2xl font-bold">{formatReportedMetricValue(kpi.currentValue, kpi.unit)}</span>
                           {kpi.targetValue != null && <span className="text-xs text-muted-foreground">target {formatReportedMetricValue(kpi.targetValue, kpi.unit)}</span>}
@@ -643,7 +704,10 @@ export function KPIAttributionPanel() {
                         <p className="mt-2 text-xs text-muted-foreground">{annotation.statusReason}</p>
                         {kpi.projectId && kpi.currentValue === null && <p className="mt-1 text-xs text-muted-foreground">Actual unavailable — no measurement recorded.</p>}
                         <div className="mt-3 rounded-md bg-slate-50 p-2 text-xs">
-                          <span className="font-medium capitalize">{annotation.scope.type} scope:</span> {annotation.scope.name}
+                          <span className="font-medium">{annotation.scope.type === "company" ? "Organization" : annotation.scope.type === "division" ? "Business segment" : annotation.scope.type === "project" ? "Project" : "Unresolved"} scope:</span> {annotation.scope.name}
+                        </div>
+                        <div className="mt-2 text-[11px] text-muted-foreground" data-testid={`kpi-origin-${kpi.id}`}>
+                          {displayKpiOrigin(kpi)}
                         </div>
                         <div className="mt-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">Period/source:</span>{" "}
@@ -651,7 +715,7 @@ export function KPIAttributionPanel() {
                         </div>
                         {kpi.improvementDirection && <p className="mt-2 text-xs text-muted-foreground">Improvement direction: {kpi.improvementDirection} is better</p>}
                         {kpi.dataSourceUrl && /^https?:\/\//i.test(kpi.dataSourceUrl) && <a href={kpi.dataSourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-[var(--color-brand-primary)] underline">View evidence source</a>}
-                        {canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}><Pencil size={13} className="mr-2" />Edit project KPI</Button>}
+                        {canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}><Pencil size={13} className="mr-2" />Edit KPI</Button>}
                         <div className="mt-3"><MetricLinks coverage={annotation} onNavigate={(id) => navigate(`/project/${id}`)} /></div>
                         <button type="button" className="mt-3 flex w-full justify-center text-muted-foreground" onClick={() => setExpandedKpi(expanded ? null : kpi.id)} aria-expanded={expanded}>
                           {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -664,7 +728,7 @@ export function KPIAttributionPanel() {
                                 <p>Measurement frequency: {kpi.measurementFrequency || "Awaiting entry"}</p>
                                 <p>Last measured: {kpi.lastMeasuredDate || "Awaiting entry"}</p>
                                 {annotation.warnings.map((warning) => <p key={warning} className="text-amber-700">Warning: {warning}</p>)}
-                                {canViewHistory && isEditableProjectKpi(kpi, annotation, coverage.projects) && <KpiHistory configId={config.id} kpiId={kpi.id} />}
+                                {canViewHistory && kpi.entryOrigin === "owner_entered" && <KpiHistory configId={config.id} kpiId={kpi.id} />}
                               </div>
                             </motion.div>
                           )}
@@ -699,13 +763,13 @@ export function KPIAttributionPanel() {
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     <div>
                       <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Direct KPIs ({direct.length})</div>
-                      {direct.length ? direct.map((metric) => <div key={metric.id} className="mb-1 text-sm"><Link2 size={12} className="mr-1 inline" />{metric.name}</div>) : <p className="text-sm text-muted-foreground">No project-owned KPI</p>}
+                      {direct.length ? direct.map((metric) => <div key={metric.id} className="mb-1 text-sm"><Link2 size={12} className="mr-1 inline" />{displayKpiName(metric.name)}</div>) : <p className="text-sm text-muted-foreground">No project-owned KPI</p>}
                     </div>
                     <div>
                       <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Related context ({related.length})</div>
                       {related.length ? related.map((metric) => {
                         const link = metricCoverage.get(metric.id)?.projectLinks.find((item) => item.projectId === project.projectId && item.basis === "related");
-                        return <div key={metric.id} className="mb-2 text-sm"><div>{metric.name}</div><div className="text-xs text-muted-foreground">{link?.reason}</div></div>;
+                        return <div key={metric.id} className="mb-2 text-sm"><div>{displayKpiName(metric.name)}</div><div className="text-xs text-muted-foreground">{link?.reason}</div></div>;
                       }) : <p className="text-sm text-muted-foreground">No related business metric context</p>}
                     </div>
                   </div>
@@ -731,7 +795,7 @@ export function KPIAttributionPanel() {
                   <div className="font-medium">{kpi?.name || metric.metricId}</div>
                   <div className="mt-1 text-sm text-muted-foreground">{metric.statusReason}</div>
                   {metric.warnings.map((warning) => <div key={warning} className="mt-1 text-xs text-amber-700">{warning}</div>)}
-                  {kpi && canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}>Edit project KPI</Button>}
+                  {kpi && canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}>Edit KPI</Button>}
                 </CardContent>
               </Card>
             );

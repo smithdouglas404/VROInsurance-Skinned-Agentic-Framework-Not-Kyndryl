@@ -142,12 +142,79 @@ test("production auth contract, UUID creation, zero values and persisted directi
   assert.equal(created.body.kpi.targetValue, "0");
   assert.equal(created.body.kpi.improvementDirection, "lower");
   assert.equal(created.body.kpi.reportingPeriod, "Q2 2026");
+  assert.equal(created.body.kpi.entryOrigin, "owner_entered");
   const read = await request();
   assert.equal(read.body.canEdit, true);
   assert.equal(read.body.canViewHistory, true);
   const metric = read.body.coverage.metrics.find((item: any) => item.metricId === created.body.kpi.id);
   assert.equal(metric.scope.type, "project");
   assert.equal(metric.status, "on-track");
+});
+
+test("organization and business-segment KPIs are owner-entered, tenant-validated, and scope-locked", async t => {
+  const { request, rows } = await fixture(t);
+  const organization = await request("POST", "/api/kpis", {
+    scope: "organization", projectId: null, businessUnitId: null,
+    name: "Organization efficiency", currentValue: "0", targetValue: "-2",
+    unit: "%", dataSource: "Approved organization register",
+    improvementDirection: "higher", reportingPeriod: "FY2026",
+  });
+  assert.equal(organization.status, 201, JSON.stringify(organization.body));
+  assert.equal(organization.body.kpi.projectId, null);
+  assert.equal(organization.body.kpi.businessUnitId, null);
+  assert.equal(organization.body.kpi.entryOrigin, "owner_entered");
+  const segment = await request("POST", "/api/kpis", {
+    scope: "business-segment", projectId: null, businessUnitId: "division-a",
+    name: "Segment efficiency", currentValue: "3", targetValue: "4",
+    unit: "count", dataSource: "Approved segment register",
+    improvementDirection: "higher", reportingPeriod: "Q2 2026",
+  });
+  assert.equal(segment.status, 201, JSON.stringify(segment.body));
+  assert.equal(segment.body.kpi.entryOrigin, "owner_entered");
+  assert.equal(segment.body.kpi.businessUnitId, "division-a");
+  const read = await request();
+  assert.deepEqual(read.body.businessSegments, [{ id: "division-a", name: "Division A" }]);
+  assert.equal(read.body.coverage.metrics.find((item: any) => item.metricId === organization.body.kpi.id).scope.type, "company");
+  assert.equal(read.body.coverage.metrics.find((item: any) => item.metricId === segment.body.kpi.id).scope.type, "division");
+  assert.equal((await request("POST", "/api/kpis", {
+    ...valid, scope: "business-segment", projectId: null, businessUnitId: "division-b",
+  })).status, 400, "segment ownership must be a division in the active tenant");
+  assert.equal((await request("POST", "/api/kpis", {
+    ...valid, scope: "organization", projectId: null, businessUnitId: "division-a",
+  })).status, 400, "organization scope cannot be assigned a segment id");
+
+  const orgId = organization.body.kpi.id;
+  const updated = await request("PATCH", `/api/kpis/${orgId}`, { currentValue: "1" });
+  assert.equal(updated.status, 200, JSON.stringify(updated.body));
+  assert.equal(updated.body.kpi.entryOrigin, "owner_entered");
+  assert.equal((await request("PATCH", `/api/kpis/${orgId}`, { businessUnitId: "division-a" })).status, 400,
+    "organization KPI scope cannot be reassigned");
+  const segmentId = segment.body.kpi.id;
+  assert.equal((await request("PATCH", `/api/kpis/${segmentId}`, { projectId: "project-a" })).status, 400,
+    "segment KPI cannot gain a direct project link by changing scope");
+  const segmentUpdate = await request("PATCH", `/api/kpis/${segmentId}`, { currentValue: "5" });
+  assert.equal(segmentUpdate.status, 200, JSON.stringify(segmentUpdate.body));
+  assert.equal(segmentUpdate.body.kpi.id, segmentId);
+  assert.equal(segmentUpdate.body.kpi.projectId, null);
+  assert.equal(segmentUpdate.body.kpi.businessUnitId, "division-a");
+  assert.equal(segmentUpdate.body.kpi.entryOrigin, "owner_entered");
+  assert.equal(rows.find((item) => item.id === orgId)?.businessUnitId, null);
+});
+
+test("source-fed organization and segment facts reject in-place updates with source-correction guidance", async t => {
+  const { request, rows } = await fixture(t);
+  rows.push({
+    id: "flat-source-company", configId: "a", projectId: null, businessUnitId: null,
+    entryOrigin: "source_fed", name: "Reported company measure", currentValue: "200",
+    targetValue: null, unit: "USD", dataSource: "Annual report",
+  });
+  const company = await request("PATCH", "/api/kpis/flat-source-company", { currentValue: "201" });
+  assert.equal(company.status, 400);
+  assert.match(company.body.error, /source correction for review/i);
+  assert.equal(rows.find((item) => item.id === "flat-source-company")?.currentValue, "200");
+  const segment = await request("PATCH", "/api/kpis/reported-a", { currentValue: "201" });
+  assert.equal(segment.status, 400);
+  assert.match(segment.body.error, /source correction for review/i);
 });
 
 test("partial edit persists negative decimals and unavailable current as null, not fabricated zero", async t => {
@@ -245,7 +312,7 @@ test("strict validation rejects malformed numeric input, missing fields and body
 test("merged edits require explicit direction and period without tightening legacy storage", async t => {
   const { request, rows } = await fixture(t);
   rows.push({
-    ...valid, id: "legacy-project", configId: "a",
+    ...valid, id: "legacy-project", configId: "a", entryOrigin: "owner_entered",
     improvementDirection: null, reportingPeriod: null,
   });
   for (const patch of [
@@ -307,7 +374,9 @@ test("first project entry preserves division fallback, while curated flat busine
   assert.equal(context.scope.type, "division");
   assert.deepEqual(context.projectLinks, []);
   assert.equal(after.body.coverage.summary.directProjectMetrics, 1);
-  assert.equal((await request("PATCH", "/api/kpis/reported-a", { ...valid })).status, 404);
+  const sourceEdit = await request("PATCH", "/api/kpis/reported-a", { ...valid });
+  assert.equal(sourceEdit.status, 400);
+  assert.match(sourceEdit.body.error, /source correction for review/i);
   assert.equal((await request("POST", "/api/kpis", { ...valid, id: "reported-a" })).status, 409);
   rows.push({ ...before.body.kpis[0], id: "flat-business", configId: "a" });
   assert.equal((await request("PATCH", "/api/kpis/flat-business", valid)).status, 400);

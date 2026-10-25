@@ -6,10 +6,12 @@ import { db } from "../server/db";
 import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, getVroArea } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, calculateCaseFinancials, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createVroPortfolio, parseVroPortfolio } from "../shared/vroPortfolio";
-import { applyValueOperation } from "../shared/valueOperationsEngine";
+import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 import { createValueOperations } from "../shared/valueOperations";
-import { reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
-import { businessCaseLifecycles, businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces, vroPortfolioWorkspaces } from "../shared/schema";
+import { processQueuedValueAnalysis, reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
+import { financialNarrativeContext, financialNarrativeError, publishFinancialAnalysisNotices } from "../shared/valueFinancialNarrative";
+import { businessCaseLifecycles, businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces,
+  vroPortfolioWorkspaces } from "../shared/schema";
 
 test("shared measurements and approved amendments reconcile KPI, KR, OKR and VRO atomically without persistent fixture data",
   { skip: process.env.RUN_DB_INTEGRATION !== "1" }, async () => {
@@ -312,4 +314,170 @@ test("Y05 dated approved-case measurement reconciles every linked value view and
       "the temporary project must not survive the test transaction");
     assert.equal((await db.select().from(businessCases).where(eq(businessCases.id, caseId))).length, 0,
       "the temporary approved case must not survive the test transaction");
+  });
+
+test("Y06 persisted material measurement analysis routes to a human review in a rollback-only Allianz transaction",
+  { skip: process.env.RUN_DB_INTEGRATION !== "1" }, async () => {
+    const marker = randomUUID(), configId = ALLIANZ_VRO_CONFIG_ID, rollback = new Error("intentional Y06 fixture rollback");
+    const caseId = `y06-case-${marker}`, projectId = `y06-project-${marker}`;
+    const benefitId = `y06-benefit-${marker}`;
+    const kpiId = `business-case:${caseId}:kpi:1`, objectiveId = `business-case:${caseId}:objective:1`;
+    const keyResultId = `business-case:${caseId}:key-result:1`, metricKey = `business-case-${caseId}-1`;
+    try {
+      await db.transaction(async tx => {
+        const [workspaceBefore] = await tx.select().from(valueOperationsWorkspaces)
+          .where(eq(valueOperationsWorkspaces.configId, configId)).for("update");
+        const isolatedWorkspace = createValueOperations(configId, true);
+        if (workspaceBefore) await tx.update(valueOperationsWorkspaces).set({ state: isolatedWorkspace })
+          .where(eq(valueOperationsWorkspaces.configId, configId));
+        else await tx.insert(valueOperationsWorkspaces).values({ configId, state: isolatedWorkspace });
+        const [portfolioBefore] = await tx.select().from(vroPortfolioWorkspaces)
+          .where(eq(vroPortfolioWorkspaces.configId, configId)).for("update");
+        const portfolio = portfolioBefore ? parseVroPortfolio(portfolioBefore.state, configId) : createVroPortfolio();
+        await tx.insert(vroPortfolioWorkspaces).values({ configId, state: portfolio }).onConflictDoNothing();
+        const [project] = await tx.insert(projects).values({
+          id: projectId, configId, name: `Y06 disposable project ${marker}`, status: "active",
+        }).returning();
+        const [businessCase] = await tx.insert(businessCases).values({
+          id: caseId, configId, name: `Y06 disposable case ${marker}`, description: "Synthetic persistence verification",
+          category: "Strategic value assessment", status: "approved", riskLevel: "low", investment: "EUR 1000",
+          linkedProjects: [], goNoGoCriteria: [], stakeholderFeedback: [], pipelineSchedule: [], aiRecommendations: [],
+        }).returning();
+        const intake = businessCaseIntakeSchema.parse({
+          name: businessCase.name, problem: "Verify a committed material outcome change.", intendedOutcome: "Persist an accountable review.",
+          sponsor: "Synthetic sponsor", businessOwner: "Synthetic owner", divisionId: "y06-test-segment",
+          portfolioId: null, valueStreamId: null, scope: "Transaction-local synthetic data",
+          alternatives: "No persistent fixture", dependencies: "", risksAndMitigations: "Rollback the test transaction.",
+          accountingType: "opex", investment: 1000, currency: "EUR", documents: [],
+          criteria: [{ id: "fit", name: "Fit", weight: 50, score: 80, evidence: "Synthetic test" },
+            { id: "value", name: "Value", weight: 50, score: 80, evidence: "Synthetic test" }],
+          measures: [{ id: "outcome", objective: "Improve service", keyResult: "Reduce handling time", kpi: "Handling time",
+            category: "capacity", improvementDirection: "lower", baseline: 100, current: 20, target: 0, unit: "minutes",
+            period: "FY2026", targetDate: "2026-12-31", owner: "Synthetic owner", cadence: "monthly",
+            formula: "Mean minutes per case" }],
+          financials: { volume: 100, unitCost: 10, expectedBenefitPct: 25, operatingCost: 100, cashConversionPct: 50,
+            implementationCost: 1000, currency: "EUR", period: "FY2026" },
+          skillBundle: [{ skillId: "benefit-assurance", version: "1", trigger: "measurement", dependsOn: [], responsibility: "Assurance" }],
+          existingProjectId: project.id, existingBenefitId: null,
+        });
+        const record = newBusinessCaseLifecycle({ caseId: businessCase.id, configId, actorId: "y06-synthetic-owner", intake });
+        record.stage = "converted";
+        record.projectId = project.id;
+        record.vroBenefitId = benefitId;
+        record.decisions.push({ id: `y06-approval-${marker}`, gate: "investment", decision: "approve",
+          actorId: "y06-synthetic-finance", actorRole: "admin", notes: "Synthetic test approval",
+          at: new Date().toISOString(), revision: 1, snapshot: structuredClone(intake) });
+        const state = isolatedWorkspace;
+        synchronizeValueCase(state, record, new Date().toISOString());
+        await tx.insert(businessCaseLifecycles).values({ configId, businessCaseId: caseId, state: record });
+        portfolio.benefits.unshift({ id: benefitId, name: intake.name, projectId: project.id,
+          owner: "Synthetic owner", route: "Rollback-only validation", phase: 0, baselinePeriod: "FY2026", version: 1,
+          inputs: businessCaseVroInputs(intake.financials!), adopted: true, metric: "Handling time",
+          baseline: 100, target: 0, current: 20, unit: "minutes", baselineReference: "Synthetic rollback-only baseline" });
+        await tx.update(vroPortfolioWorkspaces).set({ state: portfolio })
+          .where(eq(vroPortfolioWorkspaces.configId, configId));
+        await tx.insert(kpis).values({ id: kpiId, configId, projectId: project.id, name: "Handling time",
+          currentValue: "20", targetValue: "0", baselineValue: "100", unit: "minutes",
+          dataSource: "Approved strategic business case" });
+        await tx.insert(okrs).values({ id: objectiveId, configId, objective: "Improve service" });
+        await tx.insert(keyResults).values({ id: keyResultId, configId, okrId: objectiveId, description: "Reduce handling time",
+          currentValue: "20", targetValue: "0", baselineValue: "100", unit: "minutes" });
+        await tx.insert(projectMetrics).values({ configId, projectId: project.id, projectName: project.name,
+          metricKey, metricName: "Handling time", currentValue: "20", threshold: "0", unit: "minutes",
+          direction: "lower_is_better", agentOwner: "okr" });
+
+        const at = new Date().toISOString();
+        const changed = applyValueOperation(state, { id: randomUUID(), expectedVersion: state.version,
+          command: { type: "actual", caseId, measureId: "outcome", value: 50, observedAt: at, evidence: "",
+            note: "Synthetic material measurement for persistence verification." } },
+          { id: "y06-synthetic-owner", role: "editor" }, { record, now: at }).state;
+        assert.equal(changed.events[0].material, true);
+        assert.equal(changed.events[0].aiStatus, "queued");
+        assert.equal(changed.reviews[0].status, "pending");
+        assert.equal(changed.notifications[0].status, "waiting");
+        await updateMeasuredViews(tx, record, changed, false, "outcome");
+        await tx.update(valueOperationsWorkspaces).set({ state: changed }).where(eq(valueOperationsWorkspaces.configId, configId));
+
+        const [saved] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        const savedEvent = saved.state.events.find(event => event.id === changed.events[0].id)!;
+        const savedReview = saved.state.reviews.find(review => review.caseId === caseId && review.kind === "recommendation")!;
+        assert.equal(savedEvent.aiStatus, "queued", "a material saved change is durably queued without calling a provider");
+        assert.equal(savedReview.status, "pending");
+        assert.equal(saved.state.notifications.find(notice => notice.reviewId === savedReview.id)?.status, "waiting");
+        const [savedKpi] = await tx.select().from(kpis).where(eq(kpis.id, kpiId));
+        const [savedKr] = await tx.select().from(keyResults).where(eq(keyResults.id, keyResultId));
+        const [savedMetric] = await tx.select().from(projectMetrics).where(eq(projectMetrics.metricKey, metricKey));
+        assert.equal(savedKpi.currentValue, "50");
+        assert.equal(savedKr.currentValue, "50");
+        assert.equal(savedMetric.currentValue, "50");
+        const [measuredPortfolioRow] = await tx.select().from(vroPortfolioWorkspaces)
+          .where(eq(vroPortfolioWorkspaces.configId, configId));
+        const measuredBenefit = parseVroPortfolio(measuredPortfolioRow.state, configId).benefits.find(item => item.id === benefitId)!;
+        assert.equal(measuredBenefit.adopted, true);
+        assert.equal(measuredBenefit.current, 50);
+        if (process.env.RUN_LIVE_VALUE_AI === "1") {
+          // Keep both worker persistence transactions on this transaction's connection so the
+          // synthetic Allianz rows and VRO benefit can never commit or overlap with live records.
+          const originalTransaction = (db as any).transaction;
+          (db as any).transaction = (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx);
+          try { await processQueuedValueAnalysis(configId); }
+          finally { (db as any).transaction = originalTransaction; }
+        } else {
+          // Default DB integration coverage validates persistence without an AI SDK call.
+          const mockedAnalysis = "Synthetic mocked analysis: the saved outcome is materially at risk; the owner should record a recovery plan.";
+          savedEvent.aiStatus = "completed";
+          const analysisError = financialNarrativeError(mockedAnalysis, financialNarrativeContext({ event: savedEvent }));
+          assert.equal(analysisError, null);
+          saved.state.analyses.unshift({ id: `y06-analysis-${marker}`, eventId: savedEvent.id, at,
+            text: mockedAnalysis, error: analysisError });
+          assert.equal(publishFinancialAnalysisNotices(saved.state, { [caseId]: "y06-synthetic-owner" }, at), true);
+          saved.state.version++;
+          await tx.update(valueOperationsWorkspaces).set({ state: saved.state }).where(eq(valueOperationsWorkspaces.configId, configId));
+        }
+        const [analyzedRow] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        const analyzed = analyzedRow.state;
+        const analyzedEvent = analyzed.events.find(event => event.id === savedEvent.id)!;
+        const analysis = analyzed.analyses.find(item => item.eventId === savedEvent.id)!;
+        assert.equal(analyzedEvent.aiStatus, "completed");
+        assert.equal(analysis.error, null);
+        assert.ok(analysis.text.length > 0);
+        const analysisNotice = analyzed.notifications.find(notice => notice.id === `analysis:${analysis.id}`);
+        assert.equal(analysisNotice?.recipient, "y06-synthetic-owner");
+        assert.equal(analysisNotice?.status, "information");
+        assert.equal(analyzed.reviews.find(review => review.id === savedReview.id)?.status, "pending");
+
+        const reviewed = applyValueOperation(analyzed, { id: randomUUID(), expectedVersion: analyzed.version,
+          command: { type: "decide", reviewId: savedReview.id, decision: "approve",
+            note: "Synthetic owner recorded and accepted the recovery plan." } },
+          { id: "y06-synthetic-owner", role: "editor" }, { record, now: at }).state;
+        await updateMeasuredViews(tx, record, reviewed, false, "outcome");
+        await tx.update(valueOperationsWorkspaces).set({ state: reviewed }).where(eq(valueOperationsWorkspaces.configId, configId));
+        const [finalWorkspace] = await tx.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+        assert.equal(finalWorkspace.state.reviews.find(review => review.id === savedReview.id)?.status, "approved");
+        assert.equal(finalWorkspace.state.reviews.find(review => review.id === savedReview.id)?.decisions.at(-1)?.actor,
+          "y06-synthetic-owner");
+        assert.equal(finalWorkspace.state.notifications.find(notice => notice.reviewId === savedReview.id)?.status, "completed");
+        const [finalPortfolioRow] = await tx.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+        const finalBenefit = parseVroPortfolio(finalPortfolioRow.state, configId).benefits.find(item => item.id === benefitId)!;
+        assert.equal(finalBenefit.adopted, true);
+        assert.equal(finalBenefit.current, 50);
+        const bridge = calculateCaseFinancials(intake.financials!);
+        assert.ok(Number.isFinite(bridge.netAnnualCapacity) && Number.isFinite(bridge.annualCashBenefit));
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+    assert.equal((await db.select().from(projects).where(eq(projects.id, projectId))).length, 0,
+      "the rollback-only project must not survive the test transaction");
+    assert.equal((await db.select().from(businessCases).where(eq(businessCases.id, caseId))).length, 0,
+      "the rollback-only case must not survive the test transaction");
+    const [workspaceAfter] = await db.select().from(valueOperationsWorkspaces).where(eq(valueOperationsWorkspaces.configId, configId));
+    assert.equal(workspaceAfter?.state.events.some(event => event.caseId === caseId), false,
+      "the rollback-only material event must not survive in the shared Allianz workspace");
+    assert.equal(workspaceAfter?.state.reviews.some(review => review.caseId === caseId), false,
+      "the rollback-only human review must not survive in the shared Allianz workspace");
+    const [portfolioAfter] = await db.select().from(vroPortfolioWorkspaces).where(eq(vroPortfolioWorkspaces.configId, configId));
+    assert.equal(parseVroPortfolio(portfolioAfter.state, configId).benefits.some(benefit => benefit.id === benefitId), false,
+      "the rollback-only adopted benefit must not survive in the shared Allianz VRO portfolio");
   });

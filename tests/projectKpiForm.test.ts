@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import type { KpiMetricCoverage, KpiProjectCoverage } from "../shared/kpiCoverage";
 import {
   buildProjectKpiPayload,
+  buildOwnerEnteredKpiPayload,
   createProjectKpiDraft,
   isEditableProjectKpi,
   saveProjectKpi,
@@ -15,7 +16,7 @@ const projects: KpiProjectCoverage[] = [
   { projectId: "project-b", projectName: "Project B", divisionId: null, divisionName: "No division", deliveryStatus: "active", directMetricIds: [], relatedMetricIds: [], measurableMetricIds: [], gaps: [] },
 ];
 const record: EditableProjectKpi = {
-  id: "kpi-a", projectId: "project-a", businessUnitId: "division-a", name: "Defect delta",
+  id: "kpi-a", entryOrigin: "owner_entered", projectId: "project-a", businessUnitId: "division-a", name: "Defect delta",
   currentValue: "-2.50", targetValue: "0", unit: "defects", reportingPeriod: "FY2026 Q1",
   dataSource: "Verified QA register; target approved by project sponsor", dataSourceUrl: "https://example.org/qa",
   improvementDirection: "lower",
@@ -68,6 +69,33 @@ test("payload preserves zero/negative decimals and derives exact division from s
   }
   assert.equal(buildProjectKpiPayload({ ...draft, projectId: "project-b", targetValue: "-10.75" }, projects).businessUnitId, null);
   assert.throws(() => buildProjectKpiPayload({ ...draft, projectId: "foreign-project" }, projects), /active company's coverage/);
+});
+
+test("owner-entered KPI payload validates organization and tenant business-segment scopes", () => {
+  const draft = {
+    ...createProjectKpiDraft(),
+    name: "Business outcome",
+    currentValue: "0",
+    targetValue: "-3.25",
+    unit: "points",
+    reportingPeriod: "FY2026",
+    dataSource: "Approved KPI register",
+    improvementDirection: "higher",
+  };
+  const segments = [{ id: "division-a", name: "Division A" }];
+  const organization = buildOwnerEnteredKpiPayload({ ...draft, scope: "organization" }, projects, segments);
+  assert.equal(organization.scope, "organization");
+  assert.equal(organization.projectId, null);
+  assert.equal(organization.businessUnitId, null);
+  const segment = buildOwnerEnteredKpiPayload({
+    ...draft, scope: "business-segment", businessUnitId: "division-a",
+  }, projects, segments);
+  assert.equal(segment.scope, "business-segment");
+  assert.equal(segment.businessUnitId, "division-a");
+  assert.equal(segment.projectId, null);
+  assert.throws(() => buildOwnerEnteredKpiPayload({
+    ...draft, scope: "business-segment", businessUnitId: "foreign",
+  }, projects, segments), /active company's tenant list/);
 });
 
 test("blank is never zero; unavailable actual requires explicit choice and verified evidence", () => {
@@ -149,7 +177,7 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
     assert.equal(input("kpi-target").value, "0");
     assert.equal(input("kpi-evidence").value, record.dataSource);
     assert.equal(input("kpi-project").disabled, true, "existing KPI ownership cannot be reassigned");
-    assert.match(dom.window.document.body.textContent!, /Project ownership is fixed/);
+    assert.match(dom.window.document.body.textContent!, /scope and ownership are fixed/);
     const enterReason = async (value: string) => {
       await React.act(async () => {
         const reason = input("kpi-change-reason");
@@ -231,6 +259,52 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
   } finally {
     await React.act(async () => root.unmount());
     globalThis.fetch = originalFetch;
+    dom.window.close();
+  }
+});
+
+test("direct KPI form offers organization, business-segment and project scopes with tenant segment choices", async () => {
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost" });
+  const globals = globalThis as unknown as Record<string, unknown>;
+  for (const key of ["window", "document", "navigator", "HTMLElement", "HTMLInputElement", "HTMLSelectElement", "Node", "Element"]) {
+    globals[key] = (dom.window as unknown as Record<string, unknown>)[key];
+  }
+  globals.IS_REACT_ACT_ENVIRONMENT = true;
+  const React = await import("react");
+  globals.React = React;
+  const { createRoot } = await import("react-dom/client");
+  const { ProjectKpiForm } = await import("../client/src/components/ProjectKpiForm");
+  const root = createRoot(dom.window.document.getElementById("root")!);
+  try {
+    await React.act(async () => root.render(React.createElement(ProjectKpiForm, {
+      configId: "tenant-a",
+      projects,
+      businessSegments: [{ id: "division-a", name: "Division A" }],
+      initialScope: "organization",
+      isActive: () => true,
+      onSaved: async () => {},
+      onCancel: () => {},
+    })));
+    const scope = dom.window.document.getElementById("kpi-scope") as HTMLSelectElement;
+    assert.equal(scope.value, "organization");
+    assert.deepEqual(Array.from(scope.options).slice(1).map((option) => option.value),
+      ["business-segment", "project"]);
+    assert.equal(dom.window.document.getElementById("kpi-name") instanceof dom.window.HTMLInputElement, true,
+      "organization entries use the same KPI fields");
+    await React.act(async () => {
+      scope.value = "business-segment";
+      scope.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    const segment = dom.window.document.getElementById("kpi-business-segment") as HTMLSelectElement;
+    assert.equal(segment.options[1].value, "division-a");
+    assert.equal(dom.window.document.getElementById("kpi-project"), null);
+    await React.act(async () => {
+      scope.value = "project";
+      scope.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    assert.equal((dom.window.document.getElementById("kpi-project") as HTMLSelectElement).options.length, projects.length + 1);
+  } finally {
+    await React.act(async () => root.unmount());
     dom.window.close();
   }
 });

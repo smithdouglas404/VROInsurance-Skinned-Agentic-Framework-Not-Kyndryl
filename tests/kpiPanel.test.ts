@@ -70,6 +70,7 @@ function capabilities(role: "editor" | "viewer" | null, isAuthenticated = role !
 
 type DbKpi = {
   id: string;
+  entryOrigin?: string | null;
   projectId: string | null;
   businessUnitId: string | null;
   reportingPeriod: string | null;
@@ -91,6 +92,7 @@ type DbKpi = {
 
 const ownedInitial: DbKpi = {
   id: "owned-kpi",
+  entryOrigin: "owner_entered",
   projectId: "project-a",
   businessUnitId: "division-a",
   reportingPeriod: "FY2025 Q4",
@@ -113,12 +115,20 @@ const ownedInitial: DbKpi = {
 const businessContext: DbKpi = {
   ...ownedInitial,
   id: "business-kpi",
+  entryOrigin: "source_fed",
   projectId: null,
   businessUnitId: null,
   name: "Company revenue context",
   currentValue: "100",
   targetValue: "120",
   unit: "USDm",
+};
+
+const scenarioKpi: DbKpi = {
+  ...businessContext,
+  id: "scenario-kpi",
+  name: "Milestone completion (modeled)",
+  dataSource: "Modeled synthetic delivery planning records — not reported actuals.",
 };
 
 function response(kpis: DbKpi[], canEdit: boolean, refreshed = false, canViewHistory = false) {
@@ -246,7 +256,15 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
         React.createElement(CompanyConfigProvider, null, React.createElement(KPIAttributionPanel))),
     ));
     await waitFor(React, () => document.body.textContent?.includes("Defect delta") === true, "KPI panel did not load");
-    const editButtons = Array.from(document.querySelectorAll("button")).filter((button) => button.textContent?.includes("Edit project KPI"));
+    const addButton = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("Add KPI"));
+    assert.ok(addButton, "editors receive direct Add KPI");
+    await React.act(async () => addButton!.click());
+    await waitFor(React, () => !!document.getElementById("kpi-scope"), "direct Add KPI form did not open");
+    assert.equal((document.getElementById("kpi-scope") as HTMLSelectElement).value, "organization");
+    assert.deepEqual(Array.from((document.getElementById("kpi-scope") as HTMLSelectElement).options).slice(1).map(option => option.value),
+      ["business-segment", "project"]);
+    await React.act(async () => (Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Cancel")!).click());
+    const editButtons = Array.from(document.querySelectorAll("button")).filter((button) => button.textContent?.includes("Edit KPI"));
     assert.equal(editButtons.length, 1, "business context must not receive an edit button");
     await React.act(async () => editButtons[0].click());
     await waitFor(React, () => !!document.getElementById("kpi-actual"), "edit dialog did not open");
@@ -383,7 +401,7 @@ test("read-only tenant viewer sees audit history but omits create and edit contr
   globalThis.fetch = async (url) => {
     if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
     if (String(url) === "/api/auth/capabilities") return Response.json(capabilities("viewer"));
-    if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext], false, false, true));
+    if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext, scenarioKpi], false, false, true));
     if (String(url) === "/api/kpis/owned-kpi/history") {
       historyGets++;
       return Response.json({ history: [{
@@ -408,8 +426,11 @@ test("read-only tenant viewer sees audit history but omits create and edit contr
         React.createElement(CompanyConfigProvider, null, React.createElement(KPIAttributionPanel))),
     ));
     await waitFor(React, () => document.body.textContent?.includes("Defect delta") === true, "read-only panel did not load");
-    assert.equal(document.body.textContent?.includes("Add project KPI"), false);
-    assert.equal(document.body.textContent?.includes("Edit project KPI"), false);
+    assert.equal(document.querySelector('[data-testid="kpi-origin-scenario-kpi"]')?.textContent?.trim(), "Scenario data · read-only");
+    assert.equal(document.body.textContent?.includes("Milestone completion (modeled)"), false);
+    assert.equal(document.body.textContent?.includes("Milestone completion"), true);
+    assert.equal(document.body.textContent?.includes("Add KPI"), false);
+    assert.equal(document.body.textContent?.includes("Edit KPI"), false);
     assert.ok(document.body.textContent?.includes("Export CSV"), "read-only users retain export access");
     const ownedCard = document.querySelector('[data-testid="kpi-status-owned-kpi"]')!.closest(".border-l-4")!;
     await React.act(async () => (ownedCard.querySelector('button[aria-expanded="false"]') as HTMLButtonElement).click());

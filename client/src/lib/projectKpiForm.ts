@@ -3,6 +3,7 @@ import { tenantFetch } from "./queryClient";
 
 export interface EditableProjectKpi {
   id: string;
+  entryOrigin?: string | null;
   projectId?: string | null;
   businessUnitId?: string | null;
   name: string;
@@ -15,8 +16,12 @@ export interface EditableProjectKpi {
   improvementDirection?: string | null;
 }
 
+export type OwnerKpiScope = "organization" | "business-segment" | "project";
+
 export interface ProjectKpiDraft {
+  scope: OwnerKpiScope | "";
   projectId: string;
+  businessUnitId: string;
   name: string;
   currentValue: string;
   actualUnavailable: boolean;
@@ -33,16 +38,41 @@ export function isEditableProjectKpi(
   coverage: KpiMetricCoverage | undefined,
   projects: KpiProjectCoverage[],
 ): boolean {
-  return !!kpi.projectId
+  return kpi.entryOrigin === "owner_entered"
+    && !!kpi.projectId
     && projects.some((project) => project.projectId === kpi.projectId)
     && coverage?.scope.type === "project"
     && coverage.scope.id === kpi.projectId
     && coverage.projectLinks.some((link) => link.basis === "direct" && link.projectId === kpi.projectId);
 }
 
-export function createProjectKpiDraft(record?: EditableProjectKpi, projectId = ""): ProjectKpiDraft {
+export function isEditableOwnerKpi(
+  kpi: EditableProjectKpi,
+  coverage: KpiMetricCoverage | undefined,
+  projects: KpiProjectCoverage[],
+  businessSegments: Array<{ id: string; name: string }> = [],
+): boolean {
+  if (kpi.entryOrigin !== "owner_entered" || !coverage) return false;
+  if (kpi.projectId) return isEditableProjectKpi(kpi, coverage, projects);
+  if (kpi.businessUnitId) {
+    return businessSegments.some((segment) => segment.id === kpi.businessUnitId)
+      && coverage.scope.type === "division"
+      && coverage.scope.id === kpi.businessUnitId;
+  }
+  return coverage.scope.type === "company" && coverage.projectLinks.every((link) => link.basis === "related");
+}
+
+export function createProjectKpiDraft(
+  record?: EditableProjectKpi,
+  projectId = "",
+  initialScope: OwnerKpiScope | "" = "",
+): ProjectKpiDraft {
   return {
+    scope: record
+      ? record.projectId ? "project" : record.businessUnitId ? "business-segment" : "organization"
+      : initialScope,
     projectId: record?.projectId ?? projectId,
+    businessUnitId: record?.businessUnitId ?? "",
     name: record?.name ?? "",
     currentValue: record?.currentValue ?? "",
     actualUnavailable: !!record && record.currentValue === null,
@@ -58,9 +88,7 @@ export function createProjectKpiDraft(record?: EditableProjectKpi, projectId = "
 const finiteDecimal = (value: string) =>
   /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) && Number.isFinite(Number(value));
 
-export function buildProjectKpiPayload(draft: ProjectKpiDraft, projects: KpiProjectCoverage[]) {
-  const project = projects.find((item) => item.projectId === draft.projectId);
-  if (!project) throw new Error("Select a project from the active company's coverage.");
+function validateDraft(draft: ProjectKpiDraft) {
   const name = draft.name.trim();
   const targetValue = draft.targetValue.trim();
   const currentValue = draft.currentValue.trim();
@@ -85,8 +113,6 @@ export function buildProjectKpiPayload(draft: ProjectKpiDraft, projects: KpiProj
     if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Enter a valid HTTP or HTTPS evidence URL.");
   }
   return {
-    projectId: project.projectId,
-    businessUnitId: project.divisionId,
     name,
     currentValue: draft.actualUnavailable ? null : currentValue,
     targetValue,
@@ -98,26 +124,61 @@ export function buildProjectKpiPayload(draft: ProjectKpiDraft, projects: KpiProj
   };
 }
 
+export function buildProjectKpiPayload(draft: ProjectKpiDraft, projects: KpiProjectCoverage[]) {
+  const project = projects.find((item) => item.projectId === draft.projectId);
+  if (!project) throw new Error("Select a project from the active company's coverage.");
+  const fields = validateDraft(draft);
+  return {
+    projectId: project.projectId,
+    businessUnitId: project.divisionId,
+    ...fields,
+  };
+}
+
+export function buildOwnerEnteredKpiPayload(
+  draft: ProjectKpiDraft,
+  projects: KpiProjectCoverage[],
+  businessSegments: Array<{ id: string; name: string }> = [],
+) {
+  const scope = draft.scope || "project";
+  if (scope === "project") return { scope, ...buildProjectKpiPayload(draft, projects) };
+  if (scope === "business-segment" && !businessSegments.some((item) => item.id === draft.businessUnitId)) {
+    throw new Error("Select a business segment from the active company's tenant list.");
+  }
+  const fields = validateDraft(draft);
+  return {
+    scope,
+    projectId: null,
+    businessUnitId: scope === "business-segment" ? draft.businessUnitId : null,
+    ...fields,
+  };
+}
+
 export async function saveProjectKpi({
-  configId, isActive, draft, projects, recordId, changeReason, signal,
+  configId, isActive, draft, projects, businessSegments = [], recordId, changeReason, signal,
 }: {
   configId: string;
   isActive: () => boolean;
   draft: ProjectKpiDraft;
   projects: KpiProjectCoverage[];
+  businessSegments?: Array<{ id: string; name: string }>;
   recordId?: string;
   changeReason?: string;
   signal?: AbortSignal;
 }) {
   if (!configId || !isActive() || signal?.aborted) throw new Error("Company context changed. Reopen the KPI form for the active company.");
-  const payload = buildProjectKpiPayload(draft, projects);
+  const payload = buildOwnerEnteredKpiPayload(draft, projects, businessSegments);
   const normalizedChangeReason = changeReason?.trim() ?? "";
   if (recordId && !normalizedChangeReason) throw new Error("Enter a reason for this KPI change.");
   if (recordId && normalizedChangeReason.length > 2000) throw new Error("Change reason must be 2,000 characters or fewer.");
   const response = await tenantFetch(recordId ? `/api/kpis/${encodeURIComponent(recordId)}` : "/api/kpis", {
     method: recordId ? "PATCH" : "POST",
     headers: { "Content-Type": "application/json", "x-config-id": configId },
-    body: JSON.stringify(recordId ? { ...payload, changeReason: normalizedChangeReason } : payload),
+    body: JSON.stringify(recordId
+      ? { ...payload, scope: undefined, changeReason: normalizedChangeReason }
+      : draft.scope === "project" || !draft.scope
+        ? Object.fromEntries(Object.entries(payload).filter(([key]) => key !== "scope"))
+        : payload),
     signal,
   });
   if (!response.ok) {

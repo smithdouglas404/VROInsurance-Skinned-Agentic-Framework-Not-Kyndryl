@@ -355,6 +355,34 @@ export const planningAssumptions = pgTable("planning_assumptions", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Imported FOCUS billing facts are append-only source records, separate from
+// modeled project operating costs and the source project records themselves.
+export const vroFocusBillingRecords = pgTable("vro_focus_billing_records", {
+  id: varchar("id").primaryKey(),
+  batchId: varchar("batch_id").notNull(),
+  configId: text("config_id").notNull(),
+  provider: text("provider").notNull(),
+  sourceExportName: text("source_export_name").notNull(),
+  sourceRowIndex: integer("source_row_index").notNull(),
+  sourceRow: jsonb("source_row").notNull(),
+  resource: text("resource").notNull(),
+  resourceId: text("resource_id"),
+  periodStart: text("period_start").notNull(),
+  periodEnd: text("period_end").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  cost: numeric("cost", { precision: 20, scale: 6 }).notNull(),
+  projectId: text("project_id").notNull(),
+  serviceHub: text("service_hub").notNull(),
+  operatingEntity: text("operating_entity").notNull(),
+  mappingApprovedBy: text("mapping_approved_by").notNull(),
+  mappingApprovalRationale: text("mapping_approval_rationale").notNull(),
+  importedBy: text("imported_by").notNull(),
+  importedAt: timestamp("imported_at").defaultNow().notNull(),
+}, (table) => ({
+  batchIndex: index("vro_focus_billing_batch_idx").on(table.configId, table.batchId),
+  projectIndex: index("vro_focus_billing_project_idx").on(table.configId, table.projectId),
+}));
+
 // Project Templates - Stores reusable project templates for the ingestion wizard
 export const projectTemplates = pgTable("project_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -992,6 +1020,7 @@ export const kpis = pgTable("kpis", {
   lastMeasuredDate: text("last_measured_date"),
   improvementDirection: text("improvement_direction", { enum: ["higher", "lower"] }),
   reportingPeriod: text("reporting_period"),
+  entryOrigin: text("entry_origin").notNull().default("source_fed"),
   configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -1053,10 +1082,49 @@ export const projectKpiFieldsSchema = z.object({
   baselineValue: kpiEntryDecimal.nullable().optional(),
   measurementFrequency: kpiEntryText.nullable().optional(),
 }).strict();
+export const ownerEnteredKpiBaseSchema = z.object({
+  scope: z.enum(["organization", "business-segment", "project"]),
+  projectId: kpiEntryText.nullable(),
+  businessUnitId: kpiEntryText.nullable(),
+  name: kpiEntryText,
+  unit: kpiEntryText,
+  currentValue: kpiEntryDecimal.nullable(),
+  targetValue: kpiEntryDecimal,
+  dataSource: kpiEntryText,
+  dataSourceUrl: z.string().trim().url().refine(
+    (value) => /^https?:\/\//i.test(value), "Must be an HTTP(S) URL",
+  ).nullable().optional(),
+  improvementDirection: z.enum(["higher", "lower"]),
+  reportingPeriod: kpiEntryText,
+  description: kpiEntryText.nullable().optional(),
+  category: kpiEntryText.nullable().optional(),
+  baselineValue: kpiEntryDecimal.nullable().optional(),
+  measurementFrequency: kpiEntryText.nullable().optional(),
+}).strict();
+const refineOwnerKpiScope = (value: z.infer<typeof ownerEnteredKpiBaseSchema>, context: z.RefinementCtx) => {
+  const mismatch =
+    (value.scope === "project" && !value.projectId) ||
+    (value.scope === "business-segment" && (!value.businessUnitId || value.projectId !== null)) ||
+    (value.scope === "organization" && (value.projectId !== null || value.businessUnitId !== null));
+  if (mismatch) context.addIssue({
+    code: z.ZodIssueCode.custom,
+    message: "Project, segment, and organization scope must match the selected owner IDs.",
+    path: ["scope"],
+  });
+};
+export const ownerEnteredKpiFieldsSchema = ownerEnteredKpiBaseSchema.superRefine(refineOwnerKpiScope);
 export const createProjectKpiSchema = projectKpiFieldsSchema.extend({
   id: kpiEntryText.max(200).optional(),
 });
 export const updateProjectKpiSchema = projectKpiFieldsSchema.partial().extend({
+  changeReason: kpiEntryText.max(2000),
+}).refine(
+  (value) => Object.keys(value).some((key) => key !== "changeReason"), "At least one KPI field is required",
+);
+export const createOwnerEnteredKpiSchema = ownerEnteredKpiBaseSchema.extend({
+  id: kpiEntryText.max(200).optional(),
+}).superRefine(refineOwnerKpiScope);
+export const updateOwnerEnteredKpiSchema = ownerEnteredKpiBaseSchema.omit({ scope: true }).partial().extend({
   changeReason: kpiEntryText.max(2000),
 }).refine(
   (value) => Object.keys(value).some((key) => key !== "changeReason"), "At least one KPI field is required",

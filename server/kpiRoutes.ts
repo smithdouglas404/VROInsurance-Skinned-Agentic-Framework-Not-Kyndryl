@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Express, Request, RequestHandler, Response } from "express";
-import { createProjectKpiSchema, projectKpiFieldsSchema, updateProjectKpiSchema } from "@shared/schema";
+import {
+  createOwnerEnteredKpiSchema,
+  createProjectKpiSchema,
+  ownerEnteredKpiBaseSchema,
+  ownerEnteredKpiFieldsSchema,
+  updateOwnerEnteredKpiSchema,
+} from "@shared/schema";
 import type { IStorage } from "./storage";
 import { buildKpiCoverage } from "./kpiCoverage";
 import { mapDivisionKpiToDbKpi } from "./kpiMapping";
@@ -70,7 +76,14 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
       const coverage = buildKpiCoverage({
         configId: cfgId, companyName: overview?.companyName, kpis: allKpis, projects, divisions,
       });
-      res.json({ kpis: allKpis, coverage, canEdit, canViewHistory });
+      res.json({
+        kpis: allKpis,
+        coverage,
+        businessSegments: divisions.filter((division) => division.configId === cfgId)
+          .map(({ id, name }) => ({ id, name })),
+        canEdit,
+        canViewHistory,
+      });
     } catch (error) {
       console.error("Get KPIs error:", error);
       res.status(500).json({ error: "Failed to get KPIs" });
@@ -95,21 +108,63 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
     return true;
   }
 
+  async function validateOwnerScope(
+    cfgId: string,
+    scope: "organization" | "business-segment" | "project",
+    projectId: string | null,
+    businessUnitId: string | null,
+    res: Response,
+  ): Promise<boolean> {
+    if (scope === "project") {
+      if (!projectId || !await validateOwnership(cfgId, projectId, businessUnitId, res)) return false;
+      return true;
+    }
+    if (scope === "business-segment") {
+      if (!businessUnitId) {
+        res.status(400).json({ error: "Choose a business segment belonging to the active tenant." });
+        return false;
+      }
+      const divisions = await storage.getDivisions(cfgId);
+      if (!divisions.some((division) => division.id === businessUnitId && division.configId === cfgId)) {
+        res.status(400).json({ error: "Business segment must belong to the active tenant." });
+        return false;
+      }
+      return true;
+    }
+    return true;
+  }
+
   app.post("/api/kpis", requireEditor, async (req, res) => {
     try {
-      const parsed = createProjectKpiSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid project KPI", details: parsed.error.flatten() });
+      const modern = req.body?.scope === undefined
+        ? null
+        : createOwnerEnteredKpiSchema.safeParse(req.body);
+      const legacy = modern === null ? createProjectKpiSchema.safeParse(req.body) : null;
+      if ((modern && !modern.success) || (legacy && !legacy.success)) {
+        const details = modern && !modern.success ? modern.error.flatten() : legacy && !legacy.success ? legacy.error.flatten() : undefined;
+        return res.status(400).json({ error: "Invalid owner-entered KPI", details });
       }
+      const parsed = modern?.success
+        ? modern.data
+        : legacy?.success
+          ? { ...legacy.data, scope: "project" as const }
+          : null;
+      if (!parsed) return res.status(400).json({ error: "Invalid owner-entered KPI" });
       const cfgId = await getRequestConfigId(req);
-      if (!await validateOwnership(cfgId, parsed.data.projectId, parsed.data.businessUnitId, res)) return;
-      if (parsed.data.id && (await storage.getDivisionKpisByConfig(cfgId))
-        .some((kpi) => kpi.id === parsed.data.id)) {
-        return res.status(409).json({ error: "KPI id is already used by a reported business metric" });
+      if (!await validateOwnerScope(cfgId, parsed.scope, parsed.projectId, parsed.businessUnitId, res)) return;
+      if (parsed.id && (await storage.getDivisionKpisByConfig(cfgId))
+        .some((kpi) => kpi.id === parsed.id)) {
+        return res.status(409).json({ error: "KPI ID is already used by a source-fed business metric; source-fed records cannot be replaced in place." });
       }
+      const { scope, ...fields } = parsed;
       const created = await storage.scoped(cfgId).createKpiWithHistory({
-        ...parsed.data, id: parsed.data.id ?? randomUUID(),
-      }, { actorId: authenticatedUserId(req), changeReason: "Initial project KPI recorded" });
+        ...fields,
+        id: parsed.id ?? randomUUID(),
+        entryOrigin: "owner_entered",
+      }, {
+        actorId: authenticatedUserId(req),
+        changeReason: parsed.scope === "project" ? "Initial project KPI recorded" : "Initial owner-entered KPI recorded",
+      });
       res.status(201).json({ success: true, kpi: created });
     } catch (error: any) {
       if (error?.code === "23505") return res.status(409).json({ error: "KPI id already exists" });
@@ -120,28 +175,43 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
 
   app.patch("/api/kpis/:id", requireEditor, async (req, res) => {
     try {
-      const parsed = updateProjectKpiSchema.safeParse(req.body);
+      const parsed = updateOwnerEnteredKpiSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid project KPI update", details: parsed.error.flatten() });
+        return res.status(400).json({ error: "Invalid owner-entered KPI update", details: parsed.error.flatten() });
       }
       const cfgId = await getRequestConfigId(req);
       const existing = (await storage.getKpis(undefined, undefined, cfgId))
         .find((kpi) => kpi.id === req.params.id);
-      if (!existing) return res.status(404).json({ error: "KPI not found" });
-      if (!existing.projectId) {
-        return res.status(400).json({ error: "Only existing project-owned KPIs can be edited" });
+      if (!existing) {
+        const sourceMetric = (await storage.getDivisionKpisByConfig(cfgId))
+          .some((kpi) => kpi.id === req.params.id);
+        if (sourceMetric) {
+          return res.status(400).json({
+            error: "Source-fed KPI values are read-only. Submit a source correction for review; do not edit the reported record in place.",
+          });
+        }
+        return res.status(404).json({ error: "KPI not found" });
       }
-      if (parsed.data.projectId !== undefined && parsed.data.projectId !== existing.projectId) {
-        return res.status(400).json({ error: "KPI project ownership cannot be changed" });
+      if (existing.entryOrigin !== "owner_entered") {
+        return res.status(400).json({
+          error: "Source-fed KPI values are read-only. Submit a source correction for review; do not edit the reported record in place.",
+        });
       }
-      const merged = projectKpiFieldsSchema.safeParse(Object.fromEntries(
-        Object.keys(projectKpiFieldsSchema.shape).map((key) =>
-          [key, key in parsed.data ? (parsed.data as any)[key] : (existing as any)[key]]),
+      if (parsed.data.projectId !== undefined && parsed.data.projectId !== (existing.projectId ?? null)) {
+        return res.status(400).json({ error: "KPI project ownership and project links cannot be changed." });
+      }
+      if (parsed.data.businessUnitId !== undefined && parsed.data.businessUnitId !== (existing.businessUnitId ?? null)) {
+        return res.status(400).json({ error: "KPI organization/segment ownership cannot be changed." });
+      }
+      const scope = existing.projectId ? "project" : existing.businessUnitId ? "business-segment" : "organization";
+      const merged = ownerEnteredKpiFieldsSchema.safeParse(Object.fromEntries(
+        Object.keys(ownerEnteredKpiBaseSchema.shape).map((key) =>
+          [key, key === "scope" ? scope : key in parsed.data ? (parsed.data as any)[key] : (existing as any)[key]]),
       ));
       if (!merged.success) {
-        return res.status(400).json({ error: "Invalid project KPI", details: merged.error.flatten() });
+        return res.status(400).json({ error: "Invalid owner-entered KPI", details: merged.error.flatten() });
       }
-      if (!await validateOwnership(cfgId, merged.data.projectId, merged.data.businessUnitId, res)) return;
+      if (!await validateOwnerScope(cfgId, scope, merged.data.projectId, merged.data.businessUnitId, res)) return;
       const { changeReason, ...updates } = parsed.data;
       const updated = await storage.scoped(cfgId).updateKpiWithHistory(req.params.id, updates, {
         actorId: authenticatedUserId(req), changeReason,
@@ -158,7 +228,7 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
     try {
       const cfgId = await getRequestConfigId(req);
       const existing = (await storage.getKpis(undefined, undefined, cfgId))
-        .find(kpi => kpi.id === req.params.id && kpi.projectId);
+        .find(kpi => kpi.id === req.params.id && kpi.entryOrigin === "owner_entered");
       if (!existing) return res.status(404).json({ error: "KPI not found" });
       res.setHeader("Cache-Control", "private, no-store");
       res.json({ history: await storage.scoped(cfgId).getKpiHistory(req.params.id) });

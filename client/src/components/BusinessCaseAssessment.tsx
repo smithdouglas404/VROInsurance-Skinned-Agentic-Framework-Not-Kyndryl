@@ -808,7 +808,7 @@ export function BusinessCaseAssessment() {
         </TabsList>
 
         <TabsContent value="cases" className="space-y-4 mt-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
             {BUSINESS_CASES.map((bc) => {
               const gng = goNoGoSummary(bc);
               const stk = stakeholderSummary(bc);
@@ -829,7 +829,7 @@ export function BusinessCaseAssessment() {
                             <Badge className={`${getStatusColor(bc.status)} text-xs`}>{bc.status.toUpperCase()}</Badge>
                             <Badge variant="outline" className="max-w-full whitespace-normal break-words text-xs leading-tight">{bc.division}</Badge>
                           </div>
-                          <h3 className="font-semibold text-sm leading-tight">{bc.name}</h3>
+                          <h3 className="font-semibold text-base leading-tight">{bc.name}</h3>
                         </div>
                         <div className="text-right ml-2">
                           <div className="text-2xl font-bold" style={{ color: bc.score == null ? "var(--muted-foreground)" : getScoreColor(bc.score) }}>{bc.score ?? "Not scored"}</div>
@@ -837,9 +837,9 @@ export function BusinessCaseAssessment() {
                         </div>
                       </div>
 
-                      <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{displayValueText(bc.description)}</p>
+                      <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{displayValueText(bc.description)}</p>
 
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3 text-xs">
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3 text-sm">
                         <div className="flex items-center gap-1">
                           <DollarSign size={12} className="text-muted-foreground shrink-0" />
                           <span className="font-medium">{bc.totalInvestment == null ? bc.totalInvestmentLabel : formatCurrency(bc.totalInvestment)}</span>

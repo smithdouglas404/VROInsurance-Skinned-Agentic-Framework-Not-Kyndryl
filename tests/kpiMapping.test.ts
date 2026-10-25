@@ -30,6 +30,7 @@ test("mapDivisionKpiToDbKpi maps division KPI onto panel shape", () => {
 
   const m = mapDivisionKpiToDbKpi(d);
   assert.equal(m.id, "k1");
+  assert.equal(m.entryOrigin, "source_fed");
   assert.equal(m.name, "Operating Margin");
   assert.equal(m.category, "Financial");
   assert.equal(m.baselineValue, "34.0%");

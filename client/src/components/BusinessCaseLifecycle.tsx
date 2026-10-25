@@ -787,7 +787,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
               setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
             }}
             className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
-            <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.businessCase.name}</span><Badge variant="outline">{labelForStage(item.lifecycle.stage)}</Badge></div>
+             <div className="flex flex-col items-start gap-1 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2"><span className="min-w-0 font-medium">{item.businessCase.name}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></div>
               <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}</span>
           </button>)}
         </CardContent></Card>
@@ -798,7 +798,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p></div>
           <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+           <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Sponsor / business owner</p><p className="mt-1 text-sm">{lifecycle.intake.sponsor} / {lifecycle.intake.businessOwner}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Value Stream</p><p className="mt-1 text-sm">{valueStreamName(lifecycle.intake.valueStreamId) || "Choose a Value Stream"}</p></div>

@@ -12,6 +12,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import { buildVroServiceCatalog, type VroServiceCatalogEntry } from "@shared/vroServiceCatalog";
 import { buildVroOeStrategyBridge } from "@shared/vroOeStrategyBridge";
+import { VroFocusBillingImport } from "./VroFocusBillingImport";
 import "./vro-objectives-panel.css";
 
 type AllianzReportMetric = {
@@ -445,6 +446,8 @@ export function VroObjectivesPanel() {
           <ValueDriverTree
             totals={totals}
             currency={currency}
+            configId={configId}
+            projects={projects}
             serviceCatalog={serviceCatalog}
             oeStrategyBridge={oeStrategyBridge}
             accountingPolicy={accountingPolicy}
@@ -788,12 +791,14 @@ function reportMetricValue(value: number | null, unit: string) {
 }
 
 function ValueDriverTree({
-  totals, currency, serviceCatalog, oeStrategyBridge, accountingPolicy, accountingImpact, onAccountingPolicyChange,
+  totals, currency, configId, projects, serviceCatalog, oeStrategyBridge, accountingPolicy, accountingImpact, onAccountingPolicyChange,
   underwritingBridge, coreRoeBridge, groupOperatingProfitMetric, groupCoreRoeMetric,
   pcOperatingProfitMetric, operatingProfitTargetEuros,
 }: {
   totals: ReturnType<typeof aggregateVroObjectives>;
   currency: string;
+  configId: string;
+  projects: VroObjectiveProject[];
   serviceCatalog: VroServiceCatalogEntry[];
   oeStrategyBridge: ReturnType<typeof buildVroOeStrategyBridge>;
   accountingPolicy: VroAccountingPolicy;
@@ -924,6 +929,7 @@ function ValueDriverTree({
       </div>
       <details className="vro-service-catalog" data-testid="vro-service-catalog">
         <summary><span><strong>Service map</strong><small>ITIL service value chain · {serviceCatalog.length} service groups · {serviceCatalog.reduce((count, item) => count + item.projects.length, 0)} linked projects</small></span><ChevronDown size={16} /></summary>
+        <VroFocusBillingImport configId={configId} projects={projects} />
         {serviceCatalog.length === 0 ? <p>No service records are available.</p> : (
           <div className="vro-driver-tree__branch">
             {serviceCatalog.map(service => <article className="vro-driver-tree__node" key={service.id}>
