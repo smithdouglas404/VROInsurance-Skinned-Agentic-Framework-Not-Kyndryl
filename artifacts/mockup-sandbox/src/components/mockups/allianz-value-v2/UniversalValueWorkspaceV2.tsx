@@ -3,18 +3,25 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Bell,
+  BriefcaseBusiness,
   Building2,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   CircleAlert,
   Clock3,
   Command,
+  Eye,
   FileText,
   FolderKanban,
   Gauge,
+  GitBranch,
   Inbox,
+  Landmark,
   Layers,
   Lightbulb,
   ListTodo,
@@ -24,8 +31,10 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Target,
+  TrendingUp,
   X,
 } from "lucide-react";
 import "./UniversalValueWorkspaceV2.css";
@@ -44,6 +53,8 @@ type Journey = {
   opportunity?: RecordRef;
   businessCase?: RecordRef;
   project?: RecordRef & { owner?: string; budget?: string; projectType?: string };
+  fundingApproved?: boolean;
+  projectAccepted?: boolean;
   category?: string;
   opportunityInputs?: {
     indicativeReturn?: string;
@@ -214,16 +225,108 @@ const startingJourneys: Journey[] = [
     ],
     sourceNote: "Project and Business Case are linked in the stream; no originating opportunity link is recorded.",
   },
-];
-
-const navItems = [
-  { id: "value", label: "Value workspace", icon: Gauge, stage: "measure" as StageId },
-  { id: "opportunities", label: "Opportunities", icon: Lightbulb, stage: "discover" as StageId },
-  { id: "cases", label: "Business Cases", icon: FileText, stage: "plan" as StageId },
-  { id: "projects", label: "Projects", icon: FolderKanban, stage: "execute" as StageId },
-  { id: "kpis", label: "KPIs", icon: Activity, stage: "measure" as StageId },
-  { id: "program", label: "Program Management", icon: Layers, stage: "execute" as StageId },
-  { id: "skills", label: "Skills", icon: Sparkles, stage: "optimize" as StageId },
+  {
+    id: "claims-modernization",
+    title: "P&C Claims Platform Modernization",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-modernization", status: "Approved baseline" },
+    project: { id: "pr-claims-modernization", status: "On Track", owner: "Claims Platform Office", budget: "€42.0M", projectType: "Not classified" },
+    category: "Technology",
+    measures: [
+      { label: "OKR achievement", value: "40%", kind: "delivery" },
+      { label: "Delivery predictability", value: "70%", kind: "delivery" },
+      { label: "Work in progress", value: "38 items", kind: "delivery" },
+      { label: "Cycle time", value: "12 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
+  {
+    id: "claims-digital-intake",
+    title: "Digital First Notice of Loss and Intake",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-digital-intake", status: "Approved baseline" },
+    project: { id: "pr-claims-digital-intake", status: "On Track", owner: "Claims Intake Services", budget: "€31.5M", projectType: "Not classified" },
+    category: "Technology",
+    measures: [
+      { label: "OKR achievement", value: "46%", kind: "delivery" },
+      { label: "Delivery predictability", value: "76%", kind: "delivery" },
+      { label: "Work in progress", value: "34 items", kind: "delivery" },
+      { label: "Cycle time", value: "14 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
+  {
+    id: "claims-assignment",
+    title: "Adjuster Assignment and Severity Routing",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-assignment", status: "Approved baseline" },
+    project: { id: "pr-claims-assignment", status: "At Risk", owner: "Claims Operations", budget: "€26.0M", projectType: "Not classified" },
+    category: "Segment operations",
+    measures: [
+      { label: "OKR achievement", value: "55%", kind: "delivery" },
+      { label: "Delivery predictability", value: "82%", kind: "delivery" },
+      { label: "Work in progress", value: "42 items", kind: "delivery" },
+      { label: "Cycle time", value: "16 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
+  {
+    id: "claims-settlement",
+    title: "Settlement Journey and Payment Controls",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-settlement", status: "Approved baseline" },
+    project: { id: "pr-claims-settlement", status: "Planning", owner: "Claims Settlement Office", budget: "€22.1M", projectType: "Not classified" },
+    category: "Capital improvement",
+    measures: [
+      { label: "OKR achievement", value: "38%", kind: "delivery" },
+      { label: "Delivery predictability", value: "68%", kind: "delivery" },
+      { label: "Work in progress", value: "37 items", kind: "delivery" },
+      { label: "Cycle time", value: "18 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
+  {
+    id: "claims-provider",
+    title: "Repair Network and Provider Handoff",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-provider", status: "Approved baseline" },
+    project: { id: "pr-claims-provider", status: "Critical", owner: "Claims Partner Network", budget: "€18.0M", projectType: "Not classified" },
+    category: "Segment operations",
+    measures: [
+      { label: "OKR achievement", value: "49%", kind: "delivery" },
+      { label: "Delivery predictability", value: "74%", kind: "delivery" },
+      { label: "Work in progress", value: "45 items", kind: "delivery" },
+      { label: "Cycle time", value: "20 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
+  {
+    id: "claims-analytics",
+    title: "Claims Outcomes and Recovery Analytics",
+    segment: "Property-Casualty",
+    stream: "Property-Casualty Claims-to-Settlement",
+    description: "Source project record; further description not supplied.",
+    businessCase: { id: "bc-claims-analytics", status: "Approved baseline" },
+    project: { id: "pr-claims-analytics", status: "On Track", owner: "Claims Analytics Office", budget: "€21.0M", projectType: "Not classified" },
+    category: "Technology",
+    measures: [
+      { label: "OKR achievement", value: "47%", kind: "delivery" },
+      { label: "Delivery predictability", value: "75.8%", kind: "delivery" },
+      { label: "Work in progress", value: "47 items", kind: "delivery" },
+      { label: "Cycle time", value: "16 days", kind: "delivery" },
+    ],
+    sourceNote: "Source project and Business Case are linked; no originating opportunity link is recorded.",
+  },
 ];
 
 const commands = [
@@ -242,6 +345,10 @@ const stageLabel: Record<StageId, string> = {
   measure: "Measure",
   optimize: "Optimize",
 };
+const knownSourceStreamNames = [
+  "Climate & Resilience Risk Platform",
+  "Property-Casualty Claims-to-Settlement",
+];
 
 function statusTone(status?: string) {
   const value = (status ?? "").toLowerCase();
@@ -256,9 +363,19 @@ export default function UniversalValueWorkspaceV2() {
   const [journeys, setJourneys] = useState(startingJourneys);
   const [selectedJourneyId, setSelectedJourneyId] = useState("climate-alerts");
   const [activeStage, setActiveStage] = useState<StageId>("measure");
-  const [activeNav, setActiveNav] = useState("value");
+  const [activeNav, setActiveNav] = useState("overview");
+  const [valueNavOpen, setValueNavOpen] = useState(true);
+  const [streamExpanded, setStreamExpanded] = useState(false);
+  const [expandedStreamId, setExpandedStreamId] = useState<string | null>(null);
+  const [widgetDialogOpen, setWidgetDialogOpen] = useState(false);
+  const [visibleWidgets, setVisibleWidgets] = useState(["stream-health", "financial-benefit", "project-count"]);
+  const [widgetDraft, setWidgetDraft] = useState(visibleWidgets);
+  const [investmentTab, setInvestmentTab] = useState("Investment");
+  const [selectedKpi, setSelectedKpi] = useState("handling-time");
+  const [skillEdits, setSkillEdits] = useState<Record<string, string>>({});
+  const [skillEditor, setSkillEditor] = useState<{ name: string; purpose: string } | null>(null);
   const [recordQuery, setRecordQuery] = useState("");
-  const [programFilter, setProgramFilter] = useState("Draft / Pending");
+  const [programFilter, setProgramFilter] = useState("Active");
   const [workTab, setWorkTab] = useState<WorkTab>("kpis");
   const [agentTab, setAgentTab] = useState<AgentTab>("insights");
   const [inboxMode, setInboxMode] = useState<"approvals" | "oversight">("approvals");
@@ -297,10 +414,12 @@ export default function UniversalValueWorkspaceV2() {
     () => journeys.find((item) => item.id === selectedJourneyId) ?? journeys[0],
     [journeys, selectedJourneyId],
   );
-  const projectStartCount = journeys.filter((journey) => {
-    const status = journey.project?.status.toLowerCase() ?? "";
-    return status.includes("draft") || status.includes("pending");
-  }).length;
+  const selectedStreamJourneys = journeys.filter((item) => item.stream === selectedJourney.stream);
+  const selectedStreamCases = selectedStreamJourneys.filter((item) => item.businessCase);
+  const selectedStreamMeasures = selectedStreamJourneys[0]?.measures?.length ?? 0;
+  const sourceValueStreams = knownSourceStreamNames.filter((name) => journeys.some((item) => item.project && item.stream === name));
+  const projectStarts = journeys.filter((journey) => journey.project && /^(draft|pending approval)$/i.test(journey.project.status.trim()));
+  const projectStartCount = projectStarts.length;
 
   const currentRecord = useMemo(() => {
     if (activeStage === "discover") return selectedJourney.opportunity;
@@ -320,10 +439,44 @@ export default function UniversalValueWorkspaceV2() {
 
   const notify = (message: string) => setToast(message);
 
+  const createBusinessCaseFromOpportunity = () => {
+    if (!selectedJourney.opportunity || !selectedJourney.approvalTraceAvailable || !selectedJourney.opportunity.status.toLowerCase().includes("go")) {
+      notify("A human GO decision is required before creating a Business Case.");
+      return;
+    }
+    if (selectedJourney.businessCase) {
+      setActiveNav("cases");
+      setActiveStage("plan");
+      return;
+    }
+    setJourneys((all) => all.map((item) => item.id === selectedJourney.id
+      ? { ...item, businessCase: { id: `bc-${item.id}-local`, status: "Draft · linked opportunity" }, fundingApproved: false }
+      : item));
+    setActiveNav("cases");
+    setActiveStage("plan");
+    setInvestmentTab("Investment");
+    notify("Business Case draft created in this local preview. Funding review remains a separate human gate.");
+  };
+
+  const recordFundingDecision = (decision: "approve" | "return" | "reject") => {
+    const status = decision === "approve" ? "Funding approved · human review" : decision === "return" ? "Funding returned · human review" : "Funding rejected · human review";
+    setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? {
+      ...item,
+      businessCase: item.businessCase ? { ...item.businessCase, status } : undefined,
+      fundingApproved: decision === "approve",
+      ...(decision === "approve" && !item.project ? {
+        project: { id: `pr-${item.id}-local`, status: "Draft", owner: "Business Case sponsor", budget: item.opportunityInputs?.indicativeInvestment || "Not supplied", projectType: "Not classified" },
+        projectAccepted: false,
+      } : {}),
+    } : item));
+    notify(decision === "approve" ? "Human funding approval recorded locally; a Draft project was created for separate project review." : `Human funding decision recorded locally: ${decision}.`);
+  };
+
   const selectNavigation = (id: string, stage: StageId) => {
     setActiveNav(id);
     setActiveStage(stage);
-    setWorkTab("overview");
+    setWorkTab(id === "kpis" ? "kpis" : "overview");
+    if (["overview", "explore"].includes(id)) setActiveStage("measure");
     if (id === "program") notify("Program Management stays in this workspace and filters the same linked project records.");
   };
 
@@ -335,8 +488,8 @@ export default function UniversalValueWorkspaceV2() {
       return;
     }
     if (id === "inbox") {
-      setAgentTab("inbox");
-      notify("The Action Inbox is open in the review dock.");
+      setActiveNav("inbox");
+      setInboxMode("approvals");
       return;
     }
     if (id === "project-starts") {
@@ -481,7 +634,7 @@ export default function UniversalValueWorkspaceV2() {
 
   const renderBusinessCaseStage = () => {
     if (!selectedJourney.businessCase) {
-      const canCreate = selectedJourney.opportunity?.status.toLowerCase().includes("go");
+      const canCreate = selectedJourney.opportunity?.status.toLowerCase().includes("go") && selectedJourney.approvalTraceAvailable === true;
       return (
         <div className="uv2-gate-panel">
           <div className="uv2-gate-icon"><FileText size={19} /></div>
@@ -489,7 +642,7 @@ export default function UniversalValueWorkspaceV2() {
             <span className="uv2-eyebrow">PLAN · BUSINESS CASE</span>
             <h3>{canCreate ? "The opportunity is ready for a Business Case" : "Business Case is held behind the opportunity gate"}</h3>
             <p>{canCreate ? "Carry forward the opportunity, value measures and supporting files. Business Case quality review and executive voting remain separate human gates." : "A Project Opportunity must exist and receive a human GO decision before a Business Case can be created."}</p>
-            <button className="uv2-button uv2-button--primary" disabled={!canCreate} onClick={() => notify("Business Case draft created locally; no record was sent to the application.")} type="button"><Plus size={15} /> Create Business Case</button>
+            <button className="uv2-button uv2-button--primary" disabled={!canCreate} onClick={createBusinessCaseFromOpportunity} type="button"><Plus size={15} /> Create Business Case</button>
             {!canCreate && <small className="uv2-gate-note">Available after an opportunity is submitted and marked GO.</small>}
           </div>
         </div>
@@ -545,16 +698,18 @@ export default function UniversalValueWorkspaceV2() {
           <dl className="uv2-field-list">
             <div><dt>Business segment</dt><dd>{selectedJourney.segment}</dd></div>
             <div><dt>Value stream</dt><dd>{selectedJourney.stream}</dd></div>
+            <div><dt>Project type</dt><dd>{selectedJourney.project.projectType ?? "Not classified"}</dd></div>
             <div><dt>Project owner</dt><dd>{selectedJourney.project.owner ?? "Not assigned"}</dd></div>
+            <div><dt>Project Opportunity</dt><dd>{selectedJourney.opportunity?.id ?? "Not linked"}</dd></div>
             <div><dt>Business Case</dt><dd>{selectedJourney.businessCase?.id ?? "Not linked"}</dd></div>
           </dl>
           <div className="uv2-project-type">
             <div><strong>Project type</strong><small>Select Use case or Standard project after funding approval.</small></div>
             <div className="uv2-segmented">
-              <button className={projectType === "Use case" ? "is-selected" : ""} disabled={selectedJourney.approvalTraceAvailable !== true} onClick={() => setProjectType("Use case")} type="button">Use case</button>
-              <button className={projectType === "Standard project" ? "is-selected" : ""} disabled={selectedJourney.approvalTraceAvailable !== true} onClick={() => setProjectType("Standard project")} type="button">Standard project</button>
+              <button className={projectType === "Use case" ? "is-selected" : ""} disabled={selectedJourney.fundingApproved !== true} onClick={() => { setProjectType("Use case"); setJourneys((all) => all.map((item) => item.id === selectedJourney.id && item.project ? { ...item, project: { ...item.project, projectType: "Use case" } } : item)); }} type="button">Use case</button>
+              <button className={projectType === "Standard project" ? "is-selected" : ""} disabled={selectedJourney.fundingApproved !== true} onClick={() => { setProjectType("Standard project"); setJourneys((all) => all.map((item) => item.id === selectedJourney.id && item.project ? { ...item, project: { ...item.project, projectType: "Standard project" } } : item)); }} type="button">Standard project</button>
             </div>
-            {selectedJourney.approvalTraceAvailable !== true && <small className="uv2-gate-note">Type selection unlocks after funding acceptance is verified.</small>}
+            {selectedJourney.fundingApproved !== true && <small className="uv2-gate-note">Type selection unlocks after human funding approval.</small>}
           </div>
         </section>
         <section className="uv2-detail-section">
@@ -564,8 +719,10 @@ export default function UniversalValueWorkspaceV2() {
             <button type="button" onClick={() => notify("SAP implementation template selected in this preview.")}><span className="uv2-template-mark">SAP</span><span><strong>SAP implementation</strong><small>Scope, data, controls and cutover milestones</small></span><ChevronRight size={16} /></button>
             <button type="button" onClick={() => notify("AI-enabled project template selected in this preview.")}><span className="uv2-template-mark uv2-template-mark--blue">AI</span><span><strong>AI-enabled project</strong><small>Model, human controls, data and adoption plan</small></span><ChevronRight size={16} /></button>
           </div>
-          <button className="uv2-button uv2-button--soft" disabled={selectedJourney.approvalTraceAvailable !== true} onClick={() => notify("BMAD starts only after a confirmed accepted project. No external generator was called.")} type="button"><Sparkles size={15} /> Start BMAD after acceptance</button>
-          {selectedJourney.approvalTraceAvailable !== true && <small className="uv2-gate-note">Locked until the human acceptance event is traceable.</small>}
+          {selectedJourney.fundingApproved && !selectedJourney.projectAccepted && <button className="uv2-button uv2-button--primary" onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, projectAccepted: true, project: item.project ? { ...item.project, status: "Active" } : undefined } : item)); notify("Project acceptance recorded locally by the human reviewer."); }} type="button"><CheckCircle2 size={15} /> Record project acceptance</button>}
+          <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true} onClick={() => notify("BMAD launched after project acceptance in this local preview.")} type="button"><Sparkles size={15} /> Start BMAD after acceptance</button>
+          {projectType === "Use case" && <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true} onClick={() => notify("POC preview generated locally for review; no external system was called.")} type="button"><Eye size={15} /> Generate POC / preview</button>}
+          {selectedJourney.projectAccepted !== true && <small className="uv2-gate-note">BMAD and POC preview remain locked until the separate human project-acceptance gate.</small>}
         </section>
       </div>
     );
@@ -636,6 +793,36 @@ export default function UniversalValueWorkspaceV2() {
     </div>
   );
 
+  const renderHomeLifecycleRail = () => {
+    const lifecycleStages: { id: StageId; label: string; view: string; status: string }[] = [
+      { id: "discover", label: "Discover", view: "Project Opportunity", status: !selectedJourney.opportunity ? "Paused" : selectedJourney.approvalTraceAvailable ? "Complete" : "In Progress" },
+      { id: "plan", label: "Plan", view: "Business Case", status: !selectedJourney.businessCase ? "Paused" : selectedJourney.fundingApproved ? "Complete" : "In Progress" },
+      { id: "execute", label: "Execute", view: "Project", status: !selectedJourney.project ? "Paused" : selectedJourney.projectAccepted ? "Complete" : "In Progress" },
+      { id: "measure", label: "Measure", view: "KPIs & value", status: selectedJourney.measures?.length ? "In Progress" : "Paused" },
+      { id: "optimize", label: "Optimize", view: "Skills & review", status: "Paused" },
+    ];
+    const goToStage = (stage: StageId) => {
+      setActiveStage(stage);
+      if (stage === "discover") { setActiveNav("opportunities"); setWorkTab("overview"); }
+      if (stage === "plan") { setActiveNav("cases"); setWorkTab("overview"); }
+      if (stage === "execute") { setActiveNav("projects"); setWorkTab("overview"); }
+      if (stage === "measure") { setActiveNav("kpis"); setWorkTab("kpis"); }
+      if (stage === "optimize") { setActiveNav("inbox"); setInboxMode("oversight"); setAgentTab("inbox"); setWorkTab("overview"); }
+    };
+    return <section className="uv2-home-lifecycle" aria-label="Value realization lifecycle">
+      <div className="uv2-home-lifecycle-heading"><span className="uv2-eyebrow">CONNECTED VALUE LIFECYCLE</span><span>Human review gates each hand-off</span></div>
+      <div className="uv2-home-rail" role="tablist" aria-label="Discover, Plan, Execute, Measure and Optimize">
+        <span className="uv2-home-rail-line" aria-hidden="true" />
+        {lifecycleStages.map((stage, index) => <button key={stage.id} className={`uv2-home-stage ${activeStage === stage.id ? "is-current" : ""}`} role="tab" aria-selected={activeStage === stage.id} onClick={() => goToStage(stage.id)} type="button">
+          <span className="uv2-home-stage-index">{String(index + 1).padStart(2, "0")}</span>
+          <span className="uv2-home-stage-label">{stage.label}</span>
+          <span className={`uv2-home-stage-status uv2-home-stage-status--${stage.status.toLowerCase().replace(" ", "-")}`}>{stage.status}</span>
+          <small>{stage.view}</small>
+        </button>)}
+      </div>
+    </section>;
+  };
+
   const renderOptimizeStage = () => (
     <div className="uv2-optimize-view">
       <div className="uv2-optimize-banner">
@@ -656,37 +843,171 @@ export default function UniversalValueWorkspaceV2() {
     const projectJourneys = journeys.filter((journey) => journey.project);
     const filtered = projectJourneys.filter((journey) => {
       const status = journey.project?.status.toLowerCase() ?? "";
-      if (programFilter === "Draft / Pending") return status.includes("draft") || status.includes("pending");
-      if (programFilter === "Active") return !status.includes("draft") && !status.includes("pending") && !status.includes("reject");
+      if (programFilter === "Draft") return status.includes("draft");
+      if (programFilter === "Pending Approval") return status.includes("pending");
+      if (programFilter === "Returned") return status.includes("return") || status.includes("defer");
       if (programFilter === "Rejected") return status.includes("reject");
+      if (programFilter === "Active") return status.includes("on track") || status.includes("critical") || status.includes("active") || status.includes("risk");
       return true;
     });
     return (
       <div className="uv2-program-view">
         <div className="uv2-program-head">
-          <div><span className="uv2-eyebrow">PROGRAM MANAGEMENT · PROJECT OVERSIGHT</span><h3>Project starts and delivery at a glance</h3><p>Draft and Pending Approval records are separated from approved, active projects.</p></div>
+          <div><span className="uv2-eyebrow">PROGRAM MANAGEMENT · PROJECT OVERSIGHT</span><h3>Project starts and delivery at a glance</h3><p>Use cases and standard projects retain their type, segment and approval state.</p></div>
           <button className="uv2-button uv2-button--soft" onClick={() => setProgramFilter("All projects")} type="button"><FolderKanban size={15} /> View all projects</button>
         </div>
         <div className="uv2-program-filters" role="tablist" aria-label="Filter projects by status">
-          {["Draft / Pending", "Active", "Rejected", "All projects"].map((filter) => <button key={filter} className={programFilter === filter ? "is-selected" : ""} onClick={() => setProgramFilter(filter)} type="button">{filter}{filter === "Draft / Pending" && <b>{projectJourneys.filter((journey) => /draft|pending/i.test(journey.project?.status ?? "")).length}</b>}</button>)}
+          {["Draft", "Pending Approval", "Returned", "Rejected", "Active", "All projects"].map((filter) => <button key={filter} className={programFilter === filter ? "is-selected" : ""} onClick={() => setProgramFilter(filter)} type="button">{filter}{filter === "Draft" && <b>{projectJourneys.filter((journey) => /draft/i.test(journey.project?.status ?? "")).length}</b>}{filter === "Pending Approval" && <b>{projectJourneys.filter((journey) => /pending/i.test(journey.project?.status ?? "")).length}</b>}</button>)}
         </div>
         {filtered.length === 0 ? (
-          <div className="uv2-program-empty"><div className="uv2-empty-mark"><FolderKanban size={18} /></div><div><strong>No projects are awaiting approval in this value stream</strong><p>The project-start list includes only records in Draft or Pending Approval. Approved active projects remain available in the adjacent view.</p></div><button className="uv2-button uv2-button--soft" onClick={() => setProgramFilter("All projects")} type="button">View all projects <ArrowRight size={14} /></button></div>
+          <div className="uv2-program-empty"><div className="uv2-empty-mark"><FolderKanban size={18} /></div><div><strong>No {programFilter.toLowerCase()} project records are linked here</strong><p>Filter results reflect the statuses present in this selected portfolio context. No status is inferred from missing approval history.</p></div><button className="uv2-button uv2-button--soft" onClick={() => setProgramFilter("All projects")} type="button">View all projects <ArrowRight size={14} /></button></div>
         ) : (
-          <div className="uv2-project-table">
-            <div className="uv2-project-table-head"><span>Project</span><span>Business segment</span><span>Linked Business Case</span><span>Status</span><span /></div>
-            {filtered.map((journey) => (
-              <div className="uv2-project-table-row" key={journey.id}>
-                <strong>{journey.title}</strong><span>{journey.segment}</span><span>{journey.businessCase?.id ?? "Not linked"}</span><span className={`uv2-status uv2-status--${statusTone(journey.project?.status)}`}>{journey.project?.status}</span>
-                <button onClick={() => { setSelectedJourneyId(journey.id); setActiveNav("projects"); setActiveStage("execute"); setWorkTab("overview"); }} type="button">Open <ArrowRight size={13} /></button>
-              </div>
-            ))}
+          <div className="uv2-pmo-project-grid">
+            {filtered.map((journey) => <article className="uv2-pmo-project" key={journey.id}>
+              <div className="uv2-pmo-project-top"><span className="uv2-project-type-pill">{journey.project?.projectType || "Type not classified"}</span><span className={`uv2-status uv2-status--${statusTone(journey.project?.status)}`}>{journey.project?.status}</span></div>
+              <h4>{journey.title}</h4><p>{journey.description}</p>
+              <div className="uv2-pmo-project-meta"><span><Building2 size={12} />{journey.segment}</span><span><Lightbulb size={12} />{journey.opportunity?.id || "Opportunity not linked"}</span><span><FileText size={12} />{journey.businessCase?.id || "No linked case"}</span></div>
+              <div className="uv2-pmo-health"><span>Delivery health</span><b>{journey.project?.status === "Critical" ? "Critical" : journey.project?.status === "At Risk" ? "At risk" : journey.project?.status === "Planning" ? "Not yet rated" : "On track"}</b><span className="uv2-pmo-health-track"><i style={{ width: journey.project?.status === "Critical" ? "28%" : journey.project?.status === "At Risk" ? "53%" : "76%" }} /></span></div>
+              <button onClick={() => { setSelectedJourneyId(journey.id); setActiveNav("projects"); setActiveStage("execute"); setWorkTab("overview"); }} type="button">Open project record <ArrowRight size={13} /></button>
+            </article>)}
           </div>
         )}
-        <div className="uv2-program-footnote"><ShieldCheck size={14} /> Value stream is a cross-cutting grouping. Every project also has its own business segment and direct KPI links.</div>
+        <div className="uv2-program-footnote"><ShieldCheck size={14} /> Value stream is cross-cutting. Project records retain their own segment, case link and approval state.</div>
       </div>
     );
   };
+
+  const openJourney = (id: string, screen = "projects") => {
+    setSelectedJourneyId(id);
+    setProjectType(journeys.find((item) => item.id === id)?.project?.projectType || "Not classified");
+    setActiveNav(screen);
+    setActiveStage(screen === "cases" ? "plan" : screen === "opportunities" ? "discover" : "execute");
+    setWorkTab("overview");
+  };
+
+  const renderPortfolio = (explore = false) => {
+    const streams = sourceValueStreams.map((name) => {
+      const projects = journeys.filter((journey) => journey.stream === name && journey.project);
+      const categories = [...new Set(projects.map((journey) => journey.category).filter(Boolean))];
+      const propositions: Record<string, string> = {
+        "Climate & Resilience Risk Platform": "Reduce climate-related exposure and improve customer resilience through prevention, risk insight and connected servicing.",
+        "Property-Casualty Claims-to-Settlement": "Move eligible claims from first notice to settlement with less avoidable effort, while preserving handling quality and decision controls.",
+      };
+      return {
+        id: name,
+        name,
+        proposition: propositions[name] ?? "Value proposition not supplied in this source record set.",
+        projects,
+        categories,
+        measureCount: projects.reduce((count, project) => count + (project.measures?.length ?? 0), 0),
+      };
+    });
+    const projectCount = streams.reduce((count, stream) => count + stream.projects.length, 0);
+    const widgets = [
+      { id: "stream-health", title: "Named value streams", subtitle: "With linked source projects", value: String(streams.length), foot: `${projectCount} projects across ${streams.length} named streams`, icon: <Activity size={16} /> },
+      { id: "financial-benefit", title: "Finance-validated actual", subtitle: "Value realized", value: "Not supplied", foot: "No actual is attributed to a stream", icon: <Landmark size={16} /> },
+      { id: "project-count", title: "Linked projects", subtitle: "Source portfolio records", value: String(projectCount), foot: `${streams.map((stream) => stream.projects.length).join(" · ")} by listed stream`, icon: <FolderKanban size={16} /> },
+      { id: "operational-quality", title: "Stream benefit targets", subtitle: "Targets present in source", value: `0 / ${streams.length}`, foot: "Stream targets: Not set", icon: <ShieldCheck size={16} /> },
+      { id: "ai-unit", title: "Objective allocation", subtitle: "$39M cost-out by stream", value: "Not established", foot: "Source data does not support a split", icon: <Sparkles size={16} /> },
+    ];
+    return <div className="uv2-portfolio-view">
+      <div className="uv2-portfolio-topline">
+        <div><span className="uv2-eyebrow">{explore ? "EXPLORE PORTFOLIO · SOURCE VALUE STREAMS" : "PORTFOLIO OBJECTIVE · COST REDUCTION"}</span>
+          <h2>{explore ? "Named value streams & linked work" : "A $39.0M cost-out objective"}</h2>
+          <p>The $39M figure is a portfolio objective. Its allocation to named value streams is not established in the available source data.</p></div>
+        {!explore && <button className="uv2-button uv2-button--soft" onClick={() => { setWidgetDraft(visibleWidgets); setWidgetDialogOpen(true); }} type="button"><SlidersHorizontal size={15} /> Customize widgets</button>}
+      </div>
+      {!explore && <section className="uv2-value-progression" aria-label="Portfolio strategic objective and stream attribution">
+        <div className="uv2-progression-title"><div><span className="uv2-eyebrow">STRATEGIC OBJECTIVE · COST REDUCTION</span><strong>Portfolio objective &amp; source attribution</strong></div><button className="uv2-text-action" title="The available source records do not provide stream-level cost-out targets, forecasts, or Finance-validated actuals." onClick={() => setAgentTab("math")} type="button"><Eye size={14} /> Explain basis</button></div>
+        <div className="uv2-progression-track">
+          <div><small>Portfolio cost-out objective</small><strong>$39.0M</strong><span>Strategic objective · not a stream target</span></div>
+          <div><small>Stream allocation</small><strong>Not established</strong><span>Not attributable from supplied records</span></div>
+          <div><small>Forecast</small><strong>Not supplied</strong><span>No stream-level forecast recorded</span></div>
+          <div><small>Finance-validated actual</small><strong>Not supplied</strong><span>No stream-level actual recorded</span></div>
+        </div>
+        <div className="uv2-allocation-note"><ShieldCheck size={14} /> Stream-level benefit targets are Not set. Project delivery KPIs are operational measures, not financial benefit realization.</div>
+      </section>}
+      {!explore && <div className={`uv2-widget-grid uv2-widget-grid--${visibleWidgets.length}`}>
+        {widgets.filter((widget) => visibleWidgets.includes(widget.id)).map((widget) => <article key={widget.id} className="uv2-cockpit-widget">
+          <div className="uv2-widget-icon">{widget.icon}</div><div className="uv2-widget-copy"><span>{widget.title}</span><small>{widget.subtitle}</small></div>
+          <strong>{widget.value}</strong><p>{widget.foot}</p>
+        </article>)}
+      </div>}
+      <div className="uv2-stream-list-heading"><div><span className="uv2-eyebrow">VALUE STREAMS · SOURCE RECORDS</span><h3>Named propositions, projects &amp; linked delivery KPIs</h3></div><span className="uv2-count-badge">{streams.length} streams · {projectCount} projects</span></div>
+      <div className="uv2-stream-cards">{streams.map((stream, index) => <article className="uv2-stream-card" key={stream.id}>
+        <div className="uv2-stream-card-main">
+          <div className="uv2-stream-card-heading"><span className="uv2-stream-index">0{index + 1}</span><div><span className="uv2-stream-type">VALUE STREAM · {stream.projects.length} PROJECTS</span><strong>{stream.name}</strong></div><button type="button" className="uv2-stream-expand-toggle" aria-expanded={streamExpanded && expandedStreamId === stream.id} aria-label={`Toggle ${stream.name} detail`} onClick={() => { setStreamExpanded((open) => !(open && expandedStreamId === stream.id)); setExpandedStreamId(stream.id); }}>{streamExpanded && expandedStreamId === stream.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button></div>
+          <p className="uv2-stream-proposition">{stream.proposition}</p>
+          <div className="uv2-stream-value-types"><small>Value types in linked records</small>{stream.categories.map((category) => <span key={category}>{category}</span>)}</div>
+          <div className="uv2-stream-values"><span><small>Benefit target</small><b>Not set</b></span><span><small>Forecast</small><b>Not supplied</b></span><span><small>Finance-validated actual</small><b>Not supplied</b></span><span><small>Project delivery KPIs</small><b>{stream.measureCount}</b></span></div>
+          <div className="uv2-stream-meta"><span>{stream.projects.length} linked projects</span><span>Stream allocation: Not established</span></div>
+        </div>
+        {streamExpanded && expandedStreamId === stream.id && <div className="uv2-stream-expanded">
+          <div><b>Stream benefit evidence</b><span>Benefit target: Not set · forecast and Finance-validated actual: Not supplied.</span><small>Linked delivery KPIs describe project performance only; they are not benefit forecasts or realized value.</small></div>
+          <div className="uv2-stream-project-links"><b>Linked projects &amp; delivery KPIs</b>{stream.projects.map((item) => <button key={item.id} onClick={() => openJourney(item.id)} type="button"><FolderKanban size={14} /><span>{item.title}<small>{item.segment} · {item.category ?? "Value type not supplied"} · {item.project?.status}</small><span className="uv2-stream-kpi-list">{item.measures?.map((measure) => <i key={measure.label}>{measure.label}: {measure.value}</i>)}</span></span><ChevronRight size={14} /></button>)}<button className="uv2-kpi-link" onClick={() => { setActiveNav("kpis"); setActiveStage("measure"); }} type="button"><Target size={13} /> Open KPI workspace · {stream.measureCount} project measures</button></div>
+        </div>}
+      </article>)}</div>
+      <div className="uv2-illustrative-caption">Source project and KPI records shown here are operational sample data. No stream-level benefit attribution or Finance-validated value is represented.</div>
+    </div>;
+  };
+
+  const renderOpportunities = () => <div className="uv2-screen-view">
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · OPPORTUNITY INTAKE</span><h2>Opportunity pipeline</h2><p>Project Opportunity → Business Case / Investment Case → Project. Human review gates remain explicit.</p></div><button className="uv2-button uv2-button--primary" onClick={() => setNewOpportunityOpen(true)} type="button"><Plus size={15} /> New opportunity</button></div>
+    <div className="uv2-pipeline">
+      {[["Draft intake", journeys.filter((j) => j.opportunity?.status.toLowerCase().includes("draft")).length], ["Discovery", journeys.filter((j) => j.opportunity && !j.opportunity.status.toLowerCase().includes("draft")).length], ["Business case", journeys.filter((j) => j.businessCase).length], ["Project", journeys.filter((j) => j.project).length]].map(([label, count]) => <div key={label}><small>{label}</small><strong>{count}</strong></div>)}
+    </div>
+    <div className="uv2-screen-split"><div className="uv2-record-cards">{journeys.filter((j) => j.opportunity).map((journey) => <button key={journey.id} className={`uv2-record-card ${selectedJourney.id === journey.id ? "is-selected" : ""}`} onClick={() => setSelectedJourneyId(journey.id)} type="button"><div><span className={`uv2-status uv2-status--${statusTone(journey.opportunity?.status)}`}>{journey.opportunity?.status}</span><span className="uv2-opportunity-type">{journey.category || "Opportunity"}</span></div><strong>{journey.title}</strong><p>{journey.description}</p><small>{journey.segment} · {journey.opportunity?.id}</small></button>)}</div>
+      <section className="uv2-detail-section uv2-selected-record"><div className="uv2-section-heading"><div><span className="uv2-eyebrow">SELECTED OPPORTUNITY</span><h3>{selectedJourney.title}</h3></div><Lightbulb size={18} /></div><dl className="uv2-field-list"><div><dt>Segment</dt><dd>{selectedJourney.segment}</dd></div><div><dt>Type</dt><dd>{selectedJourney.category || "Not supplied"}</dd></div><div><dt>Indicative investment</dt><dd>{selectedJourney.opportunityInputs?.indicativeInvestment || "Not supplied"}</dd></div><div><dt>Value stream</dt><dd>{selectedJourney.stream}</dd></div></dl><div className="uv2-human-gate"><ShieldCheck size={16} /><span><b>Human opportunity review</b><small>{selectedJourney.approvalTraceAvailable ? `Human ${selectedJourney.opportunity?.status} decision recorded in this preview.` : "No reviewer decision is recorded. Business Case stays gated."}</small></span></div>
+        {selectedJourney.opportunity && <div className="uv2-decision-actions"><span>Record a local reviewer decision:</span><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "GO · human review" }, approvalTraceAvailable: true } : item)); notify("Human GO decision recorded in this local preview only."); }} type="button">GO</button><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "Hold · human review" }, approvalTraceAvailable: true } : item)); notify("Human hold recorded in this local preview only."); }} type="button">Hold</button><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "No-Go · human review" }, approvalTraceAvailable: true } : item)); notify("Human no-go recorded in this local preview only."); }} type="button">No-Go</button></div>}
+        <div className="uv2-action-row"><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={14} /> Open review</button><button className="uv2-button uv2-button--primary" disabled={!selectedJourney.opportunity || !selectedJourney.approvalTraceAvailable || !selectedJourney.opportunity.status.toLowerCase().includes("go")} onClick={createBusinessCaseFromOpportunity} type="button"><FileText size={14} /> Create Business Case</button></div><small className="uv2-gate-note">Enabled only after a human GO decision on the linked opportunity.</small></section></div>
+  </div>;
+
+  const renderCases = () => <div className="uv2-screen-view">
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · INVESTMENT DECISION</span><h2>Business &amp; Investment Cases</h2><p>Investment economics, Go / No-Go criteria and stakeholder review travel together.</p></div><span className="uv2-status uv2-status--neutral">Linked records · {journeys.filter((j) => j.businessCase).length}</span></div>
+    <div className="uv2-case-layout"><div className="uv2-case-list">{journeys.filter((j) => j.businessCase).map((item) => <button key={item.id} className={`uv2-case-card ${selectedJourney.id === item.id ? "is-selected" : ""}`} onClick={() => { setSelectedJourneyId(item.id); setInvestmentTab("Investment"); }} type="button"><span className={`uv2-status uv2-status--${statusTone(item.businessCase?.status)}`}>{item.businessCase?.status}</span><strong>{item.title}</strong><p>{item.description}</p><span className="uv2-case-card-meta">{item.segment} · {item.businessCase?.id}</span></button>)}<button className="uv2-case-create" disabled={!selectedJourney.opportunity?.status.toLowerCase().includes("go") || !selectedJourney.approvalTraceAvailable || !!selectedJourney.businessCase} onClick={createBusinessCaseFromOpportunity} type="button"><Plus size={14} /> Start from reviewed opportunity</button></div>
+      <section className="uv2-case-detail"><div className="uv2-case-detail-title"><div><span className="uv2-eyebrow">INVESTMENT CASE</span><h3>{selectedJourney.title}</h3><p>Sponsor: Customer Risk Prevention · Segment: {selectedJourney.segment}</p></div><span className={`uv2-status uv2-status--${statusTone(selectedJourney.businessCase?.status)}`}>{selectedJourney.businessCase?.status || "Not created"}</span></div>
+        <div className="uv2-case-tabs" role="tablist" aria-label="Investment Case sections">{["Investment", "Go / No-Go", "Stakeholders"].map((tab) => <button role="tab" aria-selected={investmentTab === tab} className={investmentTab === tab ? "is-selected" : ""} key={tab} onClick={() => setInvestmentTab(tab)} type="button">{tab}</button>)}<span className="uv2-tab-divider" />{["Pipeline", "AI Insights", "AIOps"].map((tab) => <button className={`uv2-optional-tab ${investmentTab === tab ? "is-selected" : ""}`} key={tab} onClick={() => setInvestmentTab(tab)} type="button">{tab}<small>Optional</small></button>)}</div>
+        {investmentTab === "Investment" && <div className="uv2-case-section"><div className="uv2-case-summary-grid"><div><small>Investment request</small><strong>{selectedJourney.project?.budget || selectedJourney.opportunityInputs?.indicativeInvestment || "Not supplied"}</strong></div><div><small>NPV planning</small><strong>Not supplied</strong></div><div><small>ROI planning</small><strong>Not supplied</strong></div><div><small>Payback</small><strong>Not supplied</strong></div></div><h4>Investment breakdown</h4><div className="uv2-breakdown"><span>Implementation / change</span><b>Not supplied</b><span>Annual operating cost</span><b>Not supplied</b><span>Benefit timing &amp; assumptions</span><b>Planning required</b></div><p className="uv2-small-note">No missing financial inputs are inferred. Finance-validated realized value remains separate from forecast and approved benefit plan.</p></div>}
+        {investmentTab === "Go / No-Go" && <div className="uv2-case-section"><h4>Decision criteria</h4>{[["Strategic fit & investment objective","35%"],["Financial & total-cost case","35%"],["Customer, resilience or regulatory outcomes","30%"]].map(([label, weight]) => <div className="uv2-criteria-row" key={label}><span><b>{label}</b><small>Score and evidence not supplied</small></span><strong>{weight}</strong><span className="uv2-mini-state">Not assessed</span></div>)}<div className="uv2-human-gate"><ShieldCheck size={16} /><span><b>Funding approval is a separate human gate</b><small>{selectedJourney.fundingApproved ? "Funding decision recorded in this preview; project approval remains separate." : "No funding decision is inferred from the linked case status."}</small></span></div><div className="uv2-funding-actions"><button className="uv2-button uv2-button--primary" onClick={() => recordFundingDecision("approve")} type="button"><Check size={14} /> Approve funding &amp; create Draft project</button><button className="uv2-button uv2-button--soft" onClick={() => recordFundingDecision("return")} type="button">Return for review</button><button className="uv2-button uv2-button--soft" onClick={() => recordFundingDecision("reject")} type="button">Reject funding</button></div><small className="uv2-gate-note">These controls record explicit reviewer choices locally; no decision is represented as a live Allianz approval.</small></div>}
+        {investmentTab === "Stakeholders" && <div className="uv2-case-section"><h4>Stakeholder reviews</h4>{[["Business sponsor","Customer Risk Prevention","Review not recorded"],["Finance","Value Office Finance","Review not recorded"],["Business segment owner",selectedJourney.segment,"Review not recorded"]].map(([role, owner, status]) => <div className="uv2-stakeholder-row" key={role}><span className="uv2-person-mark">{role.slice(0,1)}</span><span><b>{role}</b><small>{owner}</small></span><em>{status}</em></div>)}</div>}
+        {!["Investment","Go / No-Go","Stakeholders"].includes(investmentTab) && <div className="uv2-optional-panel"><Sparkles size={18} /><div><b>{investmentTab} · optional context</b><p>This secondary view supports assessment; it does not replace the required Investment, Go / No-Go or Stakeholders sections.</p></div></div>}
+      </section></div>
+  </div>;
+
+  const renderKpis = () => {
+    const kpis = [
+      { id: "handling-time", name: "Policy-change handling time", category: "Customer operations", status: "Needs attention", current: "7.4 min", target: "7.1 min", interpretation: "0.3 min above target; trending toward baseline", scope: "Project · Policy Amendment Automation", period: "Q3 2026", source: "Servicing activity extract", direction: "Lower is better", projects: ["Policy Amendment Automation", "Allianz Direct policy self-service and renewal handoff"], level: "Project" },
+      { id: "quality", name: "Quality-review pass rate", category: "Risk & quality", status: "Needs attention", current: "97.6%", target: "98.0%", interpretation: "0.4 percentage points below guardrail", scope: "Segment · Property & Casualty", period: "Q3 2026", source: "Quality sampling", direction: "Higher is better", projects: ["Climate adaptation customer prevention alerts"], level: "Segment" },
+      { id: "assignment", name: "Time to first claims assignment", category: "Claims operations", status: "Off track", current: "4.4 days", target: "3.5 days", interpretation: "0.9 days above target; review claims routing", scope: "Enterprise · Allianz Group", period: "Q3 2026", source: "Claims intake timestamps", direction: "Lower is better", projects: ["Catastrophe claims surge case routing", "Climate adaptation customer prevention alerts"], level: "Enterprise" },
+    ];
+    const selected = kpis.find((item) => item.id === selectedKpi) || kpis[0];
+    return <div className="uv2-screen-view">
+      <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">MEASURE · KPI TRACKING &amp; PROJECT MAPPING</span><h2>KPIs with their mapped work in view</h2><p>Enterprise, segment and project tracking levels remain distinct; a project may contribute to multiple KPIs.</p></div><button className="uv2-button uv2-button--soft" onClick={() => notify("KPI creation is a local prototype action; no KPI record is changed.")} type="button"><Plus size={14} /> Add KPI</button></div>
+      <div className="uv2-kpi-screen-grid"><div className="uv2-kpi-cards">{kpis.map((item) => <button key={item.id} className={`uv2-kpi-screen-card ${selectedKpi === item.id ? "is-selected" : ""}`} onClick={() => setSelectedKpi(item.id)} type="button"><div className="uv2-kpi-card-top"><span className="uv2-kpi-category">{item.category}</span><span className="uv2-kpi-state">{item.status}</span></div><strong>{item.name}</strong><div className="uv2-kpi-values"><span><small>Current</small><b>{item.current}</b></span><span><small>Target</small><b>{item.target}</b></span><i>{item.direction}</i></div><p>{item.interpretation}</p><div className="uv2-kpi-foot"><span>{item.level} level</span><span>{item.period} · {item.source}</span></div></button>)}</div>
+        <section className="uv2-kpi-mapped"><span className="uv2-eyebrow">MAPPED PROJECTS · {selected.level.toUpperCase()} KPI</span><h3>{selected.name}</h3><p>{selected.scope} · {selected.period} · Source: {selected.source}</p><div className="uv2-mapped-projects">{selected.projects.map((projectName, idx) => { const item = journeys.find((journey) => journey.title === projectName); return <button key={projectName} onClick={() => item && openJourney(item.id)} type="button"><span className="uv2-mapped-icon"><FolderKanban size={15} /></span><span><b>{projectName}</b><small>{item?.segment || "Property & Casualty"} · {item?.project?.status || "Linked project"}</small></span><span className={`uv2-link-kind ${idx === 0 ? "is-direct" : ""}`}>{idx === 0 ? "Direct" : "Indirect"}</span><ChevronRight size={14} /></button>; })}</div><div className="uv2-kpi-accessible">Project links open the linked project record. Link type: direct KPI ownership or indirect contribution.</div></section>
+      </div></div>;
+  };
+
+  const renderSkills = () => <div className="uv2-screen-view">
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · SKILLS LIBRARY</span><h2>Skills catalog</h2><p>Versioned, human-confirmed templates for opportunity discovery, investment assurance and project delivery.</p></div><button className="uv2-button uv2-button--soft" onClick={() => notify("Skill template changes are held locally in this prototype.")} type="button"><Plus size={14} /> Add template</button></div>
+    <div className="uv2-skills-list">{[
+      ["Opportunity discovery", "Surface missing baseline, outcome owner and segment value proposition.", "Discover · Opportunity", "Value Agent", "Value Office · value-skill-library", "Template · editable", "v1.2"],
+      ["Business-case assurance", "Check benefit assumptions, investment bridge, measure owners and evidence completeness.", "Plan · Business Case", "Value Agent", "Value Office · value-skill-library", "Template · editable", "v1.0"],
+      ["Project delivery readiness", "Review delivery plan, approvals, segment placement and project-level KPI mapping.", "Execute · Project", "Project workspace", "Value Office · project plan templates", "Evaluation · human review", "v0.9"],
+      ["Value realization contract", "Keep forecast, operational drivers and Finance-validated benefit attribution distinct.", "Measure · Benefit lifecycle", "Value Agent", "VRO measurement guidance", "Evaluation · not active", "v1.0"],
+    ].map(([name, purpose, phase, agent, source, state, version]) => <article className="uv2-skill-card" key={name}><div className="uv2-skill-card-top"><span className="uv2-skill-mark"><Sparkles size={16} /></span><div><strong>{name}</strong><small>{phase}</small></div><span className={`uv2-status uv2-status--${state.includes("editable") ? "positive" : "neutral"}`}>{state}</span></div><p>{skillEdits[name] || purpose}</p><div className="uv2-skill-meta"><span><small>Using agent</small><b>{agent}</b></span><span><small>Owner / contact</small><b>Value Office · team contact</b></span><span><small>Technical source</small><b>{source}</b></span><span><small>Version / evaluation</small><b>{version} · human-controlled</b></span></div><div className="uv2-skill-actions"><button onClick={() => setSkillEditor({ name, purpose: skillEdits[name] || purpose })} type="button">Edit template</button><button onClick={() => notify(`${name} version ${version} details opened.`)} type="button">Version details <ArrowRight size={13} /></button></div></article>)}</div>
+    <div className="uv2-illustrative-caption">Catalog metadata is illustrative. This screen does not claim a native ECC runtime is operating.</div>
+  </div>;
+
+  const renderInboxScreen = () => <div className="uv2-screen-view">
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · HUMAN CONTROL</span><h2>Action Inbox</h2><p>Human approval and oversight are first-class workflow destinations.</p></div><span className="uv2-status uv2-status--pending">2 gates to inspect</span></div>
+    <div className="uv2-inbox-screen-tabs" role="tablist" aria-label="Action Inbox views"><button className={inboxMode === "approvals" ? "is-selected" : ""} onClick={() => setInboxMode("approvals")} type="button"><ShieldCheck size={15} /> Approvals</button><button className={inboxMode === "oversight" ? "is-selected" : ""} onClick={() => setInboxMode("oversight")} type="button"><Eye size={15} /> Oversight</button></div>
+    {inboxMode === "approvals" ? <div className="uv2-approval-list">
+      <article className="uv2-approval-card"><span className="uv2-approval-icon"><Lightbulb size={17} /></span><div><span className="uv2-eyebrow">OPPORTUNITY GATE · HUMAN REVIEW</span><h3>Opportunity GO / hold / no-go</h3><p>Review the selected intake, assessment answers and supporting evidence before permitting Business Case creation.</p><small>{selectedJourney.title} · {selectedJourney.opportunity?.status || "No linked opportunity"}</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("opportunities"); setActiveStage("discover"); }} type="button">Review opportunity <ArrowRight size={13} /></button></article>
+      <article className="uv2-approval-card"><span className="uv2-approval-icon is-funding"><Landmark size={17} /></span><div><span className="uv2-eyebrow">FUNDING GATE · SEPARATE DECISION</span><h3>Investment / funding approval</h3><p>Funding decision is independent of sponsor and opportunity review. An approved funded case may create its linked project.</p><small>{selectedJourney.businessCase?.id || "No selected Business Case"} · decision not inferred</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("cases"); setActiveStage("plan"); }} type="button">Review case <ArrowRight size={13} /></button></article>
+      <article className="uv2-approval-card"><span className="uv2-approval-icon"><FolderKanban size={17} /></span><div><span className="uv2-eyebrow">PROJECT ACCEPTANCE</span><h3>Project approval / activation</h3><p>Draft or pending project status remains separate from funded Business Case status and requires its own human review.</p><small>Project acceptance precedes the BMAD launch action.</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("program"); setProgramFilter("Pending Approval"); }} type="button">Open Program Management <ArrowRight size={13} /></button></article>
+    </div> : <div className="uv2-oversight-screen"><h3>Oversight queue</h3><div className="uv2-oversight-entry"><Sparkles size={16} /><span><b>Agent recommendations</b><small>Advisory output only; no source record changes or decisions.</small></span><span className="uv2-mini-state">Review</span></div><div className="uv2-oversight-entry"><Activity size={16} /><span><b>Benefit evidence &amp; source trace</b><small>Inspect formula, baseline, assumptions, source and validation state.</small></span><button onClick={() => setAgentTab("math")} type="button">Inspect</button></div><div className="uv2-oversight-entry"><Clock3 size={16} /><span><b>Delivery flow signals</b><small>Cycle time, WIP and flow efficiency inform delivery health, not benefit realization.</small></span><span className="uv2-mini-state">Monitor</span></div></div>}
+  </div>;
 
   const renderStageContent = () => {
     if (activeNav === "program" && activeStage === "execute") return renderProgramManagement();
@@ -702,18 +1023,19 @@ export default function UniversalValueWorkspaceV2() {
     if (agentTab === "math") {
       return (
         <div className="uv2-agent-content uv2-math-content">
-          <span className="uv2-eyebrow">MATHEMATICAL AUDIT</span>
-          <h3>Realized value (€)</h3>
-          <div className="uv2-formula"><span>Δ FTE efficiency × cost / FTE</span><b>+</b><span>third-party spend reduction</span><b>−</b><span>technology amortization</span></div>
-          <p className="uv2-small-note">Formula supplied for the VRO value tree. A forecast is not realized value until the benefit is adopted and Finance validates it.</p>
-          <div className="uv2-input-table">
-            <div className="uv2-table-header"><span>Input</span><span>Evidence source</span></div>
-            <div><span>FTE efficiency delta</span><span>Operational KPI</span></div>
-            <div><span>Cost / FTE</span><span>Finance assumption</span></div>
-            <div><span>Third-party reduction</span><span>Contract / rate card</span></div>
-            <div><span>Technology amortization</span><span>CapEx and tax treatment</span></div>
+          <span className="uv2-eyebrow">EXPLAINABLE DRILL-DOWN · VALUE DRIVER TREE</span>
+          <h3>Value Driver Tree</h3>
+          <div className="uv2-vdt-tree" aria-label="Value driver tree from Group Operating Profit through Net Underwriting Result to operational drivers">
+            <div className="uv2-vdt-root"><b>Group Operating Profit</b><small>Value: Not set</small></div>
+            <span className="uv2-vdt-connector" aria-hidden="true" />
+            <div className="uv2-vdt-node"><b>Net Underwriting Result</b><small>Value: Not set</small></div>
+            <span className="uv2-vdt-connector" aria-hidden="true" />
+            <div className="uv2-vdt-equation"><b>Earned Premiums − (Claims Costs + Operating Expenses)</b><small>Calculation inputs: Not set</small></div>
+            <div className="uv2-vdt-driver-heading"><GitBranch size={13} /><span>Operational driver leaves</span><small>Each value is Not set</small></div>
+            <div className="uv2-vdt-drivers">{["Automation rate", "Unit cost / FTE", "Claim settlement SLA", "Vendor contract compliance", "OpEx per policy", "Tech / cloud / AI run-cost per unit"].map((driver) => <button key={driver} onClick={() => { setActiveNav("kpis"); setActiveStage("measure"); setWorkTab("kpis"); }} type="button"><span>{driver}</span><b>Not set</b></button>)}</div>
           </div>
-          <button className="uv2-text-action" type="button" onClick={() => setWorkTab("evidence")}>Inspect linked evidence <ArrowRight size={14} /></button>
+          <div className="uv2-vdt-integrity"><ShieldCheck size={14} /><span><b>Operating-driver estimates are not realized value.</b> Finance-validated realized value: Not supplied.</span></div>
+          <button className="uv2-text-action" type="button" onClick={() => { setActiveNav("kpis"); setActiveStage("measure"); setWorkTab("kpis"); }}>Open linked KPI workspace <ArrowRight size={14} /></button>
         </div>
       );
     }
@@ -784,37 +1106,40 @@ export default function UniversalValueWorkspaceV2() {
         <button className="uv2-command-trigger" onClick={() => setPaletteOpen(true)} type="button">
           <Search size={16} /><span>Search records, open a workspace, or run an action</span><kbd><Command size={12} /> K</kbd>
         </button>
-        <button className="uv2-inbox-trigger" onClick={() => setAgentTab("inbox")} type="button"><Inbox size={16} /><span>Action Inbox</span></button>
+        <button className="uv2-inbox-trigger" onClick={() => { setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={16} /><span>Action Inbox</span></button>
         <button className="uv2-top-icon" aria-label="Notifications" onClick={() => notify("No new notifications.")} type="button"><Bell size={17} /></button>
         <button className="uv2-avatar" aria-label="Open account">VO</button>
       </header>
 
       <div className="uv2-workspace">
-        <nav className="uv2-nav-rail" aria-label="Workspace shortcuts">
-          <div className="uv2-rail-label">WORK</div>
-          {navItems.map(({ id, label, icon: Icon, stage }) => (
-            <button
-              key={id}
-              className={`uv2-nav-item ${activeNav === id ? "is-active" : ""}`}
-              onClick={() => selectNavigation(id, stage)}
-              title={label}
-              type="button"
-            >
-              <Icon size={17} /><span>{label}</span>
-            </button>
-          ))}
+        <nav className="uv2-nav-rail" aria-label="Unified Workbench navigation">
+          <div className="uv2-rail-label">WORKBENCH</div>
+          <button className={`uv2-nav-item ${activeNav === "overview" ? "is-active" : ""}`} onClick={() => selectNavigation("overview", "measure")} type="button"><Gauge size={17} /><span>Overview</span></button>
+          <button className={`uv2-nav-group ${valueNavOpen ? "is-open" : ""}`} aria-expanded={valueNavOpen} onClick={() => setValueNavOpen((open) => !open)} type="button"><span><Layers size={16} />Value Realization</span>{valueNavOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
+          {valueNavOpen && <div className="uv2-nav-subgroup">
+            <button className={`uv2-nav-subitem ${activeNav === "overview" ? "is-active" : ""}`} onClick={() => selectNavigation("overview", "measure")} type="button">Value Realization Overview</button>
+            <button className={`uv2-nav-subitem ${activeNav === "opportunities" ? "is-active" : ""}`} onClick={() => selectNavigation("opportunities", "discover")} type="button">Opportunities</button>
+            <button className={`uv2-nav-subitem ${activeNav === "cases" ? "is-active" : ""}`} onClick={() => selectNavigation("cases", "plan")} type="button">Business / Investment Cases</button>
+            <button className={`uv2-nav-subitem ${activeNav === "explore" ? "is-active" : ""}`} onClick={() => selectNavigation("explore", "measure")} type="button">Explore Portfolio</button>
+          </div>}
+          <div className="uv2-nav-related-label">CONNECTED WORK</div>
+          <button className={`uv2-nav-item ${activeNav === "projects" ? "is-active" : ""}`} onClick={() => selectNavigation("projects", "execute")} type="button"><FolderKanban size={17} /><span>Projects</span></button>
+          <button className={`uv2-nav-item ${activeNav === "kpis" ? "is-active" : ""}`} onClick={() => selectNavigation("kpis", "measure")} type="button"><Target size={17} /><span>KPIs</span></button>
+          <button className={`uv2-nav-item ${activeNav === "program" ? "is-active" : ""}`} onClick={() => selectNavigation("program", "execute")} type="button"><BriefcaseBusiness size={17} /><span>Program Management</span></button>
+          <button className={`uv2-nav-item ${activeNav === "skills" ? "is-active" : ""}`} onClick={() => selectNavigation("skills", "optimize")} type="button"><Sparkles size={17} /><span>Skills Library</span></button>
           <div className="uv2-nav-spacer" />
-          <button className="uv2-nav-item uv2-nav-inbox" onClick={() => setAgentTab("inbox")} type="button"><Inbox size={17} /><span>Action Inbox</span></button>
+          <button className={`uv2-nav-item uv2-nav-inbox ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>2</b></button>
           <button className="uv2-nav-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
         </nav>
 
         <aside className="uv2-records-panel">
           <div className="uv2-stream-context">
-            <div className="uv2-stream-title-row"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span><button aria-label="Choose value stream" onClick={() => notify("Value stream selector stays in context; it does not become a lifecycle stage.")} type="button"><ChevronDown size={14} /></button></div>
+            <button className="uv2-stream-context-toggle" aria-expanded={streamExpanded} onClick={() => setStreamExpanded((open) => !open)} type="button"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span>{streamExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
             <h2>Climate &amp; Resilience Risk Platform</h2>
-            <p>Reduce climate-related exposure and improve customer resilience through prevention, risk insight and connected servicing.</p>
-            <div className="uv2-stream-health"><span className="uv2-status uv2-status--critical">Critical</span><small>Stream health</small></div>
-            <div className="uv2-stream-stats"><span><b>7</b> projects</span><span><b>7</b> cases</span><span><b>4</b> measures</span></div>
+            <p>Prevention, risk insight and connected servicing across projects.</p>
+            <div className="uv2-stream-health"><span className="uv2-status uv2-status--pending">Needs attention</span><small>Stream health</small></div>
+            <div className="uv2-stream-stats"><span><b>{selectedStreamJourneys.filter((item) => item.project).length}</b> projects</span><span><b>{selectedStreamCases.length}</b> cases</span><span><b>{selectedStreamMeasures}</b> KPI types</span></div>
+            {streamExpanded && <div className="uv2-context-expansion"><b>Linked projects · {selectedJourney.stream}</b>{selectedStreamJourneys.filter((item) => item.project).slice(0, 4).map((item) => <button key={item.id} onClick={() => openJourney(item.id)} type="button"><FolderKanban size={13} />{item.title}</button>)}<button onClick={() => { setActiveNav("kpis"); setActiveStage("measure"); }} type="button"><Target size={13} /> View {selectedStreamMeasures} KPI types</button></div>}
           </div>
 
           <div className="uv2-record-list-head">
@@ -840,22 +1165,27 @@ export default function UniversalValueWorkspaceV2() {
             })}
           </div>
           <button className="uv2-new-opportunity" onClick={() => setNewOpportunityOpen(true)} type="button"><Plus size={15} /><span>Create Project Opportunity</span><kbd>⌘ N</kbd></button>
-          <div className="uv2-records-footer"><span>Project starts</span><strong>{projectStartCount} <small>Draft / Pending Approval</small></strong></div>
+          <section className="uv2-project-starts" aria-label="Projects preparing to start">
+            <div className="uv2-project-starts-heading"><span><FolderKanban size={14} /> Projects preparing to start</span><b>{projectStartCount}</b></div>
+            {projectStarts.length ? <div className="uv2-project-starts-list">{projectStarts.slice(0, 3).map((journey) => <button key={journey.id} onClick={() => { setSelectedJourneyId(journey.id); setActiveNav("projects"); setActiveStage("execute"); setWorkTab("overview"); }} type="button"><span>{journey.title}<small>{journey.project?.status} · {journey.segment}</small></span><ArrowRight size={13} /></button>)}</div>
+              : <div className="uv2-project-starts-empty"><p>No Draft or Pending Approval Project records. Opportunities and Business Cases are not counted as projects.</p><button onClick={() => { const approved = journeys.find((journey) => journey.businessCase?.status.toLowerCase().includes("approved")); if (approved) setSelectedJourneyId(approved.id); setActiveNav("cases"); setActiveStage("plan"); setInvestmentTab("Go / No-Go"); }} type="button">Review approved cases <ArrowRight size={12} /></button></div>}
+          </section>
         </aside>
 
-        <main className="uv2-main-work">
+        <main className={`uv2-main-work ${["overview", "explore", "opportunities", "cases", "kpis", "skills", "inbox"].includes(activeNav) ? "uv2-main-work--screen" : ""}`}>
           <div className="uv2-main-header">
             <div>
-              <span className="uv2-eyebrow">VALUE REALIZATION · ACTIVE WORKSPACE</span>
-              <h1>Value realization workspace</h1>
-              <p>Keep the value stream, linked records, lifecycle and agent findings in one continuous context.</p>
+              <span className="uv2-eyebrow">ALLIANZ VALUE OFFICE · UNIFIED WORKBENCH</span>
+              <h1>{activeNav === "overview" ? "Portfolio cockpit" : activeNav === "explore" ? "Explore Portfolio" : activeNav === "opportunities" ? "Opportunities" : activeNav === "cases" ? "Business / Investment Cases" : activeNav === "kpis" ? "KPI Tracking & Project Mapping" : activeNav === "skills" ? "Skills Library" : activeNav === "inbox" ? "Action Inbox" : activeNav === "program" ? "Program Management" : activeNav === "projects" ? "Project workspace" : "Unified value realization"}</h1>
+              <p>Connected work, linked records and human decisions in one shared context.</p>
             </div>
             <div className="uv2-main-header-actions">
-              <button className="uv2-health-chip" onClick={() => setAgentTab("insights")} type="button"><span className="uv2-health-dot" /> Portfolio health <b>Critical</b></button>
+              <button className="uv2-health-chip" onClick={() => { setActiveNav("inbox"); setInboxMode("oversight"); }} type="button"><span className="uv2-health-dot" /> Review queue <b>2</b></button>
               <button className="uv2-more-button" aria-label="Workspace actions" onClick={() => setPaletteOpen(true)} type="button"><MoreHorizontal size={18} /></button>
             </div>
           </div>
-
+          {activeNav === "overview" && renderHomeLifecycleRail()}
+          {["projects", "program"].includes(activeNav) && <>
           <section className="uv2-lifecycle">
             <div className="uv2-lifecycle-heading"><div><span className="uv2-eyebrow">ONE JOURNEY · PROGRESSIVE GATES</span><strong>Lifecycle</strong></div><button onClick={() => setAgentTab("insights")} type="button"><Sparkles size={14} /> Skills + process</button></div>
             <div className="uv2-stage-track" role="tablist" aria-label="Lifecycle stages">
@@ -878,7 +1208,16 @@ export default function UniversalValueWorkspaceV2() {
               ))}
             </div>
           </section>
-
+          </>}
+          {activeNav === "overview" && renderPortfolio()}
+          {activeNav === "explore" && renderPortfolio(true)}
+          {activeNav === "opportunities" && renderOpportunities()}
+          {activeNav === "cases" && renderCases()}
+          {activeNav === "kpis" && renderKpis()}
+          {activeNav === "skills" && renderSkills()}
+          {activeNav === "inbox" && renderInboxScreen()}
+          {activeNav === "program" && <div className="uv2-screen-view">{renderProgramManagement()}</div>}
+          {activeNav === "projects" && <>
           <section className="uv2-record-workspace">
             <div className="uv2-record-workspace-head">
               <div className="uv2-record-title">
@@ -890,7 +1229,7 @@ export default function UniversalValueWorkspaceV2() {
                 {activeStage === "discover" && <button className="uv2-button uv2-button--primary" onClick={() => setNewOpportunityOpen(true)} type="button"><Plus size={14} /> New opportunity</button>}
                 {activeStage === "plan" && (selectedJourney.businessCase
                   ? <button className="uv2-button uv2-button--primary" onClick={() => setWorkTab("overview")} type="button"><FileText size={14} /> Open Business Case</button>
-                  : <button className="uv2-button uv2-button--primary" disabled={!selectedJourney.opportunity || !selectedJourney.opportunity.status.toLowerCase().includes("go")} onClick={() => notify("Business Case can only be created from a GO opportunity.")} type="button"><Plus size={14} /> Create Business Case</button>)}
+                  : <button className="uv2-button uv2-button--primary" disabled={!selectedJourney.opportunity || !selectedJourney.approvalTraceAvailable || !selectedJourney.opportunity.status.toLowerCase().includes("go")} onClick={createBusinessCaseFromOpportunity} type="button"><Plus size={14} /> Create Business Case</button>)}
                 {activeStage === "execute" && (selectedJourney.project
                   ? <button className="uv2-button uv2-button--soft" onClick={() => setWorkTab("overview")} type="button"><FolderKanban size={14} /> Open project</button>
                   : <button className="uv2-button uv2-button--soft" disabled={!selectedJourney.businessCase || !selectedJourney.businessCase.status.toLowerCase().includes("approved")} onClick={() => notify("Project creation stays behind the approved funding gate.")} type="button"><Plus size={14} /> Create project</button>)}
@@ -910,6 +1249,7 @@ export default function UniversalValueWorkspaceV2() {
             </div>
             <div className="uv2-record-footer"><span><ShieldCheck size={14} /> Source data, forecasts and realized outcomes remain separate.</span><button onClick={() => setWorkTab("evidence")} type="button">View record history <ArrowRight size={13} /></button></div>
           </section>
+          </>}
         </main>
 
         <aside className="uv2-agent-dock">
@@ -965,6 +1305,26 @@ export default function UniversalValueWorkspaceV2() {
           </form>
         </div>
       )}
+      {widgetDialogOpen && <div className="uv2-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setWidgetDialogOpen(false); }}>
+        <section className="uv2-widget-dialog" role="dialog" aria-modal="true" aria-labelledby="uv2-widget-dialog-title">
+          <div className="uv2-dialog-head"><div><span className="uv2-eyebrow">PORTFOLIO COCKPIT</span><h2 id="uv2-widget-dialog-title">Customize your widgets</h2><p>Choose the measures shown in the cockpit. This layout applies to this preview session.</p></div><button aria-label="Close widget customization" onClick={() => setWidgetDialogOpen(false)} type="button"><X size={18} /></button></div>
+          <div className="uv2-widget-options">{[
+            ["stream-health", "Named value streams", "Source-linked streams and project counts"],
+            ["financial-benefit", "Finance-validated actual", "Available stream-level realized value"],
+            ["project-count", "Linked projects", "Projects assigned to named source streams"],
+            ["operational-quality", "Stream benefit targets", "Targets present in source records"],
+            ["ai-unit", "Objective allocation", "$39M portfolio cost-out allocation by stream"],
+          ].map(([id, label, detail]) => <label key={id}><input type="checkbox" checked={widgetDraft.includes(id)} onChange={(event) => setWidgetDraft((all) => event.target.checked ? [...all, id] : all.filter((item) => item !== id))} /><span><b>{label}</b><small>{detail}</small></span></label>)}</div>
+          <div className="uv2-dialog-footer"><span>{widgetDraft.length} widgets selected</span><div><button className="uv2-button uv2-button--soft" onClick={() => setWidgetDialogOpen(false)} type="button">Cancel</button><button className="uv2-button uv2-button--primary" onClick={() => { setVisibleWidgets(widgetDraft); setWidgetDialogOpen(false); notify("Portfolio widget layout updated for this preview."); }} type="button"><Check size={14} /> Apply layout</button></div></div>
+        </section>
+      </div>}
+      {skillEditor && <div className="uv2-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSkillEditor(null); }}>
+        <form className="uv2-widget-dialog" onSubmit={(event) => { event.preventDefault(); setSkillEdits((all) => ({ ...all, [skillEditor.name]: skillEditor.purpose })); notify(`${skillEditor.name} template updated locally.`); setSkillEditor(null); }}>
+          <div className="uv2-dialog-head"><div><span className="uv2-eyebrow">SKILLS LIBRARY · LOCAL TEMPLATE</span><h2>Edit {skillEditor.name}</h2><p>Changes apply to this prototype session only.</p></div><button aria-label="Close skill editor" onClick={() => setSkillEditor(null)} type="button"><X size={18} /></button></div>
+          <div className="uv2-skill-edit-form"><label>Skill purpose<textarea required value={skillEditor.purpose} onChange={(event) => setSkillEditor({ ...skillEditor, purpose: event.target.value })} rows={4} /></label><div className="uv2-skill-edit-note"><ShieldCheck size={14} /> Skill execution, approvals and runtime configuration are not changed here.</div></div>
+          <div className="uv2-dialog-footer"><span>Template-based configuration</span><div><button className="uv2-button uv2-button--soft" onClick={() => setSkillEditor(null)} type="button">Cancel</button><button className="uv2-button uv2-button--primary" type="submit"><Check size={14} /> Save template</button></div></div>
+        </form>
+      </div>}
     </div>
   );
 }
