@@ -77,4 +77,10 @@ The owner approved Vercel v0 for use-case application generation, while the main
 
 **Why:** The owner asked whether to use Vercel after the Replit app-creation connection was unavailable, then explicitly accepted the recommendation to use v0's application-generation API.
 
-**How to apply:** Distinguish v0 authentication from the Vercel deployment connector. Use private generations and keep provider credentials server-side. Current v0 API v2 previews require server-held short-lived tokens and an isolated preview proxy on a different site from VRO; a same-origin iframe is not an acceptable shortcut. Do not claim generation or preview completion before a real provider result and working preview are verified.
+**How to apply:** Distinguish v0 authentication from the Vercel deployment connector. Use private generations and keep provider credentials server-side. The owner prefers a link that opens v0 in a new tab; an isolated preview host is not required for this approach and must not block it. Only future in-VRO embedding needs a server-held short-lived preview token and a preview proxy on a different site from VRO. Do not run generated code on the VRO origin or claim generation completion before a real provider result.
+
+The live v0 API can briefly return HTTP 404 for a preview even after its generation message finishes successfully. A later read can return the working preview.
+
+**Why:** A real private generation completed, initially returned preview 404, then returned a working HTTP 200 calculator without creating or retrying the generation.
+
+**How to apply:** Treat preview-not-found during startup as pending and poll the same chat. Never restart a paid generation just because its preview has not started yet.

@@ -29,6 +29,7 @@ import { assertValueGateReviewerTx, synchronizeValueCaseTx, valueCaseSkills, val
 import { ValueOperationError } from "@shared/valueOperationsEngine";
 import { getVroDemoPersonaState, type VroDemoPersona } from "./vroDemoPersonas";
 import { instantiateValueProjectPlan } from "@shared/valueProjectPlanTemplates";
+import { registerProjectAppGenerationRoutes } from "./projectAppGenerationRoutes";
 
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
 const uploadedSourceSchema = z.object({
@@ -237,6 +238,8 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     if (code >= 500) console.error("[business-case lifecycle] Request failed:", error instanceof Error ? error.name : "unknown");
     res.status(code).json({ error: code >= 500 && !(error instanceof LifecycleHttpError) ? "The business-case operation failed. Existing records have not been replaced; retry after refreshing." : error instanceof Error ? error.message : "Invalid request." });
   }
+
+  registerProjectAppGenerationRoutes(app, { editor, actor, reader });
 
   async function lockedCase<T>(
     configId: string, caseId: string, update: (state: BusinessCaseLifecycle, tx: any) => Promise<{ state: BusinessCaseLifecycle; result?: T }>,

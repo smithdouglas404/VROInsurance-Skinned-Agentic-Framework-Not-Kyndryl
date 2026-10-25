@@ -11,6 +11,7 @@ import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { ProjectReturnScenarios } from "@/components/ProjectReturnScenarios";
 import { ProjectFinancialScenario } from "@/components/ProjectFinancialScenario";
+import { ProjectApplicationGenerator } from "@/components/value/ProjectApplicationGenerator";
 import { useParams, useLocation, Link } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -166,7 +167,7 @@ export default function ProjectDetailPage() {
   const linkedValueStream = projectValueStreams?.valueStreams.find(stream => stream.id === projectValueStreamId);
   const { data: projectCaseData } = useQuery<{
     cases: Array<{ lifecycle: {
-      caseId: string; projectId: string | null;
+      caseId: string; projectId: string | null; version: number;
       intake: { primarySkillId?: string | null; skillBundle: Array<{ skillId: string; version: string; trigger: string; responsibility: string }> };
     } }>;
   }>({
@@ -901,7 +902,8 @@ export default function ProjectDetailPage() {
                   {!!projectBmad.assumptions.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><h3 className="text-sm font-semibold text-amber-900">Unapproved assumptions</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900">{projectBmad.assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
                   {!!projectBmad.sources.length && <div className="text-xs text-slate-500">Source materials provided: {projectBmad.sources.join(" · ")}</div>}
                 </> : <div className="rounded-lg border border-dashed p-5 text-sm text-slate-600">No BRD / TRD draft has been saved for this project yet.</div>}
-                {projectType === "use-case" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Replit application generation is not connected in this workspace. No application or URL has been generated.</p>}
+                {projectType === "use-case" && linkedValueCase && <ProjectApplicationGenerator caseId={linkedValueCase.caseId}
+                  companyId={configId} canEdit={!!projectWriteAccess?.canEdit} sourceVersion={linkedValueCase.version} />}
                 {["draft", "pending approval", "returned", "deferred"].includes((project.status || "").toLowerCase()) && <Link href={`/product-management?projectId=${encodeURIComponent(project.id)}`} className="inline-flex items-center rounded-md bg-[var(--color-brand-primary)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90">Continue planning in Product Management</Link>}
               </CardContent>
             </Card>

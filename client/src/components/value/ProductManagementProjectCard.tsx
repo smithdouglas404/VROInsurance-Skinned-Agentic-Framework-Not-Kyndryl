@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import type { BusinessCaseLifecycle, ProjectBmadContent } from "@shared/businessCaseLifecycle";
 import type { ProjectType } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
+import { ProjectApplicationGenerator } from "./ProjectApplicationGenerator";
 
 type Project = { id: string; name: string; divisionId: string | null; valueStreamId?: string | null };
 type Props = {
@@ -164,9 +165,8 @@ export function ProductManagementProjectCard({ lifecycle, project, projectApprov
         {!!bmad.sources.length && <div><p className="text-xs font-semibold text-[#52675b]">Source materials provided</p><ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-[#718078]">{bmad.sources.map((source, index) => <li key={index}>{source}</li>)}</ul></div>}
         {editable && <button className="rounded-lg border border-[#d5dfd7] px-3 py-2 text-xs font-semibold text-[#36594e] disabled:opacity-45" disabled={pending || !bmadDirty || missingAnswers || changeNote.trim().length < 5 || bmad.brd.trim().length < 100 || bmad.trd.trim().length < 100} onClick={() => saveBmad.mutate()}><FileText size={13} className="mr-1 inline" />Save reviewed BRD / TRD</button>}
       </div>}
-      {projectType === "use-case" && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-900">
-        <b>Use-case application generation is not connected.</b> Replit application creation is not available to this workspace integration, so this flow will not claim to generate or link an app. The project and saved requirements remain available here.
-      </div>}
+      {approval.projectType === "use-case" && <ProjectApplicationGenerator caseId={lifecycle.caseId} companyId={companyId}
+        canEdit={canEdit} sourceVersion={lifecycle.version} unsavedChanges={bmadDirty || projectType !== approval.projectType} />}
     </div>
 
     {error && <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"><AlertCircle size={14} />{error}</p>}
