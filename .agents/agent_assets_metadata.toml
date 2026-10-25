@@ -229,14 +229,14 @@ content_type = "text/markdown"
 id = "Gl9GZhbd0wJ3wqE2N2egG"
 uri = "file://.local/tasks/vro-completion-checklist.md"
 type = "text"
-title = "Allianz VRO #174 Master Checklist"
-description = "The authoritative 300-item checklist. Current count: 295 checked, 5 open. Includes the integration-test evidence update."
+title = "Updated Allianz VRO #174 Master Checklist"
+description = "Updated with the owner’s Value Home acceptance, the live #173 acceptance-list reconciliation, and the Finance instruction to keep the €0 review returned pending evidence. Current count: 297 checked, 3 open."
 logical_id = "78a8c2c7-87ce-4e03-aec9-21435389126d"
-content_hash = "sha256:5d5008a5c7c9da3e6f39eccb15f4d808d3c1cb90736d21860869759c21dfaef0"
-size = 213648
-mtime_ms = 1792933018630
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/d64c6119-fc38-4b21-b9e3-1d97602aaccf"
-storage_version_token = "1792933846490784"
+content_hash = "sha256:1bb3b91b3d3e1753e2a5dd45aa98da73cbe2cb354354b716db8bab054e370d26"
+size = 214459
+mtime_ms = 1792934479869
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/a0fa98f1-6152-41ef-91dc-20ca9aaf7173"
+storage_version_token = "1792934503095385"
 content_type = "text/markdown"
 
 [[outputs]]
