@@ -997,7 +997,18 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
   openCase: (id: string) => void; openCaseInsights: (id: string) => void; openProject: (id: string) => void; openOpportunity: (id: string) => void; openStream: (name: string) => void; openOpportunities: () => void; openBusinessCases: () => void; openProjects: () => void; openKpis: () => void; openSkills: () => void; openActionInbox: () => void; createOpportunity: () => void; createBusinessCase: () => void;
   traceMetric: "annual" | "roi" | "targets" | null; setTraceMetric: (value: "annual" | "roi" | "targets" | null) => void;
 }) {
-  const [homeTab, setHomeTab] = useState<"value" | "streams" | "pipeline" | "projects" | "insights">("value");
+  const homeTabIds = ["value", "streams", "pipeline", "projects", "decisions", "insights"] as const;
+  type HomeTabId = typeof homeTabIds[number];
+  const [homeTab, setHomeTab] = useState<HomeTabId>(() => {
+    const requested = new URLSearchParams(window.location.search).get("section");
+    return homeTabIds.includes(requested as HomeTabId) ? requested as HomeTabId : "value";
+  });
+  const openHomeTab = (tab: HomeTabId) => {
+    setHomeTab(tab);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("section", tab);
+    window.history.replaceState(null, "", nextUrl);
+  };
   const [selectedProofProject, setSelectedProofProject] = useState(projects[0]?.id ?? "");
   const [expandedStreamProof, setExpandedStreamProof] = useState<string | null>(null);
   const streamCards = useMemo<SourceStreamData[]>(() => streams.map(stream => {
@@ -1132,24 +1143,30 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     { id: "streams" as const, label: "Value streams", count: streams.length },
     { id: "pipeline" as const, label: "Opportunity → Business Case", count: opportunities.length + cases.length },
     { id: "projects" as const, label: "Projects & KPI proof", count: projects.length },
-    { id: "insights" as const, label: "Agent insights & skills", count: findings.length + savedAssessmentCount },
+    { id: "decisions" as const, label: "Decision simulator" },
+    { id: "insights" as const, label: "Skills & agent controls", count: findings.length + savedAssessmentCount },
   ];
-  return <div className="aj-home-dashboard">
-    <PageHeader kicker="Allianz Group · Value office" title="Value realization" description="Understand returns, verify each number, and follow it to its project and case." action={<div className="aj-header-actions"><button className="aj-btn" onClick={createBusinessCase}><Plus /> Create Business Case</button><button className="aj-btn aj-btn-primary" onClick={createOpportunity}><Plus /> Create opportunity</button></div>} />
-    <div className="aj-context-bar aj-value-disclosure"><span className="aj-label">Sample data</span><span className="aj-muted">Sample records · not a live Allianz report.</span><span className="aj-pill aj-value-separation">Forecast ≠ Finance-validated value</span></div>
-    <div className="aj-home-summary" aria-label="Portfolio value summary">
-      <button className="aj-home-summary-count" onClick={openOpportunities}><span>Opportunities</span><strong>{totals.opportunityCount}</strong></button>
-      <button className="aj-home-summary-count" onClick={openBusinessCases}><span>Business Cases</span><strong>{totals.caseCount}</strong></button>
-      <button className="aj-home-summary-count" onClick={openProjects}><span>Linked Projects</span><strong>{totals.projectCount}</strong></button>
-      <button className="aj-btn aj-btn-primary aj-home-action-link" onClick={openActionInbox}><span>Action Inbox · human decisions</span><b>{pendingActions}</b></button>
-    </div>
-    <div className="aj-gate-ribbon"><ShieldCheck size={15} /><span><b>People approve; agents advise.</b> Opportunity GO / NO-GO → Executive Business Case review → separate CFO funding.</span><button type="button" onClick={openActionInbox}>Review decisions <ArrowRight size={14} /></button></div>
+  return <div className={`aj-home-dashboard${homeTab === "decisions" ? " is-decision-focused" : ""}`}>
+     {homeTab === "decisions" ? <div className="aj-decision-context-strip">
+       <div className="aj-decision-context-path"><button type="button" onClick={() => openHomeTab("value")}>Value realization</button><ChevronRight size={14} /><strong>Decision simulator</strong></div>
+       <div className="aj-decision-context-actions"><span><Target size={14} /> KPI scenario · isolated</span><button type="button" onClick={openActionInbox}>Action Inbox <b>{pendingActions}</b></button></div>
+     </div> : <>
+       <PageHeader kicker="Allianz Group · Value office" title="Value realization" description="Understand returns, verify each number, and follow it to its project and case." action={<div className="aj-header-actions"><button className="aj-btn" onClick={() => openHomeTab("decisions")}><Target /> Test a KPI scenario</button><button className="aj-btn" onClick={createBusinessCase}><Plus /> Create Business Case</button><button className="aj-btn aj-btn-primary" onClick={createOpportunity}><Plus /> Create opportunity</button></div>} />
+       <div className="aj-context-bar aj-value-disclosure"><span className="aj-label">Value basis</span><span className="aj-muted">Planning forecasts, project outcomes and Finance validation remain separate.</span><span className="aj-pill aj-value-separation">Forecast ≠ Finance-validated value</span></div>
+       <div className="aj-home-summary" aria-label="Portfolio value summary">
+         <button className="aj-home-summary-count" onClick={openOpportunities}><span>Opportunities</span><strong>{totals.opportunityCount}</strong></button>
+         <button className="aj-home-summary-count" onClick={openBusinessCases}><span>Business Cases</span><strong>{totals.caseCount}</strong></button>
+         <button className="aj-home-summary-count" onClick={openProjects}><span>Linked Projects</span><strong>{totals.projectCount}</strong></button>
+         <button className="aj-btn aj-btn-primary aj-home-action-link" onClick={openActionInbox}><span>Action Inbox · human decisions</span><b>{pendingActions}</b></button>
+       </div>
+       <div className="aj-gate-ribbon"><ShieldCheck size={15} /><span><b>People approve; agents advise.</b> Opportunity GO / NO-GO → Executive Business Case review → separate CFO funding.</span><button type="button" onClick={openActionInbox}>Review decisions <ArrowRight size={14} /></button></div>
+     </>}
     <nav className="aj-dashboard-tabs" role="tablist" aria-label="Value realization home detail">
       {dashboardTabs.map(tab => <button key={tab.id} type="button" role="tab"
         id={`aj-home-tab-${tab.id}`} aria-selected={homeTab === tab.id}
         aria-controls="aj-home-tabpanel" tabIndex={homeTab === tab.id ? 0 : -1}
         className={homeTab === tab.id ? "aj-dashboard-tab is-active" : "aj-dashboard-tab"}
-        onClick={() => setHomeTab(tab.id)}
+        onClick={() => openHomeTab(tab.id)}
         onKeyDown={event => {
           const index = dashboardTabs.findIndex(item => item.id === homeTab);
           const nextIndex = event.key === "ArrowRight" ? (index + 1) % dashboardTabs.length
@@ -1158,10 +1175,10 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
           if (nextIndex === index) return;
           event.preventDefault();
           const next = dashboardTabs[nextIndex]!;
-          setHomeTab(next.id);
+          openHomeTab(next.id);
           requestAnimationFrame(() => document.getElementById(`aj-home-tab-${next.id}`)?.focus());
         }}>
-        <span>{tab.label}</span><b>{tab.count}</b>
+         <span>{tab.label}</span>{tab.count !== undefined && <b>{tab.count}</b>}
       </button>)}
     </nav>
     <div className="aj-dashboard-tabpanel" id="aj-home-tabpanel" role="tabpanel"
@@ -1177,7 +1194,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       <div className="aj-cockpit-stream-panel">
         <div className="aj-cockpit-panel-heading">
           <div><span className="aj-label">Investment portfolio</span><h2>Value streams</h2><p>Open a stream to inspect its proposition, projects and linked cases.</p></div>
-          <button type="button" className="aj-link" onClick={() => setHomeTab("streams")}>All stream detail <ArrowRight size={14} /></button>
+          <button type="button" className="aj-link" onClick={() => openHomeTab("streams")}>All stream detail <ArrowRight size={14} /></button>
         </div>
         <div className="aj-cockpit-stream-list">
           {streamCards.map(stream => {
@@ -1213,15 +1230,15 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
           })}
         </div> : <div className="aj-cockpit-empty"><Target size={18} /><span>No project KPI has both a baseline and target yet.</span><button type="button" className="aj-link" onClick={openKpis}>Open KPI register <ArrowRight size={13} /></button></div>}
         <div className="aj-cockpit-proof-actions">
-          <button type="button" onClick={() => setHomeTab("projects")}>Project KPI detail <ArrowRight size={13} /></button>
+          <button type="button" onClick={() => openHomeTab("projects")}>Project KPI detail <ArrowRight size={13} /></button>
           <button type="button" onClick={openKpis}>KPI register <ArrowRight size={13} /></button>
         </div>
       </div>
     </section>
     <div className="aj-cockpit-deep-links">
       <span>Need the underlying model?</span>
-      <button type="button" onClick={() => setHomeTab("projects")}>Open project trajectory and Value Driver Tree <ArrowRight size={13} /></button>
-      <button type="button" onClick={() => setHomeTab("insights")}>Agent insights and skill checks <ArrowRight size={13} /></button>
+      <button type="button" onClick={() => openHomeTab("projects")}>Open project trajectory and Value Driver Tree <ArrowRight size={13} /></button>
+      <button type="button" onClick={() => openHomeTab("insights")}>Agent insights and skill checks <ArrowRight size={13} /></button>
     </div>
     </>}
     {homeTab === "streams" && <>
@@ -1246,6 +1263,20 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
     <LifecycleFlow stages={stageSections.slice(2)} />
     </>}
+    {homeTab === "decisions" && <ValueDecisionSimulator
+      projects={projects}
+      cases={cases}
+      opportunities={opportunities}
+      selectedProjectId={selectedProofProject}
+      onSelectProject={setSelectedProofProject}
+      openProject={openProject}
+      openCase={openCase}
+      openOpportunity={openOpportunity}
+      openStream={openStream}
+      openInbox={openActionInbox}
+      openSkills={openSkills}
+      openKpis={openKpis}
+    />}
     {homeTab === "insights" && <>
     <section className="aj-skill-coverage" aria-labelledby="aj-skill-coverage-heading">
       <div className="aj-section-top"><div><p className="aj-label">Quality controls at each gate</p><h2 className="aj-section-title" id="aj-skill-coverage-heading">Value-realization skills</h2></div>
@@ -1261,6 +1292,157 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     </>}
     </div>
   </div>;
+}
+
+function ValueDecisionSimulator({ projects, cases, opportunities, selectedProjectId, onSelectProject, openProject, openCase, openOpportunity, openStream, openInbox, openSkills, openKpis }: {
+  projects: Project[];
+  cases: BusinessCase[];
+  opportunities: Opportunity[];
+  selectedProjectId: string;
+  onSelectProject: (id: string) => void;
+  openProject: (id: string) => void;
+  openCase: (id: string) => void;
+  openOpportunity: (id: string) => void;
+  openStream: (name: string) => void;
+  openInbox: () => void;
+  openSkills: () => void;
+  openKpis: () => void;
+}) {
+  const [measureId, setMeasureId] = useState("");
+  const [gapShare, setGapShare] = useState(25);
+  const scenarioProjects = projects.filter(project => project.measures.some(measure => measure.target !== measure.baseline));
+  const selectedProject = scenarioProjects.find(project => project.id === selectedProjectId) ?? scenarioProjects[0];
+  const availableMeasures = selectedProject?.measures.filter(measure => measure.target !== measure.baseline) ?? [];
+  const selectedMeasure = availableMeasures.find(measure => measure.id === measureId) ?? availableMeasures[0];
+  const selectedCase = selectedProject ? cases.find(record => record.id === selectedProject.caseId) : undefined;
+  const selectedOpportunity = selectedCase?.opportunityId ? opportunities.find(record => record.id === selectedCase.opportunityId) : undefined;
+  const formatMeasure = (value: number, unit: string) =>
+    `${Number.isInteger(value) ? value.toLocaleString() : value.toFixed(1)}${unit ? ` ${unit}` : ""}`;
+  const targetProgress = (measure: ProjectMeasure, value: number) =>
+    measure.target === measure.baseline ? null : ((value - measure.baseline) / (measure.target - measure.baseline)) * 100;
+  const forecastValue = selectedMeasure
+    ? selectedMeasure.current + ((selectedMeasure.target - selectedMeasure.current) * gapShare / 100)
+    : null;
+  const remainingGap = selectedMeasure && selectedMeasure.target !== selectedMeasure.current
+    ? Math.abs(selectedMeasure.target - selectedMeasure.current)
+    : 0;
+  if (!selectedProject || !selectedMeasure) {
+    return <section className="aj-decision-empty">
+      <div className="aj-decision-empty-mark"><Target size={25} /></div>
+      <div><span className="aj-decision-eyebrow">VALUE DECISION SIMULATOR</span><h2>Start with a measured project outcome</h2>
+        <p>There are no linked project KPIs with a saved baseline and target to model yet. Add or link a KPI first; then compare a bounded scenario without changing its source record.</p>
+        <button type="button" className="aj-decision-primary" onClick={openKpis}>Open KPIs <ArrowRight size={15} /></button>
+      </div>
+    </section>;
+  }
+
+  const levels = Array.from(new Set([0, gapShare, Math.min(100, Math.round(gapShare * 1.6))]));
+  const linkedEvidence: { label: string; value: string; action?: () => void }[] = [
+    { label: "Project", value: selectedProject.name, action: () => openProject(selectedProject.id) },
+    ...(selectedCase ? [{ label: "Business Case", value: selectedCase.name, action: () => openCase(selectedCase.id) }] : []),
+    ...(selectedOpportunity ? [{ label: "Project Opportunity", value: selectedOpportunity.name, action: () => openOpportunity(selectedOpportunity.id) }] : []),
+    { label: "Business segment", value: selectedProject.segment },
+    { label: "Value stream", value: selectedProject.stream, action: () => openStream(selectedProject.stream) },
+  ];
+
+  return <section className="aj-decision-workspace" aria-labelledby="aj-decision-title">
+    <header className="aj-decision-heading">
+      <div><span className="aj-decision-eyebrow"><Target size={13} /> VALUE DECISION SIMULATOR</span>
+        <h2 id="aj-decision-title">Test a value scenario. Keep the source intact.</h2>
+        <p>Explore how a project measure could move toward its saved target. This isolated what-if does not edit a KPI, project, approval, or Finance value.</p>
+      </div>
+      <div className="aj-decision-mode"><span className="aj-decision-mode-dot" /> Scenario copy <span>·</span> not applied</div>
+    </header>
+
+    <div className="aj-decision-grid">
+      <div className="aj-decision-main">
+        <article className="aj-scenario-card">
+          <div className="aj-scenario-card-head">
+            <div><span className="aj-decision-eyebrow">01 / SELECT A PROJECT MEASURE</span>
+              <h3>Outcome pathway</h3></div>
+            <button type="button" className="aj-decision-text-button" onClick={() => { setGapShare(25); setMeasureId(""); }}>
+              <RotateCcw size={13} /> Reset scenario
+            </button>
+          </div>
+          <div className="aj-scenario-selects">
+            <label>Linked project
+              <select value={selectedProject.id} onChange={event => { onSelectProject(event.target.value); setMeasureId(""); }}>
+                {scenarioProjects.map(project => <option value={project.id} key={project.id}>{project.name}</option>)}
+              </select>
+            </label>
+            <label>Project KPI
+              <select value={selectedMeasure.id} onChange={event => setMeasureId(event.target.value)}>
+                {availableMeasures.map(measure => <option value={measure.id} key={measure.id}>{measure.kpi}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="aj-measure-triplet" aria-label="Saved project measure">
+            <div><span>Baseline</span><strong>{formatMeasure(selectedMeasure.baseline, selectedMeasure.unit)}</strong></div>
+            <div className="aj-measure-current"><span>Current record</span><strong>{formatMeasure(selectedMeasure.current, selectedMeasure.unit)}</strong></div>
+            <div><span>Saved target</span><strong>{formatMeasure(selectedMeasure.target, selectedMeasure.unit)}</strong></div>
+          </div>
+          <div className="aj-gap-control">
+            <div><label htmlFor="aj-gap-share">Assumed share of remaining KPI gap closed</label><strong>{gapShare}%</strong></div>
+            <input id="aj-gap-share" type="range" min="0" max="100" step="5" value={gapShare} onChange={event => setGapShare(Number(event.target.value))} />
+            <div className="aj-gap-scale"><span>0 · hold current</span><span>100 · reach target</span></div>
+          </div>
+          <div className="aj-scenario-compare">
+            {levels.map((level, index) => {
+              const value = selectedMeasure.current + ((selectedMeasure.target - selectedMeasure.current) * level / 100);
+              const progressAtLevel = targetProgress(selectedMeasure, value);
+              const titles = level === 0 ? "Hold current" : level === gapShare ? "Selected scenario" : "Higher closure";
+              return <article className={`aj-scenario-result ${level === gapShare && level !== 0 ? "is-selected" : ""}`} key={`${index}-${level}`}>
+                <span className="aj-scenario-result-label">{titles}</span>
+                <strong>{formatMeasure(value, selectedMeasure.unit)}</strong>
+                <span>{progressAtLevel === null ? "Target progress unavailable" : `${Math.max(0, progressAtLevel).toFixed(1)}% of baseline-to-target path`}</span>
+                <div className="aj-scenario-track" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, progressAtLevel ?? 0))}%` }} /></div>
+                <small>{level}% of today's remaining gap · scenario assumption</small>
+              </article>;
+            })}
+          </div>
+          <div className="aj-scenario-boundary"><ShieldCheck size={16} /><span><strong>Measure-only comparison.</strong> The scenario calculates a KPI reading from the saved baseline, current value and target. It does not forecast cash, ROI, delivery dates, or Finance-validated benefits.</span></div>
+        </article>
+
+      </div>
+
+      <aside className="aj-decision-side">
+        <article className="aj-vds-summary">
+          <span className="aj-decision-eyebrow"><GitBranch size={13} /> SCENARIO READOUT</span>
+          <div className="aj-decision-readout">
+            <span className="aj-readout-caption">At {gapShare}% gap closure</span>
+            <strong>{formatMeasure(forecastValue ?? selectedMeasure.current, selectedMeasure.unit)}</strong>
+            <span>illustrative KPI reading</span>
+          </div>
+          <div className="aj-readout-row"><span>Saved value now</span><strong>{formatMeasure(selectedMeasure.current, selectedMeasure.unit)}</strong></div>
+          <div className="aj-readout-row"><span>Target</span><strong>{formatMeasure(selectedMeasure.target, selectedMeasure.unit)}</strong></div>
+          <div className="aj-readout-row"><span>Remaining KPI gap</span><strong>{formatMeasure(remainingGap, selectedMeasure.unit)}</strong></div>
+        </article>
+        <article className="aj-scenario-card aj-scenario-lineage">
+          <div className="aj-scenario-card-head">
+            <div><span className="aj-decision-eyebrow">VALUE CHAIN</span><h3>Linked evidence</h3></div>
+            <span className="aj-decision-count">{linkedEvidence.length} records</span>
+          </div>
+          <div className="aj-lineage-list">{linkedEvidence.map((record, index) => <div className="aj-lineage-item" key={`${record.label}-${record.value}`}>
+            <span className="aj-lineage-index">{String(index + 1).padStart(2, "0")}</span><span className="aj-lineage-label">{record.label}</span>
+            {record.action ? <button type="button" onClick={record.action}>{record.value}<ArrowUpRight size={13} /></button> : <strong>{record.value}</strong>}
+          </div>)}</div>
+        </article>
+        <article className="aj-decision-evidence">
+          <span className="aj-decision-eyebrow">EVIDENCE &amp; HUMAN CONTROL</span>
+          <h3>Nothing is approved by this simulation.</h3>
+          <p>Agents can assess committed changes and suggest follow-up. A person reviews each material proposal in the Action Inbox; they—not this simulator—decide whether a change is applied.</p>
+          <button type="button" className="aj-decision-primary" onClick={openInbox}>Open Action Inbox <ArrowRight size={15} /></button>
+          <button type="button" className="aj-decision-secondary" onClick={openSkills}>Inspect the bound skill <ArrowUpRight size={14} /></button>
+        </article>
+        <article className="aj-no-cash-note">
+          <span className="aj-decision-eyebrow">FINANCIAL ATTRIBUTION</span>
+          <strong>€ value remains separate</strong>
+          <p>No monetary KPI conversion is stored on this record. Forecast, observed, attributed, Finance-validated, and sustained benefit are not inferred from this what-if.</p>
+          <span>Linked Business Case investment · context only: {selectedCase ? money(selectedCase.investment) : "No linked case"}</span>
+        </article>
+      </aside>
+    </div>
+  </section>;
 }
 
 function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChange, questions, skills, fresh, note, setNote, onRefreshSkills, onDecision, openBusinessCase }: {
