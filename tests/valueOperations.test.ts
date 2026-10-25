@@ -284,6 +284,10 @@ test("investment gate decisions synchronize notifications and immutable snapshot
 test("skill revisions are immutable, tested exactly, activated by admins, and rollback does not relabel old events", () => {
   let state = workspace();
   state = run(state, draft(state)).state;
+  assert.equal(state.skills[0].source, "Allianz ECC Skills Library");
+  assert.match(state.skills[0].contentHash || "", /^[a-f0-9]{64}$/);
+  assert.match(state.skills[0].eccSourceFile || "", /content_sha256: "[a-f0-9]{64}"/);
+  assert.equal(JSON.parse(JSON.stringify(state.skills[0])).eccSourceFile, state.skills[0].eccSourceFile);
   const versionId = state.skills[0].id;
   assert.equal(versionId, "benefit-assurance:2");
   assert.throws(() => run(state, { type: "activate-skill", versionId, note: "Activate the new version" }, finance), /fixtures/);
@@ -311,6 +315,34 @@ test("failed fixtures block activation and multi-skill bundles enforce scope and
   const good = run(state, { type: "attach", caseId: "case-1", versionIds: ["benefit-assurance:1", "policy-review:1"], note: "Combine value and policy expertise" });
   assert.equal(good.state.attachments["case-1"].length, 2);
   assert.throws(() => run(state, { type: "attach", caseId: "case-1", versionIds: ["opportunity-discovery:1"], note: "Remove measurement coverage" }), /measurement skill/);
+});
+test("phase-specific skills cannot be attached across opportunity and Business Case stages", () => {
+  const state = workspace();
+  const source = state.skills[0];
+  const businessCaseSkill = {
+    ...source, id: "business-case-governance:1", skillId: "business-case-governance",
+    version: 1, skillKind: "business-case" as const, dependencies: [], triggers: ["measurement" as const],
+  };
+  state.skills.unshift(businessCaseSkill);
+  state.activeSkills[businessCaseSkill.skillId] = businessCaseSkill.id;
+
+  const opportunity = record();
+  opportunity.intake = { ...opportunity.intake, entryPoint: "opportunity" };
+  opportunity.stage = "draft";
+  opportunity.decisions = [];
+  assert.throws(() => run(state, {
+    type: "attach", caseId: opportunity.caseId, versionIds: [businessCaseSkill.id],
+    note: "Attach a phase-limited Business Case skill",
+  }, owner, opportunity), /Business Case skills can only be attached/);
+
+  const directCase = record();
+  directCase.caseId = "direct-case";
+  directCase.intake = { ...directCase.intake, entryPoint: "business-case" };
+  const attached = run(state, {
+    type: "attach", caseId: directCase.caseId, versionIds: [businessCaseSkill.id],
+    note: "Attach skill to direct Business Case",
+  }, owner, directCase);
+  assert.deepEqual(attached.state.attachments[directCase.caseId], [businessCaseSkill.id]);
 });
 test("pre-approval skill attachment revises the assessment without reconstructing old authority", () => {
   const r = record(); r.stage = "assessment-approved";

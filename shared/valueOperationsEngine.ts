@@ -1,6 +1,8 @@
-import { businessCaseIntakeSchema, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
+import { businessCaseIntakeSchema, isOpportunityRecord, type BusinessCaseLifecycle } from "./businessCaseLifecycle";
 import { valueSkillStatus } from "./valueSkillLibrary";
 import { sponsorApprovalActorId } from "./valueReviewInbox";
+import { valueSkillContentHash } from "./valueSkillFingerprint";
+import { valueSkillAsEccSourceFile } from "./eccSkillFormat";
 import { addValueNotice, evaluateValueRule, recordValueObservation, selectedValueSkills,
   valueOperationsEnvelopeSchema, type ValueOperationsState, type ValueReview, type ValueSkill } from "./valueOperations";
 
@@ -220,6 +222,10 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     for (const skill of skills) {
       if (state.activeSkills[skill.skillId] !== skill.id && !selectedValueSkills(state, r).some(existing => existing.id === skill.id))
         fail(400, "Only an active skill version can be adopted into a case.");
+      if (skill.skillKind === "opportunity-product" && !isOpportunityRecord(r))
+        fail(400, "Opportunity / Product skills can only be attached during the opportunity phase.");
+      if (skill.skillKind === "business-case" && isOpportunityRecord(r))
+        fail(400, "Business Case skills can only be attached after sponsor assessment.");
       if (skill.segmentIds.length && !skill.segmentIds.includes(r.intake.divisionId)) fail(400, "This skill is not applicable to the case segment.");
       if (skill.projectTypes.length && !skill.projectTypes.includes(r.intake.accountingType)) fail(400, "This skill is not applicable to the case project type.");
       if (skill.dependencies.some(d => !skills.some(s => s.skillId === d))) fail(400, "Attach all required skill dependencies.");
@@ -234,11 +240,13 @@ export function applyValueOperation(raw: ValueOperationsState, input: unknown, a
     if (c.dependencies.includes(c.skillId) || new Set(c.dependencies).size !== c.dependencies.length) fail(400, "Skill dependencies must be unique and cannot reference itself.");
     if (c.dependencies.some(d => !state.activeSkills[d])) fail(400, "Activate dependencies before referencing them.");
     const version = Math.max(0, ...state.skills.filter(s => s.skillId === c.skillId).map(s => s.version)) + 1;
-    const skill: ValueSkill = { id: `${c.skillId}:${version}`, skillId: c.skillId, version, skillKind: c.skillKind, name: c.name, description: c.description,
+    const skillBase: ValueSkill = { id: `${c.skillId}:${version}`, skillId: c.skillId, version, skillKind: c.skillKind, name: c.name, description: c.description,
       instructions: c.instructions, segmentIds: c.segmentIds, projectTypes: c.projectTypes, triggers: c.triggers,
       dependencies: c.dependencies, rules: c.rules, fixtures: c.fixtures,
       profile: c.profile || state.skills.find(previous => previous.skillId === c.skillId)?.profile,
-      author: actor.id, createdAt: now, changeReason: c.note };
+      author: actor.id, createdAt: now, changeReason: c.note, source: "Allianz ECC Skills Library" };
+    const withHash: ValueSkill = { ...skillBase, contentHash: valueSkillContentHash(skillBase) };
+    const skill: ValueSkill = { ...withHash, eccSourceFile: valueSkillAsEccSourceFile(withHash) };
     state.skills.unshift(skill);
     state.skillHistory.unshift({ id: envelope.id, type: "draft", versionId: skill.id, actor: actor.id, at: now, notes: c.note });
   } else if (c.type === "test-skill") {

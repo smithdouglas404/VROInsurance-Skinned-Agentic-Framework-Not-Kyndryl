@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, ArrowRight, Bell, BookOpen, Check, ChevronRight, CircleDot, ClipboardList, Clock3, FileClock, RefreshCw, Send, ShieldCheck, SlidersHorizontal, Sparkles, Target } from "lucide-react";
 import type { BusinessCaseFinancials, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import type { ValueOperationsCommand, ValueOperationsReply, ValueReview, ValueSkill } from "@shared/valueOperations";
+import type { ValueOperationsCommand, ValueOperationsReply, ValueReview } from "@shared/valueOperations";
 import { latestValueObservations } from "@shared/valueOperations";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
@@ -16,9 +16,7 @@ import { ValueReviewInbox } from "@/components/ValueReviewInbox";
 import { AsanaPlanningReviews, useAsanaPlanningSync } from "@/components/value/AsanaPlanningSync";
 import { ValueNotificationCenter } from "@/components/ValueNotificationCenter";
 import { valueReviewHref } from "@shared/valueReviewInbox";
-import { GovernedSkillsCatalog } from "@/components/value/GovernedSkillsCatalog";
 import { ValueScenarioNotificationHistory, ValueScenarioReviewQueue } from "@/components/value/ValueScenarioActivity";
-import { isOpportunityRecord } from "@shared/businessCaseLifecycle";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import "@/components/value/allianz-value-workspace.css";
 
@@ -86,10 +84,6 @@ export default function ValueOperationsPage() {
   const [correction, setCorrection] = useState({ value: "", observedAt: localDateTime(), evidence: "", note: "" });
   const [amendment, setAmendment] = useState({ investment: "", financials: "", measures: "", note: "" });
   const [ask, setAsk] = useState({ question: "", answer: "", eventId: "" });
-  const [skillsLibraryMode, setSkillsLibraryMode] = useState<"vro" | "ecc">("ecc");
-  const [draftSkill, setDraftSkill] = useState({ skillId: "", name: "", description: "", instructions: "", segmentIds: "", projectTypes: "", triggers: "measurement,delivery,investment", dependencies: "", rules: '{"materialChangePct":10,"minimumProgressPct":70,"notifyOnDeliveryRisk":true}', fixtures: '[{"name":"Material drop","baseline":0,"target":100,"previous":80,"current":50,"material":true,"atRisk":true},{"name":"Stable movement","baseline":0,"target":100,"previous":80,"current":82,"material":false,"atRisk":false}]', note: "" });
-  const [attachIds, setAttachIds] = useState<string[]>([]);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
 
   const key = ["value-operations", company.id];
   const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && !!company.id);
@@ -135,6 +129,14 @@ export default function ValueOperationsPage() {
       queryClient.invalidateQueries({ queryKey: ["kpi-history", company.id] }),
     ]);
   };
+  useEffect(() => {
+    const handleSkillUpdate = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.type !== "allianz-ecc-skill-updated") return;
+      void invalidateAll();
+    };
+    window.addEventListener("message", handleSkillUpdate);
+    return () => window.removeEventListener("message", handleSkillUpdate);
+  }, [company.id, queryClient]);
   const commandMutation = useMutation({
     mutationFn: (command: ValueOperationsCommand) => jsonRequest<ValueOperationsReply>("/api/value-operations/commands", company.id, {
       id: crypto.randomUUID(), expectedVersion: query.data!.state.version, command,
@@ -186,10 +188,6 @@ export default function ValueOperationsPage() {
     setLocalError("");
     commandMutation.mutate(command);
   };
-  const attachedSkillIds = selectedId
-    ? state?.attachments[selectedId] ?? [state?.activeSkills["benefit-assurance"]].filter((id): id is string => !!id)
-    : [];
-  const attachHasMeasurement = attachIds.some(id => state?.skills.find(skill => skill.id === id)?.triggers.includes("measurement"));
 
   if (company.id !== ALLIANZ_VRO_CONFIG_ID) return <Shell><main className="mx-auto max-w-3xl px-5 py-16"><Panel className="p-7"><Tag>Tenant scope</Tag><h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#263d35]">Value operations are scoped to Allianz</h1><p className="mt-3 max-w-xl text-sm leading-6 text-[#718078]">This shared operational workspace is disabled for the selected company. No Allianz cases, reviews, actuals or skill metadata are exposed here.</p><Link className={`${secondaryClass} mt-5`} href="/dashboard">Return to your dashboard <ArrowRight size={15} /></Link></Panel></main></Shell>;
 
@@ -222,7 +220,7 @@ export default function ValueOperationsPage() {
           queryClient.invalidateQueries({ queryKey: ["/api/business-case-lifecycle", { configId: company.id }] }),
         ])}
       />
-      {tab === "skills" && skillsLibraryMode === "ecc" && <Panel className="mb-4 overflow-hidden">
+      {tab === "skills" && <Panel className="mb-4 overflow-hidden">
         <iframe
           title="ECC capabilities dashboard"
           src={`/ecc-dashboard?configId=${encodeURIComponent(company.id)}`}
@@ -307,54 +305,6 @@ export default function ValueOperationsPage() {
         <ValueNotificationCenter reply={reply} busy={commandMutation.isPending} onCommand={submitCommand} />
         <ValueScenarioNotificationHistory configId={company.id} />
       </>}
-      {tab === "skills" && skillsLibraryMode === "vro" && <GovernedSkillsCatalog
-        skills={state.skills}
-        activeVersions={state.activeSkills}
-        segments={[...new Set([
-          ...reply.projects.map(project => project.divisionId),
-          ...cases.map(item => item.intake.divisionId),
-        ].filter((id): id is string => typeof id === "string" && id.length > 0))]
-          .sort().map(id => ({ id, name: id }))}
-        usage={cases.map(item => {
-          const events = state.events.filter(event => event.caseId === item.caseId);
-          const versionIds = [...new Set([
-            ...(state.attachments[item.caseId] ?? []),
-            ...events.flatMap(event => event.skillVersionIds),
-          ])];
-          return { id: item.caseId, name: item.intake.name, projectId: item.projectId,
-            projectName: reply.projects.find(project => project.id === item.projectId)?.name || null,
-            versionIds, measures: item.intake.measures.map(measure => measure.kpi),
-            executions: events.filter(event => event.skillVersionIds.some(id => versionIds.includes(id))).map(event => ({
-              id: event.id, versionIds: event.skillVersionIds, at: event.at, type: event.type, summary: event.summary, status: event.aiStatus,
-              reviews: state.reviews.filter(review => review.caseId === item.caseId && review.sourceEventId === event.id)
-                .map(review => ({ id: review.id, kind: review.kind, status: review.status, title: review.title })),
-            })) };
-        })}
-        canEdit={editor}
-        canAdmin={admin}
-        pending={commandMutation.isPending}
-        governance={state}
-        onCommand={submitCommand}
-        onEvaluate={draft => jsonRequest<{ summary: string; gaps: string[]; followUpQuestions: string[] }>(
-          "/api/value-operations/skills/evaluate", company.id, draft)}
-        onOpenCase={id => {
-          const record = cases.find(item => item.caseId === id);
-          setLocation(record && isOpportunityRecord(record)
-            ? `/dashboard?tab=opportunities&case=${encodeURIComponent(id)}`
-            : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(id)}`);
-        }}
-        onDraftRevision={skill => setDraftSkill({
-          skillId: skill.skillId, name: skill.name, description: skill.description, instructions: skill.instructions,
-          segmentIds: skill.segmentIds.join(", "), projectTypes: skill.projectTypes.join(", "),
-          triggers: skill.triggers.join(", "), dependencies: skill.dependencies.join(", "),
-          rules: JSON.stringify(skill.rules, null, 2), fixtures: JSON.stringify(skill.fixtures, null, 2),
-          note: `Revision of ${skill.id}`,
-        })}
-      />}
-       {tab === "skills" && skillsLibraryMode === "vro" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(300px,.9fr)_minmax(0,1.5fr)]"><div className="space-y-4"><Panel className="overflow-hidden"><header className="border-b border-[#e5ebe4] p-4"><Label>Governed repository</Label><h2 className="text-base font-semibold text-[#30483d]">Immutable skill versions</h2><p className="mt-2 text-[11px] leading-5 text-[#718078]">Built-ins include opportunity-discovery, benefit-assurance and policy-review. The app applies stored Claude instructions through its managed application run path, with deterministic rule evaluation around outputs; this is not a provider-native Skills API.</p></header>{state.skills.map(skill => <SkillRow key={skill.id} skill={skill} state={state} attachIds={attachIds} setAttachIds={setAttachIds} compareIds={compareIds} setCompareIds={setCompareIds} editor={editor} admin={admin} mutationPending={commandMutation.isPending} onCommand={submitCommand} onDraftRevision={() => setDraftSkill({ skillId: skill.skillId, name: skill.name, description: skill.description, instructions: skill.instructions, segmentIds: skill.segmentIds.join(", "), projectTypes: skill.projectTypes.join(", "), triggers: skill.triggers.join(", "), dependencies: skill.dependencies.join(", "), rules: JSON.stringify(skill.rules, null, 2), fixtures: JSON.stringify(skill.fixtures, null, 2), note: `Revision of ${skill.id}` })} attached={attachedSkillIds.includes(skill.id)} />)}</Panel>
-           {compareIds.length > 0 && <SkillComparison skills={state.skills.filter(skill => compareIds.includes(skill.id))} onClear={() => setCompareIds([])} />}
-           <Panel className="p-4"><Label>Attach versions to any case</Label><select className={inputClass} value={selectedId || ""} onChange={event => { setSelectedCase(event.target.value); navigate("skills", event.target.value); }}><option value="">Select case</option>{cases.map(item => <option key={item.caseId} value={item.caseId}>{item.intake.name} · {item.stage.replaceAll("-", " ")}</option>)}</select><div className="mt-3 rounded-lg bg-[#f1f5ef] p-3"><Label>Currently attached skills</Label>{attachedSkillIds.length ? <div className="flex flex-wrap gap-1.5">{attachedSkillIds.map(id => { const skill = state.skills.find(item => item.id === id); return <Tag key={id} tone="green">{skill?.name || id} · v{skill?.version ?? "?"}</Tag>; })}</div> : <p className="text-xs text-[#7d8b82]">No skill versions attached.</p>}<p className="mt-2 text-[10px] leading-4 text-[#859188]">Synchronization pins assurance and intake skills to cases. Each selected attachment set must include at least one measurement-trigger skill.</p></div><button className={`${secondaryClass} mt-3`} disabled={!editor || !selectedId || !attachIds.length || !attachHasMeasurement || reason.trim().length < 5 || commandMutation.isPending} onClick={() => submitCommand({ type: "attach", caseId: selectedId!, versionIds: attachIds, note: reason })}>Attach selected versions</button>{attachIds.length > 0 && !attachHasMeasurement && <p role="alert" className="mt-2 text-xs text-[#975344]">Select at least one version with the measurement trigger before attaching.</p>}<input className={`${inputClass} mt-3`} value={reason} onChange={event => setReason(event.target.value)} placeholder="Attachment reason (5+ characters)" /></Panel></div>
-          <div className="space-y-4"><SkillDraftForm value={draftSkill} setValue={setDraftSkill} editor={editor} pending={commandMutation.isPending} onSubmit={payload => submitCommand(payload)} /><Panel className="p-5"><div className="mb-3 flex items-center gap-2"><FileClock className="h-4 w-4 text-[#608477]" /><h3 className="text-sm font-semibold text-[#354c41]">Test & activation history</h3></div>{state.tests.length ? state.tests.map(test => <div key={test.id} className="border-t border-[#e6ece5] py-2 text-xs"><div className="flex justify-between gap-2"><b>{state.skills.find(skill => skill.id === test.versionId)?.name || test.versionId} · {test.passed ? "Passed" : "Failed"}</b><span className="text-[#87938a]">{dateText(test.at)}</span></div><p className="mt-1 text-[#718078]">{test.actor} · {test.results.filter(result => result.passed).length}/{test.results.length} fixtures passed</p></div>) : <p className="text-xs text-[#7f8c83]">No test runs recorded yet.</p>}<div className="mt-4 border-t border-[#e6ece5] pt-3"><Label>Current activation by skill</Label>{Object.entries(state.activeSkills).map(([id, versionId]) => <div key={id} className="flex flex-wrap justify-between gap-2 py-1 text-xs"><span>{id}</span><b>{state.skills.find(skill => skill.id === versionId)?.name || versionId} · v{state.skills.find(skill => skill.id === versionId)?.version}</b></div>)}</div><div className="mt-4 border-t border-[#e6ece5] pt-3"><Label>Activation & change ledger</Label>{(state.skillHistory ?? []).length ? [...state.skillHistory].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 16).map(entry => { const skill = state.skills.find(item => item.id === entry.versionId); return <div key={entry.id} className="border-t border-[#e6ece5] py-2 text-xs"><div className="flex flex-wrap justify-between gap-2"><b className="text-[#43594d]">{entry.type.replaceAll("-", " ")} · {skill?.name || entry.versionId}{skill ? ` v${skill.version}` : ""}</b><span className="text-[#87938a]">{dateText(entry.at)}</span></div><p className="mt-1 text-[#718078]">{entry.actor}{entry.notes ? ` · ${entry.notes}` : ""}</p></div>; }) : <p className="text-xs text-[#7f8c83]">No skill activation or governance changes recorded yet.</p>}</div></Panel></div></div>}
     </>}
   </main></Shell></div>;
 }
@@ -363,31 +313,3 @@ function Shell({ children }: { children: ReactNode }) {
   return <div className="min-h-[100dvh] bg-[#edf1eb] text-[#293e34]"><header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[#dbe3db] bg-[#f8faf6]/95 px-4 backdrop-blur"><MobileMenuButton /><Link href="/dashboard" className="shrink-0"><CompanyLogo size="md" /></Link><div className="hidden border-l border-[#dbe3db] pl-4 sm:block"><div className="text-[9px] font-bold uppercase tracking-[.15em] text-[#7b8c81]">Allianz Group</div><div className="text-xs font-semibold text-[#3c5649]">Value Realization Office</div></div><span className="ml-auto flex items-center gap-1.5 text-[10px] text-[#7b8c81]"><CircleDot size={11} className="text-[#6d9680]" /> Shared workspace</span></header><div className="flex min-h-[calc(100dvh-56px)]"><AgentSidebar activeTab="vro-agent" /><div className="min-w-0 flex-1">{children}</div></div></div>;
 }
 
-function SkillRow({ skill, state, attachIds, setAttachIds, compareIds, setCompareIds, editor, admin, mutationPending, onCommand, onDraftRevision, attached }: {
-  skill: ValueSkill; state: ValueOperationsReply["state"];
-  attachIds: string[]; setAttachIds: (ids: string[]) => void; compareIds: string[]; setCompareIds: (ids: string[]) => void;
-  editor: boolean; admin: boolean; mutationPending: boolean;
-  onCommand: (command: ValueOperationsCommand) => void;
-  onDraftRevision: () => void; attached: boolean;
-}) {
-  const [reason, setReason] = useState("");
-  const test = state.tests.find(item => item.versionId === skill.id);
-  const active = state.activeSkills[skill.skillId] === skill.id;
-  return <details className="border-b border-[#e6ece5] p-4 last:border-0"><summary className="flex cursor-pointer list-none items-center justify-between gap-3"><span><b className="text-sm text-[#3b5246]">{skill.name}</b><span className="ml-2 font-mono text-[10px] text-[#87938a]">v{skill.version}</span><span className="mt-1 block text-[10px] text-[#7d8b82]">{skill.skillId} · by {skill.author}</span></span><span className="flex gap-1.5">{active && <Tag tone="green">Active</Tag>}{attached && <Tag tone="green">Attached</Tag>}{test && <Tag tone={test.passed ? "green" : "red"}>{test.passed ? "Test passed" : "Test failed"}</Tag>}</span></summary><div className="mt-3 space-y-3 text-xs leading-5 text-[#66766c]"><p>{skill.description}</p><div className="grid gap-2 sm:grid-cols-2"><div><Label>Applicability</Label>{skill.segmentIds.join(", ") || "All segments"} · {skill.projectTypes.join(", ") || "All project types"}</div><div><Label>Triggers / dependencies</Label>{skill.triggers.join(", ")} · {skill.dependencies.join(", ") || "none"}</div></div><div className="rounded-md bg-[#f1f5ef] p-3"><Label>Rules · immutable version {skill.version}</Label>Material change {skill.rules.materialChangePct}% · minimum progress {skill.rules.minimumProgressPct}% · risk notifications {skill.rules.notifyOnDeliveryRisk ? "on" : "off"}</div><details><summary className="cursor-pointer font-semibold">Instructions & fixtures · exact saved version</summary><pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap rounded bg-[#f2f5f1] p-3 font-sans text-[11px]">{skill.instructions}</pre><div className="mt-2 space-y-1">{skill.fixtures.map(fixture => <div key={fixture.name} className="rounded border border-[#e4eae2] px-2 py-1">{fixture.name}: {fixture.baseline} → {fixture.target} · {fixture.previous} → {fixture.current} · material {String(fixture.material)} · at risk {String(fixture.atRisk)}</div>)}</div></details><p className="text-[10px] text-[#87938a]">Created {dateText(skill.createdAt)} · {skill.changeReason}</p><div className="flex flex-wrap gap-2"><button className={secondaryClass} disabled={!editor || mutationPending} onClick={() => onCommand({ type: "test-skill", versionId: skill.id })}>Run fixture tests</button><button className={secondaryClass} disabled={!admin || mutationPending || !test?.passed || reason.trim().length < 5} title={!admin ? "Activation requires a workspace administrator." : ""} onClick={() => onCommand({ type: "activate-skill", versionId: skill.id, note: reason })}>{active ? "Active version" : "Activate / rollback to this version"}</button><button className={secondaryClass} disabled={!editor} onClick={onDraftRevision}>Draft revision</button><label className="flex items-center gap-2 rounded-lg border border-[#d5dfd7] px-3 py-2 text-[10px]"><input type="checkbox" checked={compareIds.includes(skill.id)} onChange={event => setCompareIds(event.target.checked ? [...compareIds, skill.id].slice(-2) : compareIds.filter(id => id !== skill.id))} /> Compare version</label><label className="flex items-center gap-2 rounded-lg border border-[#d5dfd7] px-3 py-2 text-[10px]"><input type="checkbox" checked={attachIds.includes(skill.id)} onChange={event => setAttachIds(event.target.checked ? [...attachIds, skill.id].slice(0, 8) : attachIds.filter(id => id !== skill.id))} /> Select for attachment</label></div><input className={inputClass} value={reason} onChange={event => setReason(event.target.value)} placeholder="Activation reason (5+ characters)" />{attached && <Tag tone="green">Attached to selected case</Tag>}</div></details>;
-}
-
-function SkillComparison({ skills, onClear }: { skills: ValueSkill[]; onClear: () => void }) {
-  const ordered = [...skills].sort((a, b) => a.skillId.localeCompare(b.skillId) || a.version - b.version);
-  return <Panel className="p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><Label>Immutable version comparison</Label><h3 className="text-sm font-semibold text-[#354c41]">Saved instructions & controls</h3></div><button className={secondaryClass} onClick={onClear}>Clear comparison</button></div>{ordered.length < 2 ? <p className="text-xs text-[#718078]">Select another immutable version to compare exact saved instructions and rules side by side.</p> : <div className="grid gap-3 lg:grid-cols-2">{ordered.map(skill => <section key={skill.id} className="min-w-0 rounded-lg border border-[#e2e9e1] p-3"><div className="mb-3 flex items-center justify-between gap-2"><b className="text-sm text-[#3b5246]">{skill.name}</b><Tag>{skill.skillId} · v{skill.version}</Tag></div><Label>Exact instructions</Label><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-[#f1f5ef] p-3 text-[10px] leading-4 text-[#53675a]">{skill.instructions}</pre><Label>Deterministic rules</Label><pre className="overflow-auto rounded bg-[#f1f5ef] p-3 font-mono text-[10px] leading-4 text-[#53675a]">{JSON.stringify(skill.rules, null, 2)}</pre><Label>Fixtures · {skill.fixtures.length}</Label><div className="space-y-1">{skill.fixtures.map(fixture => <p key={fixture.name} className="rounded border border-[#e5ebe4] px-2 py-1 text-[10px] text-[#66766c]">{fixture.name}: {fixture.previous} → {fixture.current}; material {String(fixture.material)}, at risk {String(fixture.atRisk)}</p>)}</div><p className="mt-2 text-[10px] text-[#849188]">Immutable record {skill.id} · {skill.changeReason}</p></section>)}</div>}</Panel>;
-}
-
-type SkillDraft = { skillId: string; name: string; description: string; instructions: string; segmentIds: string; projectTypes: string; triggers: string; dependencies: string; rules: string; fixtures: string; note: string };
-function SkillDraftForm({ value, setValue, editor, pending, onSubmit }: {
-  value: SkillDraft;
-  setValue: (value: SkillDraft) => void; editor: boolean; pending: boolean;
-  onSubmit: (command: ValueOperationsCommand) => void;
-}) {
-  const [error, setError] = useState("");
-  const update = (key: keyof typeof value, next: string) => setValue({ ...value, [key]: next });
-  return <Panel className="p-5"><div className="mb-4 flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#608477]" /><div><Label>Versioned governance</Label><h3 className="text-sm font-semibold text-[#354c41]">Draft a skill version</h3></div></div><p className="mb-4 text-[11px] leading-5 text-[#7b8980]">Versions are immutable after creation. Test the fixtures before activation; activating an older version is the rollback path.</p><div className="grid gap-3 sm:grid-cols-2"><label><Label>Skill ID · lowercase-hyphenated</Label><input className={inputClass} value={value.skillId} onChange={event => update("skillId", event.target.value)} placeholder="benefit-assurance" /></label><label><Label>Version name</Label><input className={inputClass} value={value.name} onChange={event => update("name", event.target.value)} /></label><label className="sm:col-span-2"><Label>Description · 10+ characters</Label><textarea className={inputClass} rows={2} value={value.description} onChange={event => update("description", event.target.value)} /></label><label className="sm:col-span-2"><Label>Instructions · 20+ characters</Label><textarea className={inputClass} rows={3} value={value.instructions} onChange={event => update("instructions", event.target.value)} /></label><label><Label>Segment IDs · comma separated</Label><input className={inputClass} value={value.segmentIds} onChange={event => update("segmentIds", event.target.value)} /></label><label><Label>Project types · comma separated</Label><input className={inputClass} value={value.projectTypes} onChange={event => update("projectTypes", event.target.value)} /></label><label><Label>Triggers · measurement, delivery, investment</Label><input className={inputClass} value={value.triggers} onChange={event => update("triggers", event.target.value)} /></label><label><Label>Dependencies · comma separated</Label><input className={inputClass} value={value.dependencies} onChange={event => update("dependencies", event.target.value)} /></label><label className="sm:col-span-2"><Label>Value rules JSON</Label><textarea className={`${inputClass} font-mono text-[11px]`} rows={3} value={value.rules} onChange={event => update("rules", event.target.value)} /></label><label className="sm:col-span-2"><Label>Fixtures JSON · 2–20</Label><textarea className={`${inputClass} font-mono text-[11px]`} rows={5} value={value.fixtures} onChange={event => update("fixtures", event.target.value)} /></label><label className="sm:col-span-2"><Label>Change reason · 5+ characters</Label><input className={inputClass} value={value.note} onChange={event => update("note", event.target.value)} /></label></div>{error && <p role="alert" className="mt-3 rounded-lg bg-[#fbf0eb] px-3 py-2 text-xs text-[#814b3d]">{error}</p>}<button className={`${buttonClass} mt-4`} disabled={!editor || pending || value.skillId.length < 3 || value.name.trim().length < 3 || value.description.trim().length < 10 || value.instructions.trim().length < 20 || value.note.trim().length < 5} onClick={() => { try { const rules = JSON.parse(value.rules); const fixtures = JSON.parse(value.fixtures); setError(""); onSubmit({ type: "draft-skill", skillId: value.skillId, skillKind: "general", name: value.name, description: value.description, instructions: value.instructions, segmentIds: value.segmentIds.split(",").map(s => s.trim()).filter(Boolean), projectTypes: value.projectTypes.split(",").map(s => s.trim()).filter(Boolean), triggers: value.triggers.split(",").map(s => s.trim()).filter(Boolean) as ("measurement" | "delivery" | "investment")[], dependencies: value.dependencies.split(",").map(s => s.trim()).filter(Boolean), rules, fixtures, note: value.note }); } catch { setError("Rules and fixtures must be valid JSON."); } }}>Create immutable draft</button></Panel>;
-}

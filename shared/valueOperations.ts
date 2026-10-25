@@ -35,6 +35,9 @@ export type ValueSkill = {
   author: string; createdAt: string; changeReason: string;
   profile?: ValueSkillProfile;
   skillKind?: "opportunity-product" | "business-case" | "general";
+  source?: string;
+  contentHash?: string;
+  eccSourceFile?: string;
 };
 export type ValueSkillAuthoringKind = NonNullable<ValueSkill["skillKind"]>;
 export type ValueSkillAuthoringTemplate = Pick<ValueSkill, "name" | "description" | "instructions" | "triggers" |
@@ -44,7 +47,7 @@ export type ValueSkillAuthoringTemplate = Pick<ValueSkill, "name" | "description
 export const VALUE_SKILL_AUTHORING_TEMPLATES: Record<ValueSkillAuthoringKind, ValueSkillAuthoringTemplate> = {
   "opportunity-product": {
     skillKind: "opportunity-product", name: "Opportunity / product planning",
-    description: "Turn a defined user problem and evidence into a reviewable product opportunity, with scope, alternatives and unanswered questions.",
+    description: "Use when screening or refining a Project Opportunity; structure the problem, evidence, alternatives, scope and unanswered questions for human review.",
     instructions: "Clarify the user, business problem and intended outcome. Separate evidence from assumptions; define in-scope and out-of-scope needs, alternatives including do-nothing, dependencies, risks and measurable outcomes. Identify missing or conflicting facts and ask focused follow-up questions. Cite supplied sources precisely. Return a proposal for human review only: do not invent requirements, promise benefits, approve investment, create a project, or start BMAD.",
     segmentIds: [], projectTypes: [], triggers: ["investment"], dependencies: ["opportunity-discovery"],
     rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
@@ -67,7 +70,7 @@ export const VALUE_SKILL_AUTHORING_TEMPLATES: Record<ValueSkillAuthoringKind, Va
   },
   "business-case": {
     skillKind: "business-case", name: "Business Case analysis",
-    description: "Assess a proposed investment using its saved assumptions, alternatives, financial case, measures, risks and evidence.",
+    description: "Use when preparing or reviewing a Business Case; assess its evidence, assumptions, alternatives, financial case, measures, risks and decision boundaries.",
     instructions: "Review the supplied business problem, do-nothing and alternatives, investment, financial assumptions, owners, risks and outcome measures. Check whether each material claim is supported by supplied evidence, whether measures have a baseline, target, period and accountable owner, and whether dependencies and controls are addressed. Identify gaps and ask targeted follow-up questions before a decision. Never invent financials, benefits, approvals or evidence. Present analysis as advisory; only authorized human reviewers decide the funding gate.",
     segmentIds: [], projectTypes: [], triggers: ["investment"], dependencies: ["opportunity-discovery"],
     rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },
@@ -90,7 +93,7 @@ export const VALUE_SKILL_AUTHORING_TEMPLATES: Record<ValueSkillAuthoringKind, Va
   },
   general: {
     skillKind: "general", name: "Governed value skill",
-    description: "A governed, reviewable skill for value operations with explicit inputs, outputs and human controls.",
+    description: "Use when a value-operations workflow needs explicit inputs, outputs, evidence handling and human controls.",
     instructions: "Use only supplied and traceable information. Identify uncertainty and missing decision inputs, ask focused follow-up questions, and provide an advisory proposal for human review. Never invent facts or bypass application controls and approval authority.",
     segmentIds: [], projectTypes: [], triggers: ["measurement", "delivery", "investment"], dependencies: [],
     rules: { materialChangePct: 10, minimumProgressPct: 70, notifyOnDeliveryRisk: true },

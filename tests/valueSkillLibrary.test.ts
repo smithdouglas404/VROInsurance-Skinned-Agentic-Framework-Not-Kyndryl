@@ -9,8 +9,6 @@ import { createValueOperations, reconcileAllianzOpportunityPlanningSkill, select
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 import { activeSkillPins, defaultValueSkillPins, filterValueSkillCatalog, suggestValueSkills, validateValueSkillBundle, valueSkillProfile, valueSkillProfileLineage, valueSkillStatus } from "../shared/valueSkillLibrary";
 import { renderValueSkillPackage } from "../shared/valueSkillPackage";
-import { GovernedSkillsCatalog } from "../client/src/components/value/GovernedSkillsCatalog";
-import { SkillProfileEditor } from "../client/src/components/value/SkillProfileEditor";
 import { BusinessCaseProductDefinition } from "../client/src/components/BusinessCaseProductDefinition";
 
 const editor = { id: "test-owner", role: "editor" }, admin = { id: "test-admin", role: "admin" };
@@ -222,13 +220,8 @@ test("opportunity/product and Business Case authoring templates are complete, ed
     VALUE_SKILL_AUTHORING_TEMPLATES["business-case"].name);
   assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["opportunity-product"].instructions, /BMAD/);
   assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["business-case"].instructions, /funding gate/);
-  const html = renderToStaticMarkup(React.createElement(SkillProfileEditor, {
-    pending: false, onCommand: () => {}, onCancel: () => {}, onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }),
-  }));
-  assert.match(html, /Opportunity \/ Product skill/);
-  assert.match(html, /Business Case skill/);
-  assert.match(html, /Evaluate with managed LLM/);
-  assert.match(html, /Create from an editable best-practice template/);
+  assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["opportunity-product"].description, /^Use when/);
+  assert.match(VALUE_SKILL_AUTHORING_TEMPLATES["business-case"].description, /^Use when/);
 });
 
 test("managed skill evaluation schema is draft-only and does not mutate the saved library", () => {
@@ -315,7 +308,7 @@ test("a bundle amendment is explicit, keeps the historical intake and records th
   synchronizeValueCase(state, record, new Date().toISOString());
   const prior = structuredClone(record);
   state = release(draft(state), "benefit-assurance:2");
-  const result = run(state, { type: "attach", caseId: record.caseId, versionIds: ["opportunity-discovery:1", "benefit-assurance:2"],
+  const result = run(state, { type: "attach", caseId: record.caseId, versionIds: ["benefit-assurance:2"],
     note: "Adopt reviewed controls for future monitoring" }, editor, record);
   assert.deepEqual(record, prior);
   assert.deepEqual(result.record?.intake.skillBundle, prior.intake.skillBundle);
@@ -376,43 +369,6 @@ test("advanced rule-only revisions retain the maintained profile and JSON storag
   assert.deepEqual(saved.skills[0].profile, profile);
   assert.equal(valueSkillStatus(saved, saved.skills[0]), "active");
   assert.deepEqual(saved.skillHistory, state.skillHistory);
-});
-
-test("the catalog exposes the maintained business contract and viewer-safe governance controls", () => {
-  const state = createValueOperations(configId);
-  const usage = [{ id: "case-skilled", name: "AI claims opportunity", projectId: "project-skilled",
-    projectName: "Claims automation project", versionIds: ["benefit-assurance:1"],
-    measures: ["Claim handling time"],
-    executions: [{ id: "event-skilled", versionIds: ["benefit-assurance:1"], at: "2026-10-20T11:00:00.000Z",
-      type: "measurement_saved", summary: "Reviewed the latest KPI change.", status: "completed",
-      reviews: [{ id: "review-skilled", kind: "recommendation", status: "pending", title: "Recover handling time" }] }] }];
-  state.tests.push({ id: "test-skilled", versionId: "benefit-assurance:1", actor: "reviewer", at: "2026-10-20T11:01:00.000Z",
-    passed: true, results: [{ name: "Material drop", passed: true, material: true, atRisk: true }] });
-  const html = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
-    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {},
-    onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }) }));
-  for (const text of ["Required inputs", "Expected outputs", "Owner / contact", "Application tools and validators", "Reference files and source links", "Reviewer responsibilities", "execution history", "Dependencies", "Skill schematic", "Record review", "Retire version", "Filter skills", "Lifecycle stage", "Project type", "Status"])
-    assert.ok(html.includes(text), text);
-  assert.match(html, /disabled=""[^>]*>Record review/);
-  assert.match(html, /disabled=""[^>]*>Activate version/);
-  assert.ok(html.includes("AI claims opportunity"));
-  assert.ok(html.includes("Reviewed the latest KPI change."));
-  assert.ok(html.includes("Project: Claims automation project"));
-  assert.ok(html.includes('href="/project/project-skilled"'));
-  assert.ok(html.includes("Open recommendation review · pending"));
-  assert.ok(html.includes('href="/value-operations?tab=inbox&amp;case=case-skilled&amp;review=review-skilled"'));
-  const schematicHtml = renderToStaticMarkup(React.createElement(GovernedSkillsCatalog, { skills: state.skills, activeVersions: state.activeSkills,
-    segments: [], usage, governance: state, canEdit: false, canAdmin: false, pending: false, initialTab: "schematic",
-    onCommand: () => {}, onOpenCase: () => {}, onDraftRevision: () => {}, onEvaluate: async () => ({ summary: "Reviewed", gaps: [], followUpQuestions: [] }) }));
-  for (const text of ["Inputs", "Tools &amp; controls", "Human review", "Outputs &amp; measures", "Fixture results", "Affected measures",
-    "Claim handling time", "Recorded execution results", "Reviewed the latest KPI change."])
-    assert.ok(schematicHtml.includes(text), text);
-  const editorHtml = renderToStaticMarkup(React.createElement(SkillProfileEditor, {
-    source: state.skills[0], pending: false, onCommand: () => {}, onCancel: () => {},
-  }));
-  for (const label of ["Owner / contact", "Expected outputs", "Application tools and validators", "Reference files or source links",
-    "Regulations and control areas", "Reviewer responsibilities", "Agent instructions", "Reason for this version", "Save new draft version"])
-    assert.ok(editorHtml.includes(label), label);
 });
 
 test("versioned skill export is reviewable and contains no case or project records", () => {
