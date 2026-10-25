@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Router } from "wouter";
 import * as XLSX from "xlsx";
 import { businessCaseIntakeSchema, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
 import { createVroPlanningWorkbook, parseVroPlanningWorkbook, syntheticCloudCosts, type WorkbookContext } from "../client/src/lib/vroPlanningWorkbook";
 import { currentFocusBillingRecords, previewFocusBillingExport, validateFocusBillingExport } from "../shared/vroFocusBilling";
-import { selectProjectKpis } from "../client/src/components/value/LiveProjectKpis";
+import { LiveProjectKpis, selectProjectKpis } from "../client/src/components/value/LiveProjectKpis";
 
 function context(): WorkbookContext {
   const intake = businessCaseIntakeSchema.parse({
@@ -123,4 +127,35 @@ test("new KPI assignments and value changes resolve into both linked views by re
   assert.equal(selectProjectKpis(response, "p1")[0].kpi.currentValue, "95");
   assert.equal(selectProjectKpis(response, "foreign-project").length, 0);
   assert.equal(context().cases[0].intake.measures[0].current, 90);
+});
+test("linked project details use the approved KPI card layout with project mapping at its bottom", () => {
+  const client = new QueryClient();
+  client.setQueryData(["/api/kpis", { configId: "tenant-1" }], {
+    kpis: [{ id: "kpi-1", name: "Activated customer records with valid consent lineage",
+      projectId: "p1", category: "Customer", currentValue: "94%", targetValue: "94%",
+      reportingPeriod: "FY2026", dataSource: "Customer operations system", improvementDirection: "higher" }],
+    coverage: {
+      projects: [{ projectId: "p1" }],
+      metrics: [{ metricId: "kpi-1", status: "on-track", statusReason: "Approved target met (higher is better).",
+        scope: { type: "project", id: "p1", name: "Consent-aware customer data activation" },
+        projectLinks: [{ projectId: "p1", projectName: "Consent-aware customer data activation",
+          basis: "direct", reason: "KPI row contains a validated direct project reference." }],
+        warnings: [] }],
+    },
+  });
+  const markup = renderToStaticMarkup(React.createElement(Router, { hook: () => ["/project/p1", () => undefined] },
+    React.createElement(QueryClientProvider, { client },
+      React.createElement(LiveProjectKpis, { configId: "tenant-1", projectId: "p1" }))));
+  client.clear();
+  assert.match(markup, /Customer/);
+  assert.match(markup, /On Track/);
+  assert.match(markup, /Activated customer records with valid consent lineage/);
+  assert.match(markup, /94%<\/span><span[^>]*>target 94%/);
+  assert.match(markup, /Project scope:<\/span> Consent-aware customer data activation/);
+  assert.match(markup, /Period\/source:<\/span> FY2026 · Customer operations system/);
+  assert.match(markup, /href="\/project\/p1"/);
+  assert.match(markup, /direct/i);
+  assert.match(markup, /KPI row contains a validated direct project reference\./);
+  assert.ok(markup.indexOf("Period/source:") < markup.lastIndexOf("Consent-aware customer data activation"),
+    "The linked project belongs below the KPI evidence on the same card.");
 });

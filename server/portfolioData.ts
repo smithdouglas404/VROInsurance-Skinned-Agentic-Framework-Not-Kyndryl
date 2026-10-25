@@ -40,6 +40,7 @@ interface SAFeMetrics {
 
 interface PMOProject {
   id: string; name: string; bu: string; status: string;
+  description?: string | null; projectType?: string | null; projectStatus?: string | null; divisionId?: string | null;
   budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
@@ -138,6 +139,10 @@ export async function getPortfolioData(configId?: string) {
     return {
       id: p.id,
       name: p.name,
+      description: p.description ?? null,
+      projectType: p.projectType ?? null,
+      projectStatus: p.status ?? null,
+      divisionId: p.divisionId ?? null,
       bu: div?.name ?? '',
       status: getProjectStatus(p.status).tone === 'neutral' ? getProjectStatus(p.status).key : getProjectStatus(p.status).tone,
       budget: { spent: parseBudgetNumber(p.budgetSpent), total: parseBudgetNumber(p.budgetTotal), unit: p.budgetUnit ?? '' },

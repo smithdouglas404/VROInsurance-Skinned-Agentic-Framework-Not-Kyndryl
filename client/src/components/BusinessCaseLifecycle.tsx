@@ -901,7 +901,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
            {!editing && <AsanaCaseLink companyId={company.id} record={lifecycle} canEdit={canEdit} />}
-           {company.id === ALLIANZ_VRO_CONFIG_ID && (lifecycle.projectId || lifecycle.intake.existingProjectId) && <section aria-label="Linked project KPIs">
+           {company.id === ALLIANZ_VRO_CONFIG_ID && lifecycle.projectId && <section aria-label="Linked project KPIs">
              <p className="mb-2 text-sm text-muted-foreground">Live measures from the linked project. The approved Business Case baseline remains unchanged.</p>
              <LiveProjectKpis configId={company.id} projectId={(lifecycle.projectId || lifecycle.intake.existingProjectId)!} />
            </section>}

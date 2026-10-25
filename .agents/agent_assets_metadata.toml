@@ -252,3 +252,31 @@ mtime_ms = 1792809131251
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/5ca4720d-0506-4d32-ae8a-0935e16f7151/f297807c-f64e-4d07-8f6d-d8fe7dd224fe"
 storage_version_token = "1792809240787492"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "s3Ue_rNaWbzAd5UkC-PVU"
+uri = "file://generated-artifacts/vro-workbooks/Allianz-VRO-current-data.xlsx"
+type = "table"
+title = "Allianz VRO · current Business Case and planning data"
+description = "Three sheets: Instructions, Business Case Data, and reconciled Cloud & AI Costs. Planning allocations are clearly distinguished from source bills; unedited Business Case rows do not create changes."
+logical_id = "af315403-c0c7-46bd-982c-7753b632c87c"
+content_hash = "sha256:d3a7afe116df1712a1641331bf7c9d26c3ca45138e4af6894a4a3a483be2db25"
+size = 87772
+mtime_ms = 1792909638768
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/af315403-c0c7-46bd-982c-7753b632c87c/4a77674c-a904-4bdb-b662-9584368341a7"
+storage_version_token = "1792909727291588"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "BL67Gp79T75fr90J9F9H4"
+uri = "file://generated-artifacts/vro-workbooks/Allianz-VRO-template.xlsx"
+type = "table"
+title = "Allianz VRO · blank workbook template"
+description = "Blank three-sheet upload template with data instructions, current business-case/project references, and Cloud & AI cost fields. Uploads are previewed; saved changes require the appropriate review."
+logical_id = "dc3ff751-ab1d-4373-98b2-7618cb45f3b2"
+content_hash = "sha256:92b4fdce787f6b363a41b243a47dba64589e5073be44079c2fda4e863adeead9"
+size = 47588
+mtime_ms = 1792909638768
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/dc3ff751-ab1d-4373-98b2-7618cb45f3b2/7231827d-10fb-4c3c-9a0c-b95a1d325d54"
+storage_version_token = "1792909727886396"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

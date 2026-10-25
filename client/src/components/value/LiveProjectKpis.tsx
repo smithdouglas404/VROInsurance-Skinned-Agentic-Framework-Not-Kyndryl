@@ -1,16 +1,21 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ExternalLink, RefreshCw, Target } from "lucide-react";
-import type { KpiCoverage, KpiMetricCoverage } from "@shared/kpiCoverage";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import type { KpiCoverage, KpiMeasurementStatus, KpiMetricCoverage } from "@shared/kpiCoverage";
 import { tenantFetch } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "wouter";
+import { formatReportedMetricValue } from "@shared/reportedMetricValue";
 
 interface LiveKpiRecord {
   id: string;
   name: string;
   projectId?: string | null;
+  category?: string | null;
+  description?: string | null;
   businessUnitId?: string | null;
   currentValue?: string | null;
   targetValue?: string | null;
@@ -34,6 +39,8 @@ export interface LinkedProjectKpi {
   kpi: LiveKpiRecord;
   coverage: KpiMetricCoverage;
   basis: "direct" | "related";
+  projectId: string;
+  projectName: string;
   reason: string;
 }
 
@@ -56,7 +63,10 @@ export function selectProjectKpis(
       (item.basis === "direct" || item.basis === "related") &&
       typeof item.reason === "string" && item.reason.trim().length > 0,
     );
-    return link ? [{ kpi, coverage: metric, basis: link.basis, reason: link.reason }] : [];
+    return link ? [{
+      kpi, coverage: metric, basis: link.basis, projectId: link.projectId,
+      projectName: link.projectName, reason: link.reason,
+    }] : [];
   });
 }
 
@@ -74,89 +84,83 @@ function safeHttpUrl(value: string | null | undefined): string | null {
   }
 }
 
+const statusPresentation: Record<KpiMeasurementStatus, { label: string; badge: string; border: string }> = {
+  "on-track": { label: "On Track", badge: "border-emerald-200 bg-emerald-50 text-emerald-800", border: "border-l-emerald-500" },
+  "at-risk": { label: "At Risk", badge: "border-amber-200 bg-amber-50 text-amber-800", border: "border-l-amber-500" },
+  "off-track": { label: "Off Track", badge: "border-rose-200 bg-rose-50 text-rose-800", border: "border-l-rose-500" },
+  "not-measured": { label: "Not Measured", badge: "border-slate-200 bg-slate-50 text-slate-700", border: "border-l-slate-400" },
+};
+
 function KpiReference({ item }: { item: LinkedProjectKpi }) {
-  const [open, setOpen] = useState(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const sourceUrl = safeHttpUrl(item.kpi.dataSourceUrl);
-  const stopClose = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-  };
-  const deferClose = () => {
-    stopClose();
-    closeTimer.current = setTimeout(() => setOpen(false), 140);
-  };
+  const presentation = statusPresentation[item.coverage.status];
+  const current = item.kpi.currentValue == null
+    ? "Not recorded"
+    : formatReportedMetricValue(item.kpi.currentValue, item.kpi.unit);
+  const target = item.kpi.targetValue == null
+    ? null
+    : formatReportedMetricValue(item.kpi.targetValue, item.kpi.unit);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Card className={`border-l-4 ${presentation.border}`}>
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <Badge variant="outline">{item.kpi.category || "Uncategorized"}</Badge>
+          <Badge variant="outline" className={presentation.badge}>{presentation.label}</Badge>
+        </div>
+        <h3 className="mt-3 font-semibold">{item.kpi.name}</h3>
+        <div className="mt-2 flex flex-wrap items-baseline gap-2">
+          <span className="text-2xl font-bold">{current}</span>
+          {target && <span className="text-xs text-muted-foreground">target {target}</span>}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{item.coverage.statusReason}</p>
+        <div className="mt-3 rounded-md bg-slate-50 p-2 text-xs">
+          <span className="font-medium">{item.coverage.scope.type === "company" ? "Organization" : item.coverage.scope.type === "division" ? "Business segment" : item.coverage.scope.type === "project" ? "Project" : "Unresolved"} scope:</span> {item.coverage.scope.name}
+        </div>
+        <div className="mt-3 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Period/source:</span>{" "}
+          {[item.kpi.reportingPeriod || item.kpi.dataSourceDate || item.kpi.lastMeasuredDate || "Period pending", item.kpi.dataSource || "Source pending"].join(" · ")}
+        </div>
+        {item.kpi.improvementDirection && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Improvement direction: {item.kpi.improvementDirection} is better
+          </p>
+        )}
+        <div className="mt-3 rounded-md border bg-white p-2">
+          <Link
+            href={`/project/${item.projectId}`}
+            className="flex items-center justify-between gap-2 text-sm font-medium text-[var(--color-brand-primary)] hover:underline"
+          >
+            <span className="min-w-0 break-words">{item.projectName}</span>
+            <Badge variant="outline" className="shrink-0 capitalize">{item.basis}</Badge>
+          </Link>
+          <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
+        </div>
         <button
           type="button"
-          onMouseEnter={() => { stopClose(); setOpen(true); }}
-          onMouseLeave={deferClose}
-          onFocus={() => { stopClose(); setOpen(true); }}
-          onBlur={(event) => {
-            if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node | null)) deferClose();
-          }}
-          className="group flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-left transition-colors hover:border-[var(--color-brand-primary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-          aria-label={`KPI details: ${item.kpi.name}`}
-          aria-haspopup="dialog"
+          className="mt-3 flex w-full justify-center text-muted-foreground"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          aria-label={`${expanded ? "Hide" : "Show"} details for ${item.kpi.name}`}
         >
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-slate-800">{item.kpi.name}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className="h-5 border-slate-200 px-1.5 text-[10px] font-medium capitalize text-slate-600">
-                {item.basis}
-              </Badge>
-              <span className="text-xs text-slate-500">{item.coverage.scope.name} scope</span>
-            </span>
-          </span>
-          <span className="shrink-0 text-right">
-            <span className="block font-mono text-sm font-semibold text-slate-800">{present(item.kpi.currentValue)}{item.kpi.unit ? ` ${item.kpi.unit}` : ""}</span>
-            <span className="text-xs text-slate-500">current</span>
-          </span>
+          {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        side="bottom"
-        className="w-[min(22rem,calc(100vw-2rem))] rounded-lg border-slate-200 bg-white p-4 text-slate-800 shadow-lg"
-        onMouseEnter={stopClose}
-        onMouseLeave={deferClose}
-        onFocus={() => { stopClose(); setOpen(true); }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) deferClose();
-        }}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold leading-5">{item.kpi.name}</p>
-            <p className="mt-1 text-xs text-slate-500">{item.coverage.scope.name} · {item.coverage.scope.type} KPI scope</p>
+        {expanded && (
+          <div className="mt-2 space-y-2 border-t pt-3 text-xs text-muted-foreground">
+            {item.kpi.description && <p>{item.kpi.description}</p>}
+            <p>Measurement frequency: {present(item.kpi.measurementFrequency)}</p>
+            <p>Last measured: {present(item.kpi.lastMeasuredDate)}</p>
+            {item.kpi.dataSourceDate && <p>Source date: {item.kpi.dataSourceDate}</p>}
+            {sourceUrl && (
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-brand-primary)] underline">
+                View evidence source <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </div>
-          <Badge variant="outline" className="capitalize">{item.basis}</Badge>
-        </div>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-slate-100 py-3">
-          <div><dt className="text-xs text-slate-500">Current</dt><dd className="mt-0.5 font-mono text-sm font-semibold">{present(item.kpi.currentValue)}{item.kpi.unit ? ` ${item.kpi.unit}` : ""}</dd></div>
-          <div><dt className="text-xs text-slate-500">Target</dt><dd className="mt-0.5 font-mono text-sm font-semibold">{present(item.kpi.targetValue)}{item.kpi.unit ? ` ${item.kpi.unit}` : ""}</dd></div>
-          <div><dt className="text-xs text-slate-500">Period</dt><dd className="mt-0.5 text-sm">{present(item.kpi.reportingPeriod)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Improvement</dt><dd className="mt-0.5 flex items-center gap-1 text-sm">
-            {item.kpi.improvementDirection === "higher" ? <ArrowUp className="h-3.5 w-3.5 text-emerald-700" /> : item.kpi.improvementDirection === "lower" ? <ArrowDown className="h-3.5 w-3.5 text-emerald-700" /> : null}
-            {item.kpi.improvementDirection === "higher" ? "Higher is better" : item.kpi.improvementDirection === "lower" ? "Lower is better" : "Not recorded"}
-          </dd></div>
-        </dl>
-        <div className="mt-3 space-y-2 text-xs">
-          <p><span className="font-medium text-slate-600">Association:</span> {item.reason}</p>
-          <p><span className="font-medium text-slate-600">Evidence:</span> {present(item.kpi.dataSource)}</p>
-          {(item.kpi.lastMeasuredDate || item.kpi.dataSourceDate) && (
-            <p><span className="font-medium text-slate-600">Recorded:</span> {item.kpi.lastMeasuredDate || item.kpi.dataSourceDate}</p>
-          )}
-          {sourceUrl && (
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-[var(--color-brand-primary)] underline underline-offset-2">
-              Open source <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

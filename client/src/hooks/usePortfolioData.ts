@@ -46,6 +46,10 @@ export type SAFePortfolioStage = "funnel" | "reviewing" | "analyzing" | "portfol
 export interface PMOProject {
   id: string;
   name: string;
+  description?: string | null;
+  projectType?: "traditional" | "use-case" | null;
+  projectStatus?: string | null;
+  divisionId?: string | null;
   bu: string;
   status: string;
   budget: { spent: number | null; total: number | null; unit: string };

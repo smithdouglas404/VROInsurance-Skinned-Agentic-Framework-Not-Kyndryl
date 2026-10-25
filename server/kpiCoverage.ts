@@ -28,6 +28,15 @@ export interface BuildKpiCoverageInput {
   divisions: readonly Division[];
 }
 
+export function eligibleAllianzValueKpiProjects(projects: readonly Project[]): Project[] {
+  return projects.filter((project) => {
+    if (project.projectType !== null && project.projectType !== "traditional") return false;
+    if (!(project.divisionId ?? project.businessUnitId)) return false;
+    const status = String(project.status ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    return status !== "draft" && status !== "pending approval";
+  });
+}
+
 const unavailable = (value: string | null | undefined) =>
   value == null || /^\s*(?:n\/a|na|not disclosed|unavailable|unknown|—|-)?\s*$/i.test(value);
 

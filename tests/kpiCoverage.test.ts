@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildKpiCoverage } from "../server/kpiCoverage";
+import { buildKpiCoverage, eligibleAllianzValueKpiProjects } from "../server/kpiCoverage";
 import {
   PACIFIC_LIFE_REPORT_COMPANY,
   PACIFIC_LIFE_REPORT_CONFIG_ID,
@@ -10,6 +10,20 @@ import { PACIFIC_LIFE_KPI_RELATIONSHIPS } from "../server/pacificLifeKpiRelation
 import type { Division, Project } from "../shared/schema";
 
 const cfg = PACIFIC_LIFE_REPORT_CONFIG_ID;
+test("Allianz KPI Project Mapping includes assigned real projects and excludes use cases, unapproved drafts, and unassigned work", () => {
+  const assigned = (id: string, projectType: "traditional" | "use-case" | null, status: string, divisionId: string | null) =>
+    ({ id, projectType, status, divisionId, businessUnitId: null, configId: "allianz", name: id } as Project);
+  const eligible = eligibleAllianzValueKpiProjects([
+    assigned("active-legacy", null, "active", "segment"),
+    assigned("accepted-traditional", "traditional", "planning", "segment"),
+    assigned("ai-use-case", "use-case", "planning", "segment"),
+    assigned("draft", "traditional", "draft", null),
+    assigned("pending", "traditional", "pending approval", null),
+    assigned("without-segment", "traditional", "planning", null),
+  ]);
+  assert.deepEqual(eligible.map((project) => project.id), ["active-legacy", "accepted-traditional"]);
+});
+
 const division = (suffix: string, name: string) => ({
   id: `${cfg}-DIV-${suffix}`, name, configId: cfg,
 }) as Division;

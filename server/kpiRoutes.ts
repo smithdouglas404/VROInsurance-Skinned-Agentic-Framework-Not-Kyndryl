@@ -8,10 +8,11 @@ import {
   updateOwnerEnteredKpiSchema,
 } from "@shared/schema";
 import type { IStorage } from "./storage";
-import { buildKpiCoverage } from "./kpiCoverage";
+import { buildKpiCoverage, eligibleAllianzValueKpiProjects } from "./kpiCoverage";
 import { mapDivisionKpiToDbKpi } from "./kpiMapping";
 import { authenticatedUserId } from "./accessPolicy";
 import { discloseTenantMetricEvidence } from "./metricEvidence";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 interface KpiRouteDependencies {
   storage: Pick<IStorage, "getKpis" | "getDivisionKpisByConfig" | "getCompanyOverview" |
@@ -71,10 +72,17 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         ...discloseTenantMetricEvidence(kpi, cfgId),
       }))
         .filter((kpi) => !ids.has(kpi.id));
+      const eligibleProjectIds = cfgId === ALLIANZ_VRO_CONFIG_ID
+        ? new Set(eligibleAllianzValueKpiProjects(allProjects).map((project) => project.id))
+        : null;
       const allKpis = [...flatKpis, ...fallback].filter((kpi) =>
+        (!eligibleProjectIds || !kpi.projectId || eligibleProjectIds.has(kpi.projectId)) &&
         (!projectId || kpi.projectId === projectId) &&
         (!businessUnitId || kpi.businessUnitId === businessUnitId));
-      const projects = allProjects.filter((project) =>
+      const projectSource = eligibleProjectIds
+        ? allProjects.filter((project) => eligibleProjectIds.has(project.id))
+        : allProjects;
+      const projects = projectSource.filter((project) =>
         (!projectId || project.id === projectId) &&
         (!businessUnitId || (project.divisionId ?? project.businessUnitId) === businessUnitId));
       const coverage = buildKpiCoverage({
