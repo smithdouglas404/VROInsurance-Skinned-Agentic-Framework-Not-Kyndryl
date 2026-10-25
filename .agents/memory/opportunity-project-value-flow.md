@@ -37,6 +37,14 @@ close/supersede the obsolete packet rather than inventing an approval.
 
 ## Crowdsourced opportunity intake
 
+### Work-management source decision
+
+The owner chose Monday.com to replace Asana and said they would next explain what Monday will do. Earlier Asana-specific choices below are historical scope, not permission to transfer the same fields, ownership or write behavior to Monday.
+
+**Why:** The owner explicitly stated, “i will replace asana with monday but i want to tell you what monday will now do”.
+
+**How to apply:** Hear and capture that definition before implementing the replacement. Do not disconnect Asana, migrate records, enable Monday synchronization or assume Monday's responsibilities from the previous Asana design.
+
 An initial Project Opportunity requires a title, basic description, business segment, and one primary opportunity type. Primary types are innovation, revenue-generating, cost reduction, and efficiency; regulatory nature is a separate cross-cutting flag. Keep the taxonomy extensible. Indicative ROI/return, requested investment, Value Realization statements/measures, and attachments are optional at first submission. Multiple files (including JPEG/images, Excel, Word, and PowerPoint) and freeform narrative should be supported.
 
 Preserve the existing Allianz Business Case widget presentation. Investment, Go / No-Go, and Stakeholders are required review tabs; Pipeline and AI Insights remain available, while AIOps is optional and cannot gate funding readiness.
