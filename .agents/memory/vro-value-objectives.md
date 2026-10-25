@@ -29,16 +29,19 @@ executive presentation, but has not approved copying that design or its delivery
 widgets. Keep portfolio value prominent, retain expandable linked-project streams,
 and leave detailed delivery metrics in PMO rather than making them the home-page focus.
 
-The owner subsequently selected the uploaded Value Realization Workspace source
-as the visual base, rather than an approximation of that design. Preserve the earlier
-detail through tabs, traceability drawers and contextual views instead of a long page.
+The uploaded dark Value Realization Workspace was an intermediate reference, not
+the final visual direction. The owner subsequently asked to restore the earlier
+fuller, scrollable overview in the existing site's light Allianz colors, with larger
+text, value streams, charts and deeper evidence. Preserve left-menu access to the
+other workspaces; the overview does not replace those destinations.
 Top-level financial numbers must expose their formulas, itemized contributing records,
 periods and baseline/current distinction; AI explanations do not replace the arithmetic.
 
-**Why:** The owner explicitly liked the uploaded layout while asking not to lose the
-earlier deeper thinking. They also emphasized that a value-realization lead must be able
-to challenge the numbers and trace how project and Business Case inputs roll up.
+**Why:** After viewing the dark source-based design, the owner said it was too small
+and preferred the earlier information-rich overview. They also emphasized that a
+value-realization lead must be able to challenge numbers and trace project/case rollups.
 
-**How to apply:** Reuse the provided source faithfully for the design. Preserve the
-existing application workflows when integrating it, and distinguish prototype examples
-from live calculations. Do not treat an investment request or project budget as Finance approval.
+**How to apply:** Use the site's light shell and readable widgets rather than treating
+the dark reference as binding. Preserve the existing application workflows when
+integrating it, and distinguish prototype examples from live calculations. Do not
+treat an investment request or project budget as Finance approval.

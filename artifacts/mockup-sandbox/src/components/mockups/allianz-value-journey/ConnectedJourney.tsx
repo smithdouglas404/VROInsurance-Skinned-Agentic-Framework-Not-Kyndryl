@@ -15,7 +15,6 @@ import { AgentChangeWorkflow, AgentOversightEvidence, AgentReviewControls, type 
 import { createJourneyKpis, initialJourneyCatalog } from "./_JourneyRegisters";
 import { LifecycleFlow, OutcomePathChart, RollupInspector, StreamLineage, ValueAgentReview, type HomeLifecycleStage, type ValueJourneyProject } from "./ValueRealizationLayers";
 import { ValueDriverTree } from "./ValueDriverTree";
-import { SuppliedValueRealizationWorkspace, type WorkspaceIntegrationAction } from "./SuppliedValueRealizationWorkspace";
 import "./_journey.css";
 import "./ConnectedJourney.css";
 
@@ -843,68 +842,10 @@ export function ConnectedJourney() {
     { id: "segment" as View, label: "Segments", icon: Target },
     { id: "skills" as View, label: "Skills library", icon: Layers3 },
   ];
-  const suppliedOpportunities = useMemo(() => opportunities.map(record => ({
-    id: record.id, name: record.name, segment: record.segment,
-    status: record.status === "Assessment" ? "Draft / assessment" : record.status,
-    summary: record.description,
-    valueStream: record.stream,
-    businessCaseId: record.businessCaseId,
-    businessCaseName: record.businessCaseId ? businessCases.find(item => item.id === record.businessCaseId)?.name : undefined,
-  })), [opportunities, businessCases]);
-  const suppliedCases = useMemo(() => businessCases.map(record => ({
-    id: record.id, name: record.name, segment: record.segment, status: record.status,
-    summary: `${record.category} · ${record.investmentLabel ?? money(record.investment)} requested · ${record.stream}`,
-    valueStream: record.stream,
-    investment: record.investment,
-    projectId: record.projectId,
-    projectName: record.projectId ? projects.find(item => item.id === record.projectId)?.name : undefined,
-    opportunityId: record.opportunityId,
-    opportunityName: record.opportunityId ? opportunities.find(item => item.id === record.opportunityId)?.name : undefined,
-  })), [businessCases, projects, opportunities]);
-  const suppliedProjects = useMemo(() => projects.map(record => {
-    const linkedCase = businessCases.find(item => item.id === record.caseId);
-    return {
-      id: record.id, name: record.name, segment: record.segment, status: record.delivery,
-      valueStream: record.stream,
-      budget: record.budget,
-      measureCount: record.measures.length,
-      measures: record.measures.map(measure => ({
-        name: measure.kpi, baseline: measure.baseline, current: measure.current, target: measure.target, unit: measure.unit,
-      })),
-      businessCaseId: linkedCase?.id,
-      businessCaseName: linkedCase?.name,
-      opportunityId: linkedCase?.opportunityId,
-      opportunityName: linkedCase?.opportunityId ? opportunities.find(item => item.id === linkedCase.opportunityId)?.name : undefined,
-      summary: `${linkedCase ? `Business Case: ${linkedCase.name}` : "Business Case link not supplied"} · ${record.measures.length} linked KPI${record.measures.length === 1 ? "" : "s"}`,
-    };
-  }), [projects, businessCases, opportunities]);
-  const handleSuppliedWorkspaceAction = (action: WorkspaceIntegrationAction) => {
-    if (action.type === "create-opportunity") {
-      setIntake(blankIntake());
-      setIntakeMode("opportunity");
-    } else if (action.type === "open-view") {
-      if (["opportunities", "business-cases", "projects", "pmo", "kpis", "skills", "action-inbox"].includes(action.view)) nav(action.view);
-    }
-    else if (action.type === "review-business-case") {
-      const record = businessCases.find(item => item.id === action.id);
-      if (!record) return;
-      const tab: CaseTab = record?.status === "Funding review" ? "CFO funding review"
-        : record?.status === "Executive review" ? "Executive review" : "Overview";
-      openBusinessCase(action.id, tab);
-    } else if (action.kind === "opportunity") {
-      if (opportunities.some(record => record.id === action.id)) openOpportunity(action.id);
-    } else if (action.kind === "business-case") {
-      if (businessCases.some(record => record.id === action.id)) openBusinessCase(action.id);
-    } else if (action.kind === "project") {
-      if (projects.some(record => record.id === action.id)) openProject(action.id);
-    }
-  };
   const pageNames: Record<View, string> = { home: "Value overview", "action-inbox": "Action Inbox", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", agents: "Value Agents", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Notification Center" };
 
-  return <div className={`allianz-journey${view === "home" ? " aj-source-mode" : ""}`}>
-    {view === "home"
-      ? <SuppliedValueRealizationWorkspace opportunities={suppliedOpportunities} cases={suppliedCases} projects={suppliedProjects} onAction={handleSuppliedWorkspaceAction} />
-      : <div className="aj-shell">
+  return <div className="allianz-journey">
+    <div className="aj-shell">
       <aside className="aj-side" aria-label="Allianz workspace navigation">
         <div className="aj-brand"><img className="aj-brand-logo" src="/__mockup/images/allianz-logo.svg" alt="Allianz" /><div className="aj-brandname">Value office<span>Opportunity to value</span></div></div>
         <div className="aj-nav-label">Investment lifecycle</div>
@@ -921,6 +862,31 @@ export function ConnectedJourney() {
       <div className="aj-main">
         <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open Action Inbox" onClick={() => nav("action-inbox")}><ShieldCheck /><span>{pendingHumanActions}</span></button></div></header>
         <main className="aj-page" key={view}>
+          {view === "home" && <HomeDashboard
+            streams={streams}
+            cases={businessCases}
+            projects={projects}
+            opportunities={opportunities}
+            catalog={catalog}
+            totals={totals}
+            pendingActions={pendingHumanActions}
+            findings={agentFindings}
+            openCase={openBusinessCase}
+            openCaseInsights={id => openBusinessCase(id, "AI Insights")}
+            openProject={openProject}
+            openOpportunity={openOpportunity}
+            openStream={name => { setStreamFilter(name); setView("stream"); }}
+            openOpportunities={() => nav("opportunities")}
+            openBusinessCases={() => nav("business-cases")}
+            openProjects={() => nav("projects")}
+            openKpis={() => nav("kpis")}
+            openSkills={() => nav("skills")}
+            openActionInbox={() => nav("action-inbox")}
+            createOpportunity={() => { setIntake(blankIntake()); setIntakeMode("opportunity"); }}
+            createBusinessCase={() => { setIntake(blankIntake()); setIntakeMode("business-case"); }}
+            traceMetric={traceMetric}
+            setTraceMetric={setTraceMetric}
+          />}
           {contextRecord && <section className="aj-investment-context" aria-label="Connected investment journey">
             <div><span className="aj-label">Current investment</span><strong>{contextRecord.name}</strong></div>
             <div className="aj-context-path">
@@ -972,7 +938,7 @@ export function ConnectedJourney() {
           <div className="aj-footer">Preview perspectives are not authorization. Local decisions stay on this device; no provider execution or external notification is represented.</div>
         </main>
       </div>
-    </div>}
+    </div>
     {intakeMode && <IntakeDialog mode={intakeMode} value={intake} setValue={setIntake} close={() => setIntakeMode(null)} submit={saveIntake} />}
     {toast && <div className="aj-toast" role="status">{toast}</div>}
   </div>;
@@ -1168,13 +1134,32 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     <div className="aj-dashboard-tabpanel" id="aj-home-tabpanel" role="tabpanel"
       aria-labelledby={`aj-home-tab-${homeTab}`} tabIndex={0}>
     {homeTab === "value" && <>
-    <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
     <section className="aj-home-vro-summary" aria-label="Approved return and outcome measures">
       <div className="aj-rollup-visual" onClickCapture={onPortfolioMetricClick}>
         <PortfolioValueOverview projects={portfolioValueProjects} openProject={openProject} openBusinessCase={openCase} openKpis={openKpis} />
       </div>
       <RollupInspector metric={traceMetric} projects={portfolioValueProjects} cases={cases} sourceProjects={projects as ValueJourneyProject[]} openCase={openCase} openProject={openProject} openKpis={openKpis} onClose={() => setTraceMetric(null)} />
     </section>
+    <section className="aj-section aj-home-stream-overview" aria-labelledby="aj-home-stream-heading">
+      <div className="aj-section-top aj-stream-heading">
+        <div><p className="aj-label">Value proposition → linked delivery → KPIs</p><h2 className="aj-section-title" id="aj-home-stream-heading">Value streams</h2></div>
+        <button type="button" className="aj-link" onClick={() => setHomeTab("streams")}>Open stream analysis <ArrowRight size={14} /></button>
+      </div>
+      <div className="aj-stream-grid">
+        {streamCards.map(stream => <div className="aj-stream-proof-wrap" key={stream.id}>
+          <SourceStreamCard vs={stream} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={() => openStream(stream.name)} />
+          <details className="aj-stream-lineage" open={expandedStreamProof === stream.id}
+            onToggle={event => setExpandedStreamProof(event.currentTarget.open ? stream.id : expandedStreamProof === stream.id ? null : expandedStreamProof)}>
+            <summary><GitBranch size={14} />Follow this stream to its linked records</summary>
+            <StreamLineage stream={stream} projects={projects} cases={cases} openProject={openProject} openCase={openCase} />
+          </details>
+        </div>)}
+      </div>
+    </section>
+    <section className="aj-outcome-section aj-home-outcome-section" aria-label="Project KPI progress">
+      <OutcomePathChart project={projectForProof} projects={projects as ValueJourneyProject[]} cases={cases} opportunities={opportunities} selectedId={selectedProofProject} onSelect={setSelectedProofProject} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={openStream} />
+    </section>
+    <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
     </>}
     {homeTab === "streams" && <>
     <section className="aj-section aj-stream-section" aria-labelledby="aj-stream-heading">
