@@ -44,3 +44,9 @@ areas, rather than delete features or tenant data.
 
 **How to apply:** Preserve this hierarchy when adding navigation destinations;
 keep secondary navigation user-expandable without automatically reopening it.
+
+The Value Home “projects to start next” shortlist may contain only created project records in Draft or Pending Approval. Do not include unconverted Business Cases or imply a predicted start probability.
+
+**Why:** The owner explicitly chose project records only for the executive shortlist; project status is evidence, while a probability would be an unsupported inference.
+
+**How to apply:** Let the user select up to three eligible projects and show their actual approval status, segment, and recorded delivery/start details. If those details are absent, label them as unavailable rather than estimating them.
