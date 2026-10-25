@@ -1968,3 +1968,19 @@ Owner request, verbatim:
 ```text
 I also want to, since they're in there verbatim, make sure that also they're synced to Linear Make sure that we have an admin section because I know that the client's probably going to want to see that this is not smoke and mirrors. So what I would like to do is have an MCP section in the admin to show that these are connected, but also where you can disconnect and they can connect their own Monday. And then something that allows that when you connect your own Monday, maybe you can select your own board. I don't know how stuff comes in. But then you can do the mapping, and then the mapping actually gets saved. And once it gets saved, it actually maps those to the appropriate fields, and then you actually have the connection, and the information then goes into the graph. The same thing for Excel when they upload information either in portfolio or they upload information into the business plan. We need a section where you can upload your documents and do your mapping instead of just going in and uploading documents in each one of those sections. I think all of that should happen in the admin function every time you want to bring in a new document. You can do that there. But then there definitely needs to be that mapper and then something that also allows you to see the ontology and how you've mapped your data when you click on particular items that are there. That would actually be of help.
 ```
+
+## Confirmed Import Center submission roles
+
+Question presented:
+
+```text
+Who may submit files through the central Import Center?
+```
+
+Recorded selection, with no additional comments:
+
+```text
+Admins and authorized editors (recommended)
+```
+
+This is the owner's form selection, not a claim that application permissions have already been implemented or verified.

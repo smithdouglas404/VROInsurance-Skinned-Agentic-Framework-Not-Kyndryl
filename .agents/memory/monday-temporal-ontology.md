@@ -27,4 +27,10 @@ Centralize customer source connections, document/Excel intake, saved mappings an
 
 **Why:** The owner wants clients to inspect genuine connection, saved mapping and graph evidence, connect their own Monday and select their own boards, rather than trust an opaque or simulated integration.
 
-**How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Preserve existing documents and history on disconnect. Central location does not by itself authorize removing contributor upload rights; clarify admin-only versus editor submission permissions.
+**How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Preserve existing documents and history on disconnect.
+
+Admins and authorized editors may submit files through the central Import Center. Admins manage connections and approved mappings; editors use approved mappings and the existing review process.
+
+**Why:** The owner explicitly selected shared Admin/editor submission rather than Admin-only intake.
+
+**How to apply:** Do not re-ask this choice or remove editor submission access. Submission does not grant credential management, mapping approval, Finance authority or permission to bypass human review. Enforce tenant and role scope server-side.

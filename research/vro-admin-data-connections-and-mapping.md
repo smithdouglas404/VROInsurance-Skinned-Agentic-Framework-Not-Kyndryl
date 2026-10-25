@@ -179,20 +179,21 @@ Permission-filter graph traversal and source drilldowns. Keep credentials,
 private provider tokens and unauthorized personal/sensitive content out of the
 client-facing proof view.
 
-## 7. Permissions requiring one owner decision
+## 7. Confirmed Import Center permissions
 
 Administration of connections and approved mapping configuration is privileged.
-The location of the Import Center does **not** by itself settle whether ordinary
-editors may submit uploads. Earlier requirements allow contributor attachments,
-so do not silently remove those rights.
+The owner selected **“Admins and authorized editors (recommended)”** when asked
+who may submit files through the central Import Center.
 
-Owner decision pending: company administrators only, or administrators manage
-connections/mappings while authorized editors submit files using approved
-mappings and the existing review process.
+Admins manage source connections and approved mappings. Authorized editors may
+submit files using approved mappings and the existing review process. Submission
+does not authorize editing source credentials, approving a mapping, applying
+protected changes, approving funding or bypassing the Action Inbox.
 
-Until clarified, preserve current access policy and do not add an auth bypass.
-Disconnect/delete/credential operations, source-field changes and imports require
-server-side authorization, not just hidden buttons.
+Enforce company scope and role permissions server-side. Read-only users cannot
+submit imports. Disconnect/delete/credential operations, source-field changes
+and imports require explicit authorization, not just hidden buttons.
+This is a confirmed requirement, not evidence that runtime enforcement is built.
 
 ## 8. Checklist and Linear traceability
 

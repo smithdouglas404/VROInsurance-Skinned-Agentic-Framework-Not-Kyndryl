@@ -43,7 +43,15 @@ audit. The sections below the current continuation describe the earlier
 - This sync inspected destination issue/document metadata only; it did not retry
   the previously flagged full-document read-back or claim that verification passed.
 - There are 66 Monday/AI/Admin requirements across the existing ten features.
-  The upload-role decision is explicitly pending, not silently inferred.
+  The owner confirmed that admins and authorized editors may submit files;
+  admins manage connections and approved mappings. ADM11 stays open for
+  implementation and verification of these permissions.
+
+The confirmed role selection was subsequently saved to the same master,
+verbatim record and Admin specification in Linear; all three save calls
+returned success. INN-405 received a confirmed-policy link superseding the
+earlier pending-decision label and remains Todo. No full-document read-back
+was attempted and no runtime permission enforcement is claimed complete.
 
 Local validation confirms 366 unique requirements (299 historically checked,
 67 open), coverage of all 66 MON/MAI/ADM requirements in the existing feature
