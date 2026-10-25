@@ -1,4 +1,5 @@
 import { type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from "react";
+import { StakeholderCockpit } from "./StakeholderCockpit";
 import { ProvidedValueRealizationScreens } from "./ProvidedValueRealizationScreens";
 import {
   Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, BrainCircuit, BriefcaseBusiness, Check,
@@ -967,7 +968,36 @@ function ConnectedJourneyPrototype() {
 }
 
 export function ConnectedJourney() {
-  return <ProvidedValueRealizationScreens previousPrototype={<ConnectedJourneyPrototype />} />;
+  const [destination, setDestination] = useState<"cockpit" | "workflow" | "archive">("cockpit");
+
+  if (destination === "cockpit") {
+    return <StakeholderCockpit onNavigate={(next) => setDestination(next)} />;
+  }
+
+  const archive = destination === "archive";
+  const title = archive ? "Earlier uploaded design references" : "Opportunity → Business Case → project";
+  const detail = archive
+    ? "Original supplied HTML reference screens and the earlier workflow prototype; retained unchanged."
+    : "Existing opportunity, case, project, KPI, PMO, inbox and skills prototype destinations.";
+
+  return (
+    <main className="aj-reference-destination">
+      <header className="aj-reference-destination__bar">
+        <button className="aj-btn aj-btn-primary" onClick={() => setDestination("cockpit")}>Back to Value Realization Cockpit</button>
+        <div>
+          <div className="aj-kicker">Prior destination · preserved in the design sandbox</div>
+          <h1>{title}</h1>
+          <p>{detail}</p>
+        </div>
+        <span className="aj-pill">Design migration pending</span>
+      </header>
+      <section className="aj-reference-destination__content">
+        {archive
+          ? <ProvidedValueRealizationScreens previousPrototype={<ConnectedJourneyPrototype />} />
+          : <ConnectedJourneyPrototype />}
+      </section>
+    </main>
+  );
 }
 
 function PageHeader({ kicker, title, description, action }: { kicker: string; title: string; description?: string; action?: ReactNode }) {

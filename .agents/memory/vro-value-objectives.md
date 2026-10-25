@@ -62,3 +62,17 @@ appearance. Preserve its own navigation even where it differs from earlier conce
 Keep original uploads unchanged; clearly distinguish exact-source preview from
 integration with existing application data, permissions and workflows.
 
+The owner approved the supplied enterprise cockpit visual system for all screens
+and permits renaming Business Cases to Investment Cases. Explanations and AI must
+be contextual, not a permanently open generic sidebar.
+
+**Why:** The owner explicitly called the supplied design excellent and requested
+“Explain this number” for every major figure, with formula, sources, refresh,
+baseline, assumptions, linked investments, observed/attributed value, confidence,
+validation history and changes over time.
+
+**How to apply:** Retain Opportunity, Project, KPI and human-review functionality
+when adopting the new system. Expose the full explanation structure without
+inventing missing evidence; tailor intelligence to each workspace and keep it
+closed until needed. Seven supplied screens alone do not constitute all-screen coverage.
+
