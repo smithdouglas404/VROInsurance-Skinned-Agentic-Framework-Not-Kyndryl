@@ -467,14 +467,17 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Portfolio health · {healthText}</p>
           {portfolioQuery.isError && <p className="mt-1 text-xs text-gray-500">Project status data could not be loaded; no health rating is inferred.</p>}
           {!portfolioQuery.isError && portfolioHealth.state === "unknown" && <p className="mt-1 text-xs text-gray-500">No current portfolio project statuses are available.</p>}
-          {!portfolioQuery.isError && portfolioHealth.drivers.length > 0 && <ul className="mt-1 space-y-1">
-            {portfolioHealth.drivers.map(project => <li key={project.id}>
-              <Link href={`/project/${encodeURIComponent(project.id)}`} onClick={closeMobile}
-                className="flex items-center justify-between gap-2 text-xs text-gray-600 hover:text-[var(--color-brand-primary)]">
-                <span className="truncate">{project.name}</span><span className="shrink-0">{project.status}</span>
-              </Link>
-            </li>)}
-          </ul>}
+          {!portfolioQuery.isError && portfolioHealth.state !== "unknown" && portfolioHealth.state !== "loading" &&
+            <p className="mt-1 text-xs text-gray-500">
+              {portfolioHealth.drivers.length
+                ? `${portfolioHealth.drivers.length} project${portfolioHealth.drivers.length === 1 ? "" : "s"} need attention.`
+                : "No projects currently need attention."}
+            </p>}
+          <Link href="/dashboard?tab=portfolios" onClick={closeMobile}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-brand-primary)] hover:underline"
+            data-testid="link-sidebar-portfolio-health">
+            Review portfolio health <ChevronRight className="h-3 w-3" />
+          </Link>
         </div>}
       </div>}
     </div>;

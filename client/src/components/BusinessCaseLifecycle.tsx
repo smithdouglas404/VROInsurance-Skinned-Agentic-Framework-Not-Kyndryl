@@ -934,7 +934,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   </div>;
 
   const casesList = cases;
-  return <div className="space-y-6" data-testid="strategic-value-pipeline">
+  return <div className={`allianz-lifecycle-pipeline ${view === "business-cases" ? "is-business-cases" : ""} space-y-6`} data-testid="strategic-value-pipeline">
     {view === "business-cases" && company.id === ALLIANZ_VRO_CONFIG_ID &&
       <details className="rounded-lg border bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold">Excel · Business Case data and technology costs</summary>
@@ -969,34 +969,40 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         Finance review: you can decide assigned funding packets. Creating or editing cases requires an Editor or Admin.
      </div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-    <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.75fr)_minmax(0,1.8fr)]">
+    <div className={`grid gap-5 ${view === "business-cases" ? "grid-cols-1" : "xl:grid-cols-[minmax(320px,0.95fr)_minmax(0,1.65fr)]"}`}>
       <div className="space-y-3">
-        <Card><CardHeader><CardTitle className="text-base">Assessment pipeline <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="space-y-2">
+        <Card className="lifecycle-records-card"><CardHeader><CardTitle className="text-base">{view === "opportunities" ? "Opportunity records" : "Business Case records"} <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="lifecycle-record-list">
           {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "No Business Cases yet. Create one from a saved Project Opportunity using the Value Realization menu." : "No Project Opportunities yet. Create one from the Value Realization menu."}</p>}
           {casesList.map(item => {
             const linkedBusinessCase = isOpportunityRecord(item.lifecycle)
               ? data.data?.cases.find(candidate => candidate.lifecycle.sourceOpportunityId === item.lifecycle.caseId)
               : undefined;
-            return <div key={item.lifecycle.caseId} className={`rounded-md border ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
+            return <article key={item.lifecycle.caseId} className={`lifecycle-record ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "is-selected" : ""}`}>
               <button data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
                 aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
                 onClick={() => {
                   setSelectedId(item.lifecycle.caseId);
                   setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
                 }}
-                className="w-full rounded-md p-3 text-left hover:bg-muted/40">
-                <div className="flex flex-col items-start gap-1 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2"><span className="min-w-0 font-medium">{item.businessCase.name}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></div>
-                <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}{item.lifecycle.sourceOpportunityId ? ` · From Opportunity: ${sourceOpportunityName(item.lifecycle.sourceOpportunityId)}` : ""}</span>
+                className="lifecycle-record-select">
+                <span className="lifecycle-record-top"><span className="lifecycle-record-type">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></span>
+                <strong className="lifecycle-record-name">{item.businessCase.name}</strong>
+                <span className="lifecycle-record-meta">{divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}</span>
+                <span className="lifecycle-record-summary">
+                  <span><small>Investment</small><b>{item.lifecycle.intake.investment == null ? "Not recorded" : compactMoney(item.lifecycle.intake.investment, item.lifecycle.intake.currency)}</b></span>
+                  <span><small>Sponsor</small><b>{item.lifecycle.intake.sponsor || "Not assigned"}</b></span>
+                  {linkedBusinessCase && <span className="lifecycle-linked-case">Business Case linked <ArrowRight size={12} /></span>}
+                </span>
               </button>
               {linkedBusinessCase && <Link
                 data-testid={`linked-business-case-${item.lifecycle.caseId}`}
                 aria-label={`Open Business Case ${linkedBusinessCase.businessCase.name}, ${labelForStage(linkedBusinessCase.lifecycle.stage)}`}
                 href={`/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(linkedBusinessCase.lifecycle.caseId)}`}
-                className="mb-3 ml-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 text-sm font-medium text-primary underline underline-offset-2">
+                className="lifecycle-linked-case-link mb-3 ml-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 text-sm font-medium text-primary underline underline-offset-2">
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Business Case: {linkedBusinessCase.businessCase.name} · {labelForStage(linkedBusinessCase.lifecycle.stage)}</span>
               </Link>}
-            </div>;
+            </article>;
           })}
         </CardContent></Card>
       </div>
@@ -1095,7 +1101,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                  onClick={() => void saveStakeholderInput()}>{operation.isPending ? "Saving…" : "Save input"}</Button>
              </div> : <p className="mt-3 text-sm text-muted-foreground"><a className="underline" href="/api/login">Sign in</a> to submit stakeholder input.</p>}
            </div>
-           <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Decision gates</h3></div>
+           <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Go / No-Go decision gates</h3></div>
              <div className="grid gap-3 md:grid-cols-3"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                  {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Assign and decide this gate in the Action Inbox so the reviewer, due date, and rationale are recorded together.</p>
                    <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open sponsor review</Link></div>

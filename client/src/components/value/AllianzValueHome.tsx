@@ -9,7 +9,7 @@ import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { useVroPortfolio } from "@/hooks/useVroPortfolio";
-import { vroPortfolioTotals, approvedVroBaseline, type VroPortfolioState } from "@shared/vroPortfolio";
+import { vroPortfolioTotals, approvedVroBaseline, portfolioProjectHealth, type VroPortfolioState } from "@shared/vroPortfolio";
 import { aggregateVroObjectives } from "@shared/vroObjectives";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
@@ -28,10 +28,10 @@ type SectionSetting = { id: SectionId; visible: boolean; size: SectionSize };
 type StoredLayout = { version: 1; sections: SectionSetting[] };
 
 const DEFAULT_LAYOUT: SectionSetting[] = [
+  { id: "streams", visible: true, size: "wide" },
   { id: "investment", visible: true, size: "wide" },
   { id: "targets", visible: true, size: "half" },
   { id: "attention", visible: true, size: "half" },
-  { id: "streams", visible: true, size: "wide" },
   { id: "objectives", visible: true, size: "wide" },
   { id: "analysis", visible: true, size: "wide" },
 ];
@@ -576,6 +576,7 @@ export function AllianzValueHome() {
     }
   };
   const stateError = !vro.state ? vro.error || (!vro.isLoading ? "Portfolio records are unavailable." : "") : "";
+  const portfolioHealth = portfolioProjectHealth(vro.projects, vro.isLoading);
   const investmentError = objectivesQuery.error instanceof Error ? objectivesQuery.error.message : "";
   const retryObjectives = () => void objectivesQuery.refetch();
   const retryVro = () => void vro.refresh();
@@ -621,7 +622,13 @@ export function AllianzValueHome() {
   return <main className="allianz-value-workspace allianz-value-home" data-testid="allianz-value-home">
     <header className="av-heading">
       <div><p className="av-eyebrow">Allianz Group · Value office</p>
-        <h1>Value Realization</h1>
+        <div className="av-title-line"><h1>Value Realization</h1>
+          <span className={`av-portfolio-health is-${portfolioHealth.state}`} role="status" data-testid="portfolio-health-summary">
+            <span aria-hidden="true" />
+            <strong>{portfolioHealth.label}</strong>
+            <small>{portfolioHealth.projectCount} projects</small>
+          </span>
+        </div>
         <p>Understand your investment portfolio, track returns against targets, and explore the projects delivering value.</p>
       </div>
       <div className="av-actions">

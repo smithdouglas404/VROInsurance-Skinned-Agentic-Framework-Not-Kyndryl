@@ -808,7 +808,7 @@ export function BusinessCaseAssessment() {
         </TabsList>
 
         <TabsContent value="cases" className="space-y-4 mt-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
             {BUSINESS_CASES.map((bc) => {
               const gng = goNoGoSummary(bc);
               const stk = stakeholderSummary(bc);

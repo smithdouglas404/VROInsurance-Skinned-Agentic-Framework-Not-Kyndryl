@@ -31,6 +31,20 @@
   line-height: 1.08;
   letter-spacing: -.045em;
 }
+.allianz-value-home .av-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.allianz-value-home .av-portfolio-health {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 11px;
+  border: 1px solid var(--av-line); border-radius: 5px; background: var(--av-card); color: var(--av-ink);
+  font-size: 12px; line-height: 1;
+}
+.allianz-value-home .av-portfolio-health > span { width: 9px; height: 9px; border-radius: 50%; background: #8794a0; }
+.allianz-value-home .av-portfolio-health strong { font-size: 12px; }
+.allianz-value-home .av-portfolio-health small { color: var(--av-muted); font-size: 11px; }
+.allianz-value-home .av-portfolio-health.is-green > span { background: #218363; }
+.allianz-value-home .av-portfolio-health.is-amber > span { background: #c18422; }
+.allianz-value-home .av-portfolio-health.is-red > span { background: #c34a4a; }
+.allianz-value-home .av-portfolio-health.is-loading > span { background: #8294a5; }
+.allianz-value-home .av-portfolio-health.is-unknown > span { background: #8a98a6; }
 .allianz-value-home .av-heading p:not(.av-eyebrow) { max-width: 690px; color: var(--av-muted); font-size: 15px; }
 .allianz-value-home .av-eyebrow, .allianz-value-home .av-section-kicker {
   margin: 0;

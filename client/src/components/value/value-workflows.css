@@ -9,8 +9,37 @@
   --vo-paper: #f3f6f9;
   --vo-wash: #f5f8fb;
   color: var(--vo-ink);
-  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  font-family: inherit;
 }
+
+.allianz-lifecycle-pipeline .lifecycle-record-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.allianz-lifecycle-pipeline.is-business-cases .lifecycle-record-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.allianz-lifecycle-pipeline .lifecycle-record {
+  min-width: 0; overflow: hidden; border: 1px solid var(--vo-line); border-radius: 9px; background: #fff;
+  box-shadow: 0 2px 8px rgb(31 56 78 / .035); transition: border-color .16s ease, box-shadow .16s ease;
+}
+.allianz-lifecycle-pipeline .lifecycle-record:hover,
+.allianz-lifecycle-pipeline .lifecycle-record.is-selected { border-color: #8fb6d5; box-shadow: 0 4px 13px rgb(31 56 78 / .09); }
+.allianz-lifecycle-pipeline .lifecycle-record.is-selected { border-left: 3px solid var(--vo-blue); }
+.allianz-lifecycle-pipeline .lifecycle-record-select {
+  display: block; width: 100%; padding: 13px; border: 0; background: transparent; color: var(--vo-ink); text-align: left;
+}
+.allianz-lifecycle-pipeline .lifecycle-record-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.allianz-lifecycle-pipeline .lifecycle-record-type { color: var(--vo-blue); font-size: 11px; font-weight: 750; }
+.allianz-lifecycle-pipeline .lifecycle-record-name { display: block; margin-top: 8px; font-size: 14px; line-height: 1.35; }
+.allianz-lifecycle-pipeline .lifecycle-record-meta { display: block; margin-top: 4px; color: var(--vo-muted); font-size: 12px; }
+.allianz-lifecycle-pipeline .lifecycle-record-summary {
+  display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px 18px; margin-top: 12px; padding-top: 10px;
+  border-top: 1px solid var(--vo-line); color: var(--vo-ink);
+}
+.allianz-lifecycle-pipeline .lifecycle-record-summary > span:not(.lifecycle-linked-case) { display: grid; gap: 3px; min-width: 85px; }
+.allianz-lifecycle-pipeline .lifecycle-record-summary small { color: var(--vo-muted); font-size: 10px; }
+.allianz-lifecycle-pipeline .lifecycle-record-summary b { font-size: 12px; }
+.allianz-lifecycle-pipeline .lifecycle-linked-case { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: #25785c; font-size: 11px; font-weight: 700; }
+.allianz-lifecycle-pipeline .lifecycle-linked-case-link { margin-top: 0; margin-bottom: 10px; }
+.allianz-lifecycle-pipeline [data-testid="strategic-value-pipeline"] { min-width: 0; }
 
 .allianz-value-operations {
   background: var(--vo-paper);
