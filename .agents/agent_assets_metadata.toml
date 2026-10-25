@@ -229,14 +229,14 @@ content_type = "text/markdown"
 id = "Gl9GZhbd0wJ3wqE2N2egG"
 uri = "file://.local/tasks/vro-completion-checklist.md"
 type = "text"
-title = "Updated Allianz VRO #174 Master Checklist"
-description = "Updated with the owner’s Value Home acceptance, the live #173 acceptance-list reconciliation, and the Finance instruction to keep the €0 review returned pending evidence. Current count: 297 checked, 3 open."
+title = "Master implementation checklist — reconciled"
+description = "Original 300 rows retained; opportunity-first policy reopened and eight current Workbench acceptance checks recorded separately from historical completion."
 logical_id = "78a8c2c7-87ce-4e03-aec9-21435389126d"
-content_hash = "sha256:1bb3b91b3d3e1753e2a5dd45aa98da73cbe2cb354354b716db8bab054e370d26"
-size = 214459
-mtime_ms = 1792934479869
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/a0fa98f1-6152-41ef-91dc-20ca9aaf7173"
-storage_version_token = "1792934503095385"
+content_hash = "sha256:9afcca87986e8801571d72967d1f0df7290c2ce7f580438abd0c1859ffb601aa"
+size = 224563
+mtime_ms = 1792964495361
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/944a8885-1f18-4a24-8696-30d7da4b9f5d"
+storage_version_token = "1792964528634938"
 content_type = "text/markdown"
 
 [[outputs]]
@@ -280,3 +280,17 @@ mtime_ms = 1792909638768
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/dc3ff751-ab1d-4373-98b2-7618cb45f3b2/7231827d-10fb-4c3c-9a0c-b95a1d325d54"
 storage_version_token = "1792909727886396"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "Q4qrESVGVPxic9hPIUR_D"
+uri = "file://research/allianz-vro-owner-verbatim.md"
+type = "text"
+title = "Owner verbatim requirements — updated"
+description = "Now includes the Unified Workbench request, executive workflow, opportunity-first policy, lifecycle image references and mode clarification."
+logical_id = "8ae60eb5-c081-4cdc-85e0-687ad6f7eb4c"
+content_hash = "sha256:ca0ad3b13b1d20da70256a16534b0c5394b494fd8d7722d2d3c97fd5e0b490df"
+size = 90370
+mtime_ms = 1792964507113
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/8ae60eb5-c081-4cdc-85e0-687ad6f7eb4c/0fc3ab8b-dd99-4cfa-817b-2580b1869584"
+storage_version_token = "1792964529306927"
+content_type = "text/markdown"

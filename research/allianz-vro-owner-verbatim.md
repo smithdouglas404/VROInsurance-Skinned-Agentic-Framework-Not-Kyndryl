@@ -1071,3 +1071,52 @@ The owner supplied these seven KPI widget references with the KPI workflow reque
 ![KPI reference attachment 5](../attached_assets/image_1792873675401.png)
 ![KPI reference attachment 6](../attached_assets/image_1792873675900.png)
 ![KPI reference attachment 7](../attached_assets/image_1792873676175.png)
+
+## Unified Workbench and opportunity-first continuation
+
+The following quotations are copied from the available conversation without correcting wording. Their presence records requirements, not implementation or acceptance. Earlier messages remain above.
+
+### Opportunity-first policy and Value Realization navigation
+
+```text
+I'm going to upload a few things, so tell me if we need to add some of these. Are we missing some of these? Just want to get your idea on it. I'm going to go ahead and add more, but I want to make sure that when you've implemented the designs prior, that all of my functionality about how we do an opportunity to a business case, which is an investment case to a project, all of that underlying functionality is there when I go in. I don't want to lose any of that because I've got to demo it. We also should get a little bit better if I'm on the value realization screen, create opportunity and create business case should be on the value realization item on the left side where it's an accordion. You can click on it and then underneath that you can go into the overview, which is this, which is the value realization. Or you can create an opportunity or create a business case. But in order to create a business case, you first got to have an opportunity that's associated with it. That right now should be the policy. It should be grayed out, the business case, until such time as the opportunity is created. Explore portfolio should also be underneath there as an accordion item. That'll clean this up. I think the one thing that can be on the value realization area is something right next to value realization, which might be a red, yellow, or green that really indicates the overall health of the portfolio.
+```
+
+### Executive day in the life
+
+```text
+I want you to validate this a little bit against what you've done. I haven't looked at the screens yet, but I'm going to do it a day in the life of a value realization executive. I'm going to come into the system, and I'm going to look at the value realization cockpit on the first screen. I'm going to really want to know what my top indicators are, potentially in a widget, charts. I don't really care what it looks like. I'll let you do that. I'm going to also want to see what are probably the top three projects that are probably going to start. I want to have the ability to configure that cockpit. Meaning, add the right projects to show in the future and how they're doing. Potential, the metrics that's being shown there. Maybe I want different types of indicators versus the ones that are there. And then to the right, I want some AI information, some details, some specifics, which I think you have. And then I like the life cycle view to see where things are in that process. The other thing that I more than likely will do is, depending on what's going on, I will drill down on some numbers, and I would like to ensure the mathematics that went into the development of the numbers. I would like to understand the math. I would also like to see what is driving those numbers in terms of more than likely projects. After that, I might go over and look at opportunities. I want to see the opportunities that are in the pipeline. I want to see the detail between the opportunities. I want to see if they are rejected, in draft mode, and pending to go to a business case. If it's a business case I've already given you or an investment case, I wanted to and I gave you all of the specific details behind that. I would be very interested in the business case. Are they in a draft? Have they been rejected? Are they ready to go into becoming a project? If they're a project, we should have a guided flow that says, "Hey, is it a use case or is it going to be a normal project?" And then there's all the detail that goes there. If it is a business or an opportunity, we should actually have a human-in-the-loop process. It goes there, and then in the human-in-the-loop process, someone approves it, and then a project then changes its status in regard-- not project, but both. Either a project changes its status, if it was a business going to an opportunity, going to a business case. Same thing with a business case going to, or investment case going to an application or project. The other thing is, under KPIs, we should be able to assign a project to a segment, as well as be able to select the KPIs, more than one potentially, that are associated with it. And in the KPI section, we should be able to go in and see the KPIs and any projects that are associated with it. Not go to a project session, but actually see the projects that are attached to it. We should also have a program management section where, as a program manager, I can go in and look at all of the projects. So that's where the PMO effect comes in. Whether the projects-- And I can filter. Have they been in draft? Are they pending? Have they been rejected, et cetera? That's just a day in the life right there. I can then also go into the skills and look at the skills and see what skills are being applied, apply skills to the planning process, the business case process, and as well as the project process. However, what I did not see is the ability to take a project and then turn it into a POC if it's a use case.
+```
+
+The owner selected “Created projects in Draft or Pending Approval (recommended)” for the cockpit's top-three start list.
+
+### Unified Workbench approval and remaining design requirements
+
+```text
+Yeah, I'm loving that one, the Unified Workbench. And I even like the name Unified Workbench as a good name. The only thing that I would like to do in the middle is remember, will they be able to select the type of widgets in some of the areas to be able to get the view that they want? Example, when I come in here, the only thing that doesn't jump out at me right away, maybe in that next section out of the realization workspace, is my core metrics. What is it that a person looking at value realization across the portfolio is going to look like? I need you to go out on the internet and web and come up with what are the core metrics across the portfolio, which might be around the value stream, and then underneath there are the metrics that are associated and the projects that are associated with the overall value stream. Instead of just throwing a number out saying 69%, the question is, is the value stream meeting its target? And remember, a value stream is potentially, and you can go look up what a value stream is, and then underneath there is a set of projects that have been attached to the value stream, which actually when you create a project, you can do that as well, as well as a segment. But what's important is that value stream might be associated with growing efficiency. It could be around driving out cost. It could be driving innovation and revenue growth. So that is how I would like to associate projects in there, based on the nucleus of that, versus just throwing some random numbers out. So it might be value streams going across, but there also might be other type of metrics, which is how many projects are on track to meet the overall metric of the organization, which could be driving out $39 million worth of cost, but $39 million worth of cost could be associated with two or three value streams that are required to meet their objectives, if you see what I'm meaning. That is the type of thing that a person doing value realization is looking for. Also, I agree with you on some of what you said around fixing parts of the workbench. And again, I hope you're applying this exact same layout and thinking across the system so it's just flowing. Because like I said, moving an opportunity to a project, I can see as part of a holistic investment case. Okay? That might be the overarching umbrella, and going in there is the process and the flow for that. The logic stuff still stays the same. It's just really giving that UI favor on top of what I was trying to do. So opportunity, going to invest, a business case, going to a project, could all live underneath that investment case to drive value. Last, as you're then modifying this, can you also render all those other screens that we've been working on, which is the KPI screen, the investment case that I've spoken about, and any of the other ones so that I can see that you're making some major changes. And then what we will do is look at bringing that back into the application.
+```
+
+### Lifecycle visual references
+
+Original attachments are retained at these paths; they specify layout, not production data:
+
+![Unified workspace visual reference](../attached_assets/Gemini_Generated_Image_6hgio56hgio56hgi_1792955715150.jpeg)
+![Connected capsule lifecycle detail](../attached_assets/image_1792956177554.png)
+
+```text
+I want the life cycle view 100% like they have it. I don't like circles or anything. Can you reproduce the same exact way that they have that?
+```
+
+```text
+It doesn't use circles. I don't mind circles, but the way it looks
+```
+
+### Owner's mode and handoff reconciliation request
+
+```text
+I hope I didn't lose everything because I asked you to move everything into the to-dos, these checklists, et cetera. Did you do that before you were in Build mode? Because you said you needed to do it, but now I'm seeing I was in Design
+```
+
+```text
+So what the fuck are we going to do? Are you going to go back and look at the context and then move me to build? You had asked me to move to build, and then you said you were moving to build. So what's going on?
+```
