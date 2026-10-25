@@ -26,8 +26,9 @@ const eccDashboard = appRequire("ecc-universal/scripts/dashboard-web.js") as Ecc
 let cachedDashboardHtml: string | null = null;
 
 /**
- * Use ECC's own dashboard renderer and packaged source library. This is a read-only
- * catalog; VRO-specific skill editing and approval remain in the existing app flow.
+ * Serve ECC's original dashboard and packaged source library unchanged.
+ * The dashboard is a read-only catalog; its CLI/agent authoring workflows
+ * are not represented as an in-app editor here.
  */
 export function renderEccCapabilitiesDashboard(): string {
   if (cachedDashboardHtml) return cachedDashboardHtml;

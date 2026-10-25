@@ -59,3 +59,4 @@
 - [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live queue state with the acceptance checklist; “merged” alone never proves completion.
 - [Opportunity-to-project value flow](opportunity-project-value-flow.md) — preserve Opportunity→Case→Project and KPI links; BMAD is project-only, explicitly launched after acceptance.
 - [Allianz value objectives](vro-value-objectives.md) — five first-page VRO objectives; synthetic inputs must reconcile to projects/cases and the Value Driver Tree.
+- [ECC open-source skills](ecc-open-source-skills.md) — use ECC OSS only, not hosted ECC or GitHub; keep Allianz-owned skill revisions in the app database.

@@ -1,4 +1,4 @@
-import type { Express, Request } from "express";
+import type { Express, Request, Response } from "express";
 import { financialNarrativeContext, financialNarrativeError, financialNarrativeFailure, reconcileFinancialNarratives, publishFinancialAnalysisNotices } from "@shared/valueFinancialNarrative";
 import { canDecideValueReview, valueReviewHref } from "@shared/valueReviewInbox";
 import { calculateCaseFinancials, lifecycleCaseSummary } from "@shared/businessCaseLifecycle";
@@ -431,7 +431,7 @@ export function registerValueOperationsRoutes(app: Express) {
     try { const identity = await who(req); await reconcileValueOperations(identity.configId); res.setHeader("Cache-Control", "no-store"); res.json(await reply(identity)); }
     catch (error) { failure(res, error); }
   });
-  app.get("/api/value-operations/ecc/dashboard", async (req, res) => {
+  const serveEccDashboard = async (req: Request, res: Response) => {
     try {
       const configId = req.query.configId;
       if (configId !== ALLIANZ_VRO_CONFIG_ID) throw new ValueOperationError(403, "Select the Allianz Value workspace.");
@@ -446,7 +446,9 @@ export function registerValueOperationsRoutes(app: Express) {
       res.setHeader("Content-Security-Policy", "default-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'");
       res.type("html").send(renderEccCapabilitiesDashboard());
     } catch (error) { failure(res, error); }
-  });
+  };
+  app.get("/api/value-operations/ecc/dashboard", serveEccDashboard);
+  app.get("/ecc-dashboard", serveEccDashboard);
   app.post("/api/value-operations/skills/evaluate", async (req, res) => {
     try {
       const identity = await who(req, true);

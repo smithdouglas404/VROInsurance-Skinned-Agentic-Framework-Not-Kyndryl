@@ -86,7 +86,7 @@ export default function ValueOperationsPage() {
   const [correction, setCorrection] = useState({ value: "", observedAt: localDateTime(), evidence: "", note: "" });
   const [amendment, setAmendment] = useState({ investment: "", financials: "", measures: "", note: "" });
   const [ask, setAsk] = useState({ question: "", answer: "", eventId: "" });
-  const [skillsLibraryMode, setSkillsLibraryMode] = useState<"vro" | "ecc">("vro");
+  const [skillsLibraryMode, setSkillsLibraryMode] = useState<"vro" | "ecc">("ecc");
   const [draftSkill, setDraftSkill] = useState({ skillId: "", name: "", description: "", instructions: "", segmentIds: "", projectTypes: "", triggers: "measurement,delivery,investment", dependencies: "", rules: '{"materialChangePct":10,"minimumProgressPct":70,"notifyOnDeliveryRisk":true}', fixtures: '[{"name":"Material drop","baseline":0,"target":100,"previous":80,"current":50,"material":true,"atRisk":true},{"name":"Stable movement","baseline":0,"target":100,"previous":80,"current":82,"material":false,"atRisk":false}]', note: "" });
   const [attachIds, setAttachIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -206,7 +206,7 @@ export default function ValueOperationsPage() {
 
   return <div className="allianz-value-operations"><Shell><main className="mx-auto max-w-[1540px] px-4 pb-16 pt-6 sm:px-6 lg:px-9">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#537a6d]"><span className="h-1.5 w-1.5 rounded-full bg-[#537a6d]" /> Allianz Group · Value office</div><h1 className={`${tab === "inbox" || tab === "notifications" ? "text-[clamp(23px,2.4vw,30px)]" : "text-[clamp(30px,4vw,46px)]"} font-semibold leading-none tracking-[-.04em] text-[#263d35]`}>Value operations</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#718078]">A shared control room for committed outcomes, human decisions and governed value skills.</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#537a6d]"><span className="h-1.5 w-1.5 rounded-full bg-[#537a6d]" /> Allianz Group · Value office</div><h1 className={`${tab === "inbox" || tab === "notifications" ? "text-[clamp(23px,2.4vw,30px)]" : "text-[clamp(30px,4vw,46px)]"} font-semibold leading-none tracking-[-.04em] text-[#263d35]`}>{tab === "skills" ? "Skills Library" : "Value operations"}</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#718078]">{tab === "skills" ? "ECC open-source catalog." : "A shared control room for committed outcomes and human decisions."}</p></div>
       <div className="flex items-center gap-2"><Tag tone="green">Shared · v{state?.version ?? "—"}</Tag><button className={secondaryClass} onClick={() => void query.refetch()}><RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} /> Refresh</button></div>
     </div>
     {query.isLoading && <div className="space-y-4" aria-label="Loading value operations"><div className="h-24 animate-pulse rounded-xl bg-[#e8eee7]" /><div className="grid gap-4 lg:grid-cols-3"><div className="h-72 animate-pulse rounded-xl bg-[#e8eee7]" /><div className="h-72 animate-pulse rounded-xl bg-[#e8eee7] lg:col-span-2" /></div></div>}
@@ -222,19 +222,10 @@ export default function ValueOperationsPage() {
           queryClient.invalidateQueries({ queryKey: ["/api/business-case-lifecycle", { configId: company.id }] }),
         ])}
       />
-      {tab === "skills" && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Skills library source">
-        <button type="button" role="tab" aria-selected={skillsLibraryMode === "vro"} className={skillsLibraryMode === "vro" ? buttonClass : secondaryClass} onClick={() => setSkillsLibraryMode("vro")}>VRO skills &amp; governance</button>
-        <button type="button" role="tab" aria-selected={skillsLibraryMode === "ecc"} className={skillsLibraryMode === "ecc" ? buttonClass : secondaryClass} onClick={() => setSkillsLibraryMode("ecc")}>ECC source library</button>
-      </div>}
       {tab === "skills" && skillsLibraryMode === "ecc" && <Panel className="mb-4 overflow-hidden">
-        <header className="border-b border-[#e5ebe4] p-4">
-          <Label>ECC source library</Label>
-          <h2 className="text-base font-semibold text-[#30483d]">Skills &amp; capabilities</h2>
-          <p className="mt-1 text-xs text-[#718078]">Original ECC dashboard and bundled library.</p>
-        </header>
         <iframe
           title="ECC capabilities dashboard"
-          src={`/api/value-operations/ecc/dashboard?configId=${encodeURIComponent(company.id)}`}
+          src={`/ecc-dashboard?configId=${encodeURIComponent(company.id)}`}
           className="h-[calc(100dvh-220px)] min-h-[760px] w-full bg-[#080a0e]"
           loading="lazy"
         />
