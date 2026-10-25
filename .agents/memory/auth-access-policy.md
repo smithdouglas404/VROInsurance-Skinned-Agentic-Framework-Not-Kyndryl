@@ -82,7 +82,7 @@ from the persona allowlist, or send a tenant query before company resolution.
 
 **How to apply:** Any future access-policy change needs a real UI request test
 with its tenant header plus registered-route tests for each intended role.
-For development-only personas, add each exact safe API path to the preview
+For development-only personas, including new connector intake/review endpoints, add each exact safe API path to the preview
 allowlist; do not widen access by route prefix. Gate tenant queries until the
 active company configuration has resolved. Test editor/admin writes, CFO denial,
 and production/cross-tenant denial against registered routes. Platform

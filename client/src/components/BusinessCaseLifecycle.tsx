@@ -10,6 +10,8 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
+import { AsanaOpportunityIntake } from "@/components/value/AsanaOpportunityIntake";
+import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
 
@@ -161,6 +163,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const initialPinsLoaded = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
   const [editing, setEditing] = useState(false);
+  const [pendingAsanaSource, setPendingAsanaSource] = useState<{ taskGid: string; fingerprint: string } | null>(null);
   const [pendingSourceDocuments, setPendingSourceDocuments] = useState<PendingSourceDocument[]>([]);
   const [sourceUploadError, setSourceUploadError] = useState("");
   const [uploadingSource, setUploadingSource] = useState(false);
@@ -334,6 +337,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     }
   };
   const editCase = (item: BusinessCaseLifecycle) => {
+    setPendingAsanaSource(null);
     setSelectedId(item.caseId);
     setForm(structuredClone(item.intake));
     setSelectedMeasureId(item.intake.measures[0]?.id || "");
@@ -375,15 +379,18 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
       ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true }
-      : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true };
+      : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
+        ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}) };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
     setPendingSourceDocuments([]);
+    setPendingAsanaSource(null);
     const caseId = result.lifecycle?.caseId || result.caseId;
     setSelectedId(caseId);
     await queryClient.invalidateQueries({ queryKey: key });
     const shouldRunDiscovery = !lifecycle || JSON.stringify(intakeForSave) !== JSON.stringify(lifecycle.intake) || pendingSourceDocuments.length > 0;
-    if (shouldRunDiscovery && result.lifecycle?.version) void runAutomaticDiscovery(caseId, result.lifecycle.version);
+    if (shouldRunDiscovery && !result.alreadyLinked && result.lifecycle?.version) void runAutomaticDiscovery(caseId, result.lifecycle.version);
+    await queryClient.invalidateQueries({ queryKey: ["/api/vro/asana/intake", company.id] });
   };
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
   const runAutomaticDiscovery = async (caseId: string, expectedVersion: number) => {
@@ -418,6 +425,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     if (result.lifecycle?.version) void runAutomaticDiscovery(lifecycle.caseId, result.lifecycle.version);
   };
   const startNew = (entryPoint: "opportunity" | "business-case" = view === "business-cases" ? "business-case" : "opportunity") => {
+    setPendingAsanaSource(null);
     setSelectedId(null);
     const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
     setForm(nextIntake);
@@ -429,6 +437,29 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setSkillBundleConfirmed(false);
     setScenarioInputs(null);
     setEditing(true);
+  };
+  const reviewAsanaIntake = (source: AsanaOpportunityPreview) => {
+    const fields = source.fields;
+    if (!fields || source.issues.length) return;
+    const matches = (data.data?.divisions || []).filter(segment =>
+      segment.name.trim().toLowerCase() === fields.segmentName.trim().toLowerCase());
+    if (matches.length !== 1) {
+      throw new Error("Use an exact current Allianz segment name in the Asana task, then refresh its intake.");
+    }
+    startNew("opportunity");
+    const documents = [...fields.documents,
+      ...(source.attachments || []).filter(file => file.view_url).map(file => ({
+        title: file.name, url: file.view_url!, note: "Supporting attachment in the originating Asana opportunity.",
+      }))];
+    setForm({ ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint: "opportunity",
+      name: fields.name, problem: fields.description, divisionId: matches[0].id,
+      opportunityType: fields.opportunityType, isRegulatory: fields.isRegulatory === true,
+      investment: fields.investment, indicativeReturnEstimate: fields.indicativeReturnEstimate,
+      valueRealizationStatement: fields.valueRealizationStatement, valueMetricIdeas: fields.valueMetricIdeas,
+      documents: documents.slice(0, 20) });
+    setPendingAsanaSource({ taskGid: source.taskGid, fingerprint: source.fingerprint });
+    if (documents.length > 20) setSourceUploadError(
+      "The first 20 document links are included in the form. Every source attachment remains in the saved Asana import evidence.");
   };
 
   if (company.id !== ALLIANZ_VRO_CONFIG_ID) {
@@ -749,6 +780,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
   const casesList = cases;
   return <div className="space-y-6" data-testid="strategic-value-pipeline">
+    {view !== "business-cases" && <AsanaOpportunityIntake companyId={company.id} canEdit={canEdit}
+      onReview={reviewAsanaIntake} onOpen={caseId => { setPendingAsanaSource(null); setSelectedId(caseId); }} />}
     {data.data && <DemoPersonaSwitcher
       configId={company.id}
       enabled={data.data.demoPersonaModeEnabled}

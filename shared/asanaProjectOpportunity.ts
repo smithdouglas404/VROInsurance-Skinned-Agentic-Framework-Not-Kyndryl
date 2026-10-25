@@ -3,6 +3,8 @@ import { projectOpportunityTypeSchema } from "./businessCaseLifecycle";
 export const ASANA_OPPORTUNITY_BLOCK_START = "--- ALLIANZ VRO PROJECT OPPORTUNITY v1 ---";
 export const ASANA_OPPORTUNITY_BLOCK_END = "--- END ALLIANZ VRO PROJECT OPPORTUNITY ---";
 export const ASANA_OPPORTUNITY_TEMPLATE_TITLE = "Project Opportunity Template — duplicate to submit";
+export const ALLIANZ_ASANA_INTAKE_PROJECT_GID = "1219869751966766";
+export const ASANA_OPPORTUNITY_TEMPLATE_GID = "1219846325671802";
 
 export type AsanaProjectOpportunityFields = {
   name: string;
@@ -41,17 +43,18 @@ function parseOpportunityType(raw: string): AsanaProjectOpportunityFields["oppor
   if (projectOpportunityTypeSchema.safeParse(value).success) {
     return value as AsanaProjectOpportunityFields["opportunityType"];
   }
-  const aliases: Record<string, AsanaProjectOpportunityFields["opportunityType"]> = {
-    "cost-reduction": "cost-reduction",
-    "revenue-generating": "revenue-generating",
-  };
-  return aliases[value] || null;
+  return null;
 }
 
 function parseAmount(raw: string): number | null {
-  const normalized = raw.trim().replace(/[€$£,\s]/g, "").replace(/EUR/gi, "");
+  // The intake reporting currency is EUR. Never relabel dollars/pounds as euros.
+  if (/[$£]|USD|GBP/i.test(raw)) return null;
+  // Locale-dependent grouping/decimal commas cannot be inferred safely.
+  if (raw.includes(",")) return null;
+  const normalized = raw.trim().replace(/[€\s]/g, "").replace(/EUR/gi, "");
   const match = normalized.match(/^(-?\d+(?:\.\d+)?)([kmb])?$/i);
   if (!match) return null;
+  if (!match[2] && (match[1].split(".")[1]?.length || 0) > 2) return null;
   const scale = ({ k: 1_000, m: 1_000_000, b: 1_000_000_000 } as Record<string, number>)[(match[2] || "").toLowerCase()] || 1;
   const amount = Number(match[1]) * scale;
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
@@ -164,7 +167,29 @@ export function asanaOpportunityMissingFields(fields: AsanaProjectOpportunityFie
   if (!fields.segmentName.trim()) missing.push("business segment");
   if (!fields.opportunityType) missing.push("opportunity type");
   if (fields.isRegulatory == null) missing.push("regulatory answer");
+  if (fields.investmentText.trim() && fields.investment == null) missing.push("valid requested investment in EUR (or leave blank)");
   return missing;
+}
+
+export function asanaOpportunityTemplateNotes(segmentNames: string[]) {
+  const empty: AsanaProjectOpportunityFields = {
+    name: "", description: "", segmentName: "", opportunityType: null, isRegulatory: null,
+    investment: null, investmentText: "", indicativeReturnEstimate: "", valueRealizationStatement: "",
+    valueMetricIdeas: "", documents: [], recordId: "", stage: "", revision: null,
+  };
+  return [
+    "Duplicate this template and give the new task an opportunity title. Do not submit the template itself.",
+    "Required: title, description (at least 10 characters), business segment, opportunity type and regulatory yes/no.",
+    `Business segment: use an exact current segment name: ${segmentNames.join("; ")}.`,
+    "Opportunity type: innovation, revenue-generating, cost-reduction, or efficiency.",
+    "Requested investment is optional; use EUR (for example 250000 EUR or 250k), not another currency. Use a decimal point, no grouping commas, and at most two decimal places without a k/m/b suffix.",
+    "Optional: indicative return, value statement, KPI ideas and supporting document links.",
+    "Attach supporting files to this Asana task. Their source links and contributor discussion remain traceable.",
+    "Complete the fields inside the block below. Leave optional unknown values blank.",
+    "VRO record ID, stage and revision are managed by VRO; changing them cannot approve or move a record.",
+    "",
+    formatAsanaProjectOpportunityBlock(empty, { recordId: "", stage: "opportunity", revision: 0 }),
+  ].join("\n\n");
 }
 
 export function asanaOpportunitySnapshot(fields: AsanaProjectOpportunityFields) {
@@ -182,3 +207,11 @@ export function asanaOpportunitySnapshot(fields: AsanaProjectOpportunityFields) 
     documents: fields.documents.map(document => ({ title: document.title.trim(), url: document.url.trim() })),
   });
 }
+
+export type AsanaOpportunityPreview = {
+  taskGid: string; name: string; url: string | null; modifiedAt: string; fingerprint: string;
+  fields: AsanaProjectOpportunityFields | null; issues: string[]; isTemplate: boolean; caseId?: string | null;
+  attachments?: Array<{ gid: string; name: string; view_url?: string }>;
+  discussion?: Array<{ gid: string; text?: string; created_by?: { gid: string; name?: string } }>;
+  createdBy?: { gid: string; name?: string } | null;
+};

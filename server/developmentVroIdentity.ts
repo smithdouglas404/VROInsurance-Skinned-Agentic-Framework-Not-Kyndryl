@@ -19,12 +19,14 @@ const workspacePaths = [
 ];
 const workspaceExactPaths = new Set([
   "/api/kpis", "/api/projects/ingest", "/api/value-streams/dashboard", "/api/portfolio/dora",
+  "/api/vro/asana/intake",
 ]);
 
 function isAllowedWorkspacePath(path: string): boolean {
   return workspaceExactPaths.has(path) ||
     workspacePaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`)) ||
     /^\/api\/projects\/[^/]+\/(?:full|status)$/.test(path) ||
+     /^\/api\/vro\/asana\/intake\/\d{5,30}(?:\/evidence)?$/.test(path) ||
     /^\/api\/kpis\/[^/]+\/history$/.test(path);
 }
 

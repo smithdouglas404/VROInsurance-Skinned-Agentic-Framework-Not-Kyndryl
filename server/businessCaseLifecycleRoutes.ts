@@ -30,6 +30,10 @@ import { ValueOperationError } from "@shared/valueOperationsEngine";
 import { getVroDemoPersonaState, type VroDemoPersona } from "./vroDemoPersonas";
 import { instantiateValueProjectPlan } from "@shared/valueProjectPlanTemplates";
 import { registerProjectAppGenerationRoutes } from "./projectAppGenerationRoutes";
+import {
+  asanaIntakeSourceSchema, AsanaIntakeError, prepareAsanaOpportunityImport,
+  existingAsanaOpportunityTx, saveAsanaOpportunityLinkTx, registerAsanaOpportunityIntakeRoutes,
+} from "./asanaOpportunityIntake";
 
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
 const uploadedSourceSchema = z.object({
@@ -39,6 +43,7 @@ const sourceDocumentsSchema = z.array(uploadedSourceSchema).max(5).default([]);
 const createIntakeEnvelopeSchema = z.object({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
   classificationConfirmed: strategicValueConfirmationSchema,
+  asanaSource: asanaIntakeSourceSchema.optional(),
 }).strict();
 const updateSchemaWithDocuments = envelopeSchema.extend({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
@@ -240,6 +245,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
   }
 
   registerProjectAppGenerationRoutes(app, { editor, actor, reader });
+  registerAsanaOpportunityIntakeRoutes(app, { editor, reader });
 
   async function lockedCase<T>(
     configId: string, caseId: string, update: (state: BusinessCaseLifecycle, tx: any) => Promise<{ state: BusinessCaseLifecycle; result?: T }>,
@@ -449,6 +455,10 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       const envelope = createIntakeEnvelopeSchema.parse(req.body);
       const intake = envelope.intake;
       const sourceDocumentUploads = envelope.sourceDocuments;
+      if (envelope.asanaSource && intake.entryPoint !== "opportunity")
+        throw new VroInputError("Asana intake creates an opportunity, not an approved Business Case or project.");
+      const asanaSource = envelope.asanaSource
+        ? await prepareAsanaOpportunityImport(who, envelope.asanaSource) : null;
       if ((intake.entryPoint || "opportunity") === "opportunity") {
         const issues = projectOpportunityValidationIssues(intake);
         if (issues.length) throw new VroInputError(issues.join(" "));
@@ -458,7 +468,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (intake.currency !== (await db.select({ currency: whiteLabelConfigs.currency }).from(whiteLabelConfigs)
         .where(eq(whiteLabelConfigs.id, who.configId)).limit(1))[0]?.currency)
         throw new VroInputError("Use the selected company's reporting currency for this value-tracking case.");
+      let alreadyLinked = false;
       const created = await db.transaction(async tx => {
+        if (asanaSource) {
+          const existing = await existingAsanaOpportunityTx(tx, who, asanaSource);
+          if (existing) { alreadyLinked = true; return validateState(existing.lifecycle, existing.businessCase.id, who.configId); }
+        }
         await validateValueCaseSkillsTx(tx, who.configId, intake);
         const [division] = await tx.select({ id: divisions.id }).from(divisions)
           .where(and(eq(divisions.id, intake.divisionId), eq(divisions.configId, who.configId))).limit(1);
@@ -499,6 +514,17 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         }).returning();
         const sourceDocuments = await persistSourceDocuments(tx, who, businessCase.id, sourceDocumentUploads);
         const state = newBusinessCaseLifecycle({ caseId: businessCase.id, configId: who.configId, actorId: who.userId, intake });
+        if (asanaSource) {
+          state.events.unshift({
+            id: crypto.randomUUID(), type: "asana_opportunity_imported", actorId: who.userId,
+            at: new Date().toISOString(), revision: state.revision,
+            summary: "An Asana Project Opportunity was reviewed and imported. External discussion is supporting evidence, not an approval.",
+            snapshot: { taskGid: asanaSource.taskGid, sourceFingerprint: asanaSource.fingerprint,
+              sourceUrl: asanaSource.url, contributor: asanaSource.createdBy,
+              attachmentCount: asanaSource.attachments.length, commentCount: asanaSource.discussion.length },
+          });
+          await saveAsanaOpportunityLinkTx(tx, who, asanaSource, state);
+        }
         state.events.unshift({ id: crypto.randomUUID(), type: "classification_confirmed", actorId: who.userId,
           at: state.classification.at, revision: state.revision,
           summary: "The authorized creator explicitly included this case in strategic value tracking.",
@@ -513,8 +539,11 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         await synchronizeValueCaseTx(tx, state);
         return state;
       });
-      res.status(201).json({ caseId: created.caseId, lifecycle: created });
-    } catch (error) { respondError(res, error); }
+      res.status(alreadyLinked ? 200 : 201).json({ caseId: created.caseId, lifecycle: created, alreadyLinked });
+    } catch (error) {
+      if (error instanceof AsanaIntakeError) { res.status(error.status).json({ error: error.message }); return; }
+      respondError(res, error);
+    }
   });
 
   app.post("/api/business-case-lifecycle/:id/update", editor, async (req: Request<CaseParams>, res) => {

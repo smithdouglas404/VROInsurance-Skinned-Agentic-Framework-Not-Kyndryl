@@ -12,6 +12,19 @@ const request = (path = "/api/business-case-lifecycle", tenant = ALLIANZ_VRO_CON
   originalUrl: path, path,
   headers: { "x-config-id": tenant, ...(persona ? { "x-vro-demo-persona": persona } : {}) },
 });
+
+test("Asana intake persona access is limited to the exact approved read routes in development", () => {
+  for (const path of ["/api/vro/asana/intake", "/api/vro/asana/intake/1234567890", "/api/vro/asana/intake/1234567890/evidence"]) {
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime)?.id, "admin");
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID,
+      { nodeEnv: "production", deployment: undefined }), null);
+    assert.equal(developmentVroPersona(request(path, "other-company") as any, "other-company", runtime), null);
+  }
+  for (const path of ["/api/vro/asana/admin", "/api/vro/asana/intake/delete-all",
+    "/api/vro/asana/intake/1234567890/approve", "/api/vro/asana/intake/1234567890/../admin"]) {
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime), null);
+  }
+});
 test("Allianz development workflow defaults to Admin without login or session cookies", () => {
   const req = request();
   const actor = developmentVroPersona(req as any, ALLIANZ_VRO_CONFIG_ID, runtime);
