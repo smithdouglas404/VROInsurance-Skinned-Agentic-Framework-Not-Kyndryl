@@ -1116,6 +1116,17 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       : tile.classList.contains("pvo-metric-return") ? "roi" : "targets");
   };
   const savedAssessmentCount = cases.reduce((total, record) => total + (record.aiRecommendations?.length ?? 0), 0);
+  const projectValueProgress = projects.map(project => {
+    const measures = project.measures.filter(measure => Number.isFinite(measure.baseline)
+      && Number.isFinite(measure.current) && Number.isFinite(measure.target)
+      && measure.target !== measure.baseline);
+    if (!measures.length) return { project, progress: null as number | null, atTarget: 0, measureCount: 0 };
+    const progress = measures.reduce((sum, measure) => sum
+      + ((measure.current - measure.baseline) / (measure.target - measure.baseline)) * 100, 0) / measures.length;
+    const atTarget = measures.filter(measure => measure.target > measure.baseline
+      ? measure.current >= measure.target : measure.current <= measure.target).length;
+    return { project, progress, atTarget, measureCount: measures.length };
+  }).filter(row => row.progress !== null);
   const dashboardTabs = [
     { id: "value" as const, label: "Portfolio value", count: 3 },
     { id: "streams" as const, label: "Value streams", count: streams.length },
@@ -1132,38 +1143,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       <button className="aj-home-summary-count" onClick={openProjects}><span>Linked Projects</span><strong>{totals.projectCount}</strong></button>
       <button className="aj-btn aj-btn-primary aj-home-action-link" onClick={openActionInbox}><span>Action Inbox · human decisions</span><b>{pendingActions}</b></button>
     </div>
-    <section className="aj-investment-flow" aria-labelledby="aj-investment-flow-title">
-      <div className="aj-investment-flow-heading">
-        <div><span className="aj-label">One connected investment journey</span><h2 id="aj-investment-flow-title">Opportunity → value realization</h2></div>
-        <p>Each record carries its segment and evidence forward. People—not the agent—make the GO / NO-GO and funding decisions.</p>
-      </div>
-      <div className="aj-investment-flow-steps">
-        <button type="button" onClick={openOpportunities}>
-          <span className="aj-investment-flow-index">01 · INTAKE</span><strong>Project opportunity <b>{opportunities.length}</b></strong>
-          <span>Crowdsourced context, indicative value and linked Skills review.</span>
-          <small>{opportunities.filter(record => record.status === "Assessment" || record.status === "HOLD").length} in assessment or on hold</small>
-        </button>
-        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Human<br />GO / NO-GO</small></span>
-        <button type="button" onClick={openBusinessCases}>
-          <span className="aj-investment-flow-index">02 · BUSINESS PLAN</span><strong>Business Case <b>{cases.length}</b></strong>
-          <span>Deepened investment, evidence, value measures and segment.</span>
-          <small>{cases.filter(record => record.status === "Executive review").length} executive · {cases.filter(record => record.status === "Funding review").length} funding review</small>
-        </button>
-        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Separate<br />CFO funding</small></span>
-        <button type="button" onClick={openProjects}>
-          <span className="aj-investment-flow-index">03 · DELIVERY</span><strong>Projects &amp; PMO <b>{projects.length}</b></strong>
-          <span>A funded Case becomes its segment-assigned Project.</span>
-          <small>{cases.filter(record => record.status === "Approved" && Boolean(record.projectId)).length} funded Cases linked to Projects</small>
-        </button>
-        <span className="aj-investment-flow-link"><ArrowRight aria-hidden="true" /><small>Measure<br />benefits</small></span>
-        <button type="button" onClick={openKpis}>
-          <span className="aj-investment-flow-index">04 · VALUE PROOF</span><strong>KPIs &amp; outcomes <b>{projects.reduce((count, project) => count + project.measures.length, 0)}</b></strong>
-          <span>Project measures roll into their stream, not a duplicate total.</span>
-          <small>{streams.length} value streams · measured projects only</small>
-        </button>
-      </div>
-      <div className="aj-investment-flow-foot"><ShieldCheck size={15} /><span><b>Human gates stay explicit.</b> Opportunity GO opens Business Case review; executive review and CFO funding remain separate. Agents can explain or propose a change, not approve it.</span><button type="button" onClick={openActionInbox}>Open Human Review Inbox <ArrowRight size={14} /></button></div>
-    </section>
+    <div className="aj-gate-ribbon"><ShieldCheck size={15} /><span><b>People approve; agents advise.</b> Opportunity GO / NO-GO → Executive Business Case review → separate CFO funding.</span><button type="button" onClick={openActionInbox}>Review decisions <ArrowRight size={14} /></button></div>
     <nav className="aj-dashboard-tabs" role="tablist" aria-label="Value realization home detail">
       {dashboardTabs.map(tab => <button key={tab.id} type="button" role="tab"
         id={`aj-home-tab-${tab.id}`} aria-selected={homeTab === tab.id}
@@ -1193,26 +1173,56 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       </div>
       <RollupInspector metric={traceMetric} projects={portfolioValueProjects} cases={cases} sourceProjects={projects as ValueJourneyProject[]} openCase={openCase} openProject={openProject} openKpis={openKpis} onClose={() => setTraceMetric(null)} />
     </section>
-    <section className="aj-section aj-home-stream-overview" aria-labelledby="aj-home-stream-heading">
-      <div className="aj-section-top aj-stream-heading">
-        <div><p className="aj-label">Value proposition → linked delivery → KPIs</p><h2 className="aj-section-title" id="aj-home-stream-heading">Value streams</h2></div>
-        <button type="button" className="aj-link" onClick={() => setHomeTab("streams")}>Open stream analysis <ArrowRight size={14} /></button>
+    <section className="aj-cockpit-panels" aria-label="Portfolio evidence at a glance">
+      <div className="aj-cockpit-stream-panel">
+        <div className="aj-cockpit-panel-heading">
+          <div><span className="aj-label">Investment portfolio</span><h2>Value streams</h2><p>Open a stream to inspect its proposition, projects and linked cases.</p></div>
+          <button type="button" className="aj-link" onClick={() => setHomeTab("streams")}>All stream detail <ArrowRight size={14} /></button>
+        </div>
+        <div className="aj-cockpit-stream-list">
+          {streamCards.map(stream => {
+            const budgeted = stream.projects.filter(project => typeof project.budget === "number");
+            const budget = budgeted.reduce((sum, project) => sum + (project.budget ?? 0), 0);
+            const measures = stream.metrics.filter(metric => metric.value !== null);
+            const tone = stream.health === "red" ? "critical" : stream.health === "amber" ? "risk" : "steady";
+            return <button type="button" className="aj-cockpit-stream-row" key={stream.id} onClick={() => openStream(stream.name)}>
+              <span className={`aj-cockpit-stream-dot is-${tone}`} />
+              <span className="aj-cockpit-stream-main"><strong>{stream.name}</strong><small>{stream.projects.length} projects · {stream.cases?.length ?? 0} Business Cases · {measures.length} linked measures</small></span>
+              <span className="aj-cockpit-stream-budget"><small>Project budget</small><strong>{budgeted.length ? money(budget) : "—"}</strong></span>
+              <span className={`aj-cockpit-stream-health is-${tone}`}>{tone === "critical" ? "Critical" : tone === "risk" ? "At risk" : "On track"}</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>;
+          })}
+        </div>
+        <p className="aj-cockpit-footnote">Project budgets are delivery context, not realized benefits. Stream totals follow linked project records.</p>
       </div>
-      <div className="aj-stream-grid">
-        {streamCards.map(stream => <div className="aj-stream-proof-wrap" key={stream.id}>
-          <SourceStreamCard vs={stream} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={() => openStream(stream.name)} />
-          <details className="aj-stream-lineage" open={expandedStreamProof === stream.id}
-            onToggle={event => setExpandedStreamProof(event.currentTarget.open ? stream.id : expandedStreamProof === stream.id ? null : expandedStreamProof)}>
-            <summary><GitBranch size={14} />Follow this stream to its linked records</summary>
-            <StreamLineage stream={stream} projects={projects} cases={cases} openProject={openProject} openCase={openCase} />
-          </details>
-        </div>)}
+      <div className="aj-cockpit-proof-panel">
+        <div className="aj-cockpit-panel-heading">
+          <div><span className="aj-label">KPI signal · from project records</span><h2>Progress toward target</h2><p>Average movement from baseline, normalized by each KPI’s target.</p></div>
+          <button type="button" className="aj-cockpit-icon-link" onClick={openKpis} aria-label="Open KPI register"><ArrowUpRight size={16} /></button>
+        </div>
+        {projectValueProgress.length ? <div className="aj-cockpit-progress-list">
+          {projectValueProgress.slice(0, 4).map(({ project, progress, atTarget, measureCount }) => {
+            const width = Math.max(0, Math.min(100, progress ?? 0));
+            return <button type="button" className="aj-cockpit-progress-row" key={project.id} onClick={() => openProject(project.id)}
+              title={`${project.name}: ${progress?.toFixed(1)}% average progress toward target across ${measureCount} project measure${measureCount === 1 ? "" : "s"}.`}>
+              <span className="aj-cockpit-progress-label"><strong>{project.name}</strong><small>{atTarget}/{measureCount} at target</small></span>
+              <span className="aj-cockpit-progress-track"><i style={{ width: `${width}%` }} /></span>
+              <b className="aj-cockpit-progress-value">{progress?.toFixed(0)}%</b>
+            </button>;
+          })}
+        </div> : <div className="aj-cockpit-empty"><Target size={18} /><span>No project KPI has both a baseline and target yet.</span><button type="button" className="aj-link" onClick={openKpis}>Open KPI register <ArrowRight size={13} /></button></div>}
+        <div className="aj-cockpit-proof-actions">
+          <button type="button" onClick={() => setHomeTab("projects")}>Project KPI detail <ArrowRight size={13} /></button>
+          <button type="button" onClick={openKpis}>KPI register <ArrowRight size={13} /></button>
+        </div>
       </div>
     </section>
-    <section className="aj-outcome-section aj-home-outcome-section" aria-label="Project KPI progress">
-      <OutcomePathChart project={projectForProof} projects={projects as ValueJourneyProject[]} cases={cases} opportunities={opportunities} selectedId={selectedProofProject} onSelect={setSelectedProofProject} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={openStream} />
-    </section>
-    <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
+    <div className="aj-cockpit-deep-links">
+      <span>Need the underlying model?</span>
+      <button type="button" onClick={() => setHomeTab("projects")}>Open project trajectory and Value Driver Tree <ArrowRight size={13} /></button>
+      <button type="button" onClick={() => setHomeTab("insights")}>Agent insights and skill checks <ArrowRight size={13} /></button>
+    </div>
     </>}
     {homeTab === "streams" && <>
     <section className="aj-section aj-stream-section" aria-labelledby="aj-stream-heading">
@@ -1233,6 +1243,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     <section className="aj-outcome-section" aria-label="Project KPI baseline and target">
       <OutcomePathChart project={projectForProof} projects={projects as ValueJourneyProject[]} cases={cases} opportunities={opportunities} selectedId={selectedProofProject} onSelect={setSelectedProofProject} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={openStream} />
     </section>
+    <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
     <LifecycleFlow stages={stageSections.slice(2)} />
     </>}
     {homeTab === "insights" && <>

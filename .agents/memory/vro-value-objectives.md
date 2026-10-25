@@ -42,3 +42,12 @@ experience, rather than separate screens reached primarily through a left sideba
 navigation and drilldowns. Do not mistake approval of its content for approval of its
 old navigation, or present a navigation-only adaptation as a complete source integration.
 
+Keep Portfolio concise: the owner's approval of detailed content does not mean
+stacking all stream cards, charts and the driver tree on its landing view.
+
+**Why:** The owner subsequently objected to excessive scrolling on Portfolio.
+
+**How to apply:** Show return/target measures and compact stream/KPI summaries
+first; retain the full evidence in reachable contextual views, without shrinking text
+or silently removing detail.
+

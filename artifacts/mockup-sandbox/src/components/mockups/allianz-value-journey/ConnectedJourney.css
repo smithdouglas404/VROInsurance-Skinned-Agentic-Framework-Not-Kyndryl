@@ -18,6 +18,105 @@
   .allianz-journey .aj-vr-outcome-lineage i { flex-basis:100%; height:12px; padding-left:14px; }
 }
 
+/* Compact executive cockpit: the overview exposes the portfolio and its evidence
+   together; detailed records remain in the dedicated flow tabs. */
+.allianz-journey .aj-gate-ribbon {
+  display:flex; align-items:center; gap:10px; min-height:38px; margin:0 0 13px;
+  padding:7px 12px; border:1px solid #d9e6dd; border-radius:7px;
+  color:#38594c; background:#f3f8f3; font-size:12px; line-height:1.4;
+}
+.allianz-journey .aj-gate-ribbon > svg { flex:none; color:#26765b; }
+.allianz-journey .aj-gate-ribbon > span { flex:1; }
+.allianz-journey .aj-home-dashboard > .aj-context-bar.aj-value-disclosure { margin:7px 0; padding:7px 11px; }
+.allianz-journey .aj-home-dashboard > .aj-home-summary { margin:8px 0 10px; padding:5px; gap:5px; }
+.allianz-journey .aj-home-dashboard > .aj-dashboard-tabs { margin:7px 0 9px; padding:3px 2px; }
+.allianz-journey .aj-home-dashboard .aj-dashboard-tab { min-height:42px; padding:8px 12px; }
+.allianz-journey .aj-gate-ribbon button,
+.allianz-journey .aj-cockpit-proof-actions button,
+.allianz-journey .aj-cockpit-deep-links button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:30px; padding:5px 9px; border:1px solid #d6e1da; border-radius:5px;
+  color:#17634d; background:#fff; font-size:12px; font-weight:650; cursor:pointer;
+}
+.allianz-journey .aj-gate-ribbon button:hover,
+.allianz-journey .aj-cockpit-proof-actions button:hover,
+.allianz-journey .aj-cockpit-deep-links button:hover { border-color:#8cb39f; background:#f6faf7; }
+.allianz-journey .aj-home-dashboard .aj-home-vro-summary { margin:10px 0 12px; }
+.allianz-journey .aj-home-dashboard .pvo-section { gap:8px; margin:9px 0 12px; }
+.allianz-journey .aj-home-dashboard .pvo-section-heading { align-items:center; }
+.allianz-journey .aj-home-dashboard .pvo-section-heading h2 { margin:2px 0; font-size:18px; }
+.allianz-journey .aj-home-dashboard .pvo-section-heading p { margin:0; font-size:12px; }
+.allianz-journey .aj-home-dashboard .pvo-metric-grid { gap:9px; }
+.allianz-journey .aj-home-dashboard .pvo-metric { min-height:86px; gap:4px; padding:10px 13px; }
+.allianz-journey .aj-home-dashboard .pvo-metric strong { font-size:23px; }
+.allianz-journey .aj-home-dashboard .pvo-metric small { font-size:11px; }
+.allianz-journey .aj-home-dashboard .pvo-risk-disclosure > summary { min-height:36px; padding:7px 11px; font-size:12px; }
+.allianz-journey .aj-cockpit-panels {
+  display:grid; grid-template-columns:minmax(0,1.2fr) minmax(315px,.8fr); gap:14px;
+  align-items:stretch; margin:8px 0;
+}
+.allianz-journey .aj-cockpit-stream-panel,
+.allianz-journey .aj-cockpit-proof-panel {
+  min-width:0; padding:12px; border:1px solid #dce4e7; border-radius:9px;
+  background:#fff; box-shadow:0 2px 8px rgb(32 63 82 / .035);
+}
+.allianz-journey .aj-cockpit-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.allianz-journey .aj-cockpit-panel-heading h2 { margin:2px 0; color:#203f52; font:730 17px/1.25 var(--aj-display); letter-spacing:-.025em; }
+.allianz-journey .aj-cockpit-panel-heading p { margin:0; color:#61737d; font-size:12px; line-height:1.4; }
+.allianz-journey .aj-cockpit-panel-heading .aj-label { color:#57736b; font-size:10px; }
+.allianz-journey .aj-cockpit-stream-list { display:grid; gap:3px; }
+.allianz-journey .aj-cockpit-stream-row {
+  display:grid; grid-template-columns:10px minmax(0,1fr) minmax(88px,auto) auto 15px;
+  align-items:center; gap:8px; min-width:0; min-height:36px; padding:4px 6px;
+  border:0; border-bottom:1px solid #edf0ef; border-radius:4px; color:#294252;
+  background:transparent; text-align:left; cursor:pointer; transition:background-color .15s ease;
+}
+.allianz-journey .aj-cockpit-stream-row:hover { background:#f4f8f5; }
+.allianz-journey .aj-cockpit-stream-row:focus-visible,
+.allianz-journey .aj-cockpit-progress-row:focus-visible { outline:2px solid #237252; outline-offset:1px; }
+.allianz-journey .aj-cockpit-stream-dot { width:9px; height:9px; border-radius:50%; background:#348860; }
+.allianz-journey .aj-cockpit-stream-dot.is-risk { background:#cf8b28; }
+.allianz-journey .aj-cockpit-stream-dot.is-critical { background:#c84a4f; }
+.allianz-journey .aj-cockpit-stream-main { display:grid; gap:2px; min-width:0; }
+.allianz-journey .aj-cockpit-stream-main strong { overflow:hidden; color:#25445a; font-size:13px; font-weight:680; text-overflow:ellipsis; white-space:nowrap; }
+.allianz-journey .aj-cockpit-stream-main small,
+.allianz-journey .aj-cockpit-stream-budget small { color:#71818a; font-size:10px; line-height:1.25; }
+.allianz-journey .aj-cockpit-stream-budget { display:grid; justify-items:end; gap:2px; white-space:nowrap; }
+.allianz-journey .aj-cockpit-stream-budget strong { color:#314e5f; font:650 12px/1.2 var(--aj-mono); }
+.allianz-journey .aj-cockpit-stream-health { padding:3px 6px; border:1px solid #d9e9dd; border-radius:12px; color:#287251; background:#f1f7f1; font-size:10px; white-space:nowrap; }
+.allianz-journey .aj-cockpit-stream-health.is-risk { border-color:#eedcb4; color:#93631b; background:#fbf7e9; }
+.allianz-journey .aj-cockpit-stream-health.is-critical { border-color:#efcfd0; color:#a84246; background:#fcf1f1; }
+.allianz-journey .aj-cockpit-stream-row > svg { color:#84959e; }
+.allianz-journey .aj-cockpit-footnote { margin:8px 1px 0; color:#77868e; font-size:10px!important; line-height:1.4!important; }
+.allianz-journey .aj-cockpit-progress-list { display:grid; gap:3px; margin-top:6px; }
+.allianz-journey .aj-cockpit-progress-row { display:grid; grid-template-columns:minmax(100px,1.15fr) minmax(65px,1fr) 38px; align-items:center; gap:8px; min-width:0; padding:8px 4px; border:0; border-bottom:1px solid #eef1f0; border-radius:4px; color:#2f4a5a; background:transparent; text-align:left; cursor:pointer; }
+.allianz-journey .aj-cockpit-progress-row:hover { background:#f6f9f7; }
+.allianz-journey .aj-cockpit-progress-label { display:grid; gap:2px; min-width:0; }
+.allianz-journey .aj-cockpit-progress-label strong { overflow:hidden; font-size:12px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.allianz-journey .aj-cockpit-progress-label small { color:#77858c; font-size:10px; }
+.allianz-journey .aj-cockpit-progress-track { height:7px; overflow:hidden; border-radius:6px; background:#e9efec; }
+.allianz-journey .aj-cockpit-progress-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#6ca689,#287456); }
+.allianz-journey .aj-cockpit-progress-value { color:#28694f; font:650 12px var(--aj-mono); text-align:right; }
+.allianz-journey .aj-cockpit-empty { display:grid; justify-items:start; gap:7px; min-height:125px; align-content:center; padding:12px; border:1px dashed #d4e0d9; border-radius:7px; color:#687b72; font-size:13px; }
+.allianz-journey .aj-cockpit-empty svg { color:#548169; }
+.allianz-journey .aj-cockpit-empty .aj-link { padding:0; }
+.allianz-journey .aj-cockpit-proof-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; padding-top:9px; border-top:1px solid #edf0ef; }
+.allianz-journey .aj-cockpit-deep-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:9px 0 3px; padding:10px 12px; border:1px solid #e1e7e6; border-radius:7px; background:#f8faf8; }
+.allianz-journey .aj-cockpit-deep-links > span { margin-right:auto; color:#687b81; font-size:12px; }
+@media (max-width:900px) {
+  .allianz-journey .aj-cockpit-panels { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:640px) {
+  .allianz-journey .aj-gate-ribbon { align-items:flex-start; flex-wrap:wrap; }
+  .allianz-journey .aj-gate-ribbon > span { flex-basis:calc(100% - 32px); }
+  .allianz-journey .aj-gate-ribbon button { margin-left:24px; }
+  .allianz-journey .aj-cockpit-stream-row { grid-template-columns:10px minmax(0,1fr) minmax(82px,auto) 15px; }
+  .allianz-journey .aj-cockpit-stream-health { display:none; }
+  .allianz-journey .aj-cockpit-stream-main strong { font-size:12px; }
+  .allianz-journey .aj-cockpit-stream-main small { white-space:normal; }
+  .allianz-journey .aj-cockpit-progress-row { grid-template-columns:minmax(95px,1fr) minmax(55px,.8fr) 38px; }
+}
+
 /* The value home keeps the site's light Allianz palette and uses a more legible
    reading scale than the dense imported workspace preview. */
 .allianz-journey .aj-home-dashboard {
