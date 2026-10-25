@@ -25,6 +25,14 @@ export interface DbKpiShape {
   businessUnitId: string | null;
   divisionId: string | null;
   sourcePeriod: string | null;
+  reportingPeriod: string | null;
+  measuredScope: string | null;
+  evidenceVerified: boolean;
+  evidenceStatus?: "modeled" | "unverified" | "verified";
+  evidenceLabel?: string;
+  evidenceNote?: string;
+  scopeLabel?: string;
+  configId: string | null;
 }
 
 /**
@@ -49,7 +57,7 @@ export function categorizeKpi(name: string | null | undefined): string {
  * the panel surface the real, sourced division KPIs.
  */
 export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
-  const sourcePeriod = d.source?.match(/\breported current year (\d{4})\b/i)?.[1] ?? null;
+  const sourcePeriod = d.reportingPeriod ?? null;
   return {
     id: d.id,
     entryOrigin: "source_fed",
@@ -63,7 +71,7 @@ export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
     trend: d.trend ?? null,
     status: d.status ?? null,
     dataSource: d.source ?? null,
-    dataSourceUrl: null,
+    dataSourceUrl: d.sourceUrl ?? null,
     dataSourceDate: null,
     measurementFrequency: null,
     lastMeasuredDate: null,
@@ -71,5 +79,9 @@ export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
     businessUnitId: d.divisionId,
     divisionId: d.divisionId,
     sourcePeriod,
+    reportingPeriod: d.reportingPeriod ?? null,
+    measuredScope: d.measuredScope ?? null,
+    evidenceVerified: d.evidenceVerified === true,
+    configId: d.configId ?? null,
   };
 }

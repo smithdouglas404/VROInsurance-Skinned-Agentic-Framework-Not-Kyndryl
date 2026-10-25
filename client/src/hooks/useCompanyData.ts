@@ -30,6 +30,15 @@ export interface DivisionKpi {
   trend: string | null;
   status: string | null;
   source: string | null;
+  sourceUrl?: string | null;
+  reportingPeriod?: string | null;
+  measuredScope?: string | null;
+  evidenceVerified?: boolean;
+  evidenceStatus?: "modeled" | "unverified" | "verified";
+  evidenceLabel?: string;
+  evidenceNote?: string;
+  scopeLabel?: string;
+  configId?: string | null;
 }
 
 export interface DivisionOkr {

@@ -60,7 +60,7 @@ import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { storage, getActiveConfigId, getRequestConfigId, getExplicitRequestConfigId, getServerCurrencySymbol } from './storage';
 import { classifyDependencyTarget, summarizeProjectDependencies } from "./dependencySummary";
-import { discloseTenantMetricEvidence } from "./metricEvidence";
+import { discloseTenantMetricEvidence, hasRequiredMetricEvidence } from "./metricEvidence";
 import { classifyProjectEvidence } from "@shared/dataProvenance";
 import {
   companySectionLayoutBodySchema,
@@ -4947,6 +4947,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             description: div.description,
             color: div.color,
             kpis: kpis.map(k => ({
+              id: k.id,
               name: k.name,
               value2023: k.value2023,
               value2024: k.value2024,
@@ -4955,6 +4956,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               trend: k.trend,
               status: k.status,
               source: k.source,
+              ...discloseTenantMetricEvidence(k, cfgId),
             })),
             // Endpoint contract: each OKR's `keyResults` is `string[]` for
             // BOTH plain-text rows and JSON object-array rows. Locked in by
@@ -4979,7 +4981,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/segments/:id", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const resolvedId = await resolveDivisionIdAsync(req.params.id);
+      if (!(await storage.getDivisions(cfgId)).some((division) => division.id === resolvedId)) {
+        return res.status(404).json({ error: "Segment not found" });
+      }
       const fullDiv = await storage.getFullDivision(resolvedId);
       if (!fullDiv) {
         return res.status(404).json({ error: "Segment not found" });
@@ -4998,6 +5004,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         description: div.description,
         color: div.color,
         kpis: kpis.map(k => ({
+          id: k.id,
           name: k.name,
           value2023: k.value2023,
           value2024: k.value2024,
@@ -5006,6 +5013,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           trend: k.trend,
           status: k.status,
           source: k.source,
+          ...discloseTenantMetricEvidence(k, cfgId),
         })),
         // Same endpoint contract as /api/segments — `keyResults: string[]`
         // for both KR storage shapes. Locked in by tests/keyResults.test.ts.
@@ -5948,12 +5956,23 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/divisions/:id/full", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const resolvedId = await resolveDivisionIdAsync(req.params.id);
+      const tenantDivisions = await storage.getDivisions(cfgId);
+      if (!tenantDivisions.some((division) => division.id === resolvedId)) {
+        return res.status(404).json({ error: "Division not found" });
+      }
       const fullDivision = await storage.getFullDivision(resolvedId);
       if (!fullDivision) {
         return res.status(404).json({ error: "Division not found" });
       }
-      res.json(fullDivision);
+      res.json({
+        ...fullDivision,
+        kpis: fullDivision.kpis.map((kpi) => ({
+          ...kpi,
+          ...discloseTenantMetricEvidence(kpi, cfgId),
+        })),
+      });
     } catch (error: any) {
       console.error("Get full division error:", error);
       res.status(500).json({ error: "Failed to get full division" });
@@ -5962,12 +5981,68 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/divisions/:id/kpis", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const resolvedId = await resolveDivisionIdAsync(req.params.id);
+      const tenantDivisions = await storage.getDivisions(cfgId);
+      if (!tenantDivisions.some((division) => division.id === resolvedId)) {
+        return res.status(404).json({ error: "Division not found" });
+      }
       const kpis = await storage.getDivisionKpis(resolvedId);
-      res.json(kpis);
+      res.json(kpis.map((kpi) => ({
+        ...kpi,
+        ...discloseTenantMetricEvidence(kpi, cfgId),
+      })));
     } catch (error: any) {
       console.error("Get division KPIs error:", error);
       res.status(500).json({ error: "Failed to get division KPIs" });
+    }
+  });
+
+  const updateDivisionKpiEvidenceSchema = z.object({
+    source: z.string().trim().max(500).nullable().optional(),
+    sourceUrl: z.string().trim().max(2000).url().refine(
+      (value) => /^https?:\/\//i.test(value),
+      "Source URL must use HTTP or HTTPS",
+    ).nullable().optional(),
+    reportingPeriod: z.string().trim().max(120).nullable().optional(),
+    measuredScope: z.string().trim().max(500).nullable().optional(),
+    evidenceVerified: z.boolean().optional(),
+  }).strict();
+
+  app.patch("/api/divisions/:id/kpis/:kpiId", accessPolicy.requireRoles("admin", "editor"), async (req, res) => {
+    try {
+      const parsed = updateDivisionKpiEvidenceSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid KPI evidence", details: parsed.error.flatten() });
+      }
+      const cfgId = await getRequestConfigId(req);
+      const resolvedId = await resolveDivisionIdAsync(req.params.id);
+      const division = (await storage.getDivisions(cfgId)).find((item) => item.id === resolvedId);
+      if (!division) return res.status(404).json({ error: "Division not found" });
+
+      const existing = (await storage.getDivisionKpisByConfig(cfgId))
+        .find((item) => item.id === req.params.kpiId && item.divisionId === resolvedId);
+      if (!existing) return res.status(404).json({ error: "KPI not found" });
+      const mergedEvidence = {
+        source: parsed.data.source !== undefined ? parsed.data.source : existing.source,
+        sourceUrl: parsed.data.sourceUrl !== undefined ? parsed.data.sourceUrl : existing.sourceUrl,
+        reportingPeriod: parsed.data.reportingPeriod !== undefined ? parsed.data.reportingPeriod : existing.reportingPeriod,
+        measuredScope: parsed.data.measuredScope !== undefined ? parsed.data.measuredScope : existing.measuredScope,
+      };
+      if (parsed.data.evidenceVerified === true && !hasRequiredMetricEvidence(mergedEvidence)) {
+        return res.status(400).json({
+          error: "To verify this KPI, add a source title or URL, reporting period, and measured entity or scope.",
+        });
+      }
+      const updated = await storage.updateDivisionKpi(req.params.kpiId, cfgId, parsed.data);
+      if (!updated) return res.status(404).json({ error: "KPI not found" });
+      res.json({
+        ...updated,
+        ...discloseTenantMetricEvidence(updated, cfgId),
+      });
+    } catch (error: any) {
+      console.error("Update division KPI evidence error:", error);
+      res.status(500).json({ error: "Failed to update KPI evidence" });
     }
   });
 
@@ -7301,11 +7376,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       };
       const mapDashboardMetric = (m: typeof allMetrics[number]) => ({
         id: m.metricKey,
+        recordId: m.id,
         name: m.label,
         currentValue: numericValue(m.value),
         targetValue: null,
         unit: m.unit || '',
         source: m.source || '',
+        configId: m.configId,
         lastUpdated: m.updatedAt,
         ...discloseTenantMetricEvidence(m, cfgId),
       });
@@ -7343,23 +7420,45 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     value: z.string().optional(),
     unit: z.string().optional(),
     color: z.string().optional(),
-    source: z.string().optional(),
+    source: z.string().trim().max(500).nullable().optional(),
+    sourceUrl: z.string().trim().max(2000).url().refine(
+      (value) => /^https?:\/\//i.test(value),
+      "Source URL must use HTTP or HTTPS",
+    ).nullable().optional(),
+    reportingPeriod: z.string().trim().max(120).nullable().optional(),
+    measuredScope: z.string().trim().max(500).nullable().optional(),
+    evidenceVerified: z.boolean().optional(),
     category: z.string().optional(),
     sortOrder: z.number().optional(),
     isActive: z.boolean().optional(),
   });
 
-  app.put("/api/vro-metrics/:id", isAuthenticated, async (req, res) => {
+  app.put("/api/vro-metrics/:id", accessPolicy.requireRoles("admin", "editor"), async (req, res) => {
     try {
       const parseResult = updateVroMetricSchema.safeParse(req.body);
       if (!parseResult.success) {
         return res.status(400).json({ error: "Invalid request body", details: parseResult.error.issues });
       }
-      const metric = await storage.updateVroMetric(req.params.id, parseResult.data);
+      const cfgId = await getRequestConfigId(req);
+      const existing = (await storage.getVroMetrics(undefined, cfgId))
+        .find((item) => item.id === req.params.id && item.configId === cfgId);
+      if (!existing) return res.status(404).json({ error: "Metric not found" });
+      const mergedEvidence = {
+        source: parseResult.data.source !== undefined ? parseResult.data.source : existing.source,
+        sourceUrl: parseResult.data.sourceUrl !== undefined ? parseResult.data.sourceUrl : existing.sourceUrl,
+        reportingPeriod: parseResult.data.reportingPeriod !== undefined ? parseResult.data.reportingPeriod : existing.reportingPeriod,
+        measuredScope: parseResult.data.measuredScope !== undefined ? parseResult.data.measuredScope : existing.measuredScope,
+      };
+      if (parseResult.data.evidenceVerified === true && !hasRequiredMetricEvidence(mergedEvidence)) {
+        return res.status(400).json({
+          error: "To verify this metric, add a source title or URL, reporting period, and measured entity or scope.",
+        });
+      }
+      const metric = await storage.updateVroMetric(req.params.id, cfgId, parseResult.data);
       if (!metric) {
         return res.status(404).json({ error: "Metric not found" });
       }
-      res.json(metric);
+      res.json({ ...metric, ...discloseTenantMetricEvidence(metric, cfgId) });
     } catch (error: any) {
       console.error("Update VRO metric error:", error);
       res.status(500).json({ error: "Failed to update metric" });

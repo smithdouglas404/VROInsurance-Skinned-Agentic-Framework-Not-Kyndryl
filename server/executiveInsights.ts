@@ -364,7 +364,7 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
     value === null || value === undefined || value === "" ? "awaiting entry" : String(value);
   const metricContext = (metric: typeof vroMetrics[number]) => {
     const evidence = discloseTenantMetricEvidence(metric, configId);
-    return `  • ${metric.label}: ${metric.value}${metric.unit ? ` ${metric.unit}` : ''} [${evidence.evidenceLabel}; ${evidence.scopeLabel}; source: ${metric.source || "pending"}; ${evidence.evidenceNote}]`;
+    return `  • ${metric.label}: ${metric.value}${metric.unit ? ` ${metric.unit}` : ''} [${evidence.evidenceStatus}; ${evidence.evidenceLabel}; reporting period: ${evidence.reportingPeriod || "not recorded"}; measured scope: ${evidence.measuredScope || "not recorded"}; source title: ${metric.source || "not recorded"}; source URL: ${evidence.sourceUrl || "not recorded"}; ${evidence.evidenceNote}]`;
   };
   const segmentFinancialContext = (division: typeof divisions[number]) => {
     const disclosed = discloseRecordedProfits(division);
@@ -427,9 +427,12 @@ ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${
 BUSINESS SEGMENT PROFIT FIELDS (show stored values with their evidence status; missing values are not zero):
 ${divisions.map(segmentFinancialContext).join('\n')}
 
-DIVISION KPIs (all stored database fields; source labels and targets are not independently verified here):
+DIVISION KPIs (preserve recorded period, measured scope, source evidence, and verification state; do not fill missing fields):
 ${allDivisionKpis.map(d => 
-  `  ${d.divisionName}:\n${d.kpis.map(k => `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || ''} [stored, evidence unverified] (stored target: ${displayStoredValue(k.target2025)}; approval/source unverified; source label: ${k.source || "pending"})`).join('\n')}`
+  `  ${d.divisionName}:\n${d.kpis.map(k => {
+    const evidence = discloseTenantMetricEvidence(k, configId);
+    return `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || '(unit not recorded)'} [${evidence.evidenceStatus}] (target: ${displayStoredValue(k.target2025)}; reporting period: ${evidence.reportingPeriod || "not recorded"}; measured scope: ${evidence.measuredScope || "not recorded"}; source title: ${k.source || "not recorded"}; source URL: ${evidence.sourceUrl || "not recorded"})`;
+  }).join('\n')}`
 ).join('\n')}
 
 RISK REGISTER:

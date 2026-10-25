@@ -1,45 +1,66 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discloseTenantMetricEvidence } from "../server/metricEvidence";
+import { discloseTenantMetricEvidence, hasRequiredMetricEvidence } from "../server/metricEvidence";
 
-test("modeled metrics remain identifiable while preserving their tenant scope", () => {
-  assert.deepEqual(discloseTenantMetricEvidence({
+test("legacy and partially documented tenant metrics remain unverified without filling gaps", () => {
+  const result = discloseTenantMetricEvidence({
     configId: "tenant-a",
-    source: "Modeled simulation: VRO Analytics",
-  }, "tenant-a"), {
-    evidenceStatus: "modeled",
-    evidenceLabel: "Modeled",
-    scopeLabel: "Tenant-scoped",
-    evidenceNote: "Modeled or simulated value. It is not a reported actual or independently verified measurement.",
-  });
+    source: "Annual report",
+    evidenceVerified: true,
+  }, "tenant-a");
+
+  assert.equal(result.evidenceStatus, "unverified");
+  assert.equal(result.evidenceVerified, false);
+  assert.equal(result.reportingPeriod, null);
+  assert.equal(result.measuredScope, null);
 });
 
-test("source links alone remain unverified and visible", () => {
-  const evidence = discloseTenantMetricEvidence({
+test("reviewed evidence is verified only with a source, period, and measurement scope", () => {
+  const metric = {
     configId: "tenant-a",
-    source: "Annual report https://example.com/report.pdf",
-  }, "tenant-a");
-  assert.equal(evidence.evidenceStatus, "unverified");
-  assert.equal(evidence.evidenceLabel, "Source listed · unverified");
-  assert.match(evidence.evidenceNote, /Period, measurement scope, and independent verification/);
+    source: "FY2025 report",
+    reportingPeriod: "FY2025",
+    measuredScope: "Group-wide",
+    evidenceVerified: true,
+  };
+  const evidence = discloseTenantMetricEvidence(metric, "tenant-a");
+  assert.equal(evidence.evidenceStatus, "verified");
+  assert.equal(evidence.evidenceVerified, true);
+  assert.match(evidence.scopeLabel, /Group-wide/);
+  assert.equal(hasRequiredMetricEvidence(metric), true);
 });
 
-test("metrics without sources and unscoped metrics are not silently suppressed", () => {
-  const evidence = discloseTenantMetricEvidence({
-    configId: null,
-    source: null,
-  }, "tenant-a");
-  assert.equal(evidence.evidenceStatus, "unverified");
-  assert.equal(evidence.evidenceLabel, "Unverified");
-  assert.equal(evidence.scopeLabel, "Shared / unscoped");
-  assert.match(evidence.evidenceNote, /shared \/ unscoped/);
-});
-
-test("a generic source label is not treated as a verified report", () => {
+test("a valid source URL can establish source evidence without a title", () => {
   const evidence = discloseTenantMetricEvidence({
     configId: "tenant-a",
-    source: "VRO Analytics",
+    sourceUrl: "https://example.com/report.pdf",
+    reportingPeriod: "Q2 2026",
+    measuredScope: "North America",
+    evidenceVerified: true,
   }, "tenant-a");
-  assert.equal(evidence.evidenceStatus, "unverified");
-  assert.equal(evidence.evidenceLabel, "Source listed · unverified");
+  assert.equal(evidence.evidenceStatus, "verified");
+  assert.equal(evidence.sourceUrl, "https://example.com/report.pdf");
+});
+
+test("shared metrics and modeled values cannot be marked verified", () => {
+  const evidence = {
+    source: "Reviewed source",
+    reportingPeriod: "FY2025",
+    measuredScope: "Group-wide",
+    evidenceVerified: true,
+  };
+  assert.equal(discloseTenantMetricEvidence({ ...evidence, configId: null }, "tenant-a").evidenceStatus, "unverified");
+  assert.equal(discloseTenantMetricEvidence({
+    ...evidence,
+    configId: "tenant-a",
+    source: "Synthetic demo projection",
+  }, "tenant-a").evidenceStatus, "modeled");
+});
+
+test("invalid URLs do not satisfy the source requirement", () => {
+  assert.equal(hasRequiredMetricEvidence({
+    sourceUrl: "javascript:alert(1)",
+    reportingPeriod: "FY2025",
+    measuredScope: "Group-wide",
+  }), false);
 });

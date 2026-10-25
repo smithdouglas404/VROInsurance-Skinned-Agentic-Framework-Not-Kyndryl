@@ -1,6 +1,7 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { ALLIANZ_DEMO_ID, ALLIANZ_RESULT_SOURCE } from "@shared/allianzDemoResults";
 import { useState, useMemo, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText, AlertCircle, RefreshCw, CheckCircle2 } from "lucide-react";
@@ -15,6 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAIAlerts, useBenchmarks, useDivisions, useFullDivision, useRiskData } from "@/hooks/useCompanyData";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCapabilities } from "@/hooks/use-capabilities";
+import { tenantFetch } from "@/lib/queryClient";
+import { MetricEvidenceEditor, type MetricEvidenceUpdate } from "@/components/MetricEvidenceEditor";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoi } from "@/lib/formatters";
 import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
@@ -203,6 +207,8 @@ function resolveSegmentKey(id: string): string {
 
 export default function SegmentPage() {
   const params = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const capabilities = useCapabilities();
   const [, setLocation] = useLocation();
   const { setPageContext } = usePageContext();
   const [stageFilter, setStageFilter] = useState<string>("all");
@@ -1204,6 +1210,34 @@ export default function SegmentPage() {
                               </span>
                             </div>
                           )}
+                          <MetricEvidenceEditor
+                            sourceTitle={kpi.source}
+                            sourceUrl={kpi.sourceUrl}
+                            reportingPeriod={kpi.reportingPeriod}
+                            measuredScope={kpi.measuredScope}
+                            evidenceVerified={kpi.evidenceVerified}
+                            evidenceStatus={kpi.evidenceStatus}
+                            canEdit={capabilities.isAuthenticated && capabilities.canEdit && kpi.configId === activeCompanyId}
+                            onSave={async (update: MetricEvidenceUpdate) => {
+                              const response = await tenantFetch(
+                                `/api/divisions/${encodeURIComponent(divisionId)}/kpis/${encodeURIComponent(kpi.id)}`,
+                                {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json", "x-config-id": activeCompanyId },
+                                  body: JSON.stringify(update),
+                                },
+                              );
+                              if (!response.ok) {
+                                const body = await response.json().catch(() => null);
+                                throw new Error(body?.error || "KPI evidence could not be saved.");
+                              }
+                              await Promise.all([
+                                queryClient.invalidateQueries({ queryKey: ["/api/divisions", divisionId, "full"] }),
+                                queryClient.invalidateQueries({ queryKey: ["/api/divisions"] }),
+                                queryClient.invalidateQueries({ queryKey: ["/api/segments"] }),
+                              ]);
+                            }}
+                          />
                         </CardContent>
                       </Card>
                     );

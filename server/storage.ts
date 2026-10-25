@@ -534,6 +534,7 @@ export interface IStorage {
   getDivisionKpis(divisionId: string): Promise<DivisionKpi[]>;
   getDivisionKpisByConfig(configId: string): Promise<DivisionKpi[]>;
   createDivisionKpi(kpi: InsertDivisionKpi): Promise<DivisionKpi>;
+  updateDivisionKpi(id: string, configId: string, updates: Partial<DivisionKpi>): Promise<DivisionKpi | undefined>;
   getDivisionOkrs(divisionId: string): Promise<DivisionOkr[]>;
   createDivisionOkr(okr: InsertDivisionOkr): Promise<DivisionOkr>;
   getDivisionRisks(divisionId: string): Promise<DivisionRisk[]>;
@@ -618,7 +619,7 @@ export interface IStorage {
   getVroMetrics(category?: string, configId?: string): Promise<VroMetric[]>;
   getVroMetric(id: string): Promise<VroMetric | undefined>;
   createVroMetric(metric: InsertVroMetric): Promise<VroMetric>;
-  updateVroMetric(id: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined>;
+  updateVroMetric(id: string, configId: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined>;
   
   // Benchmarks Methods
   getBenchmarks(category?: string): Promise<Benchmark[]>;
@@ -2472,6 +2473,12 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async updateDivisionKpi(id: string, configId: string, updates: Partial<DivisionKpi>): Promise<DivisionKpi | undefined> {
+    const result = await db.update(divisionKpis).set(updates)
+      .where(and(eq(divisionKpis.id, id), eq(divisionKpis.configId, configId))).returning();
+    return result[0];
+  }
+
   async getDivisionOkrs(divisionId: string): Promise<DivisionOkr[]> {
     return await db.select().from(divisionOkrs).where(eq(divisionOkrs.divisionId, divisionId));
   }
@@ -3075,8 +3082,9 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateVroMetric(id: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined> {
-    const result = await db.update(vroMetrics).set({ ...updates, updatedAt: new Date() }).where(eq(vroMetrics.id, id)).returning();
+  async updateVroMetric(id: string, configId: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined> {
+    const result = await db.update(vroMetrics).set({ ...updates, updatedAt: new Date() })
+      .where(and(eq(vroMetrics.id, id), eq(vroMetrics.configId, configId))).returning();
     return result[0];
   }
 

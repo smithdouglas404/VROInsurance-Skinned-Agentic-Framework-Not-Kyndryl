@@ -11,6 +11,7 @@ import type { IStorage } from "./storage";
 import { buildKpiCoverage } from "./kpiCoverage";
 import { mapDivisionKpiToDbKpi } from "./kpiMapping";
 import { authenticatedUserId } from "./accessPolicy";
+import { discloseTenantMetricEvidence } from "./metricEvidence";
 
 interface KpiRouteDependencies {
   storage: Pick<IStorage, "getKpis" | "getDivisionKpisByConfig" | "getCompanyOverview" |
@@ -65,7 +66,10 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
       // Project entries alone must NOT switch off the division fallback.
       const ids = new Set(flatKpis.map((kpi) => kpi.id));
       const hasBusinessContext = flatKpis.some((kpi) => !kpi.projectId);
-      const fallback = hasBusinessContext ? [] : divisionKpis.map(mapDivisionKpiToDbKpi)
+      const fallback = hasBusinessContext ? [] : divisionKpis.map((kpi) => ({
+        ...mapDivisionKpiToDbKpi(kpi),
+        ...discloseTenantMetricEvidence(kpi, cfgId),
+      }))
         .filter((kpi) => !ids.has(kpi.id));
       const allKpis = [...flatKpis, ...fallback].filter((kpi) =>
         (!projectId || kpi.projectId === projectId) &&

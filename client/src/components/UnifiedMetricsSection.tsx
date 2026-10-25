@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,19 +16,27 @@ import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config
 import { tenantFetch } from "@/lib/queryClient";
 import { useSectionLayout } from "@/hooks/useSectionLayout";
 import { SectionLayoutControls } from "@/components/SectionLayoutControls";
+import { MetricEvidenceEditor, type MetricEvidenceUpdate } from "@/components/MetricEvidenceEditor";
+import { useCapabilities } from "@/hooks/use-capabilities";
 
 interface DashboardMetric {
   id: string;
+  recordId: string;
+  configId: string | null;
   name: string;
   currentValue: number | null;
   targetValue: number | null;
   unit: string;
   source: string;
   lastUpdated: string;
-  evidenceStatus: "modeled" | "unverified";
+  evidenceStatus: "modeled" | "unverified" | "verified";
   evidenceLabel: string;
   evidenceNote: string;
   scopeLabel: string;
+  sourceUrl: string | null;
+  reportingPeriod: string | null;
+  measuredScope: string | null;
+  evidenceVerified: boolean;
 }
 
 interface DashboardMetricsResponse {
@@ -52,12 +60,16 @@ function MetricCard({
   metric, 
   prevValue,
   domain,
-  onClick
+  onClick,
+  canEditEvidence,
+  onSaveEvidence,
 }: { 
   metric: DashboardMetric;
   prevValue?: number;
   domain: 'VRO' | 'PMO';
   onClick?: () => void;
+  canEditEvidence: boolean;
+  onSaveEvidence: (metric: DashboardMetric, update: MetricEvidenceUpdate) => Promise<void>;
 }) {
   const allianzDemo = useAllianzDemo();
   const progress = metric.currentValue !== null && metric.targetValue !== null && metric.targetValue > 0
@@ -189,7 +201,9 @@ function MetricCard({
               "text-[9px] px-1.5 py-0",
               metric.evidenceStatus === "modeled"
                 ? "bg-amber-50 text-amber-800 border-amber-200"
-                : "bg-slate-50 text-slate-700 border-slate-300",
+                : metric.evidenceStatus === "verified"
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                  : "bg-slate-50 text-slate-700 border-slate-300",
             )}
             title={`${metric.evidenceNote} ${metric.scopeLabel}.`}
           >
@@ -246,7 +260,16 @@ function MetricCard({
           <span className={cn("text-[10px] font-medium", domainColors.accent)}>{metric.source}</span>
         </div>
       )}
-      <p className="mt-1 text-[9px] leading-snug text-gray-500">{metric.scopeLabel}; target and period are planning assumptions.</p>
+      <MetricEvidenceEditor
+        sourceTitle={metric.source}
+        sourceUrl={metric.sourceUrl}
+        reportingPeriod={metric.reportingPeriod}
+        measuredScope={metric.measuredScope}
+        evidenceVerified={metric.evidenceVerified}
+        evidenceStatus={metric.evidenceStatus}
+        canEdit={canEditEvidence && !!metric.configId}
+        onSave={(update) => onSaveEvidence(metric, update)}
+      />
     </motion.div>
   );
 }
@@ -259,6 +282,8 @@ interface UnifiedMetricsSectionProps {
 export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: UnifiedMetricsSectionProps) {
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
+  const capabilities = useCapabilities();
+  const queryClient = useQueryClient();
   const { widgets } = useSectionLayout("delivery");
   const prevMetricsRef = useRef<Record<string, number>>({});
   const [prevValues, setPrevValues] = useState<Record<string, number>>({});
@@ -309,6 +334,20 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
   const metricById = new Map(pmoMetrics.map(metric => [metric.id, metric]));
   const lastUpdate = data?.timestamp ? new Date(data.timestamp) : new Date();
   const isLive = !!data;
+  const canEditEvidence = capabilities.isAuthenticated && capabilities.canEdit;
+  const saveEvidence = async (metric: DashboardMetric, update: MetricEvidenceUpdate) => {
+    const response = await tenantFetch(`/api/vro-metrics/${encodeURIComponent(metric.recordId)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "x-config-id": config.id },
+      body: JSON.stringify(update),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.error || "Metric evidence could not be saved.");
+    }
+    await queryClient.invalidateQueries({ queryKey: ["dashboard-metrics", config.id] });
+    await queryClient.invalidateQueries({ queryKey: ["/api/vro-metrics"] });
+  };
 
   if (isLoading) {
     return (
@@ -407,6 +446,23 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
           {widgets === null ? <>
             <DeliveryQuickWidgets key={`delivery-overview:${config.id}`} />
             <BusinessOutcomeWidgets key={`business-outcomes:${config.id}`} />
+            {pmoMetrics.length > 0 && (
+              <section className="space-y-3" data-testid="stored-delivery-metrics">
+                <h4 className="text-sm font-semibold text-purple-800">Stored delivery metrics</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {pmoMetrics.map((metric) => (
+                    <MetricCard
+                      key={metric.id}
+                      metric={metric}
+                      prevValue={prevValues[metric.id]}
+                      domain="PMO"
+                      canEditEvidence={canEditEvidence && metric.configId === config.id}
+                      onSaveEvidence={saveEvidence}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
           </> : widgets.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4">No widgets in your view. Choose Customize to add widgets or reset to the company default.</p>
           ) : (
@@ -419,7 +475,14 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
                   return <BusinessOutcomeWidgets key={`${config.id}:${id}`} widget={id as BusinessOutcomeId} />;
                 }
                 const metric = metricById.get(id);
-                return metric ? <MetricCard key={id} metric={metric} prevValue={prevValues[id]} domain="PMO" /> : (
+                return metric ? <MetricCard
+                  key={id}
+                  metric={metric}
+                  prevValue={prevValues[id]}
+                  domain="PMO"
+                  canEditEvidence={canEditEvidence && metric.configId === config.id}
+                  onSaveEvidence={saveEvidence}
+                /> : (
                   <div key={id} className="rounded-lg border p-3 text-xs text-muted-foreground">This delivery metric is not available for this company.</div>
                 );
               })}
