@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "../server/db";
-import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, getVroArea } from "../shared/vroAgent";
+import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, calculateVroValue, getVroArea } from "../shared/vroAgent";
 import { businessCaseIntakeSchema, calculateCaseFinancials, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
-import { createVroPortfolio, parseVroPortfolio } from "../shared/vroPortfolio";
+import { applyVroPortfolio, createVroPortfolio, parseVroPortfolio, vroPortfolioTotals } from "../shared/vroPortfolio";
 import { applyValueOperation, synchronizeValueCase } from "../shared/valueOperationsEngine";
 import { createValueOperations } from "../shared/valueOperations";
 import { processQueuedValueAnalysis, reconcileValueCaseTx, synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
 import { financialNarrativeContext, financialNarrativeError, publishFinancialAnalysisNotices } from "../shared/valueFinancialNarrative";
+import { publishValueFinanceReviews } from "../shared/valueFinanceReviews";
 import { businessCaseLifecycles, businessCases, projects, kpis, keyResults, okrs, projectMetrics, valueOperationsWorkspaces,
   vroPortfolioWorkspaces } from "../shared/schema";
 
@@ -320,7 +321,7 @@ test("Y06 persisted material measurement analysis routes to a human review in a 
   { skip: process.env.RUN_DB_INTEGRATION !== "1" }, async () => {
     const marker = randomUUID(), configId = ALLIANZ_VRO_CONFIG_ID, rollback = new Error("intentional Y06 fixture rollback");
     const caseId = `y06-case-${marker}`, projectId = `y06-project-${marker}`;
-    const benefitId = `y06-benefit-${marker}`;
+    const benefitId = `business-case:${caseId}`;
     const kpiId = `business-case:${caseId}:kpi:1`, objectiveId = `business-case:${caseId}:objective:1`;
     const keyResultId = `business-case:${caseId}:key-result:1`, metricKey = `business-case-${caseId}-1`;
     try {
@@ -463,6 +464,81 @@ test("Y06 persisted material measurement analysis routes to a human review in a 
         assert.equal(finalBenefit.current, 50);
         const bridge = calculateCaseFinancials(intake.financials!);
         assert.ok(Number.isFinite(bridge.netAnnualCapacity) && Number.isFinite(bridge.annualCashBenefit));
+
+         // Y08: exercise the distinct Finance cash decision in an isolated,
+         // rollback-only synthetic case. The pre-existing returned €0 review is
+         // deliberately untouched.
+         const financeActorId = "y08-synthetic-finance";
+         const financeReviewId = `y08-finance-${marker}`;
+         let financePortfolio = parseVroPortfolio(finalPortfolioRow.state, configId);
+         const forecastBeforeFinance = vroPortfolioTotals(financePortfolio).forecast;
+         financePortfolio = applyVroPortfolio(financePortfolio, {
+           id: randomUUID(), expectedVersion: financePortfolio.version,
+           command: { type: "review", benefitId, kind: "baseline", decision: "approve", amount: 0,
+             notes: "Rollback-only Y08 synthetic baseline review." },
+         }, "y08-synthetic-baseline-reviewer");
+         const benefitActions = financePortfolio.actions.filter(action => action.benefitId === benefitId && action.cadence !== "quarterly");
+         assert.equal(benefitActions.length, 3, "Finance sign-off requires all three conversion actions.");
+         for (const action of benefitActions) {
+           financePortfolio = applyVroPortfolio(financePortfolio, {
+             id: randomUUID(), expectedVersion: financePortfolio.version,
+             command: { type: "save_action", action: { ...action, status: "done",
+               evidence: "Rollback-only synthetic evidence reconciled for this test." } },
+           }, "y06-synthetic-owner");
+         }
+         const financeBenefit = financePortfolio.benefits.find(item => item.id === benefitId)!;
+         const modeledAnnualCash = calculateVroValue(financeBenefit.inputs).annualCashValue;
+         assert.ok(modeledAnnualCash > 0, "The synthetic case must have positive modeled cash before testing approval.");
+         const approvedCash = Math.min(modeledAnnualCash, Math.max(0.01, Math.round(modeledAnnualCash * 50) / 100));
+         const financeNotes = "Synthetic Finance approval for the isolated Y08 persistence rehearsal.";
+         financePortfolio = applyVroPortfolio(financePortfolio, {
+           id: financeReviewId, expectedVersion: financePortfolio.version,
+           command: { type: "review", benefitId, kind: "finance", decision: "approve", amount: approvedCash, notes: financeNotes },
+         }, financeActorId);
+         const financeReview = financePortfolio.reviews.find(review => review.id === financeReviewId)!;
+         assert.equal(financeReview.actor, financeActorId);
+         assert.equal(financeReview.notes, financeNotes);
+         assert.equal(financeReview.amount, approvedCash);
+         assert.equal(vroPortfolioTotals(financePortfolio).delivered, approvedCash);
+         assert.equal(vroPortfolioTotals(financePortfolio).forecast, forecastBeforeFinance,
+           "Finance-validated cash remains separate from forecast value.");
+         await tx.update(vroPortfolioWorkspaces).set({ state: financePortfolio })
+           .where(eq(vroPortfolioWorkspaces.configId, configId));
+
+         const [workspaceBeforeFinanceNotice] = await tx.select().from(valueOperationsWorkspaces)
+           .where(eq(valueOperationsWorkspaces.configId, configId));
+         assert.equal(publishValueFinanceReviews(workspaceBeforeFinanceNotice.state, financePortfolio, [record]), true);
+         await tx.update(valueOperationsWorkspaces).set({ state: workspaceBeforeFinanceNotice.state })
+           .where(eq(valueOperationsWorkspaces.configId, configId));
+         const [publishedFinanceWorkspace] = await tx.select().from(valueOperationsWorkspaces)
+           .where(eq(valueOperationsWorkspaces.configId, configId));
+         const financeNoticeId = `finance:${financeReviewId}`;
+         const financeNotice = publishedFinanceWorkspace.state.notifications.find((notice: any) => notice.id === financeNoticeId)!;
+         assert.equal(financeNotice.recipient, record.ownerActorId);
+         assert.equal(financeNotice.status, "information");
+         assert.deepEqual(financeNotice.readBy, []);
+         const financeEvent = publishedFinanceWorkspace.state.events.find((event: any) => event.id === financeNoticeId)!;
+         assert.equal(financeEvent.actor, financeActorId);
+         assert.equal((financeEvent.snapshot as any).financeReview.notes, financeNotes);
+
+         const financeReceiptRead = applyValueOperation(publishedFinanceWorkspace.state, {
+           id: randomUUID(), expectedVersion: publishedFinanceWorkspace.state.version,
+           command: { type: "read", notificationId: financeNoticeId },
+         }, { id: record.ownerActorId, role: "editor" }, { record, now: at }).state;
+         await tx.update(valueOperationsWorkspaces).set({ state: financeReceiptRead })
+           .where(eq(valueOperationsWorkspaces.configId, configId));
+         const [refreshedFinanceWorkspace] = await tx.select().from(valueOperationsWorkspaces)
+           .where(eq(valueOperationsWorkspaces.configId, configId));
+         const refreshedFinanceNotice = refreshedFinanceWorkspace.state.notifications.find((notice: any) => notice.id === financeNoticeId)!;
+         assert.deepEqual(refreshedFinanceNotice.readBy, [record.ownerActorId],
+           "The owner receipt is persisted and visible after refreshing the shared workspace.");
+         assert.equal(publishValueFinanceReviews(refreshedFinanceWorkspace.state, financePortfolio, [record]), false,
+           "Refresh must not duplicate the Finance notice or replay the decision.");
+         const [refreshedPortfolio] = await tx.select().from(vroPortfolioWorkspaces)
+           .where(eq(vroPortfolioWorkspaces.configId, configId));
+         const refreshedTotals = vroPortfolioTotals(parseVroPortfolio(refreshedPortfolio.state, configId));
+         assert.equal(refreshedTotals.delivered, approvedCash);
+         assert.equal(refreshedTotals.forecast, forecastBeforeFinance);
         throw rollback;
       });
     } catch (error) {
