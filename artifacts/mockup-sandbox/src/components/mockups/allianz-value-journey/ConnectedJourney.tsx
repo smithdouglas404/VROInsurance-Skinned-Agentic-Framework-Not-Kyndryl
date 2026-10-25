@@ -847,18 +847,37 @@ export function ConnectedJourney() {
     id: record.id, name: record.name, segment: record.segment,
     status: record.status === "Assessment" ? "Draft / assessment" : record.status,
     summary: record.description,
-  })), [opportunities]);
+    valueStream: record.stream,
+    businessCaseId: record.businessCaseId,
+    businessCaseName: record.businessCaseId ? businessCases.find(item => item.id === record.businessCaseId)?.name : undefined,
+  })), [opportunities, businessCases]);
   const suppliedCases = useMemo(() => businessCases.map(record => ({
     id: record.id, name: record.name, segment: record.segment, status: record.status,
     summary: `${record.category} · ${record.investmentLabel ?? money(record.investment)} requested · ${record.stream}`,
-  })), [businessCases]);
+    valueStream: record.stream,
+    investment: record.investment,
+    projectId: record.projectId,
+    projectName: record.projectId ? projects.find(item => item.id === record.projectId)?.name : undefined,
+    opportunityId: record.opportunityId,
+    opportunityName: record.opportunityId ? opportunities.find(item => item.id === record.opportunityId)?.name : undefined,
+  })), [businessCases, projects, opportunities]);
   const suppliedProjects = useMemo(() => projects.map(record => {
     const linkedCase = businessCases.find(item => item.id === record.caseId);
     return {
       id: record.id, name: record.name, segment: record.segment, status: record.delivery,
+      valueStream: record.stream,
+      budget: record.budget,
+      measureCount: record.measures.length,
+      measures: record.measures.map(measure => ({
+        name: measure.kpi, baseline: measure.baseline, current: measure.current, target: measure.target, unit: measure.unit,
+      })),
+      businessCaseId: linkedCase?.id,
+      businessCaseName: linkedCase?.name,
+      opportunityId: linkedCase?.opportunityId,
+      opportunityName: linkedCase?.opportunityId ? opportunities.find(item => item.id === linkedCase.opportunityId)?.name : undefined,
       summary: `${linkedCase ? `Business Case: ${linkedCase.name}` : "Business Case link not supplied"} · ${record.measures.length} linked KPI${record.measures.length === 1 ? "" : "s"}`,
     };
-  }), [projects, businessCases]);
+  }), [projects, businessCases, opportunities]);
   const handleSuppliedWorkspaceAction = (action: WorkspaceIntegrationAction) => {
     if (action.type === "create-opportunity") {
       setIntake(blankIntake());
