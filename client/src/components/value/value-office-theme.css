@@ -33,14 +33,25 @@ body[data-value-office="allianz"] [data-slot="card"] {
   box-shadow: 0 3px 16px #15344f05;
 }
 body[data-value-office="allianz"] [data-testid="value-office-header"] {
-  background: #102d4a; color: #fff; border-color: #203e59;
+  background: #fff; color: #17324f; border-color: #dce5ee;
 }
 body[data-value-office="allianz"] [data-testid="value-office-header"] :is(button,a,svg) { color: inherit; }
-body[data-value-office="allianz"] [data-testid="value-office-header"] img { filter: brightness(0) invert(1); }
+body[data-value-office="allianz"] [data-testid="value-office-header"] img { filter: none; }
 body[data-value-office="allianz"] [data-testid="value-office-header"] input {
-  background: #ffffff0c; color: white; border-color: #ffffff30;
+  background: #fbfdff; color: #17324f; border-color: #dce5ee;
 }
-body[data-value-office="allianz"] [data-testid="value-office-header"] input::placeholder { color: #c3d2e0; }
+body[data-value-office="allianz"] [data-testid="value-office-header"] input::placeholder { color: #7d8da0; }
+body[data-value-office="allianz"] [data-testid="button-open-ask-pm"] {
+  width: 48px; height: 48px; display: grid; place-items: center; padding: 10px;
+  right: 300px; bottom: 18px; border-radius: 50%;
+}
+body[data-value-office="allianz"] [data-testid="button-open-ask-pm"] > span { display: none; }
+@media (max-width: 1420px) {
+  body[data-value-office="allianz"] [data-testid="button-open-ask-pm"] { right: 286px; }
+}
+@media (max-width: 1080px) {
+  body[data-value-office="allianz"] [data-testid="button-open-ask-pm"] { right: 16px; bottom: 16px; }
+}
 body[data-value-office="allianz"] [data-testid="sidebar-desktop"] {
   flex-shrink: 0; border-color: #dfe7f0;
 }

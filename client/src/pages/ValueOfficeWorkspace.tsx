@@ -1,29 +1,31 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowRight, BookOpenCheck, BriefcaseBusiness, CheckCircle2,
-  CircleHelp, ClipboardCheck, ExternalLink, FileCheck2, GitBranch, Landmark, RefreshCw,
-  ShieldCheck, Target, Workflow,
+  ChevronDown, ChevronRight, CircleHelp, ClipboardCheck, ExternalLink, FileCheck2,
+  FolderKanban, Gauge, GitBranch, Landmark, Layers, RefreshCw, Search, ShieldCheck,
+  Sparkles, Target, Workflow,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
+import { VroObjectivesPanel } from "@/components/value/VroObjectivesPanel";
 import { useVroPortfolio } from "@/hooks/useVroPortfolio";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { displayValueProposition, displayValueStreamName } from "@/lib/valuePresentation";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import { approvedVroBaseline, type VroBenefit, type VroProjectSummary } from "@shared/vroPortfolio";
+import { approvedVroBaseline, portfolioProjectHealth, type VroBenefit, type VroProjectSummary } from "@shared/vroPortfolio";
 import type { ValueOperationsReply } from "@shared/valueOperations";
 import "@/components/value/value-office-cockpit.css";
 
 type ViewId = "portfolio" | "investments" | "outcomes" | "benefits" | "evidence" | "decisions" | "governance";
 const views: { id: ViewId; label: string; eyebrow: string; title: string; description: string }[] = [
-  { id: "portfolio", label: "Portfolio map", eyebrow: "Portfolio / value connections", title: "Portfolio map", description: "See how value streams connect investments, projects, benefits and supporting evidence." },
+  { id: "portfolio", label: "Portfolio map", eyebrow: "Portfolio performance · value streams", title: "Value Realization", description: "See whether portfolio investments and value streams are meeting their objectives, and drill into the projects and measures behind the result." },
   { id: "investments", label: "Investment cases", eyebrow: "Investment / assessment and approval", title: "Investment cases", description: "Evaluate investment proposals, review financials and follow each case through its approval gates." },
   { id: "outcomes", label: "Outcomes", eyebrow: "Performance / KPIs and outcomes", title: "Outcomes", description: "Track organizational and project KPIs against their targets, and explore the projects contributing to each measure." },
   { id: "benefits", label: "Benefits register", eyebrow: "Value / benefit ownership", title: "Benefits register", description: "Review benefit commitments, accountable owners, baselines and Finance validation." },
@@ -93,6 +95,9 @@ export default function ValueOfficeWorkspace() {
   const company = useCompanyConfig();
   const [, setLocation] = useLocation();
   const search = useSearch();
+  const [valueNavOpen, setValueNavOpen] = useState(true);
+  const [recordQuery, setRecordQuery] = useState("");
+  const [agentTab, setAgentTab] = useState<"insights" | "math" | "inbox">("insights");
   const query = new URLSearchParams(search);
   const requested = query.get("tab") as ViewId | null;
   const active: ViewId = views.some(view => view.id === requested) ? requested! : "portfolio";
@@ -115,6 +120,7 @@ export default function ValueOfficeWorkspace() {
   const streamFilter = query.get("stream");
   const filteredProjects = streamFilter ? projects.filter(project => project.valueStreamId === streamFilter) : projects;
   const visibleProjects = streamFilter ? filteredProjects : filteredProjects.slice(0, 8);
+  const projectsPreparing = projects.filter(project => /draft|pending[\s_-]*approval/i.test(project.status || ""));
   const benefits = portfolio?.benefits.filter(benefit => benefit.adopted) ?? [];
   const pendingReviews = opState?.reviews.filter(review => review.status === "pending") ?? [];
   const go = (tab: ViewId) => {
@@ -123,6 +129,9 @@ export default function ValueOfficeWorkspace() {
     setLocation(`/value-office?${next.toString()}`);
   };
   const refresh = () => { void vro.refresh(); void operations.refetch(); };
+  const latestFinanceReview = (benefit: VroBenefit) => portfolio?.reviews
+    .filter(review => review.benefitId === benefit.id && review.benefitVersion === benefit.version && review.kind === "finance")
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
 
   const streamById = useMemo(() => new Map<string, typeof vro.streams[number]>(vro.streams.map(stream => [stream.id, stream] as const)), [vro.streams]);
   const byProject = useMemo(() => {
@@ -130,6 +139,12 @@ export default function ValueOfficeWorkspace() {
     for (const benefit of benefits) if (benefit.projectId) result.set(benefit.projectId, [...(result.get(benefit.projectId) || []), benefit]);
     return result;
   }, [benefits]);
+  const activeStream = streamFilter ? streamById.get(streamFilter) : undefined;
+  const activeStreamProjects = activeStream ? projects.filter(project => project.valueStreamId === activeStream.id) : projects;
+  const streamHealth = portfolioProjectHealth(activeStreamProjects, loading);
+  const visibleLinkedProjects = activeStreamProjects
+    .filter(project => `${project.name} ${project.owner} ${project.status}`.toLowerCase().includes(recordQuery.toLowerCase()))
+    .slice(0, 8);
   const decisions = [
     ...pendingReviews.map(review => ({
       key: `ops-${review.id}`, title: review.title, detail: `${review.kind.replaceAll("-", " ")} · ${review.recipient || review.recipientRole} · submitted ${when(review.at)}`,
@@ -139,29 +154,97 @@ export default function ValueOfficeWorkspace() {
     ...(portfolio?.benefits ?? []).flatMap(benefit => {
       if (!benefit.adopted) return [];
       const baseline = approvedVroBaseline(portfolio!, benefit);
-      const finance = portfolio!.reviews.find(item => item.benefitId === benefit.id && item.benefitVersion === benefit.version && item.kind === "finance");
+      const finance = latestFinanceReview(benefit);
       if (!baseline) return [{ key: `base-${benefit.id}`, title: "Baseline review required", detail: `${benefit.name} · version ${benefit.version} · ${benefit.baselinePeriod}`, href: `/dashboard/vro?benefit=${encodeURIComponent(benefit.id)}`, source: "VRO baseline review", id: benefit.id }];
       if (!finance || finance.decision === "return") return [{ key: `finance-${benefit.id}`, title: finance ? "Finance review returned" : "Finance validation required", detail: `${benefit.name} · ${finance?.notes || "No current-version Finance approval is recorded."}`, href: `/dashboard/vro?benefit=${encodeURIComponent(benefit.id)}`, source: "VRO Finance review", id: benefit.id }];
       return [];
     }),
   ];
+  const financeValidatedBenefits = benefits.filter(benefit => {
+    if (!portfolio || !approvedVroBaseline(portfolio, benefit)) return false;
+    const latest = latestFinanceReview(benefit);
+    return latest?.decision === "approve";
+  });
+  const latestAnalysis = [...(opState?.analyses ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
 
-  return <div className="value-office-shell">
+  return <div className="value-office-shell value-office-unified">
     <header className="vo-header" data-testid="value-office-header">
       <MobileMenuButton />
       <Link href="/dashboard" className="vo-brand" aria-label="Return to dashboard"><CompanyLogo size="md" /></Link>
-      <div className="vo-header-name"><strong>Value office</strong><span>Enterprise value realization</span></div>
+      <div className="vo-header-name"><strong>Unified Workbench</strong><span>Value Realization Office</span></div>
+      <label className="vo-header-search"><Search size={15} /><input value={recordQuery} onChange={event => setRecordQuery(event.target.value)} placeholder="Find a linked project" aria-label="Find a linked project" /></label>
       <div className="vo-tenant">Allianz Group <span>Value Realization Office</span></div>
       <div className="vo-header-actions"><Link className="vo-header-link" href="/value-operations?tab=inbox"><ClipboardCheck size={15} /> Action Inbox</Link><Link className="vo-header-link" href="/dashboard"><ArrowRight size={15} /> Dashboard</Link></div>
     </header>
     <div className="vo-layout">
       <AgentSidebar activeTab="value-map" />
+      {isAllianz && <nav className="vo-workbench-nav" aria-label="Unified Workbench">
+        <div className="vo-nav-section-label">WORKBENCH</div>
+        <Link className="vo-nav-row" href="/dashboard?tab=overview"><Gauge size={16} />Overview</Link>
+        <button type="button" className={`vo-nav-group${valueNavOpen ? " is-open" : ""}`} onClick={() => setValueNavOpen(open => !open)} aria-expanded={valueNavOpen}>
+          <span><Layers size={16} />Value Realization</span>{valueNavOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {valueNavOpen && <div className="vo-nav-children">
+          <Link className={active === "portfolio" ? "is-active" : ""} href="/value-office?tab=portfolio">Value Realization Overview</Link>
+          <Link href="/dashboard?tab=opportunities">Opportunities</Link>
+          <Link href="/dashboard?tab=opportunities&create=opportunity">Create Project Opportunity</Link>
+          <Link href="/dashboard?tab=business-cases&view=value-pipeline">Business / Investment Cases</Link>
+          <Link href="/value-office?tab=portfolio">Explore Portfolio</Link>
+        </div>}
+        <div className="vo-nav-section-label">CONNECTED WORK</div>
+        <Link className="vo-nav-row" href="/dashboard?tab=portfolios"><FolderKanban size={16} />Projects</Link>
+        <Link className="vo-nav-row" href="/dashboard?tab=kpi-tracking"><Target size={16} />KPIs</Link>
+        <Link className="vo-nav-row" href="/dashboard?tab=pmo"><BriefcaseBusiness size={16} />Program Management</Link>
+        <Link className="vo-nav-subrow" href="/product-management">Draft &amp; pending projects</Link>
+        <Link className="vo-nav-row" href="/value-operations?tab=skills"><Sparkles size={16} />Skills Library</Link>
+        <Link className="vo-nav-row vo-nav-inbox" href="/value-operations?tab=inbox"><ClipboardCheck size={16} />Action Inbox<span>{decisions.length}</span></Link>
+        <div className="vo-nav-spacer" />
+        <Link className="vo-nav-row" href="/settings"><ShieldCheck size={16} />Settings</Link>
+      </nav>}
+      {isAllianz && <aside className="vo-workbench-context" aria-label="Selected portfolio context">
+        <section className="vo-context-stream">
+          <span className="vo-context-eyebrow">VALUE STREAM · CROSS-CUTTING</span>
+          <label className="vo-context-select-label" htmlFor="vo-stream-select">Portfolio scope</label>
+          <select id="vo-stream-select" value={streamFilter || ""} onChange={event => {
+            const next = new URLSearchParams(query);
+            event.target.value ? next.set("stream", event.target.value) : next.delete("stream");
+            setLocation(`/value-office?${next.toString()}`);
+          }}>
+            <option value="">All value streams</option>
+            {vro.streams.map(stream => <option key={stream.id} value={stream.id}>{displayValueStreamName(stream.name)}</option>)}
+          </select>
+          <h2>{activeStream ? displayValueStreamName(activeStream.name) : "All value streams"}</h2>
+          <p>{activeStream ? displayValueProposition(activeStream.name, null, activeStream.description, true) || "No value proposition is recorded for this stream." : "Cross-cutting propositions connect projects to outcomes, segments and evidence."}</p>
+          <div className="vo-context-health"><span className={`vo-health-dot is-${streamHealth.state}`} /><span>Project delivery: {streamHealth.label}</span><small>Not KPI target performance · {activeStreamProjects.length} linked projects</small></div>
+          <div className="vo-context-stat-row"><span><b>{activeStream ? activeStreamProjects.length : vro.streams.length}</b>{activeStream ? "projects" : "streams"}</span><span><b>{activeStream ? activeStreamProjects.reduce((count, project) => count + (byProject.get(project.id)?.length ?? 0), 0) : benefits.length}</b>{activeStream ? "adopted KPI links" : "adopted benefits"}</span></div>
+        </section>
+        <div className="vo-context-list-head"><div><span className="vo-context-eyebrow">IN THIS WORKSPACE</span><h3>Linked work</h3></div><span>{visibleLinkedProjects.length}</span></div>
+        <div className="vo-context-projects">
+          {visibleLinkedProjects.length ? visibleLinkedProjects.map(project => <Link key={project.id} className="vo-context-project" href={projectLink(project)}>
+            <span className="vo-context-project-icon"><FolderKanban size={14} /></span>
+            <span><strong>{project.name}</strong><small>{project.divisionName} · {project.owner}</small><em>{project.status}</em></span>
+          </Link>) : <div className="vo-context-empty">{loading ? "Loading linked projects…" : "No projects match this stream and search."}</div>}
+        </div>
+        <Link className="vo-context-create" href="/dashboard?tab=opportunities&create=opportunity"><span>＋</span>Create Project Opportunity</Link>
+        <section className="vo-context-starts">
+          <div><strong>Projects preparing to start</strong><b>{projectsPreparing.length}</b></div>
+          {projectsPreparing.length ? projectsPreparing.slice(0, 3).map(project => <Link key={project.id} href={projectLink(project)}>{project.name}<small>{project.status}</small></Link>)
+            : <p>No Draft or Pending Approval Project records. Opportunities and Business Cases are not counted as projects.</p>}
+        </section>
+      </aside>}
       <main className="vo-main">
         {!isAllianz ? <section className="vo-scope-error" role="alert"><ShieldCheck size={25} /><h1>Value Office is scoped to Allianz Group</h1><p>This workspace is unavailable for the selected company. No Allianz records are shown.</p><Link className="vo-button" href="/dashboard">Return to dashboard</Link></section> : <>
           <div className="vo-page-top">
             <div><div className="vo-eyebrow">{meta.eyebrow}</div><h1>{meta.title}</h1><p>{meta.description}</p></div>
             <div className="vo-actions"><RefreshButton busy={vro.isLoading || operations.isFetching} onClick={refresh} /><Link className="vo-button vo-button-primary" href="/value-operations?tab=inbox"><ClipboardCheck size={14} /> Open Action Inbox</Link></div>
           </div>
+          <section className="vo-lifecycle-rail" aria-label="Connected value lifecycle">
+            <Link className={`vo-lifecycle-stage${active === "portfolio" ? " is-current" : ""}`} href="/dashboard?tab=opportunities"><span className="vo-lifecycle-pill">Discover</span><small>Project Opportunity</small></Link>
+            <Link className={`vo-lifecycle-stage${active === "investments" ? " is-current" : ""}`} href="/value-office?tab=investments"><span className="vo-lifecycle-pill">Plan</span><small>Business Case</small></Link>
+            <Link className="vo-lifecycle-stage" href="/dashboard?tab=portfolios"><span className="vo-lifecycle-pill">Execute</span><small>Project</small></Link>
+            <Link className={`vo-lifecycle-stage${active === "outcomes" ? " is-current" : ""}`} href="/value-office?tab=outcomes"><span className="vo-lifecycle-pill">Measure</span><small>KPIs &amp; value</small></Link>
+            <Link className={`vo-lifecycle-stage${active === "decisions" ? " is-current" : ""}`} href="/value-operations?tab=inbox"><span className="vo-lifecycle-pill">Optimize</span><small>Agent + human review</small></Link>
+          </section>
           <nav className="vo-tabs" aria-label="Value Office views">
             {views.map((view, index) => <button key={view.id} type="button" aria-current={active === view.id ? "page" : undefined} onClick={() => go(view.id)}>
               <span className="vo-tab-icon">{[<GitBranch key="g" />, <Landmark key="l" />, <Target key="t" />, <CheckCircle2 key="c" />, <FileCheck2 key="f" />, <ClipboardCheck key="d" />, <ShieldCheck key="s" />][index]}</span>{view.label}
@@ -172,12 +255,54 @@ export default function ValueOfficeWorkspace() {
           {error && <div className="vo-error" role="alert"><strong>Some Value Office records could not be loaded.</strong><span>{error}</span><RefreshButton busy={false} onClick={refresh} /></div>}
           {(independentSourceView || (!loading && !error)) && <>
             {active === "portfolio" && <div className="vo-view">
-              <div className="vo-metric-grid">
-                <MetricCard featured label="Linked investments" value={projects.length} note="VRO project records" fields={explanation("Linked investments", "Count of project records returned by the tenant VRO portfolio endpoint.", `${projects.length} project records.`, unavailable, `${projects.length} project records`, unavailable, "Project record count only; no approval or spend status implied.", unavailable, unavailable)} />
-                <MetricCard label="Value streams" value={vro.streams.length} note="Source stream records" fields={explanation("Value streams", "Count of source value-stream records.", `${vro.streams.length} value-stream records.`, unavailable, `${vro.streams.length} value streams`, unavailable, "Source record count only.", unavailable, unavailable)} />
-                <MetricCard label="Adopted benefits" value={benefits.length} note="Adopted portfolio records" fields={explanation("Adopted benefits", "Count of benefit records explicitly marked adopted.", "Tenant VRO portfolio state.", unavailable, `${benefits.length} adopted records`, unavailable, "Adoption flag is source-recorded; it does not establish attribution.", portfolio ? portfolio.reviews.map(r => `${r.kind}: ${r.decision} · ${when(r.at)}`).join("; ") || "No reviews recorded." : unavailable, unavailable)} />
-                <MetricCard label="Observed measurements" value={opState?.observations.length ?? "Unavailable"} note="Saved case observations" fields={explanation("Observed measurements", "Count of saved value-operation observations.", opState ? `${opState.observations.length} observation records.` : unavailable, unavailable, "Project links appear only when source records identify them.", opState?.observations.length ? `${opState.observations.length} observed records.` : "No observations recorded.", "Saved measurements are observed values, not causal attribution.", unavailable, unavailable)} />
+              <section className="vo-objective-workspace" aria-label="Portfolio value objectives">
+                <VroObjectivesPanel />
+              </section>
+              <div className="vo-portfolio-facts" aria-label="Portfolio workflow counts">
+                <span><b>{projects.length}</b> linked projects</span>
+                <span><b>{financeValidatedBenefits.length}</b> Finance-validated benefits</span>
+                <Link href="/value-operations?tab=inbox"><b>{decisions.length}</b> human reviews <ArrowRight size={12} /></Link>
               </div>
+              <section className="vo-stream-section">
+                <div className="vo-stream-section-head"><div><h2>Value streams</h2><p>Cross-cutting value propositions with their linked projects and measures.</p></div><span>{vro.streams.length} source streams</span></div>
+                {vro.streams.length ? <div className="vo-stream-accordions">{vro.streams.map(stream => {
+                  const streamProjects = projects.filter(project => project.valueStreamId === stream.id);
+                  const streamProjectIds = new Set(streamProjects.map(project => project.id));
+                  const streamBenefits = benefits.filter(benefit => !!benefit.projectId && streamProjectIds.has(benefit.projectId));
+                  const health = portfolioProjectHealth(streamProjects, loading);
+                  return <details className="vo-stream-accordion" key={stream.id} open={streamFilter === stream.id}>
+                    <summary>
+                      <span className="vo-stream-summary-main"><span className={`vo-health-dot is-${health.state}`} /><span><strong>{displayValueStreamName(stream.name)}</strong><small>{displayValueProposition(stream.name, null, stream.description, true) || "No value proposition is recorded for this stream."}</small></span></span>
+                      <span className="vo-stream-summary-stats"><b>{streamProjects.length}</b> projects <i /> <b>{streamBenefits.length}</b> adopted benefits</span>
+                      <span className="vo-stream-health">Delivery: {health.label}</span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </summary>
+                    <div className="vo-stream-accordion-content">
+                      <div className="vo-stream-target-status">KPI target performance is not assessed here: the source records do not specify whether each measure should increase, decrease or stay within a range.</div>
+                      {streamProjects.length ? streamProjects.map(project => {
+                        const projectBenefits = streamBenefits.filter(benefit => benefit.projectId === project.id);
+                        return <article className="vo-stream-project" key={project.id}>
+                          <div className="vo-stream-project-head"><Link href={projectLink(project)}>{project.name}<ExternalLink size={12} /></Link><span className="vo-badge neutral">{project.status || "Status unavailable"}</span></div>
+                          <p>{project.divisionName} · {project.owner}</p>
+                          {projectBenefits.length ? <div className="vo-stream-kpis">{projectBenefits.map(benefit => {
+                            const baselineApproved = !!portfolio && !!approvedVroBaseline(portfolio, benefit);
+                            const latestFinance = portfolio?.reviews.filter(review => review.benefitId === benefit.id && review.benefitVersion === benefit.version && review.kind === "finance").sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+                            const financeValidated = baselineApproved && latestFinance?.decision === "approve";
+                            return <Link className="vo-stream-kpi" key={benefit.id} href={`/dashboard/vro?benefit=${encodeURIComponent(benefit.id)}`}>
+                              <span><strong>{benefit.metric}</strong><small>{benefit.name}</small></span>
+                              <span><b>Current</b> {benefit.current} {benefit.unit}<small>Target {benefit.target} {benefit.unit}</small></span>
+                              <em className={financeValidated ? "is-validated" : ""}>{financeValidated ? "Finance validated" : latestFinance?.decision === "return" ? "Returned by Finance" : "Not Finance-validated"}</em>
+                            </Link>;
+                          })}</div> : <div className="vo-stream-no-kpi">No adopted benefit is explicitly linked to this project.</div>}
+                        </article>;
+                      }) : <Empty>No project records are explicitly linked to this value stream.</Empty>}
+                      {streamBenefits.length > 0 && <div className="vo-stream-footer-note">Measures remain separate by unit. No stream-level value is inferred from project or KPI links.</div>}
+                    </div>
+                  </details>;
+                })}</div> : <Empty>No source value-stream records are available.</Empty>}
+              </section>
+              <details className="vo-map-details">
+                <summary>Open detailed portfolio map <span>Projects, adopted benefits and source references</span><ChevronDown size={15} /></summary>
               <div className="vo-graph-heading"><div><h2>Portfolio value graph</h2><p>Value streams → projects → benefits and evidence</p></div><Link className="vo-badge blue" href="/dashboard?tab=portfolios"><Workflow size={12} /> View all projects</Link></div>
               <label className="vo-project-filter">Value stream
                 <select value={streamFilter || ""} onChange={event => {
@@ -214,18 +339,19 @@ export default function ValueOfficeWorkspace() {
                   </article>) : <Empty>No adopted benefit records are available to connect to this portfolio graph.</Empty>}
                 </section>
               </div>}
+              </details>
             </div>}
             {active === "investments" && <div className="vo-embedded"><div className="vo-embedded-note"><BriefcaseBusiness size={16} /><span><strong>Existing Business Case Assessment</strong> · tenant-scoped records, source errors and write permissions remain with the assessment workflow.</span></div><BusinessCaseAssessment /></div>}
             {active === "outcomes" && <div className="vo-embedded"><div className="vo-embedded-note"><Activity size={16} /><span><strong>Existing KPI attribution records</strong> · observed KPI values are not treated as causal attribution without source evidence.</span></div><KPIAttributionPanel /></div>}
             {active === "benefits" && <div className="vo-view">
               <div className="vo-metric-grid"><MetricCard featured label="Adopted benefit records" value={benefits.length} note="Explicitly adopted in VRO" fields={explanation("Adopted benefits", "Count of benefit records with adopted=true.", "Tenant VRO portfolio records.", unavailable, `${benefits.length} adopted records`, unavailable, "Adoption is not the same as Finance validation or attribution.", portfolio?.reviews.map(r => `${r.kind}: ${r.decision} · ${when(r.at)}`).join("; ") || "No review history recorded.", unavailable)} />
                 <MetricCard label="Current baseline reviews" value={benefits.filter(item => !!portfolio && !!approvedVroBaseline(portfolio, item)).length} note="Current benefit version" fields={explanation("Current baseline reviews", "Count of adopted benefits with an approved baseline matching the current source snapshot.", "Version-bound VRO baseline review records.", unavailable, benefits.filter(item => !!portfolio && !!approvedVroBaseline(portfolio, item)).map(item => item.name).join(", ") || "No approved current baselines.", unavailable, "An approved current-version baseline is required; count does not imply Finance approval.", portfolio?.reviews.map(r => `${r.kind}: ${r.decision} · ${when(r.at)}`).join("; ") || "No review history recorded.", unavailable)} />
-                 <MetricCard label="Finance approvals" value={benefits.filter(item => portfolio?.reviews.find(review => review.benefitId === item.id && review.benefitVersion === item.version && review.kind === "finance")?.decision === "approve").length} note="Latest review · current benefit version" fields={explanation("Finance approvals", "Count of adopted benefit versions whose latest Finance review is approved.", "Version-bound VRO Finance review records.", unavailable, benefits.map(item => item.name).join(", ") || "No adopted benefits.", unavailable, "An older approval does not override a later returned review.", portfolio?.reviews.map(r => `${r.kind}: ${r.decision} · ${when(r.at)}`).join("; ") || "No review history recorded.", unavailable)} />
+                 <MetricCard label="Finance approvals" value={benefits.filter(item => latestFinanceReview(item)?.decision === "approve").length} note="Latest review · current benefit version" fields={explanation("Finance approvals", "Count of adopted benefit versions whose latest Finance review is approved.", "Version-bound VRO Finance review records.", unavailable, benefits.map(item => item.name).join(", ") || "No adopted benefits.", unavailable, "An older approval does not override a later returned review.", portfolio?.reviews.map(r => `${r.kind}: ${r.decision} · ${when(r.at)}`).join("; ") || "No review history recorded.", unavailable)} />
                 <MetricCard label="Project-linked benefits" value={benefits.filter(item => !!item.projectId).length} note="Actual project IDs present" fields={explanation("Project-linked benefits", "Count of adopted benefit records with a projectId.", "Tenant VRO benefit records.", unavailable, benefits.filter(item => item.projectId).map(item => item.name).join(", ") || "No project links are recorded.", unavailable, "Only explicit project links are counted.", unavailable, unavailable)} /></div>
               <Panel title="Adopted benefits register" subtitle="Benefit values and review states come from the live tenant portfolio record.">
                 {benefits.length ? <div className="vo-table-scroll"><table className="vo-table"><thead><tr><th>Benefit / version</th><th>Measure</th><th>Baseline / period</th><th>Target / current</th><th>Owner</th><th>Linked investment</th><th>Source reference</th><th>Validation</th></tr></thead><tbody>{benefits.map(item => {
                   const base = portfolio && approvedVroBaseline(portfolio, item);
-                  const finance = portfolio?.reviews.find(review => review.benefitId === item.id && review.benefitVersion === item.version && review.kind === "finance");
+                   const finance = latestFinanceReview(item);
                   const project = projects.find(p => p.id === item.projectId);
                   return <tr key={item.id}><td><Link href={`/dashboard/vro?benefit=${encodeURIComponent(item.id)}`}><strong>{item.name}</strong><small>Version {item.version} · {item.phase >= 0 ? ["Define", "Baseline", "Plan", "Track", "Realize and validate"][item.phase] : "Phase unavailable"}</small></Link></td>
                     <td>{item.metric}</td><td>{item.baseline} {item.unit}<small>{item.baselinePeriod}</small></td><td>{item.target} {item.unit}<small>Current: {item.current} {item.unit}</small></td><td>{item.owner}</td>
@@ -280,6 +406,46 @@ export default function ValueOfficeWorkspace() {
           <footer className="vo-footer">Allianz Group · Value Realization Office</footer>
         </>}
       </main>
+      {isAllianz && <aside className="vo-agent-dock" aria-label="Value Agent">
+        <header className="vo-agent-header"><span className="vo-agent-mark"><Sparkles size={16} /></span><span><strong>Value Agent</strong><small>Findings · not approvals</small></span><span className="vo-agent-count">{decisions.length}</span></header>
+        <nav className="vo-agent-tabs" role="tablist" aria-label="Value Agent panels">
+          {(["insights", "math", "inbox"] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={agentTab === tab} className={agentTab === tab ? "is-selected" : ""} onClick={() => setAgentTab(tab)}>{tab === "insights" ? "Insights" : tab === "math" ? "Math" : "Inbox"}</button>)}
+        </nav>
+        <div className="vo-agent-scroll">
+          {agentTab === "insights" && <section className="vo-agent-card">
+            <span className="vo-agent-label">LATEST SAVED ANALYSIS</span>
+            {latestAnalysis?.error ? <p className="vo-agent-error">Saved analysis failed: {latestAnalysis.error}</p>
+              : latestAnalysis?.text ? <><strong>Recorded finding</strong><p>{latestAnalysis.text.length > 360 ? `${latestAnalysis.text.slice(0, 357).trimEnd()}…` : latestAnalysis.text}</p><small>{when(latestAnalysis.at)}</small><Link className="vo-agent-record-link" href="/value-office?tab=governance">Open saved analysis <ArrowRight size={11} /></Link></>
+                : <p>No saved analysis is available for this portfolio. This view does not start a new AI run.</p>}
+            <div className="vo-agent-separation">Agents can provide findings; approval and source-record changes remain with authorized people.</div>
+          </section>}
+          {agentTab === "math" && <section className="vo-agent-card vo-agent-math">
+            <span className="vo-agent-label">VALUE DRIVER TREE</span>
+            <strong>Group Operating Profit</strong>
+            <div className="vo-math-connector" />
+            <b>Net Underwriting Result</b>
+            <p>Earned Premiums − (Claims Costs + Operating Expenses)</p>
+            <span className="vo-agent-label">OPERATIONAL DRIVERS</span>
+            <ul><li>Automation rate and claims processing time</li><li>Unit cost per FTE and FTE capacity</li><li>Vendor rate-card compliance and service fees</li><li>Operating expense per policy</li><li>Cloud / AI run cost per claim or policy</li></ul>
+            <span className="vo-agent-label">GROUP OUTCOMES</span>
+            <p>Combined Ratio · Operating Profit · Return on Equity (RoE)</p>
+            <span className="vo-agent-label">REALIZED VALUE MODEL</span>
+            <p className="vo-agent-formula">Δ FTE efficiency × Cost/FTE + third-party spend reduction − tech amortization</p>
+            <span className="vo-agent-label">STRATEGIC ALIGNMENT</span>
+            <p>Growth · Margin Expansion · Capital Efficiency</p>
+            <small>Driver values appear only when present in source records. Finance-validated value stays separate from forecast and operational measures; capitalization and tax treatment remain explicit demonstration assumptions until Finance rules are supplied.</small>
+          </section>}
+          {agentTab === "inbox" && <section className="vo-agent-review-list">
+            <span className="vo-agent-label">HUMAN REVIEW REQUIRED · {decisions.length}</span>
+            {decisions.length ? decisions.slice(0, 4).map(item => <Link key={item.key} href={item.href} className="vo-agent-review"><strong>{item.title}</strong><small>{item.source} · {item.detail}</small><span>Open review <ArrowRight size={12} /></span></Link>)
+              : <p className="vo-agent-empty">No pending human reviews are recorded.</p>}
+          </section>}
+        </div>
+        <footer className="vo-agent-footer">
+          <Link className="vo-agent-open-inbox" href="/value-operations?tab=inbox"><ClipboardCheck size={14} />Open Action Inbox <ArrowRight size={13} /></Link>
+          <small>Agent findings do not authorize data changes.</small>
+        </footer>
+      </aside>}
     </div>
   </div>;
 }
