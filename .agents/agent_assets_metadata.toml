@@ -229,14 +229,14 @@ content_type = "text/markdown"
 id = "Gl9GZhbd0wJ3wqE2N2egG"
 uri = "file://.local/tasks/vro-completion-checklist.md"
 type = "text"
-title = "Master implementation checklist — reconciled"
-description = "Original 300 rows retained; opportunity-first policy reopened and eight current Workbench acceptance checks recorded separately from historical completion."
+title = "Updated master checklist — 366 requirements"
+description = "The same master list, including 12 new Admin requirements. 299 historically checked; 67 open."
 logical_id = "78a8c2c7-87ce-4e03-aec9-21435389126d"
-content_hash = "sha256:9afcca87986e8801571d72967d1f0df7290c2ce7f580438abd0c1859ffb601aa"
-size = 224563
-mtime_ms = 1792964495361
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/944a8885-1f18-4a24-8696-30d7da4b9f5d"
-storage_version_token = "1792964528634938"
+content_hash = "sha256:3739e3d8231932c776ba341371ae55e78cb14304cf1700eb99596a064b36707a"
+size = 239040
+mtime_ms = 1792970145351
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/4e3fbdfb-f216-4cfb-8d80-81d06379c295"
+storage_version_token = "1792970248502449"
 content_type = "text/markdown"
 
 [[outputs]]
@@ -285,12 +285,54 @@ content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.shee
 id = "Q4qrESVGVPxic9hPIUR_D"
 uri = "file://research/allianz-vro-owner-verbatim.md"
 type = "text"
-title = "Owner verbatim requirements — updated"
-description = "Now includes the Unified Workbench request, executive workflow, opportunity-first policy, lifecycle image references and mode clarification."
+title = "Updated verbatim — including the Admin request"
+description = "Your latest wording preserved exactly, alongside the previous source texts and original design references."
 logical_id = "8ae60eb5-c081-4cdc-85e0-687ad6f7eb4c"
-content_hash = "sha256:ca0ad3b13b1d20da70256a16534b0c5394b494fd8d7722d2d3c97fd5e0b490df"
-size = 90370
-mtime_ms = 1792964507113
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/8ae60eb5-c081-4cdc-85e0-687ad6f7eb4c/0fc3ab8b-dd99-4cfa-817b-2580b1869584"
-storage_version_token = "1792964529306927"
+content_hash = "sha256:44a13868850f584e51264b8014a32771a5d63d9c3627cfd0b8cefd76ac90891a"
+size = 130671
+mtime_ms = 1792969986207
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/8ae60eb5-c081-4cdc-85e0-687ad6f7eb4c/b0ca560f-7654-4e50-a773-47bee56fb1e5"
+storage_version_token = "1792970249772884"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "xHN0NnWCLQ0AFIfWa1BD-"
+uri = "file://research/monday-vro-temporal-graph-plan.md"
+type = "text"
+title = "Monday VRO — Requirements, Mapping & Temporal Graph Plan"
+description = "Detailed 518-line specification: revised Monday master prompt, source ownership, boards and field dictionary, Waterfall/SAFe plans, business mapping, temporal graph, agent reasoning, synchronization and acceptance tests."
+logical_id = "0d5f8e5a-0177-41c4-bcd5-025013ccd2c3"
+content_hash = "sha256:062ab3a1db3d07b60e04e8ed2ce98f44f5e34cc753bed392990ead975d69d1a4"
+size = 47051
+mtime_ms = 1792968486548
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/0d5f8e5a-0177-41c4-bcd5-025013ccd2c3/8c56302d-c55e-4d27-be41-127d0145eb71"
+storage_version_token = "1792968596632889"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "g7cFHkOjGbzhQ0a0xfOqP"
+uri = "file://research/monday-native-ai-features-rules.md"
+type = "text"
+title = "Monday AI — features, rules and issues"
+description = "Ten linked implementation features, 30 business rules, corrected agent prompts, ontology mapping and acceptance tests. Implementation remains open."
+logical_id = "2f8de9e5-0fa7-464d-82b5-8b043a55b099"
+content_hash = "sha256:bc982827c11d313fc9aafd0605974d3ba15010ccf20d39858f8804bc6100cf65"
+size = 32642
+mtime_ms = 1792969413003
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/2f8de9e5-0fa7-464d-82b5-8b043a55b099/de44436b-1d70-4549-9da3-6ec888e8ee42"
+storage_version_token = "1792969728953149"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "jttnzsA6PdlyuA6rpIFEZ"
+uri = "file://research/vro-admin-data-connections-and-mapping.md"
+type = "text"
+title = "Admin connections, imports and ontology mapping"
+description = "Customer Monday connections, real board selection, central uploads, saved mappings, graph lineage and acceptance criteria."
+logical_id = "7b1d8308-8c0d-4697-9fa8-77ce58add53e"
+content_hash = "sha256:6a187908c39fc6cdb87a99d3e4c195a7f02d1252b29bf82dcc8c7e15a838d188"
+size = 12321
+mtime_ms = 1792969971791
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7b1d8308-8c0d-4697-9fa8-77ce58add53e/4a3db2f8-1651-4a2f-a7c8-0eba5fa8bbb2"
+storage_version_token = "1792970247783066"
 content_type = "text/markdown"

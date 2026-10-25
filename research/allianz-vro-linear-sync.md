@@ -4,6 +4,73 @@ This is a synchronization receipt, **not another implementation checklist**.
 Continue maintaining the same master checklist and owner verbatim source.
 Automatic synchronization remains disabled.
 
+## Verification status
+
+**Local verification of the previous 354-row snapshot is complete; full Linear
+document read-back is pending.** The save calls
+for the updated documents and new issues returned success. A security warning
+interrupted the subsequent read-back check. The owner selected:
+“Verify the local files and leave Linear read-back pending (recommended).”
+No further Linear results were fetched or used for this verification.
+
+Those local checks confirmed 354 unique requirement rows (299 historically checked,
+55 open), 30 business rules, ten feature-to-issue mappings covering all 54
+MON/MAI requirements, and exact text matches for all six embedded source files.
+These checks do not prove remote document contents or completed implementation.
+
+[Current Linear master — 366 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-366-requirements-8290723f653b)
+
+**Current continuation:** the single local register contains **366 unique rows:
+299 historically checked and 67 open**. It retains all previous rows, including
+MON01–MON30 and MAI01–MAI24, and adds ADM01–ADM12. Historical checkmarks are not a fresh acceptance
+audit. The sections below the current continuation describe the earlier
+300-row sync and remain historical context, not a competing active checklist.
+
+## Central Admin and mapping continuation
+
+- [Admin connections, imports, saved mappings and ontology specification](https://linear.app/smithfamilyusa/document/allianz-vro-admin-connections-imports-and-ontology-mapping-a05b0af902b7).
+- ADM01–ADM12 extend six existing feature issues: INN-402, INN-400, INN-401,
+  INN-406, INN-405 and INN-408. No duplicate feature issues were created.
+- The parent INN-398 and those six issues received append-only specification
+  links; the save calls returned success with Todo statuses.
+- The same master and owner-verbatim sources are updated, not replaced with
+  separate task lists. The new owner request is preserved word for word.
+- The current manual write synchronized five documents: the 366-row master,
+  updated verbatim record, native AI feature/rule specification, Monday temporal
+  graph plan and new Admin specification. All five save calls returned success;
+  five exact Markdown downloads were uploaded and 36 original image occurrences
+  were preserved in the verbatim reading copy.
+- This sync inspected destination issue/document metadata only; it did not retry
+  the previously flagged full-document read-back or claim that verification passed.
+- There are 66 Monday/AI/Admin requirements across the existing ten features.
+  The upload-role decision is explicitly pending, not silently inferred.
+
+Local validation confirms 366 unique requirements (299 historically checked,
+67 open), coverage of all 66 MON/MAI/ADM requirements in the existing feature
+mapping, balanced Markdown fences and unchanged text for the six original
+source transcriptions. These are local checks, not remote read-back proof.
+
+The current Admin specification records that the legacy generic source connect
+route does not verify provider access. The requested Admin experience, genuine
+customer Monday connections and graph/import proof remain implementation work;
+these document and issue updates do not deliver or certify those behaviors.
+
+## Monday and native AI continuation
+
+- Parent: [INN-398 — Replace Asana with Monday and govern native AI through VRO](https://linear.app/smithfamilyusa/issue/INN-398/replace-asana-with-monday-and-govern-native-ai-through-vro).
+- Ten child implementation features: **INN-399–INN-408**, mapped to all 54 MON/MAI requirements in `research/monday-native-ai-features-rules.md`.
+- [Monday replacement, ontology and temporal graph plan](https://linear.app/smithfamilyusa/document/allianz-vro-monday-replacement-ontology-and-temporal-graph-5e77c6e57a3d).
+- [Native Monday AI features, 30 business rules, corrected prompts and acceptance tests](https://linear.app/smithfamilyusa/document/allianz-vro-native-monday-ai-features-and-business-rules-812b0a1ab6e6).
+
+These issues are **Todo**, not completed work. Native Monday agents, boards,
+webhooks, source migration and runtime exchange have not been claimed configured.
+The dedicated project's original V2 Workbench parent and eight child issues
+remain in place. No other Linear project was modified.
+
+The owner-verbatim source contains the latest request and all five new attachments
+in full, plus the earlier Monday workspace master prompt with its incomplete
+ending preserved. All six embedded source transcriptions match their originals.
+
 ## Dedicated destination
 
 [Allianz VRO — Unified Workbench](https://linear.app/smithfamilyusa/project/allianz-vro-unified-workbench-b1ec0e6d4522)
@@ -11,7 +78,7 @@ Automatic synchronization remains disabled.
 All writes in this sync target this new project. The existing Agentic PPM,
 Strategic, and Capability and Disruption Innovation projects were not modified.
 
-## Requirements and source documents
+## Historical 300-row synchronization: requirements and source documents
 
 - [Master implementation checklist — all 300 source rows](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-300-requirements-8290723f653b)
 - [Owner verbatim requirements and original images](https://linear.app/smithfamilyusa/document/allianz-vro-owner-verbatim-requirements-and-images-9a2260260bd2)

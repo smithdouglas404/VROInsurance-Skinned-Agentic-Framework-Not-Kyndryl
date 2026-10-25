@@ -1,0 +1,30 @@
+---
+name: Monday source ownership and temporal ontology
+description: Owner direction for the Asana replacement, shared mapping model and methodology-aware temporal knowledge graph.
+---
+
+Monday replaces Asana and is intended as the system of record for incoming opportunity, Business Case and project information. The owner also wants approved project-related updates to flow back and Monday structures for relationships, agent insights and recommendations.
+
+Monday/MCP-derived records and uploaded data, including Excel, must map through one standard business ontology. Project methodology must preserve Waterfall versus scaled-agile terminology and structure. Agents must traverse a temporal graph capable of explaining investment, case and relationship changes over time, not just current state.
+
+**Why:** The owner explicitly expanded the Monday role beyond task synchronization to governed lifecycle data, methodology-aware mapping and historical agent reasoning.
+
+**How to apply:** Retain existing lifecycle/approval functionality while defining source ownership and mappings. Do not assume a chat MCP connection creates runtime sync, a connected-board link is a temporal graph, or earlier Asana permissions transfer automatically. Do not invent historical facts or silently force Waterfall structures into SAFe.
+
+The owner confirmed that formal approvals stay in the VRO Action Inbox and are mirrored to Monday; each project gets one methodology-specific plan board; and selected existing Asana links migrate only after a preview.
+
+**Why:** The owner explicitly chose all three of these operating rules when presented with alternatives.
+
+**How to apply:** Do not re-ask those same decisions or implement their rejected alternatives. Still verify the correct Monday account/workspace, board capabilities and particular record/mapping manifest before writes. Choosing previewed migration does not authorize deleting Asana records or transferring every existing link automatically.
+
+The owner wants native Monday AI to perform opportunity/Business Case pre-validation, triage and follow-ups before information enters VRO, with features and configurable business rules captured rather than lost in prompts.
+
+**Why:** The owner supplied five agent/rule/webhook/UI/test references and explicitly asked to implement appropriate validation on Monday and map it to the existing ontology.
+
+**How to apply:** Prefer supported native agent jobs/AI blocks for soft checks, retain typed/authenticated VRO enforcement and Action Inbox decisions, and preserve the supplied text separately from corrected requirements. Source examples do not override the existing separation of forecast from Finance-validated actuals or authorize automatic duplicate rejection/lifecycle advancement.
+
+Centralize customer source connections, document/Excel intake, saved mappings and ontology/lineage inspection in the Admin experience. Contextual upload entry points should lead to that shared workflow, not maintain independent importers.
+
+**Why:** The owner wants clients to inspect genuine connection, saved mapping and graph evidence, connect their own Monday and select their own boards, rather than trust an opaque or simulated integration.
+
+**How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Preserve existing documents and history on disconnect. Central location does not by itself authorize removing contributor upload rights; clarify admin-only versus editor submission permissions.

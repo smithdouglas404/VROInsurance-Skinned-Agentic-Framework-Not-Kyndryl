@@ -62,3 +62,4 @@
 - [Allianz value objectives](vro-value-objectives.md) — five first-page VRO objectives; synthetic inputs must reconcile to projects/cases and the Value Driver Tree.
 - [ECC open-source skills](ecc-open-source-skills.md) — use ECC OSS only, not hosted ECC or GitHub; keep Allianz-owned skill revisions in the app database.
 - [Value lifecycle rail](value-lifecycle-rail.md) — keep the Allianz-light connected rail and stage-specific skills; route Optimize through HITL. “Unified Workbench” is the approved VRO shell name.
+- [Monday temporal ontology](monday-temporal-ontology.md) — Monday replaces Asana; shared source mapping, distinct Waterfall/SAFe profiles and temporal graph reasoning.

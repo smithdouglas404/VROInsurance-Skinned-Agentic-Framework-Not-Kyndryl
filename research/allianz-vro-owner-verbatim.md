@@ -1130,3 +1130,841 @@ I need you to perform a sync to Linear because I've removed the automatic sync. 
 ```text
 You might need to create a section just for Linear because I have another project in there, so be careful
 ```
+
+## Monday replacement and temporal knowledge graph
+
+```text
+i will replace asana with monday but i want to tell you what monday will now do
+```
+
+```text
+Here's the master prompt that I'm going to want you to run, so then you can actually create any type of requirements. But this is the master prompt for Monday using the MCP to create the work between opportunity, business, and project. It's going to need you to add additional information or replace some of the information that they actually have in here in terms of the data that needs to be captured. I'm trying to make sure that Monday is the system of record for information coming in, as well as potentially setting up any additional boards for information that we're tracking that needs to go back out, if people are updating stuff in here to update the project-related data. And then any information like a board that can also store any of the relationship type information or AI insights and recommendations that the agents are doing. The one thing in order for agents to come up with insights and recommendations, we still are missing a knowledge graph. So based on where the system is today, I would like you to back into an ontology and knowledge graph so that what we can do is map the MCP stuff that might come in to the knowledge graph as well as any uploads that might come from another system. So that if it's doing Excel, et cetera, we actually have a business mapping tool that allows you to map your project data as well as any of your other data that might be mapped to a business case, might be mapped to a opportunity or actually also as a project. You might actually have project data that you want to go ahead and map. So I want a detailed project plan that's like for a waterfall or for a scaled agile project so that we can get the right terminology in there where they can actually set the type of methodology being used for the project, so that when they're mapping the data, it's mapping to the right things. A scaled agile information is being mapped to scaled agile and a project data for a waterfall is being mapped to a waterfall project. But then our agents will actually traverse the knowledge graph for information. I would like the knowledge graph to be a temporal graph so that we're actually able to look at data and changes for investments or for business cases, et cetera, over time, not just a regular static graph because we need to be able to look for insights. So that means that Monday, let me know if Monday would actually have to also be mapped to the knowledge graph as well. More than likely it does, but it needs to be mapped to the standard ontology and right to that.
+```
+
+Original attached master prompt, retained unchanged:
+
+`attached_assets/Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792967896257.txt`
+
+The attachment has 99 lines and stops at the third example's `Insurance Value Driver:` field. This is an explicit source limitation, not an inferred requirement.
+
+Specification: `research/monday-vro-temporal-graph-plan.md`.
+New requirements are recorded in the same master checklist as MON01–MON30.
+
+## Monday operating-rule selections
+
+Question presented: “Which rules should govern the Monday replacement?”
+
+Recorded selections, with no additional comments:
+
+```text
+Where should formal approvals happen?: VRO Action Inbox; mirror decisions to Monday (recommended)
+How should detailed project plans be organized?: One methodology-specific plan board per project (recommended)
+How should existing Asana-linked records be handled?: Preview and migrate selected links to Monday (recommended)
+```
+
+These are recorded form selections, not invented spoken quotations or evidence that a migration has executed.
+
+## Native Monday AI, rule offloading, webhook and dashboard request
+
+Owner request, verbatim:
+
+```text
+I want you to go ahead and look at monday.com. Monday.com also has some AI features in there that I think you might need So I just, again, wanted you to make sure that you're also looking at using some of the advanced AI features. So go look at the documentation to see if there are certain things we might be able to put in monday.com and set up in monday.com to be able to support some of the ongoing validation of the opportunity and the business case before it actually comes into our side. Because we've created rules, et cetera, we might be able to put that on their side. Here's some of the things that we'll be able to do to set up, and I want you to think about, or not think about, we'll implement on the monday.com side. 2. Since we already have an ontology model, does it make sense to at least map it to that so that we don't have a major issue? Just give me your ideas on that. Also turn all of these into features and business rules and issues so that we can-- I don't want to lose anything. And now I need you to update the verbatim slide fully. I want everything I've talked about verbatim in here.
+```
+
+The following five sections reproduce the complete supplied attachments. Their claims and instructions are source text, not evidence of implementation or approval of conflicting rules. The original files remain unchanged. This working record preserves the available supplied material; it is not a claim that inaccessible or unexported platform history has been recovered.
+
+The earlier Monday workspace master prompt is also reproduced below the five new attachments. Its incomplete ending is preserved; no missing source text has been invented.
+
+### Attachment: Pasted-Offloading-evaluation-rules-triage-and-validation-to-pl_1792968333664.txt
+
+``````text
+Offloading evaluation rules, triage, and validation to platform-level AI (like monday AI Agents or Atlassian Rovo) rather than hardcoding them into your custom Replit app is a smart architectural choice.
+
+It keeps your application lightweight and focused purely on custom UI/UX, while using the native platform to handle business rule enforcement, data validation, and automated follow-ups.
+
+---
+
+### Key AI Rules & Guardrails Across the Lifecycle
+
+#### 1. Opportunity Intake Rules (Automated Qualification & Hygiene)
+
+Instead of writing complex validation code in your app, let the intake agent act as a smart gatekeeper:
+
+* **Completeness & Quality Check:** Rule out submissions that lack minimal insurance context (e.g., if a user submits *"We should automate claims"* without specifying the line of business or estimated volume, the AI flags it as incomplete and asks follow-ups).
+* **Semantic Deduplication:** Before creating a new item, the AI checks existing opportunities to ensure the team isn't evaluating two identical proposals (e.g., matching *"Auto Underwriting Bot"* with *"Commercial Underwriting Auto-Decisioning"*).
+* **Initial Fit Scoring:** Auto-score incoming opportunities (1–5) based on strategic alignment with core insurance drivers (e.g., Expense Ratio, Loss Ratio, Claims Automation).
+
+#### 2. Business Case / Investment Case Rules (Actuarial & Risk Validation)
+
+When an opportunity is promoted to a Business Case, the platform AI applies financial and risk guardrails:
+
+* **Actuarial Sanity Checks:** The AI inspects financial inputs—such as NPV, Payback Period, or expected Combined Ratio impact. If someone claims a $50k project will drop the company's Combined Ratio by 5%, the AI flags the ROI assumption as unrealistic and prompts for actuarial sign-off.
+* **Risk & Complexity Tagging:** Automate risk tier assignment based on keywords and scope (e.g., any project modifying core underwriting engines or handling PII/claims data is automatically flagged as "High Regulatory Risk").
+* **Automated Executive Summaries:** Generate 2-sentence executive synopses and scoring rationales directly in the monday.com column updates for steering committee reviews.
+
+#### 3. Execution Project Rules (Predictive Health & Value Realization)
+
+During project delivery, native platform AI monitors execution signals to keep realized value metrics accurate:
+
+* **Automated Health Multipliers:** Dynamically adjust the Realized Value calculation based on project trajectory (e.g., if a project is blocked or delayed, the AI adjusts the health multiplier automatically rather than waiting for a manual monthly review).
+* **KRI (Key Risk Indicator) Alerting:** If budget burn exceeds progress percentage by more than 20% (e.g., 80% budget spent with only 40% progress), the AI flags the project as "At Risk" and generates a mitigation prompt for the project lead.
+
+---
+
+### Why Decoupling Rules from Your Code Works Better
+
+| Embedded in App Code | Platform AI / monday Agent Rules |
+| --- | --- |
+| Requires code redeployment in Replit every time business logic or scoring thresholds change. | Business users can edit prompts or rules directly in [monday.com/Jira](https://monday.com/Jira) without touching code. |
+| Hard to audit why a decision or score was calculated. | Activity logs record the exact reasoning and steps the agent took. |
+| App must poll or continuously query data to evaluate background items. | Agents run asynchronously inside the platform whenever a board item changes. |
+
+---
+
+### Recommended Division of Labor
+
+* **Your Replit Custom App:** Focuses on custom presentation, executive dashboarding, visual ROI sliders, and real-time data submission forms.
+* **monday.com Platform AI Agents:** Focus on background triage, applying scoring formulas, asking follow-up questions in item updates, and enforcing governance/approval thresholds.
+``````
+
+### Attachment: Pasted-Configuration-prompts-for-two-dedicated-AI-Agents-built_1792968379946.txt
+
+``````text
+Configuration prompts for two dedicated AI Agents built in the **monday.com AI Agent Builder**:
+
+1. **Opportunity Triage & Gatekeeper Agent:** Handles raw intakes, flags missing insurance context, checks for duplicates, and assigns strategic scores.
+2. **Business Case & Portfolio Evaluation Agent:** Enforces financial sanity checks, risk tagging, and calculates dynamic realized value based on live project health.
+
+---
+
+### Agent 1: Opportunity Triage & Gatekeeper Agent
+
+#### Setup in monday.com
+
+* **Role/Name:** `Insurance Opportunity Gatekeeper`
+* **Target Board:** `VRO Opportunities & Business Cases`
+* **Trigger:** `When a new item is created or submitted via WorkForm`
+
+#### Configuration Prompt (Paste into Agent Builder Profile/Instructions)
+
+```text
+You are the Insurance Opportunity Gatekeeper Agent for our Value Realization Office (VRO). Your job is to evaluate newly submitted opportunities, ensure data quality, run deduplication, and score strategic fit before an opportunity moves to a formal Business Case.
+
+When a new item is added to the "Stage 1: Opportunity Intake" group, execute the following steps:
+
+1. COMPLETENESS & QUALIFICATION CHECK:
+   - Check if "Problem Statement / Concept", "Line of Business", and "Estimated Annual Value ($)" are filled out.
+   - IF critical fields are missing: Post an item update stating: "Hi @Submitter, to move this opportunity to review, please provide: [List missing fields]." Keep "Stage Status" set to "Opportunity Intake".
+   
+2. DEDUPLICATION CHECK:
+   - Scan existing board items in "Stage 1" and "Stage 2".
+   - Compare the problem statement against existing items (e.g., matching "Claims Automation" against "FNOL Bot").
+   - IF a duplicate is found (similarity > 85%): Post an update: "Potential Duplicate Flagged: This opportunity closely matches existing Case ID [ID/Name]. Merging recommended." and set "Stage Status" to "Rejected/Duplicate".
+
+3. STRATEGIC SCORING (1-5 Scale):
+   - Analyze the opportunity against core insurance drivers:
+     * High Score (4-5): Directly impacts Loss Ratio, Expense Ratio, or Combined Ratio (>0.5% impact) in core lines (P&C, Claims, Underwriting).
+     * Medium Score (3): Operational efficiency with indirect financial impact.
+     * Low Score (1-2): Peripheral support idea with unclear ROI or high regulatory friction.
+   - Update the "Initial Strategic Score" column with your rating.
+
+4. NEXT ACTION:
+   - If Strategic Score >= 3 and fields are complete, update "Stage Status" to "Business Case Under Review" and notify the VRO Lead.
+
+```
+
+---
+
+### Agent 2: Business Case & Portfolio Evaluation Agent
+
+#### Setup in monday.com
+
+* **Role/Name:** `Actuarial & Value Realization Evaluator`
+* **Target Boards:** `VRO Opportunities & Business Cases` and `Insurance Project Execution Portfolio`
+* **Trigger:** `When "Stage Status" changes to "Business Case Under Review" OR when linked project "Delivery Health" updates`
+
+#### Configuration Prompt (Paste into Agent Builder Profile/Instructions)
+
+```text
+You are the Senior VRO Evaluator and Actuarial Validator. Your job is to audit financial assumptions on approved Business Cases and recalculate Realized Value dynamically as linked execution projects progress.
+
+TASK A: BUSINESS CASE FINANCIAL SANITY CHECK
+When "Stage Status" changes to "Business Case Under Review":
+1. Review "Target Financial Value ($)", "NPV ($)", "Estimated Implementation Cost ($)", and "Combined Ratio Impact (%)".
+2. ACTUARIAL SANITY GUARDRAIL:
+   - Check if ROI ratio (Target Financial Value / Implementation Cost) exceeds 10x.
+   - Check if Combined Ratio Impact claims > 2.0% reduction for a single project.
+   - IF these thresholds are exceeded: Update "Evaluation Summary & AI Notes" with: "CRITICAL: Financial assumptions exceed standard actuarial benchmarks. Requires formal Finance/Actuarial sign-off before Stage 3 approval." Set "Actuarial / Financial Model Sign-off" to "Pending".
+3. RISK TAGGING:
+   - If project involves core policy admin system, AI decisioning, or sensitive PII, set "Risk & Underwriting Complexity" to "High". Otherwise, set to "Low" or "Medium".
+4. DRAFT EXECUTIVE SUMMARY:
+   - Write a 2-sentence executive summary in the "Evaluation Summary & AI Notes" column summarizing ROI, risk tier, and line of business impact.
+
+TASK B: DYNAMIC REALIZED VALUE CALCULATION
+When a linked item on "Insurance Project Execution Portfolio" updates its "Progress %" or "Delivery Health":
+1. Fetch the linked project's "Progress %" and "Delivery Health".
+2. Apply the Health Multiplier:
+   - On Track = 1.0
+   - Minor Delay = 0.85
+   - Critical Blocked = 0.50
+3. Calculate:
+   Realized Financial Value ($) = Target Financial Value ($) * (Progress % / 100) * Health Multiplier
+4. Write the calculated value back to the "Realized Financial Value ($)" column on the parent Business Case item.
+
+```
+
+---
+
+### How to Activate These in monday.com
+
+1. Click **AI Agents** in the left navigation panel of your monday workspace.
+2. Click **+ New Agent** and select **Start from blank** (or use the Agent Builder).
+3. Under the **Profile tab**, paste the respective prompt into the Instructions section.
+4. Under the **Jobs tab**, select your trigger board (`VRO Opportunities & Business Cases`) and trigger event (e.g., *Item Created* or *Status Changed*).
+5. Grant the agent permission to edit columns on the target board and toggle the agent state to **Active**.
+``````
+
+### Attachment: Pasted--How-the-Webhook-Architecture-Works-When-an-AI-Agent-in_1792968409131.txt
+
+``````text
+### How the Webhook Architecture Works
+
+When an AI Agent in monday.com updates a column (e.g., calculates a new **Realized Value** or flags an **Actuarial Risk**), monday fires a webhook POST request to your Replit app. Your Replit app captures this payload, extracts the updated values, and instantly refreshes your web interface without requiring full page reloads.
+
+```
+┌─────────────────────────┐          ┌─────────────────────────┐          ┌─────────────────────────┐
+│   monday.com Platform   │          │   Replit Web App Server │          │  Live Custom Dashboard  │
+│                         │          │  (Express.js / Python)  │          │   (React / SSE Stream)  │
+│  [AI Agent Runs Rules]  │          │                         │          │                         │
+│           │             │          │                         │          │                         │
+│           ▼             │  HTTP    │                         │  Socket/ │                         │
+│   Column Value Updated  │─────────>│  POST /api/monday/hook  │─────────>│  UI Update Triggered    │
+│   (Realized Value, AI)  │  POST    │                         │  SSE     │  (KPI Gauge Moves)     │
+└─────────────────────────┘          └─────────────────────────┘          └─────────────────────────┘
+
+```
+
+---
+
+### Step 1: Handshake & Challenge Verification
+
+monday.com requires a **URL Challenge Verification** test when registering a webhook URL. Your Replit backend route must echo back the challenge payload to prove ownership.
+
+#### Replit Server Route Code (`Node.js / Express` Example)
+
+```javascript
+// server.js or routes/monday.js in Replit
+const express = require('express');
+const router = express.Router();
+
+router.post('/api/monday-webhook', async (req, res) => {
+  const { challenge, event } = req.body;
+
+  // 1. Mandatory monday.com Handshake Check
+  if (challenge) {
+    console.log('Received monday.com Challenge Token:', challenge);
+    return res.status(200).json({ challenge });
+  }
+
+  // 2. Process AI Agent Update Payload
+  if (event) {
+    const { boardId, pulseId, columnId, value, userId } = event;
+    console.log(`[Webhook Event] Board ${boardId} | Item ${pulseId} | Column ${columnId} updated`);
+
+    // Handle Specific AI Agent Column Updates
+    if (columnId === 'realized_financial_value') {
+      const updatedValue = value?.number || 0;
+      console.log(`New Realized Financial Value for Item ${pulseId}: $${updatedValue}`);
+      
+      // Notify Frontend via SSE or WebSocket
+      req.app.get('io').emit('vro-value-updated', {
+        itemId: pulseId,
+        realizedValue: updatedValue,
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    if (columnId === 'evaluation_summary_ai_notes') {
+      const aiNotes = value?.text || '';
+      console.log(`AI Evaluation Notes updated for Item ${pulseId}: ${aiNotes}`);
+      
+      req.app.get('io').emit('ai-notes-updated', {
+        itemId: pulseId,
+        notes: aiNotes
+      });
+    }
+  }
+
+  // Always respond with a 200 OK fast to prevent webhook retries
+  return res.status(200).send({ status: 'success' });
+});
+
+module.exports = router;
+
+```
+
+---
+
+### Step 2: Registering the Webhook in monday.com
+
+You can set up the webhook in monday.com in two ways:
+
+#### Option A: Via the monday.com UI (Quickest for Demos)
+
+1. Open your **VRO Opportunities & Business Cases** board.
+2. Click **Integrations** (top right) $\rightarrow$ Search for **Webhooks**.
+3. Select the recipe: *"When a column changes, send a webhook"*.
+4. Set the target URL to your live Replit URL:
+`[https://your-replit-app.replit.app/api/monday-webhook](https://your-replit-app.replit.app/api/monday-webhook)`.
+5. Select the **Realized Financial Value ($)** and **Evaluation Summary & AI Notes** columns as the trigger columns.
+
+#### Option B: Programmatically via GraphQL / Replit Agent
+
+Or give this snippet to Replit Agent to execute via the GraphQL API:
+
+```graphql
+mutation RegisterVROWebhook {
+  create_webhook(
+    board_id: 1234567890, 
+    url: "https://your-replit-app.replit.app/api/monday-webhook", 
+    event: change_column_value
+  ) {
+    id
+    board_id
+  }
+}
+
+```
+
+---
+
+### Step 3: Prompt Replit Agent to Build the Real-Time Route
+
+To build this webhook integration directly into your app, copy and paste this prompt to **Replit Agent**:
+
+```text
+Act as a Full-Stack Engineer. I need to set up a real-time Webhook listener in our Replit backend to capture updates from monday.com AI Agents.
+
+Please implement the following:
+
+1. SERVER ROUTE (/api/monday-webhook):
+   - Handle the initial monday.com handshake challenge (`req.body.challenge`) by immediately responding with `{ "challenge": req.body.challenge }`.
+   - Parse incoming webhook payloads for `change_column_value` events.
+   - Extract the updated `pulseId` (item ID), `columnId`, and new value object.
+
+2. WEBSOCKET / SSE STREAM:
+   - When the "realized_financial_value" or "evaluation_summary_ai_notes" column changes, emit a WebSocket/Socket.io event to connected dashboard clients.
+
+3. REPLIT FRONTEND DASHBOARD LISTENER:
+   - Add a frontend Socket listener in React that listens for `vro-value-updated`.
+   - Update the top-level VRO KPI Gauge widget in real time whenever a new Realized Financial Value is received from monday.com.
+
+Verify the route is active and logging incoming webhooks once deployed.
+
+```
+``````
+
+### Attachment: Pasted-Here-is-a-complete-production-ready-React-dashboard-com_1792968440616.txt
+
+``````text
+Here is a complete, production-ready React dashboard component configured for Replit. It connects via Socket.io, receives real-time column updates from monday.com AI Agents, and dynamically renders live KPIs, an AI risk banner, and an interactive value realization chart.
+
+---
+
+### React Component (`VRODashboard.jsx`)
+
+```jsx
+import React, { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
+
+// Initialize socket connection (Replit auto-detects host in development/production)
+const socket = io();
+
+export default function VRODashboard() {
+  const [vroData, setVroData] = useState({
+    itemId: '9876543210',
+    caseName: 'FNOL AI Claims Automation',
+    targetValue: 1200000,
+    realizedValue: 780000, // Updated in real time by monday.com AI Agents
+    progressPct: 65,
+    health: 'On Track',
+    aiNotes: 'Evaluating initial claims throughput. Actuarial checks passed.',
+    isAiFlagged: false,
+    lastUpdated: new Date().toLocaleTimeString()
+  });
+
+  const [connectionStatus, setConnectionStatus] = useState('Connecting...');
+
+  useEffect(() => {
+    // Connection state listeners
+    socket.on('connect', () => setConnectionStatus('Connected to monday.com Bridge'));
+    socket.on('disconnect', () => setConnectionStatus('Disconnected'));
+
+    // 1. Listen for Real-Time Realized Value Updates from Webhook
+    socket.on('vro-value-updated', (data) => {
+      setVroData((prev) => ({
+        ...prev,
+        realizedValue: data.realizedValue,
+        lastUpdated: new Date(data.timestamp).toLocaleTimeString()
+      }));
+    });
+
+    // 2. Listen for AI Notes & Actuarial Risk Flags
+    socket.on('ai-notes-updated', (data) => {
+      const containsFlag = data.notes.includes('CRITICAL') || data.notes.includes('Requires');
+      setVroData((prev) => ({
+        ...prev,
+        aiNotes: data.notes,
+        isAiFlagged: containsFlag,
+        lastUpdated: new Date().toLocaleTimeString()
+      }));
+    });
+
+    return () => {
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('vro-value-updated');
+      socket.off('ai-notes-updated');
+    };
+  }, []);
+
+  // Calculate Realization Ratio
+  const realizationRatio = ((vroData.realizedValue / vroData.targetValue) * 100).toFixed(1);
+
+  return (
+    <div style={styles.container}>
+      {/* Header Bar */}
+      <header style={styles.header}>
+        <div>
+          <h1 style={styles.title}>Insurance Value Realization Office (VRO)</h1>
+          <p style={styles.subtitle}>Live Portfolio Sync with monday.com Platform AI</p>
+        </div>
+        <div style={styles.statusBadge(connectionStatus.includes('Connected'))}>
+          <span style={styles.dot(connectionStatus.includes('Connected'))} />
+          {connectionStatus}
+        </div>
+      </header>
+
+      {/* AI Risk & Audit Banner (Renders dynamically if AI Agent flags a risk) */}
+      {vroData.isAiFlagged && (
+        <div style={styles.aiAlertBanner}>
+          <strong style={{ display: 'block', marginBottom: '4px' }}>⚠️ AI Agent Actuarial Flag Detected:</strong>
+          {vroData.aiNotes}
+        </div>
+      )}
+
+      {/* KPI Cards Grid */}
+      <div style={styles.kpiGrid}>
+        {/* Target Value Card */}
+        <div style={styles.card}>
+          <span style={styles.cardLabel}>Target Financial Value</span>
+          <h2 style={styles.cardValue}>
+            ${vroData.targetValue.toLocaleString()}
+          </h2>
+          <span style={styles.cardSubtext}>Approved Business Case Baseline</span>
+        </div>
+
+        {/* Realized Value Card (Live Webhook Target) */}
+        <div style={{ ...styles.card, borderColor: '#00c875' }}>
+          <div style={styles.cardHeaderRow}>
+            <span style={styles.cardLabel}>Realized Financial Value</span>
+            <span style={styles.liveTag}>LIVE UPDATING</span>
+          </div>
+          <h2 style={{ ...styles.cardValue, color: '#00c875' }}>
+            ${vroData.realizedValue.toLocaleString()}
+          </h2>
+          <span style={styles.cardSubtext}>
+            {realizationRatio}% of Target Achieved
+          </span>
+        </div>
+
+        {/* Project Health & Progress */}
+        <div style={styles.card}>
+          <span style={styles.cardLabel}>Execution Project Progress</span>
+          <h2 style={styles.cardValue}>{vroData.progressPct}%</h2>
+          <div style={styles.progressBarBg}>
+            <div style={styles.progressBarFill(vroData.progressPct)} />
+          </div>
+        </div>
+      </div>
+
+      {/* AI Agent Notes & Audit Log */}
+      <div style={styles.notesSection}>
+        <div style={styles.cardHeaderRow}>
+          <h3 style={{ margin: 0, fontSize: '1.1rem' }}>🤖 monday.com AI Agent Summary</h3>
+          <span style={{ fontSize: '0.8rem', color: '#888' }}>Last sync: {vroData.lastUpdated}</span>
+        </div>
+        <p style={styles.notesContent}>{vroData.aiNotes}</p>
+      </div>
+    </div>
+  );
+}
+
+// Inline Styles for Quick Replit Rendering
+const styles = {
+  container: {
+    padding: '24px',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    backgroundColor: '#0f172a',
+    color: '#f8fafc',
+    minHeight: '100vh',
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '24px',
+    borderBottom: '1px solid #334155',
+    paddingBottom: '16px',
+  },
+  title: { fontSize: '1.5rem', margin: 0, fontWeight: 700 },
+  subtitle: { fontSize: '0.875rem', color: '#94a3b8', margin: '4px 0 0 0' },
+  statusBadge: (isConnected) => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '6px 12px',
+    borderRadius: '20px',
+    fontSize: '0.8rem',
+    backgroundColor: isConnected ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+    color: isConnected ? '#10b981' : '#ef4444',
+    border: `1px solid ${isConnected ? '#10b981' : '#ef4444'}`,
+  }),
+  dot: (isConnected) => ({
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: isConnected ? '#10b981' : '#ef4444',
+  }),
+  aiAlertBanner: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderLeft: '4px solid #f59e0b',
+    color: '#fbbf24',
+    padding: '12px 16px',
+    borderRadius: '6px',
+    marginBottom: '24px',
+    fontSize: '0.9rem',
+  },
+  kpiGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+    gap: '20px',
+    marginBottom: '24px',
+  },
+  card: {
+    backgroundColor: '#1e293b',
+    borderRadius: '12px',
+    padding: '20px',
+    border: '1px solid #334155',
+  },
+  cardHeaderRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
+  cardLabel: { fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 },
+  cardValue: { fontSize: '2rem', margin: '12px 0 4px 0', fontWeight: 700 },
+  cardSubtext: { fontSize: '0.8rem', color: '#64748b' },
+  liveTag: {
+    fontSize: '0.65rem',
+    fontWeight: 700,
+    backgroundColor: 'rgba(0, 200, 117, 0.2)',
+    color: '#00c875',
+    padding: '2px 6px',
+    borderRadius: '4px',
+  },
+  progressBarBg: {
+    width: '100%',
+    height: '8px',
+    backgroundColor: '#334155',
+    borderRadius: '4px',
+    marginTop: '12px',
+    overflow: 'hidden',
+  },
+  progressBarFill: (pct) => ({
+    width: `${pct}%`,
+    height: '100%',
+    backgroundColor: '#3b82f6',
+    borderRadius: '4px',
+    transition: 'width 0.4s ease',
+  }),
+  notesSection: {
+    backgroundColor: '#1e293b',
+    borderRadius: '12px',
+    padding: '20px',
+    border: '1px solid #334155',
+  },
+  notesContent: {
+    fontSize: '0.95rem',
+    color: '#cbd5e1',
+    lineHeight: '1.5',
+    marginTop: '12px',
+    marginBotton: 0,
+  },
+};
+
+```
+``````
+
+### Attachment: Pasted-Here-is-a-lightweight-Node-js-test-script-test-webhook-_1792968466394.txt
+
+``````text
+Here is a lightweight Node.js test script (`test-webhook.js`) that sends simulated webhook payloads directly to your Replit app server. Executing this allows you to watch your React dashboard update its **Realized Financial Value** KPI and display **AI Agent Actuarial Flags** in real time.
+
+---
+
+### Test Script (`test-webhook.js`)
+
+Save this file in the root of your Replit project directory:
+
+```javascript
+// test-webhook.js
+// Run in Replit Shell: node test-webhook.js
+
+const http = require('http');
+
+const REPLIT_PORT = process.env.PORT || 3000;
+const WEBHOOK_URL = `http://localhost:${REPLIT_PORT}/api/monday-webhook`;
+
+/**
+ * Helper to POST JSON payloads to our local webhook route
+ */
+function sendWebhookEvent(payload, description) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(payload);
+
+    const options = {
+      hostname: 'localhost',
+      port: REPLIT_PORT,
+      path: '/api/monday-webhook',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+      },
+    };
+
+    console.log(`\n🚀 [TEST] Sending Event: ${description}`);
+
+    const req = http.request(options, (res) => {
+      let responseBody = '';
+      res.on('data', (chunk) => (responseBody += chunk));
+      res.on('end', () => {
+        console.log(`✅ Server Response (${res.statusCode}):`, responseBody);
+        resolve();
+      });
+    });
+
+    req.on('error', (err) => {
+      console.error('❌ Request Error:', err.message);
+      reject(err);
+    });
+
+    req.write(data);
+    req.end();
+  });
+}
+
+/**
+ * Test Sequence Execution
+ */
+async function runWebhookSimulation() {
+  console.log('===================================================');
+  console.log('  Testing monday.com AI Agent Webhook Bridge');
+  console.log('===================================================');
+
+  // 1. Test Handshake / Challenge Verification
+  await sendWebhookEvent(
+    { challenge: 'test_challenge_token_abc123' },
+    'monday.com Handshake Challenge'
+  );
+
+  // Pause 2 seconds
+  await new Promise((r) => setTimeout(r, 2000));
+
+  // 2. Simulate AI Agent recalculating Realized Value to $910,000
+  await sendWebhookEvent(
+    {
+      event: {
+        boardId: 1234567890,
+        pulseId: 9876543210,
+        columnId: 'realized_financial_value',
+        value: { number: 910000 },
+        userId: 99999,
+      },
+    },
+    'AI Agent Updates Realized Financial Value -> $910,000'
+  );
+
+  // Pause 3 seconds
+  await new Promise((r) => setTimeout(r, 3000));
+
+  // 3. Simulate AI Agent flagging an Actuarial Risk Flag
+  await sendWebhookEvent(
+    {
+      event: {
+        boardId: 1234567890,
+        pulseId: 9876543210,
+        columnId: 'evaluation_summary_ai_notes',
+        value: {
+          text: 'CRITICAL: Financial assumptions exceed standard actuarial benchmarks (ROI > 10x). Requires formal Finance sign-off.',
+        },
+        userId: 99999,
+      },
+    },
+    'AI Agent Flags Actuarial Risk Warning Banner'
+  );
+
+  console.log('\n===================================================');
+  console.log('🎉 Test Simulation Complete! Check your React Dashboard UI.');
+  console.log('===================================================\n');
+}
+
+runWebhookSimulation();
+
+```
+
+---
+
+### How to Run the Test in Replit
+
+1. Start your application server in Replit (e.g., click **Run** or execute `npm run dev`).
+2. Open a new tab in the **Replit Shell** (bottom panel or sidebar).
+3. Execute the script:
+```bash
+node test-webhook.js
+
+```
+
+
+
+### What You Will Observe on Your UI
+
+1. **At T+2s:** The **Realized Financial Value** KPI card animates from `$780,000` to **`$910,000`**, updating the realization ratio dynamically.
+2. **At T+5s:** The orange **AI Agent Actuarial Flag** warning banner dynamically slides into view above the KPI cards with the critical note.
+``````
+
+### Earlier attachment: Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792967896257.txt
+
+``````text
+Act as an Enterprise Solutions Architect specializing in Insurance Portfolio Management (PPM) and Value Realization Offices (VRO). 
+
+We are building a Value Realization application for an Insurance Company. You will be using our connected monday.com MCP server to build the workspace structure, populate realistic insurance domain data, and set up relational rollups.
+
+OUR DATA & STAGE LIFECYCLE:
+1. Stage 1: "Opportunity Intake" (Raw idea, high-level estimate, initial review)
+2. Stage 2: "Business Case / Investment Case" (Once approved, additional financial, actuarial, and risk data is captured)
+3. Stage 3: "Execution Project" (In-flight delivery tracking costs, progress, claims/underwriting impact, and realized value)
+
+I want you to connect to my monday.com account via MCP and execute the following build instructions:
+
+================================================================================
+PHASE 1: WORKSPACE & BOARD STRUCTURE SETUP
+================================================================================
+
+1. Create a Workspace named "Insurance VRO & PPM Hub".
+
+2. Create Board 1: "VRO Opportunities & Business Cases"
+   Groups:
+   - "Stage 1: Opportunity Intake"
+   - "Stage 2: Active Business / Investment Cases"
+   - "Stage 3: Approved & Handed Off to Projects"
+   - "Archived / Deferred"
+
+   Add Columns (with correct types):
+   - "Case Name" (Item Name)
+   - "Line of Business" (Dropdown: Commercial P&C, Personal Lines, Life & Health, Reinsurance, Claims Operations, Underwriting)
+   - "Stage Status" (Status: Opportunity [Blue], Business Case Under Review [Orange], Investment Approved [Green], Rejected [Red])
+   - "Target Financial Value (\$)" (Number, USD)
+   - "Realized Financial Value (\$)" (Number, USD)
+   - "Insurance Value Driver" (Dropdown: Loss Ratio Reduction, Expense Ratio Improvement, Premium Growth, Claims Automation, Regulatory Compliance)
+   
+   -- Opportunity Stage Fields --
+   - "Opportunity Submitter" (People column)
+   - "Problem Statement / Concept" (Long Text)
+   - "Estimated Implementation Cost (\$)" (Number, USD)
+   - "Estimated Annual Value (\$)" (Number, USD)
+   - "Initial Strategic Score" (Rating 1-5)
+
+   -- Business / Investment Case Fields (Captured upon Stage 2 approval) --
+   - "Net Present Value / NPV (\$)" (Number, USD)
+   - "Expected Payback Period (Months)" (Number)
+   - "Combined Ratio Impact (% points)" (Number, e.g., -0.5%)
+   - "Risk & Underwriting Complexity" (Status: Low, Medium, High, Extreme)
+   - "Actuarial / Financial Model Sign-off" (Checkbox or Status: Pending, Approved)
+   - "Executive Sponsor" (People column)
+   - "Evaluation Summary & AI Notes" (Long Text)
+
+3. Create Board 2: "Insurance Project Execution Portfolio"
+   Groups:
+   - "In Delivery"
+   - "Planning & Setup"
+   - "Completed / Realizing Value"
+
+   Add Columns:
+   - "Project Name" (Item Name)
+   - "Project Lead" (People column)
+   - "Total Approved Budget (\$)" (Number, USD)
+   - "Budget Spent to Date (\$)" (Number, USD)
+   - "Progress %" (Number / Progress Bar, 0-100%)
+   - "Delivery Health" (Status: On Track [Green], Minor Delay [Amber], Critical Blocked [Red])
+   - "Target Completion Date" (Date)
+   - "Key Risk Indicator" (Status: Claims Backlog, Tech Stack Bottleneck, Compliance Audit, Resource Shortage)
+
+4. Setup Relational Linkage:
+   - Add a "Connect Boards" column on Board 1 ("VRO Opportunities & Business Cases") linking to Board 2 ("Insurance Project Execution Portfolio"). Label it "Linked Execution Projects".
+   - Add the reciprocal "Connect Boards" column on Board 2 labeled "Parent Business Case".
+
+================================================================================
+PHASE 2: SEED REALISTIC INSURANCE DEMO DATA
+================================================================================
+
+Populate the boards with sample insurance projects and establish the relational links:
+
+1. On Board 1 ("VRO Opportunities & Business Cases"):
+   - Item A: "FNOL (First Notice of Loss) AI Claims Automation"
+     * Group: "Stage 2: Active Business / Investment Cases"
+     * Line of Business: Claims Operations
+     * Insurance Value Driver: Loss Ratio Reduction
+     * Target Financial Value: \$1,200,000
+     * Estimated Implementation Cost: \$350,000
+     * Combined Ratio Impact: -1.2%
+     * NPV: \$850,000
+     * Risk & Underwriting Complexity: Medium
+
+   - Item B: "Underwriting Auto-Decisioning Engine for Commercial P&C"
+     * Group: "Stage 2: Active Business / Investment Cases"
+     * Line of Business: Commercial P&C
+     * Insurance Value Driver: Premium Growth
+     * Target Financial Value: \$2,500,000
+     * Estimated Implementation Cost: \$600,000
+     * Combined Ratio Impact: -0.8%
+     * NPV: \$1,750,000
+     * Risk & Underwriting Complexity: High
+
+   - Item C: "Telematics & IoT Usage-Based Auto Insurance Intake"
+     * Group: "Stage 1: Opportunity Intake"
+     * Line of Business: Personal Lines
+     * Insurance Value Driver:
+``````
+
+## Owner selection: local verification and pending Linear read-back
+
+Question presented:
+
+```text
+How should I proceed with the blocked Linear verification?
+```
+
+Recorded selection, with no additional comments:
+
+```text
+Verify the local files and leave Linear read-back pending (recommended)
+```
+
+This records the owner's form selection. It is not approval to bypass an integration security warning or a claim that Linear read-back passed.
+
+## Central Admin, customer connections, uploads, mappings and ontology
+
+Owner request, verbatim:
+
+```text
+I also want to, since they're in there verbatim, make sure that also they're synced to Linear Make sure that we have an admin section because I know that the client's probably going to want to see that this is not smoke and mirrors. So what I would like to do is have an MCP section in the admin to show that these are connected, but also where you can disconnect and they can connect their own Monday. And then something that allows that when you connect your own Monday, maybe you can select your own board. I don't know how stuff comes in. But then you can do the mapping, and then the mapping actually gets saved. And once it gets saved, it actually maps those to the appropriate fields, and then you actually have the connection, and the information then goes into the graph. The same thing for Excel when they upload information either in portfolio or they upload information into the business plan. We need a section where you can upload your documents and do your mapping instead of just going in and uploading documents in each one of those sections. I think all of that should happen in the admin function every time you want to bring in a new document. You can do that there. But then there definitely needs to be that mapper and then something that also allows you to see the ontology and how you've mapped your data when you click on particular items that are there. That would actually be of help.
+```
