@@ -850,6 +850,36 @@ function ConnectedJourneyPrototype() {
 
   return <div className="allianz-journey">
     <div className="aj-shell">
+      <aside className="aj-primary-nav" aria-label="Value office navigation">
+        <button className="aj-primary-nav__brand" type="button" onClick={() => nav("home")}>
+          <span className="aj-primary-nav__mark">V</span>
+          <span>Value office<small>Enterprise portfolio</small></span>
+        </button>
+        <div className="aj-primary-nav__group">
+          <span className="aj-primary-nav__label">Portfolio</span>
+          <button type="button" className={view === "home" || view === "stream" ? "is-active" : ""} onClick={() => nav("home")}><Target /> Value overview</button>
+          <button type="button" className={view === "opportunities" ? "is-active" : ""} onClick={() => nav("opportunities")}><Sparkles /> Opportunities <i>{totals.opportunityCount}</i></button>
+          <button type="button" className={view === "business-cases" || view === "case" ? "is-active" : ""} onClick={() => nav("business-cases")}><BriefcaseBusiness /> Investment cases <i>{totals.caseCount}</i></button>
+          <button type="button" className={view === "projects" || view === "project" ? "is-active" : ""} onClick={() => nav("projects")}><Layers3 /> Projects <i>{totals.projectCount}</i></button>
+        </div>
+        <div className="aj-primary-nav__group">
+          <span className="aj-primary-nav__label">Value delivery</span>
+          <button type="button" className={view === "kpis" ? "is-active" : ""} onClick={() => nav("kpis")}><Activity /> KPIs & outcomes</button>
+          <button type="button" className={view === "pmo" ? "is-active" : ""} onClick={() => nav("pmo")}><ListChecks /> PMO Agent</button>
+          <button type="button" className={view === "action-inbox" ? "is-active" : ""} onClick={() => nav("action-inbox")}><ShieldCheck /> Action Inbox <i>{pendingHumanActions}</i></button>
+        </div>
+        <div className="aj-primary-nav__group">
+          <span className="aj-primary-nav__label">Governance</span>
+          <button type="button" className={view === "skills" ? "is-active" : ""} onClick={() => nav("skills")}><BookOpen /> Skills Library</button>
+          <button type="button" className={view === "agents" ? "is-active" : ""} onClick={() => nav("agents")}><BrainCircuit /> Agent oversight</button>
+          <button type="button" className={view === "segment" ? "is-active" : ""} onClick={() => nav("segment")}><Target /> Business segments</button>
+          <button type="button" className={view === "portfolio" ? "is-active" : ""} onClick={() => nav("portfolio")}><BriefcaseBusiness /> Portfolio inventory</button>
+          <button type="button" className={view === "ma" ? "is-active" : ""} onClick={() => nav("ma")}><Scale /> M&amp;A</button>
+          <button type="button" className={view === "framework" ? "is-active" : ""} onClick={() => nav("framework")}><BookOpen /> VRO framework</button>
+          <button type="button" className={view === "inbox" ? "is-active" : ""} onClick={() => nav("inbox")}><Bell /> Notifications <i>{notices.filter(item => item.status === "Waiting").length}</i></button>
+        </div>
+        <div className="aj-primary-nav__foot">Opportunity → Investment case → Project → value evidence</div>
+      </aside>
       <div className="aj-main">
         <header className="aj-topbar">
           <button className="aj-cockpit-brand" type="button" onClick={() => nav("home")} aria-label="Allianz Value Office portfolio home">
@@ -966,28 +996,27 @@ function ConnectedJourneyPrototype() {
 }
 
 export function ConnectedJourney() {
-  const [destination, setDestination] = useState<"cockpit" | "workflow" | "archive">("cockpit");
+  const [destination, setDestination] = useState<"cockpit" | "workflow" | "archive">("workflow");
 
   if (destination === "cockpit") {
     return <StakeholderCockpit onNavigate={(next) => setDestination(next)} />;
   }
 
   const archive = destination === "archive";
-  const title = archive ? "Earlier uploaded design references" : "Opportunity → Business Case → project";
+  const title = archive ? "Earlier uploaded design references" : "Value office";
   const detail = archive
     ? "Original supplied HTML reference screens and the earlier workflow prototype; retained unchanged."
-    : "Existing opportunity, case, project, KPI, PMO, inbox and skills prototype destinations.";
+    : "A connected view of opportunities, investment decisions, projects, value streams and outcomes.";
 
   return (
     <main className="aj-reference-destination">
       <header className="aj-reference-destination__bar">
-        <button className="aj-btn aj-btn-primary" onClick={() => setDestination("cockpit")}>Back to Value Realization Cockpit</button>
+          <button className="aj-btn aj-btn-primary" onClick={() => setDestination("cockpit")}>Open supplied Value Realization cockpit</button>
         <div>
-          <div className="aj-kicker">Prior destination · preserved in the design sandbox</div>
           <h1>{title}</h1>
           <p>{detail}</p>
         </div>
-        <span className="aj-pill">Design migration pending</span>
+          <span className="aj-pill">Portfolio workspace</span>
       </header>
       <section className="aj-reference-destination__content">
         {archive
