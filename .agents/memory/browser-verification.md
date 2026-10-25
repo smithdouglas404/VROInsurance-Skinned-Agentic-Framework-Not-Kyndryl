@@ -82,3 +82,16 @@ may be a harness mismatch rather than the app's phone layout.
 **How to apply:** record screen, visual, layout and document widths together;
 verify responsive rendering in the actual app preview before passing a mobile
 no-overflow check. Never change the app or suppress overflow to satisfy CDP alone.
+
+In JSDOM/Node UI tests, configure mutation-cache garbage collection as well as
+query-cache garbage collection on the test QueryClient.
+
+**Why:** the browser-style environment activates TanStack's five-minute mutation
+GC timers. A test can finish every assertion and unmount successfully but leave
+those timers holding its worker open; increasing the test timeout does not fix
+that cleanup failure.
+
+**How to apply:** use test-only zero GC for both queries and mutations, then
+unmount, clear the client and close JSDOM. Diagnose open resources when assertions
+pass but the worker times out. Do not change production cache behavior, skip the
+test, or force-exit the process to conceal the leak.

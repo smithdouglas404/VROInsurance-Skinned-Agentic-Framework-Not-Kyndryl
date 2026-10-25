@@ -55,7 +55,9 @@ test("switch route validates access, then switches directly when a company is se
     import("@tanstack/react-query"),
     import("../client/src/pages/WhiteLabelWizardPage"),
   ]);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  // JSDOM activates browser mutation-cache timers (five minutes by default).
+  // Disabling only query GC leaves auth/switch mutations holding the Node worker open.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
   const root = createRoot(dom.window.document.getElementById("root")!);
   try {
     await React.act(async () => {

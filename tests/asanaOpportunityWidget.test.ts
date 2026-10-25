@@ -17,11 +17,12 @@ function render(canEdit: boolean, tasks: unknown[]) {
 }
 const task = { taskGid: "1234567890", name: "Claims handoff", url: "https://app.asana.com/task",
   fields: { segmentName: "Segment A", opportunityType: "efficiency" }, issues: [], isTemplate: false, caseId: null };
-test("editable intake offers review but does not suggest that import is a funding decision or bidirectional sync", () => {
+test("editable intake offers review and separates import from planning sync and approval authority", () => {
   const html = render(true, [task]);
   assert.match(html, /Review intake/);
   assert.match(html, /Discussion does not replace human approval/);
-  assert.match(html, /does not yet synchronize later edits/);
+  assert.match(html, /Later planning edits use the synchronization and human-review controls/);
+  assert.match(html, /Approvals, official stages and actuals remain controlled by VRO/);
   assert.match(html, /noopener noreferrer/);
 });
 test("viewers cannot import and an imported task points to its one existing opportunity", () => {

@@ -57,7 +57,9 @@ export function categorizeKpi(name: string | null | undefined): string {
  * the panel surface the real, sourced division KPIs.
  */
 export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
-  const sourcePeriod = d.reportingPeriod ?? null;
+  // Legacy imports explicitly annotate their current period in source text.
+  // Do not infer it from a report title, storage-column name, or today's date.
+  const sourcePeriod = d.reportingPeriod ?? d.source?.match(/\breported current year\s+((?:19|20)\d{2})\b/i)?.[1] ?? null;
   return {
     id: d.id,
     entryOrigin: "source_fed",

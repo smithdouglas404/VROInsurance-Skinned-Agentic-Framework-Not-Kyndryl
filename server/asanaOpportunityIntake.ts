@@ -15,7 +15,15 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Who = { configId: string; userId: string };
 type Proxy = (path: string) => Promise<Pick<Response, "ok" | "status" | "json">>;
 const connectors = new ReplitConnectors();
-const proxy: Proxy = path => connectors.proxy("asana", path);
+export async function asanaIntakeRequest(path: string, options?: Parameters<typeof connectors.proxy>[2]) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([connectors.proxy("asana", path, options), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AsanaIntakeError("The Asana request timed out; its result must be checked before retrying.", 504)), 15000);
+    })]);
+  } finally { if (timer) clearTimeout(timer); }
+}
+const proxy: Proxy = path => asanaIntakeRequest(path);
 export const asanaIntakeSourceSchema = z.object({
   taskGid: z.string().regex(/^\d{5,30}$/), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();

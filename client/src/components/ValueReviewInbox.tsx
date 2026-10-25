@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Clock3, FileText, RotateCcw, Search, ShieldCheck, UserRound } from "lucide-react";
 import { Link } from "wouter";
 import { formatCompactCurrency } from "@shared/compactCurrency";
@@ -14,6 +14,8 @@ type Props = {
   onSelect: (review: ValueReview) => void;
   selectedReviewId: string;
   selectedCaseId: string;
+  asanaPendingCount?: number;
+  asanaReviews?: ReactNode;
 };
 
 const panel = "rounded-xl border border-[#dbe4dc] bg-[#fbfcf8]";
@@ -29,14 +31,16 @@ const localDateTime = (date = new Date(Date.now() + 24 * 60 * 60 * 1000)) => {
 };
 const statusTone = (status: string) => /approved|resolved/.test(status) ? "bg-[#e4f0e8] text-[#376b57]" : /rejected/.test(status) ? "bg-[#f7e9e5] text-[#975344]" : "bg-[#f5efdf] text-[#8b6c31]";
 
-export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect, selectedReviewId, selectedCaseId }: Props) {
+export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect, selectedReviewId, selectedCaseId,
+  asanaPendingCount: asanaPending = 0, asanaReviews }: Props) {
   const linkedReview = reply.state.reviews.find(review => review.id === selectedReviewId);
   const [filter, setFilter] = useState<"mine" | "open" | "history">(() =>
     linkedReview && linkedReview.status !== "pending" ? "history" :
       reply.role === "admin" && !linkedReview ? "open" :
       reply.actorId && (!linkedReview || linkedReview.recipient === reply.actorId) ? "mine" : "open");
   const [queue, setQueue] = useState<"approvals" | "oversight">(() =>
-    linkedReview && !approvalKinds.includes(linkedReview.kind) ? "oversight" : "approvals");
+    (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("asanaReview")) ||
+      (linkedReview && !approvalKinds.includes(linkedReview.kind)) ? "oversight" : "approvals");
   const [kind, setKind] = useState("all");
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState("");
@@ -96,8 +100,9 @@ export function ValueReviewInbox({ reply, busy, onCommand, onDecision, onSelect,
     </div>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Action Inbox queues">
       {([["approvals", "Approvals"], ["oversight", "Oversight"]] as const).map(([id, title]) =>
-        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && (approvalKinds.includes(review.kind) === (id === "approvals"))).length}</button>)}
+        <button key={id} role="tab" aria-selected={queue === id} className={queue === id ? primary : secondary} onClick={() => { setQueue(id); setKind("all"); setNotes(""); }}>{title} · {allReviews.filter(review => review.status === "pending" && (approvalKinds.includes(review.kind) === (id === "approvals"))).length + (id === "oversight" ? asanaPending : 0)}</button>)}
     </div>
+    {queue === "oversight" && asanaReviews}
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(265px,.78fr)_minmax(0,1.7fr)]">
       <section className={`${panel} overflow-hidden`}>
         <div className="border-b border-[#e5ebe4] p-3">

@@ -40,6 +40,7 @@ test("mapDivisionKpiToDbKpi maps division KPI onto panel shape", () => {
   assert.equal(m.trend, "up");
   assert.equal(m.status, "on-track");
   assert.equal(m.dataSource, "Aon 2025 10-K");
+  assert.equal(m.sourcePeriod, null, "A report-title year is not a measurement period.");
 });
 
 test("mapDivisionKpiToDbKpi tolerates null optional fields", () => {
@@ -81,4 +82,5 @@ test("mapDivisionKpiToDbKpi preserves source period without inventing measuremen
   assert.equal(m.sourcePeriod, "2025");
   assert.equal(m.dataSourceDate, null);
   assert.equal(m.lastMeasuredDate, null);
+  assert.equal(mapDivisionKpiToDbKpi({ ...d, reportingPeriod: "FY2024" }).sourcePeriod, "FY2024");
 });

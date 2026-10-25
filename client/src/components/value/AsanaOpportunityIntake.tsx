@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { tenantFetch } from "@/lib/queryClient";
 import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
+import { AsanaSyncControls } from "./AsanaPlanningSync";
 
 async function read<T>(path: string, companyId: string): Promise<T> {
   const response = await tenantFetch(path, { headers: { "x-config-id": companyId } });
@@ -10,8 +11,8 @@ async function read<T>(path: string, companyId: string): Promise<T> {
   if (!response.ok) throw new Error(result.error || "Asana intake could not be loaded.");
   return result;
 }
-export function AsanaOpportunityIntake({ companyId, canEdit, onReview, onOpen }: {
-  companyId: string; canEdit: boolean;
+export function AsanaOpportunityIntake({ companyId, canEdit, canManage = false, onReview, onOpen }: {
+  companyId: string; canEdit: boolean; canManage?: boolean;
   onReview: (source: AsanaOpportunityPreview) => void; onOpen: (caseId: string) => void;
 }) {
   const query = useQuery<{ project: { name: string }; tasks: AsanaOpportunityPreview[] }>({
@@ -48,7 +49,8 @@ export function AsanaOpportunityIntake({ companyId, canEdit, onReview, onOpen }:
       </div>
       {task.caseId && <ImportedAsanaEvidence companyId={companyId} taskGid={task.taskGid} />}
     </article>)}</div>
-    <p className="mt-3 text-sm text-slate-500">This imports one opportunity per Asana task. It does not yet synchronize later edits in either direction.</p>
+    <p className="mt-3 text-sm text-slate-500">One opportunity is linked to each Asana task. Later planning edits use the synchronization and human-review controls below.</p>
+    <AsanaSyncControls companyId={companyId} canManage={canManage} canEdit={canEdit} />
   </details>;
 }
 

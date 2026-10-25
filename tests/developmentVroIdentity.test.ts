@@ -14,14 +14,18 @@ const request = (path = "/api/business-case-lifecycle", tenant = ALLIANZ_VRO_CON
 });
 
 test("Asana intake persona access is limited to the exact approved read routes in development", () => {
-  for (const path of ["/api/vro/asana/intake", "/api/vro/asana/intake/1234567890", "/api/vro/asana/intake/1234567890/evidence"]) {
+  for (const path of ["/api/vro/asana/intake", "/api/vro/asana/intake/1234567890", "/api/vro/asana/intake/1234567890/evidence",
+    "/api/vro/asana/sync", "/api/vro/asana/sync/settings", "/api/vro/asana/sync/refresh",
+    "/api/vro/asana/sync/reviews/12345678-1234-1234-1234-123456789012/reject",
+    "/api/vro/asana/sync/reviews/12345678-1234-1234-1234-123456789012/evidence"]) {
     assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime)?.id, "admin");
     assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID,
       { nodeEnv: "production", deployment: undefined }), null);
     assert.equal(developmentVroPersona(request(path, "other-company") as any, "other-company", runtime), null);
   }
   for (const path of ["/api/vro/asana/admin", "/api/vro/asana/intake/delete-all",
-    "/api/vro/asana/intake/1234567890/approve", "/api/vro/asana/intake/1234567890/../admin"]) {
+    "/api/vro/asana/intake/1234567890/approve", "/api/vro/asana/intake/1234567890/../admin",
+    "/api/vro/asana/sync/settings/anything", "/api/vro/asana/sync/reviews/12345678-1234-1234-1234-123456789012/approve"]) {
     assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime), null);
   }
 });

@@ -35,6 +35,8 @@ import {
   existingAsanaOpportunityTx, saveAsanaOpportunityLinkTx, registerAsanaOpportunityIntakeRoutes,
 } from "./asanaOpportunityIntake";
 
+import { registerAsanaOpportunitySync, prepareAsanaSyncReview, completeAsanaSyncReviewTx } from "./asanaOpportunitySync";
+
 const envelopeSchema = z.object({ expectedVersion: z.number().int().positive() }).strict();
 const uploadedSourceSchema = z.object({
   uploadId: z.string().uuid(),
@@ -48,6 +50,7 @@ const createIntakeEnvelopeSchema = z.object({
 const updateSchemaWithDocuments = envelopeSchema.extend({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
   classificationConfirmed: strategicValueConfirmationSchema,
+  asanaReviewId: z.string().uuid().optional(),
 }).strict();
 const answerSchema = envelopeSchema.extend({
   questionId: z.string().min(1).max(100), answer: z.string().trim().min(1).max(6000),
@@ -246,6 +249,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
 
   registerProjectAppGenerationRoutes(app, { editor, actor, reader });
   registerAsanaOpportunityIntakeRoutes(app, { editor, reader });
+  registerAsanaOpportunitySync(app, { editor, actor, reader });
 
   async function lockedCase<T>(
     configId: string, caseId: string, update: (state: BusinessCaseLifecycle, tx: any) => Promise<{ state: BusinessCaseLifecycle; result?: T }>,
@@ -549,6 +553,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
   app.post("/api/business-case-lifecycle/:id/update", editor, async (req: Request<CaseParams>, res) => {
     try {
       const who = await actor(req), body = updateSchemaWithDocuments.parse(req.body);
+      const asanaReview = await prepareAsanaSyncReview(who, req.params.id, body.asanaReviewId);
       const { state } = await lockedCase(who.configId, req.params.id, async (current, tx) => {
         if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh before editing.");
         if (current.stage === "approved" || current.stage === "converted") throw new VroInputError("Use an approved case amendment to change an investment after approval.");
@@ -594,6 +599,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           sponsor: intake.sponsor, divisionId: intake.divisionId, goNoGoCriteria: intake.criteria,
         })
           .where(and(eq(businessCases.id, state.caseId), eq(businessCases.configId, who.configId)));
+        await completeAsanaSyncReviewTx(tx, who, asanaReview, current,
+          "Planning changes reviewed and saved through the full VRO intake with skill confirmation.", "applied", intake);
+        if (asanaReview) state.events.unshift({ id: crypto.randomUUID(), type: "asana_planning_review_applied",
+          actorId: who.userId, at: new Date().toISOString(), revision: state.revision,
+          summary: "The Asana planning proposal was reviewed in the existing intake form; existing approvals require renewal.",
+          snapshot: { reviewId: asanaReview.id, sourceFingerprint: asanaReview.sourceFingerprint, intake } });
         return { state };
       });
       res.json({ lifecycle: state });

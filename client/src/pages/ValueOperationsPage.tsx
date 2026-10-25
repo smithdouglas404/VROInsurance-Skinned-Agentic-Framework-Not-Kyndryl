@@ -13,6 +13,7 @@ import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { ValueMonitoringHistory } from "@/components/ValueMonitoringHistory";
 import { ValueReviewInbox } from "@/components/ValueReviewInbox";
+import { AsanaPlanningReviews, useAsanaPlanningSync } from "@/components/value/AsanaPlanningSync";
 import { ValueNotificationCenter } from "@/components/ValueNotificationCenter";
 import { valueReviewHref } from "@shared/valueReviewInbox";
 import { GovernedSkillsCatalog } from "@/components/value/GovernedSkillsCatalog";
@@ -90,6 +91,7 @@ export default function ValueOperationsPage() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
 
   const key = ["value-operations", company.id];
+  const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && !!company.id);
   const query = useQuery<ValueOperationsReply>({
     queryKey: key,
     queryFn: () => jsonRequest<ValueOperationsReply>("/api/value-operations", company.id),
@@ -190,7 +192,8 @@ export default function ValueOperationsPage() {
 
   if (company.id !== ALLIANZ_VRO_CONFIG_ID) return <Shell><main className="mx-auto max-w-3xl px-5 py-16"><Panel className="p-7"><Tag>Tenant scope</Tag><h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#263d35]">Value operations are scoped to Allianz</h1><p className="mt-3 max-w-xl text-sm leading-6 text-[#718078]">This shared operational workspace is disabled for the selected company. No Allianz cases, reviews, actuals or skill metadata are exposed here.</p><Link className={`${secondaryClass} mt-5`} href="/dashboard">Return to your dashboard <ArrowRight size={15} /></Link></Panel></main></Shell>;
 
-  const pendingReviews = (state?.reviews ?? []).filter(item => item.status === "pending");
+  const pendingReviews = [...(state?.reviews ?? []).filter(item => item.status === "pending"),
+    ...(asanaSync.data?.reviews ?? []).filter(item => item.status === "pending")];
   const selectedObservations = (state?.observations ?? []).filter(item => item.caseId === selectedId);
   const selectedEvents = (state?.events ?? []).filter(item => item.caseId === selectedId);
   const selectedAnalyses = (state?.analyses ?? []).filter(analysis => selectedEvents.some(event => event.id === analysis.eventId));
@@ -275,7 +278,9 @@ export default function ValueOperationsPage() {
         </div> : <Panel className="p-8 text-sm text-[#738178]">No approved or converted cases are available for monitoring.</Panel>}
       </div>}
         {tab === "inbox" && <>
-          <ValueReviewInbox reply={reply} busy={commandMutation.isPending || gateMutation.isPending || projectApprovalMutation.isPending} onCommand={submitCommand} selectedReviewId={selectedReviewId} selectedCaseId={initialCase} onSelect={review => { setSelectedCase(review.caseId); setLocation(valueReviewHref(review.caseId, review.id)); }} onDecision={(review, decision, notes) => {
+          <ValueReviewInbox reply={reply} asanaPendingCount={asanaSync.data?.reviews.filter(item => item.status === "pending").length || 0}
+            asanaReviews={<AsanaPlanningReviews companyId={company.id} canEdit={["admin", "editor"].includes(reply.role)} />}
+            busy={commandMutation.isPending || gateMutation.isPending || projectApprovalMutation.isPending} onCommand={submitCommand} selectedReviewId={selectedReviewId} selectedCaseId={initialCase} onSelect={review => { setSelectedCase(review.caseId); setLocation(valueReviewHref(review.caseId, review.id)); }} onDecision={(review, decision, notes) => {
           const record = cases.find(item => item.caseId === review.caseId);
           if (!record) { setLocalError("The live business-case record for this review is unavailable."); return; }
           setLocalError("");

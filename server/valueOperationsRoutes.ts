@@ -78,6 +78,19 @@ async function lockWorkspace(tx: Tx, configId: string) {
 async function saveWorkspace(tx: Tx, state: ValueOperationsState) {
   await tx.update(valueOperationsWorkspaces).set({ state, updatedAt: new Date() }).where(eq(valueOperationsWorkspaces.configId, state.configId));
 }
+export async function publishAsanaSyncNoticeTx(tx: Tx, notice: {
+  configId: string; caseId: string; id: string; title: string; message: string; completed?: boolean;
+}) {
+  const state = await lockWorkspace(tx, notice.configId);
+  const existing = state.notifications.find(item => item.id === notice.id);
+  const values = { title: notice.title, message: notice.message,
+    status: notice.completed ? "completed" as const : "waiting" as const, readBy: [] as string[],
+    href: `/value-operations?tab=inbox&case=${encodeURIComponent(notice.caseId)}&asanaReview=${encodeURIComponent(notice.id)}` };
+  if (existing) Object.assign(existing, values);
+  else state.notifications.unshift({ ...values, id: notice.id, caseId: notice.caseId, reviewId: null, eventId: null,
+    sender: "Asana planning agent", recipient: "Company editors", at: new Date().toISOString() });
+  state.version++; await saveWorkspace(tx, state);
+}
 export async function synchronizeValueCaseTx(tx: Tx, record: BusinessCaseLifecycle) {
   if (record.configId !== ALLIANZ_VRO_CONFIG_ID) return;
   const state = await lockWorkspace(tx, record.configId), before = JSON.stringify(state);
@@ -378,7 +391,9 @@ export function registerValueOperationsRoutes(app: Express) {
     ]);
     const state = rows[0] ? parseState(rows[0].state, identity.configId)
       : createValueOperations(identity.configId, identity.configId === ALLIANZ_VRO_CONFIG_ID);
-    state.notifications = state.notifications.map(n => ({ ...n, href: valueReviewHref(n.caseId, n.reviewId) }));
+    state.notifications = state.notifications.map(n => ({ ...n, href: n.sender === "Asana planning agent"
+      ? `/value-operations?tab=inbox&case=${encodeURIComponent(n.caseId)}&asanaReview=${encodeURIComponent(n.id)}`
+      : valueReviewHref(n.caseId, n.reviewId) }));
     state.analyses = state.analyses.map(analysis => {
       const event = state.events.find(e => e.id === analysis.eventId);
       const sourceId = (event?.snapshot as { review?: { sourceEventId?: string } })?.review?.sourceEventId;

@@ -11,6 +11,8 @@ import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle 
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import { AsanaOpportunityIntake } from "@/components/value/AsanaOpportunityIntake";
+import { useAsanaPlanningSync, AsanaCaseLink, linkAsanaOpportunity } from "@/components/value/AsanaPlanningSync";
+import { applyAsanaPlanningFields } from "@shared/asanaOpportunitySync";
 import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
@@ -164,6 +166,12 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
   const [editing, setEditing] = useState(false);
   const [pendingAsanaSource, setPendingAsanaSource] = useState<{ taskGid: string; fingerprint: string } | null>(null);
+  const [pendingAsanaReviewId, setPendingAsanaReviewId] = useState<string | null>(null);
+  const [createAsanaAfterSave, setCreateAsanaAfterSave] = useState(false);
+  const [asanaReviewError, setAsanaReviewError] = useState("");
+  const asanaReviewId = new URLSearchParams(window.location.search).get("asanaReview");
+  const reviewedAsanaId = useRef<string | null>(null);
+  const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && configResolved);
   const [pendingSourceDocuments, setPendingSourceDocuments] = useState<PendingSourceDocument[]>([]);
   const [sourceUploadError, setSourceUploadError] = useState("");
   const [uploadingSource, setUploadingSource] = useState(false);
@@ -337,6 +345,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     }
   };
   const editCase = (item: BusinessCaseLifecycle) => {
+    setCreateAsanaAfterSave(false);
+    setPendingAsanaReviewId(null);
     setPendingAsanaSource(null);
     setSelectedId(item.caseId);
     setForm(structuredClone(item.intake));
@@ -348,6 +358,24 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setSkillBundleConfirmed(true);
     setEditing(true);
   };
+  useEffect(() => {
+    if (!asanaReviewId || !asanaSync.data || !data.data || !canEdit || reviewedAsanaId.current === asanaReviewId) return;
+    const review = asanaSync.data.reviews.find(item => item.id === asanaReviewId);
+    if (!review) { setAsanaReviewError("The Asana planning review was not found in this company."); return; }
+    const record = data.data.cases.find(item => item.lifecycle?.caseId === review.caseId)?.lifecycle;
+    if (!record) return;
+    reviewedAsanaId.current = review.id;
+    if (review.status !== "pending" || record.version !== review.caseVersion || !review.editable) {
+      setAsanaReviewError("This proposal is decided, outdated or belongs to an approved baseline. Refresh synchronization or use the approved-amendment workflow.");
+      return;
+    }
+    const segments = data.data.divisions.filter(item => item.name.trim().toLowerCase() === review.proposed.segmentName.trim().toLowerCase());
+    if (segments.length !== 1) { setAsanaReviewError("The proposed segment must match one current Allianz business segment."); return; }
+    editCase(record);
+    setForm(applyAsanaPlanningFields(record.intake, review.proposed, segments[0].id));
+    setSkillBundleConfirmed(false);
+    setPendingAsanaReviewId(review.id);
+  }, [asanaReviewId, asanaSync.data, data.data, canEdit]);
   const submit = async () => {
     const isEarlyOpportunity = form.entryPoint === "opportunity" && (!lifecycle || isOpportunityRecord(lifecycle));
     if (isEarlyOpportunity) {
@@ -378,19 +406,28 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     }
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
-      ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true }
+      ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
+        ...(pendingAsanaReviewId ? { asanaReviewId: pendingAsanaReviewId } : {}) }
       : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
         ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}) };
     const result = await operation.mutateAsync({ url: method, body });
     setEditing(false);
     setPendingSourceDocuments([]);
     setPendingAsanaSource(null);
+    setPendingAsanaReviewId(null);
     const caseId = result.lifecycle?.caseId || result.caseId;
     setSelectedId(caseId);
+    const shouldLinkAsana = !editing && createAsanaAfterSave && !pendingAsanaSource;
+    setCreateAsanaAfterSave(false);
+    if (shouldLinkAsana) {
+      try { await linkAsanaOpportunity(company.id, caseId, result.lifecycle.version); }
+      catch (error) { setAsanaReviewError(`Opportunity saved. Asana linking needs attention: ${error instanceof Error ? error.message : "Unable to link."}`); }
+    }
     await queryClient.invalidateQueries({ queryKey: key });
     const shouldRunDiscovery = !lifecycle || JSON.stringify(intakeForSave) !== JSON.stringify(lifecycle.intake) || pendingSourceDocuments.length > 0;
     if (shouldRunDiscovery && !result.alreadyLinked && result.lifecycle?.version) void runAutomaticDiscovery(caseId, result.lifecycle.version);
     await queryClient.invalidateQueries({ queryKey: ["/api/vro/asana/intake", company.id] });
+    await queryClient.invalidateQueries({ queryKey: ["/api/vro/asana/sync", company.id] });
   };
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
   const runAutomaticDiscovery = async (caseId: string, expectedVersion: number) => {
@@ -425,6 +462,9 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     if (result.lifecycle?.version) void runAutomaticDiscovery(lifecycle.caseId, result.lifecycle.version);
   };
   const startNew = (entryPoint: "opportunity" | "business-case" = view === "business-cases" ? "business-case" : "opportunity") => {
+    setCreateAsanaAfterSave(false);
+    setPendingAsanaReviewId(null);
+    setAsanaReviewError("");
     setPendingAsanaSource(null);
     setSelectedId(null);
     const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
@@ -770,6 +810,12 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <p className="text-sm text-muted-foreground">Create the opportunity with the details available now. Guided discovery and reviewer feedback can fill gaps; incomplete measures and evidence block funding approval.</p>
      </CardContent></Card>
      </>}
+     {!lifecycle && form.entryPoint === "opportunity" && !pendingAsanaSource && <label className="flex items-center gap-3 rounded-md border bg-white p-3 text-sm">
+       <input type="checkbox" checked={createAsanaAfterSave} disabled={!canEdit || !asanaSync.data?.settings.enabled}
+         onChange={event => setCreateAsanaAfterSave(event.target.checked)} />
+       Create a linked Asana opportunity when saved (planning fields only)
+       {!asanaSync.data?.settings.enabled && <span className="text-slate-500">Enable planning sync first.</span>}
+     </label>}
      <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource ||
         (earlyOpportunity
           ? (!skillBundleConfirmed || !form.primarySkillId)
@@ -780,8 +826,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
   const casesList = cases;
   return <div className="space-y-6" data-testid="strategic-value-pipeline">
-    {view !== "business-cases" && <AsanaOpportunityIntake companyId={company.id} canEdit={canEdit}
-      onReview={reviewAsanaIntake} onOpen={caseId => { setPendingAsanaSource(null); setSelectedId(caseId); }} />}
+    {asanaReviewError && <p role="alert" className="rounded-md border border-red-200 p-3 text-sm text-red-700">{asanaReviewError}</p>}
+    {pendingAsanaReviewId && <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">Reviewing an Asana planning proposal. Confirm the applicable skill bundle before saving. Saving applies your reviewed fields and requires renewal of prior approvals.</p>}
+    {view !== "business-cases" && <AsanaOpportunityIntake companyId={company.id} canEdit={canEdit} canManage={data.data?.role === "admin"}
+      onReview={reviewAsanaIntake} onOpen={caseId => { setPendingAsanaSource(null); setPendingAsanaReviewId(null); setEditing(false); setSelectedId(caseId); }} />}
     {data.data && <DemoPersonaSwitcher
       configId={company.id}
       enabled={data.data.demoPersonaModeEnabled}
@@ -831,6 +879,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p></div>
           <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
+           {!editing && <AsanaCaseLink companyId={company.id} record={lifecycle} canEdit={canEdit} />}
            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Sponsor / business owner</p><p className="mt-1 text-sm">{lifecycle.intake.sponsor} / {lifecycle.intake.businessOwner}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>

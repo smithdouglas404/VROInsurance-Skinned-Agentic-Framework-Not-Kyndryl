@@ -229,14 +229,14 @@ content_type = "text/markdown"
 id = "Gl9GZhbd0wJ3wqE2N2egG"
 uri = "file://.local/tasks/vro-completion-checklist.md"
 type = "text"
-title = "Allianz VRO — single acceptance checklist"
-description = "272 unique requirements: 259 verified and 13 still open. This is the active checklist under #174."
+title = "Allianz VRO — current master checklist"
+description = "The single active checklist: 297 unique requirements, 291 checked and 6 open, with Asana synchronization evidence and remaining dependencies."
 logical_id = "78a8c2c7-87ce-4e03-aec9-21435389126d"
-content_hash = "sha256:d369bed3589a723140c3a785e93ca309dce94dd4a567d83f4450e7526d7b86f1"
-size = 147666
-mtime_ms = 1792809163335
-storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/916ff717-54bf-411f-97dd-5f56b735a7cb"
-storage_version_token = "1792809240261094"
+content_hash = "sha256:ae61db66bba2e856b6a5958422d4ed989b937829e66c286f78189c1e37f7c945"
+size = 208542
+mtime_ms = 1792900307715
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/78a8c2c7-87ce-4e03-aec9-21435389126d/89cdc2fe-2b66-49fb-8ccb-37cb9ee8dad9"
+storage_version_token = "1792900414193562"
 content_type = "text/markdown"
 
 [[outputs]]

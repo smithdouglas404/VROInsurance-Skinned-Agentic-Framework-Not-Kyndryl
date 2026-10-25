@@ -57,7 +57,19 @@ The owner approved a separate private Asana Project Opportunity Intake project i
 
 **Why:** The owner explicitly chose a new private intake project after clarifying that crowdsourced opportunities need structured prerequisite information while VRO remains the fuller planning surface.
 
-**How to apply:** Preserve the delivery source's read-only boundary. The connected Asana plan rejected custom-field configuration with HTTP 402, so use an explicitly labeled, validated structured task-description template rather than claiming native Asana forms/custom fields are configured. Review imports through the existing opportunity form and skill confirmation; source discussion is evidence, never a formal vote or approval. Confirm shared-field ownership/conflict policy before enabling two-way synchronization.
+**How to apply:** Preserve the delivery source's read-only boundary. The connected Asana plan rejected custom-field configuration with HTTP 402, so use an explicitly labeled, validated structured task-description template rather than claiming native Asana forms/custom fields are configured. Review imports through the existing opportunity form and skill confirmation; source discussion is evidence, never a formal vote or approval.
+
+The owner approved all listed shared planning fields for bidirectional Asana sync: title, description, segment, opportunity type, regulatory flag, indicative investment/return, value statement, metric ideas and document links. VRO alone controls formal stages, approvals, activation and validated actuals. Incoming changes require human review through the existing full intake form and skill confirmation; conflicts require an explicit choice. This approval is for the dedicated intake source, not the delivery project.
+
+**Why:** The owner selected “All listed planning fields” after reviewing that scope and the proposed governance boundaries. Earlier instructions already require agents to propose changes rather than apply them autonomously.
+
+**How to apply:** Mirror VRO's stage metadata outward, never treat edited Asana metadata or comments as authority. Keep document annotations/labels in VRO; the exchanged document scope is links. Preserve unowned Asana notes. VRO-first opportunities support explicit counterpart creation during save or through a later link action; enabling sync alone must not bulk-export existing records. Ask before expanding writable fields or integrating another source.
+
+An application timeout does not cancel an Asana connector request: the connector proxy's typed options do not support an AbortSignal.
+
+**Why:** The installed SDK rejected the signal option, so a timed-out external write can still finish after the application stops waiting.
+
+**How to apply:** Persist an outbound attempt before writing, read the source to reconcile uncertain results, and require review when the outcome cannot be confirmed. Never blindly replay a stale task-description write.
 
 Opportunity and Business Case planning use their own guided, versioned skills. They must not start BMAD. BMAD starts only after acceptance creates a project and a person explicitly clicks its BMAD button. It captures project business requirements/BRD and technical requirements/TRD toward official-project approval. The left-menu **Product Management** view contains only **Draft** and **Pending Approval** projects, using the same records rather than duplicate copies. Capture the intended segment early, but include a new project in that segment's active project list only after the later human-in-the-loop approval. Do not conflate funding acceptance with official-project readiness.
 
