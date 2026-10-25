@@ -14,6 +14,8 @@ import { SkillCatalog, type SkillUsageRecord } from "./_SkillCatalog";
 import { AgentChangeWorkflow, AgentOversightEvidence, AgentReviewControls, type AgentDemoFinding } from "./_AgentChangeWorkflow";
 import { createJourneyKpis, initialJourneyCatalog } from "./_JourneyRegisters";
 import { LifecycleFlow, OutcomePathChart, RollupInspector, StreamLineage, ValueAgentReview, type HomeLifecycleStage, type ValueJourneyProject } from "./ValueRealizationLayers";
+import { ValueDriverTree } from "./ValueDriverTree";
+import { SuppliedValueRealizationWorkspace, type WorkspaceIntegrationAction } from "./SuppliedValueRealizationWorkspace";
 import "./_journey.css";
 import "./ConnectedJourney.css";
 
@@ -841,10 +843,49 @@ export function ConnectedJourney() {
     { id: "segment" as View, label: "Segments", icon: Target },
     { id: "skills" as View, label: "Skills library", icon: Layers3 },
   ];
+  const suppliedOpportunities = useMemo(() => opportunities.map(record => ({
+    id: record.id, name: record.name, segment: record.segment,
+    status: record.status === "Assessment" ? "Draft / assessment" : record.status,
+    summary: record.description,
+  })), [opportunities]);
+  const suppliedCases = useMemo(() => businessCases.map(record => ({
+    id: record.id, name: record.name, segment: record.segment, status: record.status,
+    summary: `${record.category} · ${record.investmentLabel ?? money(record.investment)} requested · ${record.stream}`,
+  })), [businessCases]);
+  const suppliedProjects = useMemo(() => projects.map(record => {
+    const linkedCase = businessCases.find(item => item.id === record.caseId);
+    return {
+      id: record.id, name: record.name, segment: record.segment, status: record.delivery,
+      summary: `${linkedCase ? `Business Case: ${linkedCase.name}` : "Business Case link not supplied"} · ${record.measures.length} linked KPI${record.measures.length === 1 ? "" : "s"}`,
+    };
+  }), [projects, businessCases]);
+  const handleSuppliedWorkspaceAction = (action: WorkspaceIntegrationAction) => {
+    if (action.type === "create-opportunity") {
+      setIntake(blankIntake());
+      setIntakeMode("opportunity");
+    } else if (action.type === "open-view") {
+      if (["opportunities", "business-cases", "projects", "pmo", "kpis", "skills", "action-inbox"].includes(action.view)) nav(action.view);
+    }
+    else if (action.type === "review-business-case") {
+      const record = businessCases.find(item => item.id === action.id);
+      if (!record) return;
+      const tab: CaseTab = record?.status === "Funding review" ? "CFO funding review"
+        : record?.status === "Executive review" ? "Executive review" : "Overview";
+      openBusinessCase(action.id, tab);
+    } else if (action.kind === "opportunity") {
+      if (opportunities.some(record => record.id === action.id)) openOpportunity(action.id);
+    } else if (action.kind === "business-case") {
+      if (businessCases.some(record => record.id === action.id)) openBusinessCase(action.id);
+    } else if (action.kind === "project") {
+      if (projects.some(record => record.id === action.id)) openProject(action.id);
+    }
+  };
   const pageNames: Record<View, string> = { home: "Value overview", "action-inbox": "Action Inbox", opportunities: "Opportunities", "business-cases": "Business cases", case: businessCase?.name ?? "Business case", projects: "Projects", project: project?.name ?? "Project", stream: streamFilter, segment: "Segments", skills: "Skills library", pmo: "PMO Agent", agents: "Value Agents", portfolio: "Portfolio", ma: "M&A", kpis: "KPIs", framework: "VRO Framework", inbox: "Notification Center" };
 
-  return <div className="allianz-journey">
-    <div className="aj-shell">
+  return <div className={`allianz-journey${view === "home" ? " aj-source-mode" : ""}`}>
+    {view === "home"
+      ? <SuppliedValueRealizationWorkspace opportunities={suppliedOpportunities} cases={suppliedCases} projects={suppliedProjects} onAction={handleSuppliedWorkspaceAction} />
+      : <div className="aj-shell">
       <aside className="aj-side" aria-label="Allianz workspace navigation">
         <div className="aj-brand"><img className="aj-brand-logo" src="/__mockup/images/allianz-logo.svg" alt="Allianz" /><div className="aj-brandname">Value office<span>Opportunity to value</span></div></div>
         <div className="aj-nav-label">Investment lifecycle</div>
@@ -861,7 +902,7 @@ export function ConnectedJourney() {
       <div className="aj-main">
         <header className="aj-topbar"><div className="aj-crumb">Allianz Group <span>/</span> <strong>{pageNames[view]}</strong></div><div className="aj-top-actions"><label className="sr-only" htmlFor="aj-role">Preview perspective</label><select id="aj-role" className="aj-select" value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Preview perspective"><option>Enterprise</option><option>Function / OE</option><option>Finance</option></select><button className="aj-btn aj-btn-quiet" aria-label="Open Action Inbox" onClick={() => nav("action-inbox")}><ShieldCheck /><span>{pendingHumanActions}</span></button></div></header>
         <main className="aj-page" key={view}>
-          {contextRecord && view !== "home" && <section className="aj-investment-context" aria-label="Connected investment journey">
+          {contextRecord && <section className="aj-investment-context" aria-label="Connected investment journey">
             <div><span className="aj-label">Current investment</span><strong>{contextRecord.name}</strong></div>
             <div className="aj-context-path">
               {contextOpportunity ? <button className="aj-link" onClick={() => openOpportunity(contextOpportunity.id)}>Opportunity · {contextOpportunity.status}</button> : <span>Direct Business Case</span>}
@@ -875,7 +916,6 @@ export function ConnectedJourney() {
             </div>
             {contextKpis.length > 0 && <div className="aj-context-measures"><button className="aj-link" onClick={() => nav("kpis")}>{contextKpis.length} linked KPIs</button>{contextKpis.slice(0, 3).map(k => <span key={k.id}>{k.name}: <b>{k.current ?? "—"}{k.unit}</b> / {k.target ?? "—"}{k.unit}</span>)}</div>}
           </section>}
-          {view === "home" && <HomeDashboard streams={streams} cases={businessCases} projects={projects} opportunities={opportunities} catalog={catalog} totals={totals} pendingActions={pendingHumanActions} findings={agentFindings} openCase={openBusinessCase} openCaseInsights={(id) => openBusinessCase(id, "AI Insights")} openProject={openProject} openOpportunity={openOpportunity} openStream={name => { setStreamFilter(name); nav("stream"); }} openOpportunities={() => nav("opportunities")} openBusinessCases={() => nav("business-cases")} openProjects={() => nav("projects")} openKpis={() => nav("kpis")} openSkills={() => nav("skills")} openActionInbox={() => nav("action-inbox")} createOpportunity={() => setIntakeMode("opportunity")} createBusinessCase={() => setIntakeMode("business-case")} traceMetric={traceMetric} setTraceMetric={setTraceMetric} />}
           {view === "opportunities" && <OpportunityWorkspace records={opportunities} selected={opportunity} setSelected={id => { setSelectedOpportunityId(id); setDecisionNote(""); }} onCreate={() => { setIntake(blankIntake()); setIntakeMode("opportunity"); }} onChange={patch => patchOpportunity(opportunity.id, patch)} questions={selectedOpportunityQuestions} skills={selectedSkills} fresh={skillRunFresh} note={decisionNote} setNote={setDecisionNote} onRefreshSkills={refreshSkillRun} onDecision={convertOpportunity} openBusinessCase={id => openBusinessCase(id)} />}
           {view === "business-cases" && <BusinessCaseWorkspace records={businessCases} projects={projects} opportunities={opportunities} selectedId={selectedCaseId} onCreate={() => { setIntake(blankIntake()); setIntakeMode("business-case"); }} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} />}
           {view === "case" && <BusinessCaseDetail item={businessCase} setItem={patch => patchCase(businessCase.id, patch)} tab={caseTab} setTab={setCaseTab} note={decisionNote} setNote={setDecisionNote} executiveDecision={recordExecutiveDecision} cfoDecision={recordCfoDecision} submitExecutiveReview={submitExecutiveReview} createRescopeDraft={createRescopeDraft} openProject={openProject} openCase={openBusinessCase} openOpportunity={openOpportunity} origin={opportunities.find(o => o.id === businessCase.opportunityId)} rescopeSource={businessCases.find(c => c.id === businessCase.rescopeOf)} skills={matchingSkills(businessCase, "Business Case review")} reassessSkills={reassessBusinessCaseSkills} notify={notify} />}
@@ -913,7 +953,7 @@ export function ConnectedJourney() {
           <div className="aj-footer">Preview perspectives are not authorization. Local decisions stay on this device; no provider execution or external notification is represented.</div>
         </main>
       </div>
-    </div>
+    </div>}
     {intakeMode && <IntakeDialog mode={intakeMode} value={intake} setValue={setIntake} close={() => setIntakeMode(null)} submit={saveIntake} />}
     {toast && <div className="aj-toast" role="status">{toast}</div>}
   </div>;
@@ -951,6 +991,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
   openCase: (id: string) => void; openCaseInsights: (id: string) => void; openProject: (id: string) => void; openOpportunity: (id: string) => void; openStream: (name: string) => void; openOpportunities: () => void; openBusinessCases: () => void; openProjects: () => void; openKpis: () => void; openSkills: () => void; openActionInbox: () => void; createOpportunity: () => void; createBusinessCase: () => void;
   traceMetric: "annual" | "roi" | "targets" | null; setTraceMetric: (value: "annual" | "roi" | "targets" | null) => void;
 }) {
+  const [homeTab, setHomeTab] = useState<"value" | "streams" | "pipeline" | "projects" | "insights">("value");
   const [selectedProofProject, setSelectedProofProject] = useState(projects[0]?.id ?? "");
   const [expandedStreamProof, setExpandedStreamProof] = useState<string | null>(null);
   const streamCards = useMemo<SourceStreamData[]>(() => streams.map(stream => {
@@ -1009,7 +1050,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       businessCaseId: linkedCase?.id ?? null,
       predictability: typeof project.predictability === "number" ? project.predictability : null,
       businessCaseRisk: linkedCase?.risk ?? null,
-      approvedInvestment: funded ? project.approvedBudget ?? linkedCase.approvedFunding ?? project.budget ?? linkedCase.investment : null,
+      approvedInvestment: funded ? project.approvedBudget ?? linkedCase.approvedFunding ?? null : null,
       annualBenefitPlan: funded && linkedCase.annualCash !== null ? linkedCase.annualCash : null,
       caseRoi: funded ? linkedCase.roi : null,
       measures: project.measures.map(measure => ({
@@ -1068,24 +1109,58 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     setTraceMetric(tile.classList.contains("pvo-metric-benefit") ? "annual"
       : tile.classList.contains("pvo-metric-return") ? "roi" : "targets");
   };
-  return <>
-    <PageHeader kicker="Allianz Group · Value office" title="Value realization" description="See the return story, inspect how each number was built, and trace the linked opportunities, cases and projects." action={<div className="aj-header-actions"><button className="aj-btn" onClick={createBusinessCase}><Plus /> Create Business Case</button><button className="aj-btn aj-btn-primary" onClick={createOpportunity}><Plus /> Create opportunity</button></div>} />
-    <div className="aj-context-bar aj-value-disclosure"><span className="aj-label">Illustrative portfolio</span><span className="aj-muted">This prototype uses sample records. It is not a live Allianz report.</span><span className="aj-pill aj-value-separation">Forecast ≠ Finance-validated value</span></div>
+  const savedAssessmentCount = cases.reduce((total, record) => total + (record.aiRecommendations?.length ?? 0), 0);
+  const dashboardTabs = [
+    { id: "value" as const, label: "Portfolio value", count: 3 },
+    { id: "streams" as const, label: "Value streams", count: streams.length },
+    { id: "pipeline" as const, label: "Opportunity → Business Case", count: opportunities.length + cases.length },
+    { id: "projects" as const, label: "Projects & KPI proof", count: projects.length },
+    { id: "insights" as const, label: "Agent insights & skills", count: findings.length + savedAssessmentCount },
+  ];
+  return <div className="aj-home-dashboard">
+    <PageHeader kicker="Allianz Group · Value office" title="Value realization" description="Understand returns, verify each number, and follow it to its project and case." action={<div className="aj-header-actions"><button className="aj-btn" onClick={createBusinessCase}><Plus /> Create Business Case</button><button className="aj-btn aj-btn-primary" onClick={createOpportunity}><Plus /> Create opportunity</button></div>} />
+    <div className="aj-context-bar aj-value-disclosure"><span className="aj-label">Sample data</span><span className="aj-muted">Sample records · not a live Allianz report.</span><span className="aj-pill aj-value-separation">Forecast ≠ Finance-validated value</span></div>
     <div className="aj-home-summary" aria-label="Portfolio value summary">
       <button className="aj-home-summary-count" onClick={openOpportunities}><span>Opportunities</span><strong>{totals.opportunityCount}</strong></button>
       <button className="aj-home-summary-count" onClick={openBusinessCases}><span>Business Cases</span><strong>{totals.caseCount}</strong></button>
       <button className="aj-home-summary-count" onClick={openProjects}><span>Linked Projects</span><strong>{totals.projectCount}</strong></button>
       <button className="aj-btn aj-btn-primary aj-home-action-link" onClick={openActionInbox}><span>Action Inbox · human decisions</span><b>{pendingActions}</b></button>
     </div>
+    <nav className="aj-dashboard-tabs" role="tablist" aria-label="Value realization home detail">
+      {dashboardTabs.map(tab => <button key={tab.id} type="button" role="tab"
+        id={`aj-home-tab-${tab.id}`} aria-selected={homeTab === tab.id}
+        aria-controls="aj-home-tabpanel" tabIndex={homeTab === tab.id ? 0 : -1}
+        className={homeTab === tab.id ? "aj-dashboard-tab is-active" : "aj-dashboard-tab"}
+        onClick={() => setHomeTab(tab.id)}
+        onKeyDown={event => {
+          const index = dashboardTabs.findIndex(item => item.id === homeTab);
+          const nextIndex = event.key === "ArrowRight" ? (index + 1) % dashboardTabs.length
+            : event.key === "ArrowLeft" ? (index - 1 + dashboardTabs.length) % dashboardTabs.length
+              : event.key === "Home" ? 0 : event.key === "End" ? dashboardTabs.length - 1 : index;
+          if (nextIndex === index) return;
+          event.preventDefault();
+          const next = dashboardTabs[nextIndex]!;
+          setHomeTab(next.id);
+          requestAnimationFrame(() => document.getElementById(`aj-home-tab-${next.id}`)?.focus());
+        }}>
+        <span>{tab.label}</span><b>{tab.count}</b>
+      </button>)}
+    </nav>
+    <div className="aj-dashboard-tabpanel" id="aj-home-tabpanel" role="tabpanel"
+      aria-labelledby={`aj-home-tab-${homeTab}`} tabIndex={0}>
+    {homeTab === "value" && <>
+    <ValueDriverTree projects={projects as ValueJourneyProject[]} openKpis={openKpis} openProject={openProject} />
     <section className="aj-home-vro-summary" aria-label="Approved return and outcome measures">
       <div className="aj-rollup-visual" onClickCapture={onPortfolioMetricClick}>
         <PortfolioValueOverview projects={portfolioValueProjects} openProject={openProject} openBusinessCase={openCase} openKpis={openKpis} />
       </div>
       <RollupInspector metric={traceMetric} projects={portfolioValueProjects} cases={cases} sourceProjects={projects as ValueJourneyProject[]} openCase={openCase} openProject={openProject} openKpis={openKpis} onClose={() => setTraceMetric(null)} />
     </section>
+    </>}
+    {homeTab === "streams" && <>
     <section className="aj-section aj-stream-section" aria-labelledby="aj-stream-heading">
       <div className="aj-section-top aj-stream-heading"><div><p className="aj-label">Value proposition → investment → linked delivery</p><h2 className="aj-section-title" id="aj-stream-heading">Value stream portfolio</h2></div>
-        <span className="aj-muted">Expand a stream to inspect its actual linked records.</span></div>
+        <span className="aj-muted">Compare streams across the row; expand any stream to inspect linked records.</span></div>
       <div className="aj-stream-grid">{streamCards.map(stream => <div className="aj-stream-proof-wrap" key={stream.id}>
         <SourceStreamCard vs={stream} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={() => openStream(stream.name)} />
         <details className="aj-stream-lineage" open={expandedStreamProof === stream.id}
@@ -1095,10 +1170,15 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
         </details>
       </div>)}</div>
     </section>
+    </>}
+    {homeTab === "pipeline" && <LifecycleFlow stages={stageSections.slice(0, 2)} />}
+    {homeTab === "projects" && <>
     <section className="aj-outcome-section" aria-label="Project KPI baseline and target">
       <OutcomePathChart project={projectForProof} projects={projects as ValueJourneyProject[]} cases={cases} opportunities={opportunities} selectedId={selectedProofProject} onSelect={setSelectedProofProject} openProject={openProject} openCase={openCase} openOpportunity={openOpportunity} openStream={openStream} />
     </section>
-    <LifecycleFlow stages={stageSections} />
+    <LifecycleFlow stages={stageSections.slice(2)} />
+    </>}
+    {homeTab === "insights" && <>
     <section className="aj-skill-coverage" aria-labelledby="aj-skill-coverage-heading">
       <div className="aj-section-top"><div><p className="aj-label">Quality controls at each gate</p><h2 className="aj-section-title" id="aj-skill-coverage-heading">Value-realization skills</h2></div>
         <button type="button" className="aj-link" onClick={openSkills}>Open Skills Library <ArrowRight size={13} /></button></div>
@@ -1110,7 +1190,9 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       </article>)}</div>
     </section>
     <ValueAgentReview findings={findings} cases={cases} projects={projects as ValueJourneyProject[]} openProject={openProject} openCase={openCaseInsights} onOpenWorkflow={() => openActionInbox()} />
-  </>;
+    </>}
+    </div>
+  </div>;
 }
 
 function OpportunityWorkspace({ records, selected, setSelected, onCreate, onChange, questions, skills, fresh, note, setNote, onRefreshSkills, onDecision, openBusinessCase }: {

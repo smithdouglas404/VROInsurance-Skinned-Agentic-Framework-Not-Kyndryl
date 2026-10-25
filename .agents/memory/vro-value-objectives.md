@@ -28,3 +28,17 @@ executive presentation, but has not approved copying that design or its delivery
 **How to apply:** Evaluate the overall information hierarchy before changing individual
 widgets. Keep portfolio value prominent, retain expandable linked-project streams,
 and leave detailed delivery metrics in PMO rather than making them the home-page focus.
+
+The owner subsequently selected the uploaded Value Realization Workspace source
+as the visual base, rather than an approximation of that design. Preserve the earlier
+detail through tabs, traceability drawers and contextual views instead of a long page.
+Top-level financial numbers must expose their formulas, itemized contributing records,
+periods and baseline/current distinction; AI explanations do not replace the arithmetic.
+
+**Why:** The owner explicitly liked the uploaded layout while asking not to lose the
+earlier deeper thinking. They also emphasized that a value-realization lead must be able
+to challenge the numbers and trace how project and Business Case inputs roll up.
+
+**How to apply:** Reuse the provided source faithfully for the design. Preserve the
+existing application workflows when integrating it, and distinguish prototype examples
+from live calculations. Do not treat an investment request or project budget as Finance approval.
