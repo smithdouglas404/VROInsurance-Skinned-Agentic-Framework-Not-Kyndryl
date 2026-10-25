@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { MessageCircle } from "lucide-react";
 import { useEnrichedProjects } from "@/hooks/useProjects";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
 import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
 import { FullScreenChat } from "@/components/FullScreenChat";
 import type { AIChatPageContext } from "@/hooks/useAIChat";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { valueOfficeContext } from "@/lib/valueOfficeContext";
 
 const ALLOWED_CHAT_PAGE_TYPES: ReadonlyArray<NonNullable<AIChatPageContext["pageType"]>> = [
   "dashboard",
@@ -25,12 +27,15 @@ function toChatPageType(raw?: string): AIChatPageContext["pageType"] {
 }
 
 export function AskPMChat() {
-  const [, setLocation] = useLocation();
+  const [pathname, setLocation] = useLocation();
+  const search = useSearch();
   const { context } = usePageContext();
   const { data: projects = [] } = useEnrichedProjects();
   const { notificationPanelOpen, chatOpen: chatOpenCtx, setChatOpen } = useFloatingPanels();
   const [isOpen, setIsOpenLocal] = useState(false);
-  const { isDefault } = useCompanyConfig();
+  const { isDefault, id: configId } = useCompanyConfig();
+  const isValueOffice = configId === ALLIANZ_VRO_CONFIG_ID;
+  const workspace = valueOfficeContext(pathname, search);
 
   const setIsOpen = (open: boolean) => {
     setIsOpenLocal(open);
@@ -49,12 +54,12 @@ export function AskPMChat() {
     return null;
   }
 
-  const suggestedQuestions = getSuggestedQuestions(context);
+  const suggestedQuestions = isValueOffice ? workspace.questions : getSuggestedQuestions(context);
 
   const pageContext: AIChatPageContext = {
     pageType: toChatPageType(context.pageType),
     entityId: context.entityId,
-    entityName: context.entityName,
+    entityName: isValueOffice ? workspace.name : context.entityName,
     businessUnit: context.businessUnit,
   };
 
@@ -71,7 +76,7 @@ export function AskPMChat() {
     prompt: q,
   }));
 
-  const heroSubtitle = projects.length > 0
+  const heroSubtitle = isValueOffice ? `${workspace.focus} Review recommendations against linked evidence; approvals remain human decisions.` : projects.length > 0
     ? `Ask anything about your ${projects.length} projects, OKRs, KPIs, ARTs and active interventions.`
     : "Ask anything about your portfolio, OKRs, KPIs and active interventions.";
 
@@ -82,15 +87,15 @@ export function AskPMChat() {
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
           whileHover={{ scale: 1.05 }}
-          className={`fixed bottom-20 right-4 z-[45] bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ${notificationPanelOpen ? "max-md:right-auto max-md:left-4" : ""}`}
+          className={`fixed bottom-20 right-4 z-[45] text-white shadow-lg hover:shadow-xl transition-all duration-200 ${isValueOffice ? "bg-[#1769d4] px-4 py-3 rounded-xl flex items-center gap-2" : "bg-gradient-to-r from-purple-600 to-indigo-600 p-4 rounded-full"} ${notificationPanelOpen ? "max-md:right-auto max-md:left-4" : ""}`}
           onClick={() => setIsOpen(true)}
           data-testid="button-open-ask-pm"
-          aria-label="Open Ask the PM chat"
+          aria-label={isValueOffice ? `Ask about ${workspace.name}` : "Open Ask the PM chat"}
         >
           <MessageCircle className="h-6 w-6" />
-          <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full">
+          {isValueOffice ? <span className="text-sm font-semibold">Ask {workspace.name}</span> : <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full">
             AI
-          </span>
+          </span>}
         </motion.button>
       )}
 

@@ -8,6 +8,7 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { ProductManagementProjectCard } from "@/components/value/ProductManagementProjectCard";
+import "@/components/value/value-workflows.css";
 
 type Reply = {
   cases: { lifecycle: BusinessCaseLifecycle; projectApprovalReviewId?: string }[];
@@ -43,17 +44,26 @@ export default function ProductManagementPage() {
     if (selectedProjectId && project?.id !== selectedProjectId) return [];
     return [{ lifecycle, project, projectApprovalReviewId }];
   });
-  return <div className="min-h-screen bg-[#f6f8f5]">
-    <header className="flex h-16 items-center gap-3 border-b bg-white px-4"><MobileMenuButton /><CompanyLogo /><span className="font-semibold text-[#29463b]">Product Management</span></header>
+  const draftCount = rows.filter(({ lifecycle }) => lifecycle.projectApproval?.status === "draft").length;
+  const pendingCount = rows.filter(({ lifecycle }) => lifecycle.projectApproval?.status === "pending-approval").length;
+  const returnedCount = rows.filter(({ lifecycle }) => ["returned", "deferred"].includes(lifecycle.projectApproval?.status || "")).length;
+  return <div className="allianz-product-management min-h-screen bg-[#f6f8f5]">
+    <header className="flex h-16 items-center gap-3 border-b bg-white px-4"><MobileMenuButton /><CompanyLogo /><span className="font-semibold text-[#29463b]">Product Management</span><span className="ml-auto hidden text-xs font-medium text-[#718078] sm:block">Allianz Value Office</span></header>
     <div className="flex">
       <AgentSidebar activeTab="value-projects" />
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#638174]">Allianz · Product Management</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#294238]">Project approvals</h1><p className="mt-2 max-w-2xl text-sm text-[#718078]">Only draft and pending-approval projects are shown. Funding approval creates a draft; a separate human decision activates it in its selected segment.</p>{selectedProjectId && <Link href="/product-management" className="mt-2 inline-block text-xs font-semibold text-[#426c5e] hover:underline">Show all draft and pending projects</Link>}</div>
-          <button onClick={() => void query.refetch()} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold"><RefreshCw size={14} />Refresh</button>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#638174]">Allianz · Product Management</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#294238]">Draft &amp; pending projects</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#718078]">Projects created from approved Business Cases stay in this workspace until submitted and independently approved. Approval activates the project in its selected segment.</p>{selectedProjectId && <Link href="/product-management" className="mt-2 inline-block text-xs font-semibold text-[#426c5e] hover:underline">Show all draft and pending projects</Link>}</div>
+          <button onClick={() => void query.refetch()} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold"><RefreshCw size={14} className={query.isFetching ? "animate-spin" : ""} />Refresh</button>
         </div>
         {query.isError && <div role="alert" className="mb-4 flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle size={16} />{query.error.message}</div>}
-        {query.isLoading ? <p className="rounded-xl border bg-white p-6 text-sm text-slate-500">Loading project approvals…</p> : rows.length ? <div className="space-y-3">
+        {!query.isError && !query.isLoading && <div className="pm-project-summary" aria-label="Live project approval counts">
+          <section><span>Draft projects</span><strong>{draftCount}</strong><small>Created from approved Business Cases</small></section>
+          <section><span>Pending approval</span><strong>{pendingCount}</strong><small>Awaiting an independent human decision</small></section>
+          <section><span>Returned / deferred</span><strong>{returnedCount}</strong><small>Live records requiring follow-up</small></section>
+          <section><span>Projects in view</span><strong>{rows.length}</strong><small>Live lifecycle records · not a portfolio forecast</small></section>
+        </div>}
+        {query.isLoading ? <p className="rounded-xl border bg-white p-6 text-sm text-slate-500">Loading draft and pending projects…</p> : rows.length ? <div className="pm-project-list">
           {rows.map(({ lifecycle, project, projectApprovalReviewId }) => <ProductManagementProjectCard key={lifecycle.caseId}
             lifecycle={lifecycle} project={project} projectApprovalReviewId={projectApprovalReviewId}
             companyId={company.id} canEdit={query.data?.canEdit === true}

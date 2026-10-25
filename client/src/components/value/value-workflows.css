@@ -1,0 +1,192 @@
+/* Allianz-only Value Office styling for the existing live operational workflows. */
+.allianz-value-operations,
+.allianz-product-management {
+  --vo-ink: #20364c;
+  --vo-blue: #176db2;
+  --vo-blue-dark: #124f86;
+  --vo-muted: #617384;
+  --vo-line: #dce4eb;
+  --vo-paper: #f3f6f9;
+  --vo-wash: #f5f8fb;
+  color: var(--vo-ink);
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+
+.allianz-value-operations {
+  background: var(--vo-paper);
+}
+.allianz-product-management[class*="bg-[#f6f8f5]"] { background-color: var(--vo-paper); }
+.allianz-product-management :is([class*="text-[#29463b]"], [class*="text-[#294238]"]) { color: var(--vo-ink); }
+.allianz-product-management [class*="text-[#718078]"] { color: var(--vo-muted); }
+.allianz-product-management :is([class*="text-[#638174]"], [class*="text-[#537a6d]"], [class*="text-[#426c5e]"], [class*="text-[#36594e]"]) { color: var(--vo-blue); }
+
+.allianz-value-operations [class*="bg-[#edf1eb]"],
+.allianz-value-operations [class*="bg-[#f1f4ef]"] { background-color: var(--vo-paper); }
+.allianz-value-operations [class*="bg-[#fbfcf8]"],
+.allianz-value-operations [class*="bg-[#f8faf6]"],
+.allianz-value-operations [class*="bg-[#f5f7f3]"] { background-color: #fff; }
+.allianz-value-operations [class*="bg-[#f0f4ed]"],
+.allianz-value-operations [class*="bg-[#f1f5ef]"],
+.allianz-value-operations [class*="bg-[#f3f6f1]"] { background-color: var(--vo-wash); }
+.allianz-value-operations [class*="bg-[#e8eee7]"],
+.allianz-value-operations [class*="bg-[#e8eedf]"],
+.allianz-value-operations [class*="bg-[#edf3ed]"],
+.allianz-value-operations [class*="bg-[#e4f0e8]"] { background-color: #e8f1fa; }
+.allianz-value-operations [class*="bg-[#28594e]"] { background-color: var(--vo-blue); }
+.allianz-value-operations [class*="hover:bg-[#1f493f]"]:hover { background-color: var(--vo-blue-dark); }
+.allianz-value-operations [class*="text-[#263d35]"],
+.allianz-value-operations [class*="text-[#293e34]"],
+.allianz-value-operations [class*="text-[#29463b]"],
+.allianz-value-operations [class*="text-[#294238]"],
+.allianz-value-operations [class*="text-[#30483d]"],
+.allianz-value-operations [class*="text-[#354c41]"],
+.allianz-value-operations [class*="text-[#344c42]"],
+.allianz-value-operations [class*="text-[#354c41]"],
+.allianz-value-operations [class*="text-[#36594e]"],
+.allianz-value-operations [class*="text-[#40564a]"],
+.allianz-value-operations [class*="text-[#40564b]"],
+.allianz-value-operations [class*="text-[#3b5146]"],
+.allianz-value-operations [class*="text-[#3c5649]"],
+.allianz-value-operations [class*="text-[#2a4238]"] { color: var(--vo-ink); }
+.allianz-value-operations [class*="text-[#718078]"],
+.allianz-value-operations [class*="text-[#7b8c81]"],
+.allianz-value-operations [class*="text-[#79877f]"],
+.allianz-value-operations [class*="text-[#7e8c83]"],
+.allianz-value-operations [class*="text-[#7c8980]"],
+.allianz-value-operations [class*="text-[#849189]"],
+.allianz-value-operations [class*="text-[#87938b]"],
+.allianz-value-operations [class*="text-[#839087]"],
+.allianz-value-operations [class*="text-[#839088]"] { color: var(--vo-muted); }
+.allianz-value-operations [class*="text-[#537a6d]"],
+.allianz-value-operations [class*="text-[#638174]"],
+.allianz-value-operations [class*="text-[#426c5e]"],
+.allianz-value-operations [class*="text-[#37685c]"],
+.allianz-value-operations [class*="text-[#315d50]"],
+.allianz-value-operations [class*="text-[#608477]"],
+.allianz-value-operations [class*="text-[#628477]"],
+.allianz-value-operations [class*="text-[#507565]"],
+.allianz-value-operations [class*="text-[#477766]"] { color: var(--vo-blue); }
+.allianz-value-operations [class*="border-[#dbe4dc]"],
+.allianz-value-operations [class*="border-[#d5dfd7]"],
+.allianz-value-operations [class*="border-[#e4eae3]"],
+.allianz-value-operations [class*="border-[#e5ebe4]"],
+.allianz-value-operations [class*="border-[#e6ebe5]"],
+.allianz-value-operations [class*="border-[#e7ece5]"],
+.allianz-value-operations [class*="border-[#e8ede7]"],
+.allianz-value-operations [class*="border-[#dce5da]"],
+.allianz-value-operations [class*="divide-[#e8ede7]"] { border-color: var(--vo-line); }
+.allianz-value-operations [class*="accent-[#477766]"] { accent-color: var(--vo-blue); }
+.allianz-value-operations [class*="text-[10px]"],
+.allianz-value-operations [class*="text-[11px]"] { font-size: 12px; }
+.allianz-value-operations :is(button, a, input, select, textarea):focus-visible,
+.allianz-product-management :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid rgb(44 123 183 / .28);
+  outline-offset: 2px;
+}
+
+.av-contextual-ask {
+  margin: 16px 0;
+  border: 1px solid var(--vo-line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(31 56 78 / .04);
+}
+.av-contextual-ask > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  color: var(--vo-ink);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  list-style: none;
+}
+.av-contextual-ask > summary::-webkit-details-marker { display: none; }
+.av-contextual-ask > summary > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.av-contextual-ask > summary svg { color: var(--vo-blue); }
+.av-contextual-ask-hint { color: var(--vo-muted); font-size: 12px; font-weight: 450; }
+.av-contextual-ask[open] > summary { border-bottom: 1px solid var(--vo-line); background: var(--vo-wash); }
+.av-contextual-ask > section { margin: 14px; }
+
+.allianz-product-management {
+  min-height: 100dvh;
+  background: var(--vo-paper);
+}
+.allianz-product-management header {
+  border-color: var(--vo-line);
+}
+.allianz-product-management .pm-project-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.allianz-product-management .pm-project-summary section {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 16px 17px;
+  border: 1px solid var(--vo-line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(31 56 78 / .04);
+}
+.allianz-product-management .pm-project-summary span {
+  color: #52718f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.allianz-product-management .pm-project-summary strong {
+  color: var(--vo-ink);
+  font-size: 27px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.allianz-product-management .pm-project-summary small {
+  color: var(--vo-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.allianz-product-management .pm-project-list { display: grid; gap: 14px; }
+.allianz-product-management .pm-project-list > section {
+  border-color: var(--vo-line);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgb(31 56 78 / .045);
+}
+.allianz-product-management .pm-project-list [class*="bg-[#f5f7f3]"] { background-color: var(--vo-wash); }
+.allianz-product-management .pm-project-list [class*="bg-[#28594e]"] { background-color: var(--vo-blue); }
+.allianz-product-management .pm-project-list [class*="text-[#718078]"],
+.allianz-product-management .pm-project-list [class*="text-[#79877e]"],
+.allianz-product-management .pm-project-list [class*="text-[#7b8980]"],
+.allianz-product-management .pm-project-list [class*="text-[#52675b]"] { color: var(--vo-muted); }
+.allianz-product-management .pm-project-list [class*="text-[#30483d]"],
+.allianz-product-management .pm-project-list [class*="text-[#354c41]"],
+.allianz-product-management .pm-project-list [class*="text-[#40564a]"],
+.allianz-product-management .pm-project-list [class*="text-[#40564a]"],
+.allianz-product-management .pm-project-list [class*="text-[#3b5246]"] { color: var(--vo-ink); }
+.allianz-product-management .pm-project-list [class*="text-[#426c5e]"],
+.allianz-product-management .pm-project-list [class*="text-[#36594e]"] { color: var(--vo-blue); }
+.allianz-product-management .pm-project-list [class*="border-[#dbe4dc]"],
+.allianz-product-management .pm-project-list [class*="border-[#e4eae3]"],
+.allianz-product-management .pm-project-list [class*="border-[#e5ebe4]"],
+.allianz-product-management .pm-project-list [class*="border-[#d5dfd7]"] { border-color: var(--vo-line); }
+.allianz-product-management .pm-project-list :is(input, select, textarea) {
+  color: var(--vo-ink);
+  border-color: #ccd8e2;
+  border-radius: 6px;
+}
+.allianz-product-management .pm-project-list :is(button, a) { font-size: 13px; }
+
+@media (max-width: 760px) {
+  .allianz-product-management .pm-project-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .allianz-product-management .pm-project-summary { gap: 8px; }
+  .allianz-product-management .pm-project-summary section { padding: 12px; }
+  .av-contextual-ask-hint { flex-basis: 100%; }
+}

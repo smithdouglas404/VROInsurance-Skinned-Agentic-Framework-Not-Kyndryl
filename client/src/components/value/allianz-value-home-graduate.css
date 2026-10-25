@@ -1,0 +1,160 @@
+.allianz-value-home {
+  --av-ink: #10233f;
+  --av-muted: #6d7d91;
+  --av-blue: #1769e0;
+  --av-blue-dark: #1257bd;
+  --av-line: #e2e9f0;
+  --av-paper: #f5f8fb;
+  --av-card: #fff;
+  --av-soft: #eaf2ff;
+  color: var(--av-ink);
+  background: var(--av-paper);
+}
+
+.allianz-value-home .av-heading h1,
+.allianz-value-home .av-overview-head h2,
+.allianz-value-home .av-overview-title,
+.allianz-value-home .av-investment-metric strong {
+  color: var(--av-ink);
+}
+
+.allianz-value-home .av-heading h1 {
+  font-size: clamp(30px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.allianz-value-home .av-overview,
+.allianz-value-home .av-analysis,
+.allianz-value-home .av-journey {
+  border-color: var(--av-line);
+  background: var(--av-card);
+  box-shadow: 0 5px 18px rgb(27 52 84 / 5%);
+}
+
+.allianz-value-home .av-journey {
+  background: var(--av-soft);
+}
+
+.allianz-value-home .av-investment-metric {
+  border-color: var(--av-line);
+  border-top-color: var(--av-blue);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.allianz-value-home .av-investment-metric span,
+.allianz-value-home .av-target-label {
+  color: var(--av-muted);
+}
+
+.allianz-value-home .av-investment-metric strong {
+  font-size: clamp(20px, 2vw, 25px);
+  letter-spacing: -.03em;
+}
+
+.allianz-value-home .av-number-explanation-trigger {
+  width: fit-content;
+  padding: 7px 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--av-blue);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.allianz-value-home .av-number-explanation-trigger:hover {
+  color: var(--av-blue-dark);
+  text-decoration: underline;
+}
+
+.av-number-drawer {
+  display: flex;
+  width: min(100vw, 600px) !important;
+  max-width: 600px !important;
+  flex-direction: column;
+  overflow-y: auto;
+  border-color: #e2e9f0;
+  background: #fff;
+  color: #10233f;
+}
+
+.av-number-drawer-header {
+  padding: 2px 20px 18px 0;
+  border-bottom: 1px solid #e2e9f0;
+}
+
+.av-number-drawer-title {
+  color: #10233f;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.av-number-drawer-description {
+  color: #6d7d91;
+}
+
+.av-number-drawer-fields {
+  display: grid;
+  gap: 0;
+  margin: 8px 0 0;
+}
+
+.av-number-drawer-fields > div {
+  display: grid;
+  grid-template-columns: minmax(135px, .36fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 13px 2px;
+  border-top: 1px solid #edf2f6;
+}
+
+.av-number-drawer-fields dt {
+  color: #52667e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.av-number-drawer-fields dd {
+  min-width: 0;
+  margin: 0;
+  color: #30455f;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.allianz-value-home .av-overview-head,
+.allianz-value-home .av-attention-group > header {
+  background: #fbfdff;
+}
+
+.allianz-value-home .av-button {
+  border-radius: 7px;
+  color: var(--av-ink);
+}
+
+.allianz-value-home .av-button-primary {
+  border-color: var(--av-blue);
+  background: var(--av-blue);
+  color: #fff;
+}
+
+.allianz-value-home .av-button-primary:hover {
+  border-color: var(--av-blue-dark);
+  background: var(--av-blue-dark);
+}
+
+@media (max-width: 700px) {
+  .av-number-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    padding: 20px 17px;
+  }
+
+  .av-number-drawer-fields > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

@@ -50,10 +50,11 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   const items = coreNavItems.filter((item) => !hidden.has(item.id));
   if (configId === ALLIANZ_VRO_CONFIG_ID) {
     return [
-      { id: "overview", label: "Portfolios", icon: BarChart3 },
+      { id: "overview", label: "Value overview", icon: BarChart3 },
+      { id: "value-map", label: "Portfolio map", icon: Network },
       { id: "value-inbox", label: "Action Inbox", icon: Shield },
       { id: "opportunities", label: "Opportunities", icon: Sparkles },
-      { id: "business-cases", label: "Business Cases", icon: Briefcase },
+      { id: "business-cases", label: "Investment Cases", icon: Briefcase },
       { id: "value-projects", label: "Product Management", icon: LayoutGrid },
       { id: "value-pmo", label: "PMO Agent", icon: Activity },
       { id: "value-agents", label: "Value Agents", icon: Bot },
@@ -73,12 +74,17 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
 const primaryNavOrder = ["mna", "kpi-tracking", "vro-framework", "portfolios", "vro-agent"];
 const valueNavRoutes: Record<string, string> = {
   "value-inbox": "/value-operations?tab=inbox",
+  "value-map": "/value-office",
   "opportunities": "/dashboard?tab=opportunities",
   "value-projects": "/product-management",
   "value-pmo": "/dashboard?tab=pmo",
   "value-agents": "/value-operations?tab=monitoring",
   "value-skills": "/value-operations?tab=skills",
   "value-notifications": "/value-operations?tab=notifications",
+  "business-cases": "/dashboard?tab=business-cases",
+  "kpi-tracking": "/dashboard?tab=kpi-tracking",
+  "portfolios": "/dashboard?tab=portfolios",
+  "overview": "/dashboard?tab=overview",
 };
 
 export function isValueNavActive(id: string, pathname: string, search = typeof window === "undefined" ? "" : window.location.search) {
@@ -87,13 +93,15 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
   const [path, query = ""] = target.split("?");
   if (pathname !== path) return false;
   const current = new URLSearchParams(search);
-  return [...new URLSearchParams(query)].every(([key, value]) => (current.get(key) ?? (key === "tab" ? "monitoring" : "")) === value);
+  return [...new URLSearchParams(query)].every(([key, value]) =>
+    (current.get(key) ?? (key === "tab" ? (path === "/dashboard" ? "overview" : "monitoring") : "")) === value);
 }
 
 export function splitNavigation(items: NavItem[]) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const order = items.some(item => item.id === "value-inbox")
-    ? ["overview", "value-inbox", "value-projects", "value-pmo", "mna", "kpi-tracking", "vro-framework"]
+    ? ["overview", "value-map", "opportunities", "business-cases", "value-projects", "kpi-tracking", "value-pmo",
+      "value-inbox", "value-skills", "value-agents", "portfolios"]
     : primaryNavOrder;
   return {
     primary: order.flatMap((id) => {
@@ -275,9 +283,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       closeMobile();
       return;
     }
-    if (!isOnDashboard) {
-      setLocation('/dashboard');
-    }
+    setLocation(`/dashboard?tab=${encodeURIComponent(itemId)}`);
     onTabChange(itemId);
     closeMobile();
   };
@@ -694,9 +700,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       closeMobile();
       return;
     }
-    if (!isOnDashboard) {
-      setLocation('/dashboard');
-    }
+    setLocation(`/dashboard?tab=${encodeURIComponent(itemId)}`);
     onTabChange(itemId);
     closeMobile();
   };

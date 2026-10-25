@@ -1,5 +1,7 @@
 import { useState, Component, type ErrorInfo, type ReactNode } from "react";
 import { FloatingPanelProvider } from "@/contexts/FloatingPanelContext";
+import { ValueOfficeTheme } from "@/components/value/ValueOfficeTheme";
+import ValueOfficeWorkspace from "@/pages/ValueOfficeWorkspace";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -63,6 +65,7 @@ function Router() {
       <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/value-office" component={ValueOfficeWorkspace} />
       <Route path="/mna" component={MnaWorkspacePage} />
       <Route path="/white-label/new" component={WhiteLabelWizardPage} />
       <Route path="/dashboard/pmo" component={Dashboard} />
@@ -306,6 +309,7 @@ function App() {
       <MotionConfig reducedMotion="user">
         <QueryClientProvider client={queryClient}>
           <CompanyConfigProvider>
+          <ValueOfficeTheme />
           <CurrencyProvider>
             <WebSocketProvider>
               <SimulationProvider>

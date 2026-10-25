@@ -7,7 +7,8 @@
  * user must stay on the PMO dashboard so the linked-action banner and
  * `useActionHighlight` hook can scroll/pulse the matching recommendation row.
  */
-export function shouldRedirectLegacyPmo(location: string, search: string): boolean {
+export function shouldRedirectLegacyPmo(location: string, search: string, hasPmoWorkspace = false): boolean {
+  if (hasPmoWorkspace) return false;
   if (location !== '/dashboard/pmo') return false;
   try {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);

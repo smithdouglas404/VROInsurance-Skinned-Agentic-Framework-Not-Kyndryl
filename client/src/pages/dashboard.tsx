@@ -118,7 +118,7 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
 
 function NavBar() {
   return (
-    <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
+    <header data-testid="value-office-header" className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-4 md:gap-8">
         <MobileMenuButton />
         <Link href="/" aria-label="Go to home page">
@@ -238,11 +238,12 @@ function DashboardContent() {
   // highlight hook can scroll/pulse the matching row. Predicate lives in
   // `@/lib/legacyRoutes` so it can be regression-tested in isolation.
   useEffect(() => {
+    if (!companyConfigResolved) return;
     const search = typeof window !== 'undefined' ? window.location.search : '';
-    if (shouldRedirectLegacyPmo(location, search)) {
+    if (shouldRedirectLegacyPmo(location, search, isAllianz)) {
       navigate('/ingestion', { replace: true });
     }
-  }, []);
+  }, [location, search, companyConfigResolved, isAllianz]);
   
   // Surface genuine critical actions without starting random background activity.
   useEffect(() => {

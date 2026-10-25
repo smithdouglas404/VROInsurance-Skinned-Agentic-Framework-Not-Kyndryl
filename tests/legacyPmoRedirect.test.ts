@@ -1,3 +1,7 @@
+test("the Allianz PMO workspace never redirects to project ingestion", () => {
+  assert.equal(shouldRedirectLegacyPmo("/dashboard/pmo", "", true), false);
+  assert.equal(shouldRedirectLegacyPmo("/dashboard/pmo", "?action=one", true), false);
+});
 // Task #30 — PMO route preserves AIOps deep-links.
 //
 // `client/src/pages/dashboard.tsx` historically redirected `/dashboard/pmo`

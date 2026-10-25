@@ -1,0 +1,74 @@
+/* Shared chrome from the approved light enterprise cockpit, scoped to Allianz.
+   Semantic red/amber/green states, chart colors and the original ECC iframe are preserved. */
+body[data-value-office="allianz"] {
+  --background: 210 56% 97%;
+  --foreground: 214 48% 20%;
+  --card: 0 0% 100%;
+  --card-foreground: 214 48% 20%;
+  --primary: 215 80% 48%;
+  --primary-foreground: 0 0% 100%;
+  --border: 212 32% 89%;
+  --muted: 213 42% 96%;
+  --muted-foreground: 215 17% 43%;
+  --accent: 216 100% 96%;
+  --accent-foreground: 215 80% 40%;
+  --ring: 215 80% 48%;
+  --color-brand-primary: #12304e;
+  --color-brand-primary-hover: #0d243c;
+  --color-brand-primary-light: #eaf2ff;
+  background: #f3f8fc;
+  color: #17324f;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+body[data-value-office="allianz"] :is(h1,h2,h3) { letter-spacing: -.025em; }
+body[data-value-office="allianz"] h1 { line-height: 1.15; }
+body[data-value-office="allianz"] :is(input,textarea,select) { font-size: max(14px,1em); }
+body[data-value-office="allianz"] :is(button,a,input,textarea,select):focus-visible {
+  outline: 2px solid #216ce3; outline-offset: 3px;
+}
+body[data-value-office="allianz"] [data-slot="card"] {
+  border-color: #dfe7f0; border-radius: 12px;
+  box-shadow: 0 3px 16px #15344f05;
+}
+body[data-value-office="allianz"] [data-testid="value-office-header"] {
+  background: #102d4a; color: #fff; border-color: #203e59;
+}
+body[data-value-office="allianz"] [data-testid="value-office-header"] :is(button,a,svg) { color: inherit; }
+body[data-value-office="allianz"] [data-testid="value-office-header"] img { filter: brightness(0) invert(1); }
+body[data-value-office="allianz"] [data-testid="value-office-header"] input {
+  background: #ffffff0c; color: white; border-color: #ffffff30;
+}
+body[data-value-office="allianz"] [data-testid="value-office-header"] input::placeholder { color: #c3d2e0; }
+body[data-value-office="allianz"] [data-testid="sidebar-desktop"] {
+  flex-shrink: 0; border-color: #dfe7f0;
+}
+body[data-value-office="allianz"] [data-testid="sidebar-desktop"].w-64 { width: 240px; }
+body[data-value-office="allianz"] [data-testid^="nav-"] {
+  min-height: 42px; border-radius: 9px;
+}
+body[data-value-office="allianz"] [data-testid^="nav-"][aria-current="page"] {
+  background: #eaf2ff; color: #1769d4; box-shadow: inset 3px 0 #1769d4;
+}
+body[data-value-office="allianz"] [data-testid^="nav-"][aria-current="page"] svg { color: #1769d4; }
+body[data-value-office="allianz"] [data-testid="sidebar-desktop"] nav { padding-top: 14px; }
+body[data-value-office="allianz"] [data-testid="sidebar-desktop"] .text-sm { font-size: 14px; }
+body[data-value-office="allianz"] main { min-width: 0; }
+body[data-value-office="allianz"] [data-testid="kpi-section"] h2 {
+  color: #10233f; font-size: clamp(26px, 3vw, 34px);
+}
+body[data-value-office="allianz"] [data-testid="kpi-section"] [data-slot="card"] {
+  border-radius: 12px; background: #fff;
+}
+body[data-value-office="allianz"] [data-testid="strategic-opportunity-intake"] {
+  max-width: 1180px; margin-inline: auto;
+}
+body[data-value-office="allianz"] [data-testid="strategic-opportunity-intake"] label { line-height: 1.6; }
+body[data-value-office="allianz"] [data-testid="strategic-opportunity-intake"] :is(input,select,textarea) {
+  background: #fff; border-color: #ccd9e7; border-radius: 7px;
+}
+body[data-value-office="allianz"] .allianz-value-workspace :is(.av-button,.av-journey) { border-radius: 9px; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-value-office="allianz"] * { scroll-behavior: auto !important; }
+}

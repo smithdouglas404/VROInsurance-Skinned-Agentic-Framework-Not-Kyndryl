@@ -36,10 +36,11 @@ test("tenant-specific destinations remain available in More", () => {
 test("Allianz leads with the approved value lifecycle while preserving other destinations", () => {
   const { primary, more } = splitNavigation(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID));
   assert.deepEqual(primary.map(item => item.id), [
-    "overview", "value-inbox", "value-projects", "value-pmo", "mna", "kpi-tracking", "vro-framework",
+    "overview", "value-map", "opportunities", "business-cases", "value-projects", "kpi-tracking", "value-pmo",
+    "value-inbox", "value-skills", "value-agents", "portfolios",
   ]);
   assert.equal(primary.find(item => item.id === "value-projects")?.label, "Product Management");
-  for (const id of ["opportunities", "business-cases", "value-agents", "portfolios", "value-skills", "value-notifications"]) {
+  for (const id of ["mna", "vro-framework", "value-notifications"]) {
     assert.ok(more.some(item => item.id === id), `${id} stays available in More`);
   }
   assert.ok(more.some(item => item.id === "vro-agent"));
@@ -54,6 +55,9 @@ test("value navigation respects each operational tab and same-dashboard query na
   assert.ok(isValueNavActive("value-pmo", "/dashboard", "?tab=pmo"));
   assert.equal(isValueNavActive("value-pmo", "/dashboard", "?tab=overview"), false);
   assert.ok(isValueNavActive("value-projects", "/product-management", ""));
+  assert.ok(isValueNavActive("overview", "/dashboard", ""));
+  assert.equal(isValueNavActive("overview", "/dashboard", "?tab=business-cases"), false);
+  assert.ok(isValueNavActive("business-cases", "/dashboard", "?tab=business-cases"));
 });
 
 test("a company name alone never exposes the Allianz operational VRO Agent", () => {

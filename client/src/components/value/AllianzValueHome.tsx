@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight, Plus, RefreshCw, Settings2,
 } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
@@ -19,6 +20,7 @@ import { VroObjectivesPanel, loadObjectives, type VroObjectivesResponse } from "
 import { ValueCommandCenter } from "./ValueCommandCenter";
 import "./allianz-value-workspace.css";
 import "./allianz-value-home.css";
+import "./allianz-value-home-graduate.css";
 
 type SectionId = "investment" | "targets" | "attention" | "streams" | "objectives" | "analysis";
 type SectionSize = "wide" | "half" | "third";
@@ -86,7 +88,8 @@ function moveSection(sections: SectionSetting[], id: SectionId, direction: -1 | 
 
 type TargetComparison = {
   period: string; scope: string; direction: string; target: string; current: string; variance: string;
-  detail?: string; sourceLabel?: string; sourceHref?: string;
+  detail?: string; sourceLabel?: string; sourceHref?: string; baseline?: string;
+  formula?: string; observed?: string;
 };
 type TargetRow = { id: string; title: string; comparison: TargetComparison };
 
@@ -116,6 +119,9 @@ function outcomeRows(outcomes: BusinessOutcomeCard[]): TargetRow[] {
         detail: row.comparison.note || row.calculation?.formula,
         sourceLabel: row.source?.label || cardTitle,
         sourceHref: row.source?.href || row.href,
+        baseline: row.comparison.baseline,
+        formula: row.calculation?.formula,
+        observed: row.comparison.current,
       },
     });
     row.children?.forEach(child => visit(cardTitle, child));
@@ -135,6 +141,9 @@ function outcomeRows(outcomes: BusinessOutcomeCard[]): TargetRow[] {
         variance: card.comparison.variance,
         detail: card.comparison.note || card.detail,
         sourceLabel: card.title,
+        baseline: card.comparison.baseline,
+        formula: card.calculation?.formula,
+        observed: card.comparison.current,
       },
     });
     card.rows.forEach(row => visit(card.title, row));
@@ -160,6 +169,11 @@ function reportTargetRows(data?: VroObjectivesResponse): TargetRow[] {
         detail: metric.description ? `${metric.description} · ${metric.basis}` : metric.basis,
         sourceLabel: metric.basis,
         sourceHref: metric.sourceUrl,
+        baseline: metric.baseline == null ? undefined : `${metric.baseline} ${metric.unit}`,
+        formula: metric.current == null || metric.target == null
+          ? "Comparison formula unavailable because current or target is not reported."
+          : "Current − target; percentage values are expressed in percentage points.",
+        observed: metric.current == null ? undefined : `${metric.current} ${metric.unit}`,
       },
     }];
   }));
@@ -255,12 +269,18 @@ function InvestmentOverview({
       No project investment inputs are available for this tenant yet.
     </div> : <div className="av-investment-body">
       <div className="av-investment-grid">
-        <Metric label="Portfolio investment" value={money(totals.investmentEuros)} note={`${totals.projectCount} project inputs`} />
-        <Metric label="First-year cash forecast" value={money(totals.firstYearCashEuros)} note="Cash-converted project forecast" />
-        <Metric label="First-year ROI" value={totals.roiPercent == null ? "Not available" : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(totals.roiPercent)}%`} note="Calculated from project inputs" />
-        <Metric label="Released capacity" value={`${money(totals.capacityValueEuros)} · ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(totals.capacityFte)} FTE`} note="Capacity value is not cash" />
-        {portfolioTotals && portfolioTotals.adoptedBenefits > 0 && <Metric label="Adopted-benefit forecast" value={money(portfolioTotals.forecast)} note={`${portfolioTotals.period} · current adopted benefits`} />}
-        <Metric label="Finance validated" value={financeValidatedValue} note={financeStatus} />
+        <Metric label="Portfolio investment" value={money(totals.investmentEuros)} note={`${totals.projectCount} project inputs`}
+          explanation={portfolioExplanation(data, "Sum of investmentEuros across unique project inputs.", "Investment inputs are modeled project amounts; this is not a statement of approved or spent funds.")} />
+        <Metric label="First-year cash forecast" value={money(totals.firstYearCashEuros)} note="Cash-converted project forecast"
+          explanation={portfolioExplanation(data, "Sum of calculated firstYearCashEuros across unique project inputs, including launch timing and cash conversion.", "Uses project-model conversion, run cost and launch assumptions supplied with project inputs.")} />
+        <Metric label="First-year ROI" value={totals.roiPercent == null ? "Not available" : `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(totals.roiPercent)}%`} note="Calculated from project inputs"
+          explanation={portfolioExplanation(data, "(Total first-year cash forecast − total investment) ÷ total investment × 100.", "Calculated from project-model forecast inputs; not an observed or Finance-approved return.")} />
+        <Metric label="Released capacity" value={`${money(totals.capacityValueEuros)} · ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(totals.capacityFte)} FTE`} note="Capacity value is not cash"
+          explanation={portfolioExplanation(data, "Sum of calculated capacity FTE and capacity value across unique project inputs; capacity value = capacity FTE × cost per FTE.", "Capacity remains distinct from cash; cash conversion assumptions do not turn this measure into realized cash.")} />
+        {portfolioTotals && portfolioTotals.adoptedBenefits > 0 && <Metric label="Adopted-benefit forecast" value={money(portfolioTotals.forecast)} note={`${portfolioTotals.period} · current adopted benefits`}
+          explanation={benefitExplanation(portfolio, portfolioTotals, "Forecast is the sum of annualCashValue calculated from current adopted benefit inputs for the reported period.")} />}
+        <Metric label="Finance validated" value={financeValidatedValue} note={financeStatus}
+          explanation={benefitExplanation(portfolio, portfolioTotals, "Sum of Finance-approved review amounts for current adopted benefits in the selected period. The adjacent count separately requires current approved baseline and Finance reviews.", "finance")} />
       </div>
       <details className="av-investment-basis">
         <summary>Basis &amp; definitions</summary>
@@ -273,13 +293,96 @@ function InvestmentOverview({
       </details>
     </div>}
     {(isLoading || error || projects.length === 0) && <div className="av-investment-body av-finance-validated">
-      <Metric label="Finance validated" value={financeValidatedValue} note={financeStatus} />
+      <Metric label="Finance validated" value={financeValidatedValue} note={financeStatus}
+        explanation={benefitExplanation(portfolio, portfolioTotals, "Sum of Finance-approved review amounts for current adopted benefits in the selected period. The adjacent count separately requires current approved baseline and Finance reviews.", "finance")} />
     </div>}
   </section>;
 }
 
-function Metric({ label, value, note }: { label: string; value: string; note: string }) {
-  return <div className="av-investment-metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></div>;
+type NumberExplanationField = { label: string; value: string; links?: { href: string; label: string }[] };
+type NumberExplanationData = { fields: NumberExplanationField[] };
+const unavailable = "Unavailable in the current API response.";
+
+function portfolioExplanation(data: VroObjectivesResponse | undefined, formula: string, assumptions: string): NumberExplanationData {
+  const projects = data?.projects ?? [];
+  return { fields: [
+    { label: "Formula", value: formula },
+    { label: "Sources", value: projects.length ? `VRO objective project inputs (${projects.length} records) returned for the active tenant.` : unavailable },
+    { label: "Refreshed", value: "The objectives query polls every 30 seconds; source-reported refresh timestamp is unavailable." },
+    { label: "Baseline", value: data?.inputBasis?.financial
+      ? `A common portfolio baseline is not supplied. Financial input basis: ${data.inputBasis.financial}.`
+      : unavailable },
+    { label: "Assumptions", value: `${assumptions}${data?.inputBasis?.operating ? ` ${data.inputBasis.operating}` : ""}` },
+    { label: "Linked investments", value: projects.length ? `${projects.length} contributing project records` : unavailable,
+      links: projects.map(project => ({ href: `/project/${encodeURIComponent(project.projectId)}`, label: project.name })) },
+    { label: "Observed value", value: "This is a calculated project-input forecast, not a recorded actual." },
+    { label: "Attributed value", value: "Not provided by the project-input calculation." },
+    { label: "Confidence", value: unavailable },
+    { label: "Validation", value: "Model-calculated from project inputs; this does not imply benefit baseline or Finance approval." },
+    { label: "Validation history", value: "No validation history is supplied for the project-model measure." },
+    { label: "Changes over time", value: "A historical value time series is unavailable in the current API response." },
+  ] };
+}
+
+function benefitExplanation(
+  portfolio: VroPortfolioState | undefined,
+  totals: ReturnType<typeof vroPortfolioTotals> | null,
+  formula: string,
+  measure: "forecast" | "finance" = "forecast",
+): NumberExplanationData {
+  const benefits = portfolio?.benefits.filter(benefit =>
+    benefit.adopted && !!benefit.projectId && benefit.baselinePeriod.toLowerCase() === totals?.period.toLowerCase(),
+  ) ?? [];
+  const reviews = portfolio?.reviews ?? [];
+  const relevantReviews = reviews.filter(review => benefits.some(benefit =>
+    benefit.id === review.benefitId && benefit.version === review.benefitVersion,
+  ));
+  return { fields: [
+    { label: "Formula", value: formula },
+    { label: "Sources", value: portfolio ? "Tenant VRO benefit records and their versioned baseline/Finance reviews." : unavailable },
+    { label: "Refreshed", value: "The portfolio endpoint is refreshed by the VRO portfolio hook; source-reported refresh timestamp is unavailable." },
+    { label: "Baseline", value: totals?.period || unavailable },
+    { label: "Assumptions", value: "Uses the current adopted benefit inputs and current version review records; no additional assumptions are inferred." },
+    { label: "Linked investments", value: benefits.length ? `${benefits.length} linked adopted benefit records` : "No linked adopted benefits in the selected period.",
+      links: benefits.filter(benefit => !!benefit.projectId).map(benefit => ({ href: `/project/${encodeURIComponent(benefit.projectId!)}`, label: benefit.name })) },
+    { label: "Observed value", value: measure === "finance"
+      ? "Finance-approved review amounts are recorded for this measure; the response does not identify them as operating actuals."
+      : "A forecast is available; an observed value is not supplied for this measure." },
+    { label: "Attributed value", value: "No attribution method is supplied; Finance approval does not establish causal attribution." },
+    { label: "Confidence", value: unavailable },
+    { label: "Validation", value: relevantReviews.length ? relevantReviews.map(review => `${review.kind}: ${review.decision} · ${review.at}`).join("; ") : "No current version validation record is available." },
+    { label: "Validation history", value: relevantReviews.length
+      ? relevantReviews.map(review => `${review.kind}: ${review.decision} · ${review.at}`).join("; ")
+      : "No current-version validation history is available." },
+    { label: "Changes over time", value: "A historical value time series is unavailable in the current response." },
+  ] };
+}
+
+function NumberExplanation({ label, data }: { label: string; data: NumberExplanationData }) {
+  return <Sheet>
+    <SheetTrigger asChild>
+      <button className="av-number-explanation-trigger" type="button">Explain this number</button>
+    </SheetTrigger>
+    <SheetContent side="right" className="av-number-drawer">
+      <SheetHeader className="av-number-drawer-header">
+        <SheetTitle className="av-number-drawer-title">Explain this number</SheetTitle>
+        <SheetDescription className="av-number-drawer-description">{label} · calculation basis and evidence</SheetDescription>
+      </SheetHeader>
+      <dl className="av-number-drawer-fields">
+        {data.fields.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}
+          {field.links?.length ? <ul className="mt-2 space-y-2">{field.links.map((link, index) =>
+            <li key={`${link.href}-${index}`}><Link href={link.href} className="text-blue-700 underline underline-offset-2">{link.label}</Link></li>)}</ul> : null}
+        </dd></div>)}
+      </dl>
+    </SheetContent>
+  </Sheet>;
+}
+
+function Metric({ label, value, note, explanation }: { label: string; value: string; note: string; explanation: NumberExplanationData }) {
+  return <div className="av-investment-metric">
+    <span>{label}</span><strong>{value}</strong><small>{note}</small>
+    <NumberExplanation label={`${label}: ${value}`} data={explanation} />
+  </div>;
 }
 
 function TargetPerformance({ data, outcomes, loading, error, retry }: {
@@ -307,6 +410,24 @@ function TargetPerformance({ data, outcomes, loading, error, retry }: {
             <TargetValue label="Target" value={row.comparison.target} />
             <TargetValue label="Variance" value={row.comparison.variance} />
             <TargetValue label="Improvement direction" value={row.comparison.direction} />
+             <NumberExplanation label={row.title} data={{ fields: [
+               { label: "Formula", value: row.comparison.formula || unavailable },
+               { label: "Sources", value: row.comparison.sourceLabel
+                 ? `${row.comparison.sourceLabel}${row.comparison.sourceHref ? ` · ${row.comparison.sourceHref}` : ""}`
+                 : unavailable },
+               { label: "Refreshed", value: "Source refresh timestamp is unavailable in the current response." },
+               { label: "Baseline", value: row.comparison.baseline || unavailable },
+               { label: "Assumptions", value: row.comparison.detail || unavailable },
+               { label: "Linked investments", value: `${row.comparison.scope}; individual linked investments are not identified here.` },
+               { label: "Observed value", value: row.comparison.observed || "Current value is not reported." },
+               { label: "Attributed value", value: "Attribution is not specified in the source comparison." },
+               { label: "Confidence", value: unavailable },
+               { label: "Validation", value: "Validation status is unavailable in the source comparison." },
+               { label: "Validation history", value: "No validation history is supplied for this source comparison." },
+               { label: "Changes over time", value: row.comparison.period
+                 ? `The comparison is for ${row.comparison.period}; a historical value series is unavailable.`
+                 : unavailable },
+             ] }} />
             <details className="av-target-detail">
               <summary>Source &amp; KPI detail</summary>
               {row.comparison.detail && <p>{row.comparison.detail}</p>}
@@ -504,6 +625,7 @@ export function AllianzValueHome() {
         <p>Understand your investment portfolio, track returns against targets, and explore the projects delivering value.</p>
       </div>
       <div className="av-actions">
+        <Link href="/value-office" className="av-button"><ArrowRight size={16} />Explore portfolio</Link>
         <Link href="/dashboard?tab=business-cases&view=value-pipeline" className="av-button"><BriefcaseBusiness size={16} />Create Business Case</Link>
         <Link href="/dashboard?tab=opportunities" className="av-button av-button-primary"><Plus size={16} />Create opportunity</Link>
         <CustomizePanel sections={sections} setSections={setSections} onSave={saveLayout} onReset={resetLayout} storageNotice={storageNotice} />
