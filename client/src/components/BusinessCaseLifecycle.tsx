@@ -973,16 +973,31 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <div className="space-y-3">
         <Card><CardHeader><CardTitle className="text-base">Assessment pipeline <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="space-y-2">
           {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "No Business Cases yet. Create one from a saved Project Opportunity using the Value Realization menu." : "No Project Opportunities yet. Create one from the Value Realization menu."}</p>}
-          {casesList.map(item => <button key={item.lifecycle.caseId} data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
-            aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
-            onClick={() => {
-              setSelectedId(item.lifecycle.caseId);
-              setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
-            }}
-            className={`w-full rounded-md border p-3 text-left hover:bg-muted/40 ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
-             <div className="flex flex-col items-start gap-1 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2"><span className="min-w-0 font-medium">{item.businessCase.name}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></div>
-              <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}{item.lifecycle.sourceOpportunityId ? ` · From Opportunity: ${sourceOpportunityName(item.lifecycle.sourceOpportunityId)}` : ""}</span>
-          </button>)}
+          {casesList.map(item => {
+            const linkedBusinessCase = isOpportunityRecord(item.lifecycle)
+              ? data.data?.cases.find(candidate => candidate.lifecycle.sourceOpportunityId === item.lifecycle.caseId)
+              : undefined;
+            return <div key={item.lifecycle.caseId} className={`rounded-md border ${selected?.lifecycle.caseId === item.lifecycle.caseId ? "border-primary" : ""}`}>
+              <button data-testid={`lifecycle-case-${item.lifecycle.caseId}`}
+                aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
+                onClick={() => {
+                  setSelectedId(item.lifecycle.caseId);
+                  setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
+                }}
+                className="w-full rounded-md p-3 text-left hover:bg-muted/40">
+                <div className="flex flex-col items-start gap-1 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-2"><span className="min-w-0 font-medium">{item.businessCase.name}</span><Badge variant="outline" className="shrink-0">{labelForStage(item.lifecycle.stage)}</Badge></div>
+                <span className="mt-1 block text-xs text-muted-foreground">{isOpportunityRecord(item.lifecycle) ? "Project Opportunity" : "Business Case"} · {divisionName(item.lifecycle.intake.divisionId)}{valueStreamName(item.lifecycle.intake.valueStreamId) ? ` · ${valueStreamName(item.lifecycle.intake.valueStreamId)}` : ""}{item.lifecycle.sourceOpportunityId ? ` · From Opportunity: ${sourceOpportunityName(item.lifecycle.sourceOpportunityId)}` : ""}</span>
+              </button>
+              {linkedBusinessCase && <Link
+                data-testid={`linked-business-case-${item.lifecycle.caseId}`}
+                aria-label={`Open Business Case ${linkedBusinessCase.businessCase.name}, ${labelForStage(linkedBusinessCase.lifecycle.stage)}`}
+                href={`/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(linkedBusinessCase.lifecycle.caseId)}`}
+                className="mb-3 ml-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 text-sm font-medium text-primary underline underline-offset-2">
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Business Case: {linkedBusinessCase.businessCase.name} · {labelForStage(linkedBusinessCase.lifecycle.stage)}</span>
+              </Link>}
+            </div>;
+          })}
         </CardContent></Card>
       </div>
 

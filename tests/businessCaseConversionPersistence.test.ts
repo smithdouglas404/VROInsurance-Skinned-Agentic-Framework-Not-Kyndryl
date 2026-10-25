@@ -668,7 +668,7 @@ test("funding decisions create one complete project, reject/defer safely, and ro
     assert.equal((await db.select().from(projects).where(eq(projects.name, `Rollback conversion ${marker} 4`))).length, 0);
   });
 
-test("Y03 rollback-only opportunity return, revision, sponsor GO and funding conversion preserve exact project links",
+test("Y03 rollback-only CIO Editor Opportunity → linked Business Case → Admin approvals create one project and preserve its source",
   { skip: process.env.RUN_DB_INTEGRATION !== "1", timeout: 120000 }, async () => {
     const configId = ALLIANZ_VRO_CONFIG_ID;
     const actorId = `y03-rollback-${randomUUID()}`;
@@ -686,9 +686,11 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
     registerBusinessCaseLifecycleRoutes(app as any);
     const createdIds: string[] = [];
     let projectName = "";
-  const originalNodeEnv = process.env.NODE_ENV;
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalDeployment = process.env.REPLIT_DEPLOYMENT;
     try {
-    process.env.NODE_ENV = "development";
+      process.env.NODE_ENV = "development";
+      delete process.env.REPLIT_DEPLOYMENT;
       await originalTransaction.call(db, async (tx: any) => {
         // Every route-owned transaction is a savepoint beneath this transaction.
         // Throwing below (or any failed assertion) leaves all tenant writes rolled back.
@@ -746,7 +748,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           existingProjectId: null, existingBenefitId: null,
         });
 
-        async function invoke(path: string, body: unknown, id?: string) {
+        async function invoke(path: string, body: unknown, id?: string, persona = "admin") {
           let code = 200, output: any;
           const response = {
             status(value: number) { code = value; return response; },
@@ -754,7 +756,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           };
           const routePath = id ? path.replace(":id", id) : path;
           await handlers.get(path)!({
-            params: { id }, headers: { "x-config-id": configId, "x-vro-demo-persona": "admin" },
+            params: { id }, headers: { "x-config-id": configId, "x-vro-demo-persona": persona },
             originalUrl: routePath, path: routePath,
             user: { claims: { sub: actorId, exp: Math.floor(Date.now() / 1000) + 3600 } },
             isAuthenticated: () => true, body,
@@ -775,19 +777,70 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
 
         const created = await invoke("/api/business-case-lifecycle", {
           intake, sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
-        });
+        }, undefined, "cio");
         assert.equal(created.code, 201, JSON.stringify(created.body));
-        const opportunity = created.body.lifecycle;
-        createdIds.push(opportunity.caseId);
-        assert.equal(opportunity.stage, "draft");
-        assert.equal(opportunity.projectId, null);
-        assert.ok(opportunity.events.some((event: any) => event.type === "opportunity_created"));
-        await assignPendingReview(opportunity.caseId, "sponsor");
+        const sourceOpportunity = created.body.lifecycle;
+        createdIds.push(sourceOpportunity.caseId);
+        assert.equal(sourceOpportunity.stage, "draft");
+        assert.equal(sourceOpportunity.projectId, null);
+        assert.ok(sourceOpportunity.events.some((event: any) => event.type === "opportunity_created"));
+
+        const sourceVersion = sourceOpportunity.version;
+        const sourceIntake = structuredClone(sourceOpportunity.intake);
+        const sourceFileData = Buffer.from(`Transaction-local source evidence ${marker}`);
+        const [sourceDocument] = await tx.insert(businessCaseDocuments).values({
+          configId, businessCaseId: sourceOpportunity.caseId, filename: `opportunity-evidence-${marker}.txt`,
+          mimeType: "text/plain", fileSize: sourceFileData.length, pageCount: null,
+          extractedText: `Transaction-local evidence for ${sourceOpportunity.intake.name}.`,
+          fileData: sourceFileData, uploadedBy: sourceOpportunity.ownerActorId,
+        }).returning();
+        const businessCaseIntake = businessCaseIntakeSchema.parse({
+          ...sourceOpportunity.intake,
+          name: `${projectName} Business Case`,
+          entryPoint: "business-case",
+        });
+        projectName = businessCaseIntake.name;
+        const createdBusinessCase = await invoke("/api/business-case-lifecycle", {
+          intake: businessCaseIntake, sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
+          sourceOpportunityId: sourceOpportunity.caseId, expectedOpportunityVersion: sourceVersion,
+        }, undefined, "cio");
+        assert.equal(createdBusinessCase.code, 201, JSON.stringify(createdBusinessCase.body));
+        const businessCase = createdBusinessCase.body.lifecycle;
+        createdIds.push(businessCase.caseId);
+        assert.notEqual(businessCase.caseId, sourceOpportunity.caseId);
+        assert.equal(businessCase.stage, "draft");
+        assert.equal(businessCase.sourceOpportunityId, sourceOpportunity.caseId);
+        assert.equal(businessCase.intake.entryPoint, "business-case");
+        assert.equal(businessCase.intake.divisionId, sourceOpportunity.intake.divisionId);
+        assert.ok(businessCase.events.some((event: any) => event.type === "business_case_created_from_opportunity"));
+        const copiedDocuments = await tx.select().from(businessCaseDocuments).where(and(
+          eq(businessCaseDocuments.configId, configId), eq(businessCaseDocuments.businessCaseId, businessCase.caseId),
+        ));
+        assert.equal(copiedDocuments.length, 1, "the Business Case inherits source evidence");
+        assert.equal(copiedDocuments[0].filename, sourceDocument.filename);
+        assert.deepEqual(Buffer.from(copiedDocuments[0].fileData), sourceFileData);
+
+        const duplicateBusinessCase = await invoke("/api/business-case-lifecycle", {
+          intake: businessCaseIntake, sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
+          sourceOpportunityId: sourceOpportunity.caseId, expectedOpportunityVersion: sourceVersion,
+        }, undefined, "cio");
+        assert.equal(duplicateBusinessCase.code, 400, JSON.stringify(duplicateBusinessCase.body));
+        assert.match(duplicateBusinessCase.body.error, /already linked/i);
+
+        const [sourceAfterCreate] = await tx.select().from(businessCaseLifecycles).where(and(
+          eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, sourceOpportunity.caseId),
+        ));
+        assert.equal(sourceAfterCreate.state.stage, "draft");
+        assert.equal(sourceAfterCreate.state.version, sourceVersion);
+        assert.deepEqual(sourceAfterCreate.state.intake, sourceIntake, "creating the Business Case must not change its Opportunity");
+        assert.equal(sourceOpportunity.ownerActorId, `demo:${configId}:cio`);
+        assert.equal(businessCase.ownerActorId, `demo:${configId}:cio`);
+        await assignPendingReview(businessCase.caseId, "sponsor");
 
         const returned = await invoke("/api/business-case-lifecycle/:id/decision", {
-          expectedVersion: opportunity.version, decisionId: randomUUID(), gate: "sponsor",
+          expectedVersion: businessCase.version, decisionId: randomUUID(), gate: "sponsor",
           decision: "return", notes: "Please clarify the service scope before assessment.",
-        }, opportunity.caseId);
+        }, businessCase.caseId);
         assert.equal(returned.code, 200, JSON.stringify(returned.body));
         assert.equal(returned.body.lifecycle.stage, "returned");
         assert.equal(returned.body.lifecycle.projectId, null);
@@ -803,19 +856,19 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         const revised = await invoke("/api/business-case-lifecycle/:id/update", {
           expectedVersion: returnedState.version, intake: revisedIntake,
           sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
-        }, opportunity.caseId);
+        }, businessCase.caseId, "cio");
         assert.equal(revised.code, 200, JSON.stringify(revised.body));
-        assert.equal(revised.body.lifecycle.caseId, opportunity.caseId);
+        assert.equal(revised.body.lifecycle.caseId, businessCase.caseId);
         assert.equal(revised.body.lifecycle.stage, "draft");
-        assert.equal(revised.body.lifecycle.revision, opportunity.revision + 1);
+        assert.equal(revised.body.lifecycle.revision, businessCase.revision + 1);
         assert.equal(revised.body.lifecycle.projectId, null);
         assert.equal(revised.body.lifecycle.intake.scope, revisedIntake.scope);
-        await assignPendingReview(opportunity.caseId, "sponsor");
+        await assignPendingReview(businessCase.caseId, "sponsor");
 
         const sponsorGo = await invoke("/api/business-case-lifecycle/:id/decision", {
           expectedVersion: revised.body.lifecycle.version, decisionId: randomUUID(), gate: "sponsor",
           decision: "approve-for-assessment", notes: "Clarifications accepted; proceed to assessment.",
-        }, opportunity.caseId);
+        }, businessCase.caseId);
         assert.equal(sponsorGo.code, 200, JSON.stringify(sponsorGo.body));
         const assessment = sponsorGo.body.lifecycle;
         assert.equal(assessment.stage, "assessment-approved");
@@ -836,13 +889,13 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           revision: assessment.revision, summary: "Transaction-local discovery fixture completed",
         });
         await tx.update(businessCaseLifecycles).set({ state: assessment })
-          .where(eq(businessCaseLifecycles.businessCaseId, opportunity.caseId));
+          .where(eq(businessCaseLifecycles.businessCaseId, businessCase.caseId));
 
         const previousDeployment = process.env.REPLIT_DEPLOYMENT;
         process.env.REPLIT_DEPLOYMENT = "1";
         const productionBlocked = await invoke("/api/business-case-lifecycle/:id/ready", {
           expectedVersion: assessment.version,
-        }, opportunity.caseId);
+        }, businessCase.caseId);
         if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
         else process.env.REPLIT_DEPLOYMENT = previousDeployment;
         assert.equal(productionBlocked.code, 403, JSON.stringify(productionBlocked.body));
@@ -850,26 +903,27 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
 
         const prepared = await invoke("/api/business-case-lifecycle/:id/ready", {
           expectedVersion: assessment.version,
-        }, opportunity.caseId);
+        }, businessCase.caseId);
         assert.equal(prepared.code, 200, JSON.stringify(prepared.body));
         assert.equal(prepared.body.lifecycle.stage, "executive-review");
-        await assignPendingReview(opportunity.caseId, "executive");
+        await assignPendingReview(businessCase.caseId, "executive");
         const executive = await invoke("/api/business-case-lifecycle/:id/decision", {
           expectedVersion: prepared.body.lifecycle.version, decisionId: randomUUID(), gate: "executive",
           decision: "approve", notes: "Executive approves the versioned business case.",
-        }, opportunity.caseId);
+        }, businessCase.caseId);
         assert.equal(executive.code, 200, JSON.stringify(executive.body));
         assert.equal(executive.body.lifecycle.stage, "investment-ready");
         assert.equal(executive.body.lifecycle.decisions[0].gate, "executive");
-        await assignPendingReview(opportunity.caseId, "investment");
+        await assignPendingReview(businessCase.caseId, "investment");
         const funding = await invoke("/api/business-case-lifecycle/:id/decision", {
           expectedVersion: executive.body.lifecycle.version, decisionId: randomUUID(), gate: "investment",
-          decision: "approve", notes: "Funding approved for the revised opportunity.",
-        }, opportunity.caseId);
+          decision: "approve", notes: "Funding approved for the Business Case linked to the opportunity.",
+        }, businessCase.caseId);
         assert.equal(funding.code, 200, JSON.stringify(funding.body));
         const converted = funding.body.lifecycle;
         assert.equal(converted.stage, "converted");
         assert.equal(converted.projectId != null, true);
+        assert.equal(converted.sourceOpportunityId, sourceOpportunity.caseId);
         assert.equal(converted.intake.divisionId, anchor.divisionId);
         assert.equal(converted.intake.valueStreamId, anchor.valueStreamId);
         assert.equal(converted.decisions.find((decision: any) => decision.gate === "investment")?.decision, "approve");
@@ -877,7 +931,7 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
         const matchingProjects = await tx.select().from(projects).where(and(
           eq(projects.configId, configId), eq(projects.name, projectName),
         ));
-        assert.equal(matchingProjects.length, 1, "funding creates exactly one project for the revised opportunity");
+        assert.equal(matchingProjects.length, 1, "funding creates exactly one project for the approved Business Case");
         const [project] = matchingProjects;
         assert.equal(project.id, converted.projectId);
         assert.equal(project.divisionId, null, "newly funded project remains out of its selected segment pending Product Management approval");
@@ -893,10 +947,16 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
           eq(valueStreams.configId, configId), eq(valueStreams.id, converted.projectApproval.valueStreamId!),
         ))).length, 1);
         const [caseRow] = await tx.select().from(businessCases).where(and(
-          eq(businessCases.configId, configId), eq(businessCases.id, opportunity.caseId),
+          eq(businessCases.configId, configId), eq(businessCases.id, businessCase.caseId),
         ));
         assert.equal(caseRow.divisionId, anchor.divisionId);
         assert.deepEqual(caseRow.linkedProjects, [projectName]);
+        const [sourceAfterFunding] = await tx.select().from(businessCaseLifecycles).where(and(
+          eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, sourceOpportunity.caseId),
+        ));
+        assert.equal(sourceAfterFunding.state.stage, "draft");
+        assert.equal(sourceAfterFunding.state.version, sourceVersion);
+        assert.deepEqual(sourceAfterFunding.state.intake, sourceIntake, "funding the linked case must leave the source Opportunity unchanged");
         throw rollback;
       });
     } catch (error) {
@@ -904,8 +964,10 @@ test("Y03 rollback-only opportunity return, revision, sponsor GO and funding con
     } finally {
       database.transaction = originalTransaction;
       accessPolicy.capabilities = originalCapabilities;
-    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = originalNodeEnv;
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = originalDeployment;
     }
     for (const id of createdIds) {
       assert.equal((await db.select().from(businessCases).where(and(
