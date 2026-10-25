@@ -1,4 +1,5 @@
 import { type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from "react";
+import { ProvidedValueRealizationScreens } from "./ProvidedValueRealizationScreens";
 import {
   Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, BrainCircuit, BriefcaseBusiness, Check,
   ChevronDown, ChevronRight, FileQuestion, GitBranch, Layers3,
@@ -285,7 +286,7 @@ const doraAIOps: DORAAIOps = {
   ],
 };
 
-export function ConnectedJourney() {
+function ConnectedJourneyPrototype() {
   const [opportunities, setOpportunities] = useState(seedOpportunities);
   const [businessCases, setBusinessCases] = useState(initialCases);
   const [projects, setProjects] = useState<Project[]>(() => initialProjects.map(p => ({
@@ -963,6 +964,10 @@ export function ConnectedJourney() {
     {intakeMode && <IntakeDialog mode={intakeMode} value={intake} setValue={setIntake} close={() => setIntakeMode(null)} submit={saveIntake} />}
     {toast && <div className="aj-toast" role="status">{toast}</div>}
   </div>;
+}
+
+export function ConnectedJourney() {
+  return <ProvidedValueRealizationScreens previousPrototype={<ConnectedJourneyPrototype />} />;
 }
 
 function PageHeader({ kicker, title, description, action }: { kicker: string; title: string; description?: string; action?: ReactNode }) {

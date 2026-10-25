@@ -51,3 +51,14 @@ stacking all stream cards, charts and the driver tree on its landing view.
 first; retain the full evidence in reachable contextual views, without shrinking text
 or silently removing detail.
 
+The latest supplied HTML screen set supersedes the earlier exploratory visual
+directions: the owner explicitly requires those screens exactly, using their code.
+
+**Why:** The owner repeated “i want these exactly like these.. they gave you the code”
+after multiple approximations of the supplied references.
+
+**How to apply:** Render and reuse the supplied source rather than rebuilding its
+appearance. Preserve its own navigation even where it differs from earlier concepts.
+Keep original uploads unchanged; clearly distinguish exact-source preview from
+integration with existing application data, permissions and workflows.
+
