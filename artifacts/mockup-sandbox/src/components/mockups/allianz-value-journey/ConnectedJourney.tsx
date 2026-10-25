@@ -1072,6 +1072,8 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     window.history.replaceState(null, "", nextUrl);
   };
   const [selectedProofProject, setSelectedProofProject] = useState(projects[0]?.id ?? "");
+  const [selectedCockpitCaseId, setSelectedCockpitCaseId] = useState("");
+  const [auditOpen, setAuditOpen] = useState(true);
   const [expandedStreamProof, setExpandedStreamProof] = useState<string | null>(null);
   const streamCards = useMemo<SourceStreamData[]>(() => streams.map(stream => {
     const streamProjects = projects.filter(project => project.stream === stream);
@@ -1185,6 +1187,7 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     if (!tile) return;
     event.preventDefault();
     event.stopPropagation();
+    setAuditOpen(true);
     setTraceMetric(tile.classList.contains("pvo-metric-benefit") ? "annual"
       : tile.classList.contains("pvo-metric-return") ? "roi" : "targets");
   };
@@ -1200,6 +1203,27 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
       ? measure.current >= measure.target : measure.current <= measure.target).length;
     return { project, progress, atTarget, measureCount: measures.length };
   }).filter(row => row.progress !== null);
+  const selectedCockpitCase = cases.find(record => record.id === selectedCockpitCaseId) ?? cases[0];
+  const startingProjects = projects.filter(project => /^(draft|pending approval)$/i.test(project.delivery.trim())).slice(0, 3);
+  const startEligibleCount = projects.filter(project => /^(draft|pending approval)$/i.test(project.delivery.trim())).length;
+  const measuresProjectCount = projects.filter(project => project.measures.length > 0).length;
+  const caseRecommendations = cases.flatMap(record => (record.aiRecommendations ?? []).map(recommendation => ({ record, recommendation }))).slice(0, 3);
+  const radarAxes = [
+    { label: "Strategic alignment", match: /strategic alignment/i },
+    { label: "Value & affordability", match: /value and affordability/i },
+    { label: "Delivery readiness", match: /delivery and control readiness/i },
+    { label: "Risk controls", match: /risk/i },
+    { label: "KPI fit", match: /kpi|measure/i },
+  ].map(axis => ({
+    ...axis,
+    score: selectedCockpitCase?.goNoGoCriteria.find(criterion => axis.match.test(criterion.label))?.score ?? null,
+  }));
+  const scoredRadarAxes = radarAxes.filter(axis => axis.score !== null);
+  const weightedCriteria = selectedCockpitCase?.goNoGoCriteria.filter(criterion => criterion.score !== null) ?? [];
+  const weightedCaseScore = weightedCriteria.length
+    ? weightedCriteria.reduce((sum, criterion) => sum + (criterion.score ?? 0) * (criterion.weight ?? 1), 0)
+      / weightedCriteria.reduce((sum, criterion) => sum + (criterion.weight ?? 1), 0)
+    : null;
   const dashboardTabs = [
     { id: "value" as const, label: "Portfolio value", count: 3 },
     { id: "streams" as const, label: "Value streams", count: streams.length },
@@ -1246,62 +1270,165 @@ function HomeDashboard({ streams, cases, projects, opportunities, catalog, total
     <div className="aj-dashboard-tabpanel" id="aj-home-tabpanel" role="tabpanel"
       aria-labelledby={`aj-home-tab-${homeTab}`} tabIndex={0}>
     {homeTab === "value" && <>
-    <section className="aj-home-vro-summary" aria-label="Approved return and outcome measures">
-      <div className="aj-rollup-visual" onClickCapture={onPortfolioMetricClick}>
-        <PortfolioValueOverview projects={portfolioValueProjects} openProject={openProject} openBusinessCase={openCase} openKpis={openKpis} />
-      </div>
-      <RollupInspector metric={traceMetric} projects={portfolioValueProjects} cases={cases} sourceProjects={projects as ValueJourneyProject[]} openCase={openCase} openProject={openProject} openKpis={openKpis} onClose={() => setTraceMetric(null)} />
-    </section>
-    <section className="aj-cockpit-panels" aria-label="Portfolio evidence at a glance">
-      <div className="aj-cockpit-stream-panel">
-        <div className="aj-cockpit-panel-heading">
-          <div><span className="aj-label">Investment portfolio</span><h2>Value streams</h2><p>Open a stream to inspect its proposition, projects and linked cases.</p></div>
-          <button type="button" className="aj-link" onClick={() => openHomeTab("streams")}>All stream detail <ArrowRight size={14} /></button>
-        </div>
-        <div className="aj-cockpit-stream-list">
-          {streamCards.map(stream => {
-            const budgeted = stream.projects.filter(project => typeof project.budget === "number");
-            const budget = budgeted.reduce((sum, project) => sum + (project.budget ?? 0), 0);
-            const measures = stream.metrics.filter(metric => metric.value !== null);
-            const tone = stream.health === "red" ? "critical" : stream.health === "amber" ? "risk" : "steady";
-            return <button type="button" className="aj-cockpit-stream-row" key={stream.id} onClick={() => openStream(stream.name)}>
-              <span className={`aj-cockpit-stream-dot is-${tone}`} />
-              <span className="aj-cockpit-stream-main"><strong>{stream.name}</strong><small>{stream.projects.length} projects · {stream.cases?.length ?? 0} Business Cases · {measures.length} linked measures</small></span>
-              <span className="aj-cockpit-stream-budget"><small>Project budget</small><strong>{budgeted.length ? money(budget) : "—"}</strong></span>
-              <span className={`aj-cockpit-stream-health is-${tone}`}>{tone === "critical" ? "Critical" : tone === "risk" ? "At risk" : "On track"}</span>
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>;
+      <section className="aj-exec-lifecycle" aria-labelledby="aj-exec-lifecycle-title">
+        <header className="aj-exec-lifecycle-head">
+          <div><span className="aj-label">Portfolio lifecycle</span><h2 id="aj-exec-lifecycle-title">Lifecycle Flow</h2></div>
+          <label className="aj-exec-case-picker">Selected case
+            <select aria-label="Selected Business Case" value={selectedCockpitCase?.id ?? ""} onChange={event => setSelectedCockpitCaseId(event.target.value)}>
+              {cases.length ? cases.map(record => <option value={record.id} key={record.id}>{record.name}</option>) : <option value="">No Business Case yet</option>}
+            </select>
+          </label>
+        </header>
+        <div className="aj-exec-lifecycle-track" role="list" aria-label="Discover, plan, execute, measure and optimize">
+          {[
+            { name: "Discover", entity: "Opportunities", count: opportunities.length, status: opportunities.length ? `${opportunities.filter(record => record.status === "Assessment").length} in assessment` : "No saved opportunities", tab: "pipeline" as const },
+            { name: "Plan", entity: "Business Cases", count: cases.length, status: `${cases.filter(record => record.status === "Executive review" || record.status === "Funding review").length} in review`, tab: "pipeline" as const },
+            { name: "Execute", entity: "Projects", count: projects.length, status: `${startEligibleCount} draft or pending approval`, tab: "projects" as const },
+            { name: "Measure", entity: "Project KPIs", count: measuresProjectCount, status: `${projectValueProgress.length} with baseline and target`, tab: "projects" as const },
+            { name: "Optimize", entity: "Portfolio decisions", count: pendingActions, status: pendingActions ? "Human review needed" : "Monitor portfolio", tab: "insights" as const },
+          ].map((stage, index, list) => {
+            const activeIndex = projectValueProgress.length ? 3 : projects.length ? 2 : cases.length ? 1 : 0;
+            const state = index < activeIndex ? "complete" : index === activeIndex ? "current" : "future";
+            return <div className={`aj-exec-stage is-${state}`} role="listitem" key={stage.name}>
+              <button type="button" className="aj-exec-stage-pill" aria-current={state === "current" ? "step" : undefined} onClick={() => openHomeTab(stage.tab)}>
+                <span className="aj-exec-stage-node" aria-hidden="true">{state === "complete" ? <Check size={13} /> : <i />}</span>
+                <strong>{stage.name}</strong><b>{stage.count}</b>
+              </button>
+              <span className="aj-exec-stage-caption">{stage.entity}</span>
+              <span className={`aj-exec-stage-status status-${state}`}>{stage.status}</span>
+              {index < list.length - 1 && <span className="aj-exec-stage-connector" aria-hidden="true"><i /></span>}
+            </div>;
           })}
         </div>
-        <p className="aj-cockpit-footnote">Project budgets are delivery context, not realized benefits. Stream totals follow linked project records.</p>
-      </div>
-      <div className="aj-cockpit-proof-panel">
-        <div className="aj-cockpit-panel-heading">
-          <div><span className="aj-label">KPI signal · from project records</span><h2>Progress toward target</h2><p>Average movement from baseline, normalized by each KPI’s target.</p></div>
-          <button type="button" className="aj-cockpit-icon-link" onClick={openKpis} aria-label="Open KPI register"><ArrowUpRight size={16} /></button>
+        <div className="aj-exec-lifecycle-context">
+          <div className="aj-exec-selected-case">
+            <span className="aj-exec-selected-mark" aria-hidden="true" />
+            <div><small>Selected Business Case</small><strong>{selectedCockpitCase?.name ?? "No case selected"}</strong></div>
+            <span className="aj-exec-status">{selectedCockpitCase?.status ?? "Waiting for an opportunity"}</span>
+            {selectedCockpitCase && <button type="button" className="aj-link" onClick={() => openCase(selectedCockpitCase.id)}>Open case <ArrowRight size={13} /></button>}
+          </div>
+          <p><strong>Opportunity → Business Case → project.</strong> A project is created only after the funding gate. Value streams group projects and their value proposition across the lifecycle; they are not lifecycle stages.</p>
         </div>
-        {projectValueProgress.length ? <div className="aj-cockpit-progress-list">
-          {projectValueProgress.slice(0, 4).map(({ project, progress, atTarget, measureCount }) => {
-            const width = Math.max(0, Math.min(100, progress ?? 0));
-            return <button type="button" className="aj-cockpit-progress-row" key={project.id} onClick={() => openProject(project.id)}
-              title={`${project.name}: ${progress?.toFixed(1)}% average progress toward target across ${measureCount} project measure${measureCount === 1 ? "" : "s"}.`}>
-              <span className="aj-cockpit-progress-label"><strong>{project.name}</strong><small>{atTarget}/{measureCount} at target</small></span>
-              <span className="aj-cockpit-progress-track"><i style={{ width: `${width}%` }} /></span>
-              <b className="aj-cockpit-progress-value">{progress?.toFixed(0)}%</b>
-            </button>;
-          })}
-        </div> : <div className="aj-cockpit-empty"><Target size={18} /><span>No project KPI has both a baseline and target yet.</span><button type="button" className="aj-link" onClick={openKpis}>Open KPI register <ArrowRight size={13} /></button></div>}
-        <div className="aj-cockpit-proof-actions">
-          <button type="button" onClick={() => openHomeTab("projects")}>Project KPI detail <ArrowRight size={13} /></button>
-          <button type="button" onClick={openKpis}>KPI register <ArrowRight size={13} /></button>
+      </section>
+
+      <section className="aj-home-vro-summary aj-exec-summary" aria-label="Portfolio value summary">
+        <div className="aj-rollup-visual" onClickCapture={onPortfolioMetricClick}>
+          <PortfolioValueOverview projects={portfolioValueProjects} openProject={openProject} openBusinessCase={openCase} openKpis={openKpis} />
         </div>
-      </div>
-    </section>
-    <div className="aj-cockpit-deep-links">
-      <span>Need the underlying model?</span>
-      <button type="button" onClick={() => openHomeTab("projects")}>Open project trajectory and Value Driver Tree <ArrowRight size={13} /></button>
-      <button type="button" onClick={() => openHomeTab("insights")}>Agent insights and skill checks <ArrowRight size={13} /></button>
-    </div>
+      </section>
+
+      <section className="aj-exec-dashboard" aria-label="Value realization cockpit">
+        <div className="aj-exec-main">
+          <section className="aj-exec-case-workspace" aria-labelledby="aj-exec-cases-title">
+            <header className="aj-exec-section-head"><div><span className="aj-label">Investment portfolio</span><h2 id="aj-exec-cases-title">Value Cases</h2></div>
+              <button type="button" className="aj-link" onClick={openBusinessCases}>All Business Cases <ArrowRight size={13} /></button>
+            </header>
+            <div className="aj-exec-case-columns">
+              <div className="aj-exec-case-list" aria-label="Business Case list">
+                {cases.slice(0, 5).map(record => <div key={record.id} className={`aj-exec-case-row${selectedCockpitCase?.id === record.id ? " is-selected" : ""}`}>
+                  <button type="button" className="aj-exec-case-select" onClick={() => setSelectedCockpitCaseId(record.id)}>
+                    <span className="aj-exec-case-name"><strong>{record.name}</strong><small>{record.segment} · {record.stream}</small></span>
+                    <span className="aj-exec-case-finance"><strong>{money(record.investment)}</strong><small>{record.roi === null ? "ROI not stated" : `${record.roi}% ROI`}</small></span>
+                    <span className={`aj-exec-status ${record.status === "Approved" ? "is-approved" : record.status.toLowerCase().includes("reject") ? "is-risk" : "is-review"}`}>{record.status}</span>
+                  </button>
+                  <button type="button" className="aj-exec-case-open" onClick={() => openCase(record.id)}>Open</button>
+                </div>)}
+                {!cases.length && <div className="aj-exec-empty">No Business Cases yet. Create an opportunity first; it can move into a case after its review gate.</div>}
+              </div>
+              <section className="aj-exec-radar" aria-label="Selected case alignment">
+                <header><div><span className="aj-label">Selected case</span><h3>Go / No-Go alignment</h3></div><strong>{weightedCaseScore === null ? "—" : `${weightedCaseScore.toFixed(0)}%`}</strong></header>
+                {selectedCockpitCase && scoredRadarAxes.length >= 3 ? <svg viewBox="0 0 200 200" role="img" aria-label={`Weighted Go / No-Go score ${weightedCaseScore?.toFixed(0) ?? "not available"} percent`}>
+                  {[25, 50, 75].map(radius => <polygon key={radius} points={radarAxes.map((_, index) => {
+                    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / radarAxes.length;
+                    return `${100 + Math.cos(angle) * radius},${100 + Math.sin(angle) * radius}`;
+                  }).join(" ")} />)}
+                  {radarAxes.map((axis, index) => {
+                    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / radarAxes.length;
+                    return <line key={axis.label} x1="100" y1="100" x2={100 + Math.cos(angle) * 78} y2={100 + Math.sin(angle) * 78} />;
+                  })}
+                  <polygon className="aj-exec-radar-value" points={radarAxes.map((axis, index) => {
+                    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / radarAxes.length;
+                    const radius = axis.score === null ? 0 : 22 + axis.score * .48;
+                    return `${100 + Math.cos(angle) * radius},${100 + Math.sin(angle) * radius}`;
+                  }).join(" ")} />
+                </svg> : <div className="aj-exec-empty">Score and evidence are not yet complete.</div>}
+                <div className="aj-exec-radar-legend">{radarAxes.map(axis => <span key={axis.label}><i />{axis.label}<b>{axis.score === null ? "—" : `${axis.score}%`}</b></span>)}</div>
+              </section>
+              <section className="aj-exec-kpi" aria-label="Project KPI progress">
+                <header><div><span className="aj-label">Project KPIs</span><h3>Progress to target</h3></div><button type="button" className="aj-link" onClick={openKpis}>Open KPIs <ArrowRight size={12} /></button></header>
+                {projectValueProgress.slice(0, 3).map(({ project, progress, atTarget, measureCount }) => <button type="button" className="aj-exec-kpi-row" key={project.id} onClick={() => openProject(project.id)}>
+                  <span><strong>{project.name}</strong><small>{atTarget}/{measureCount} at target · {project.segment}</small></span>
+                  <i><b style={{ width: `${Math.max(0, Math.min(100, progress ?? 0))}%` }} /></i><strong>{progress?.toFixed(0)}%</strong>
+                </button>)}
+                {!projectValueProgress.length && <div className="aj-exec-empty">Project KPIs will appear here once a project has a baseline and target.</div>}
+              </section>
+            </div>
+          </section>
+
+          <section className="aj-exec-starts" aria-labelledby="aj-exec-starts-title">
+            <header><div><span className="aj-label">Created projects · Draft or Pending Approval</span><h2 id="aj-exec-starts-title">Starting next</h2></div>
+              <span className="aj-exec-start-count">{startEligibleCount} ready for project review</span>
+            </header>
+            {startingProjects.length ? <div className="aj-exec-start-list">{startingProjects.map(project => {
+              const linkedCase = cases.find(record => record.id === project.caseId);
+              return <button type="button" key={project.id} className="aj-exec-start-row" onClick={() => openProject(project.id)}>
+                <span className="aj-exec-start-state"><i />{project.delivery}</span>
+                <span><strong>{project.name}</strong><small>{project.segment} · {project.stream}</small></span>
+                <span className="aj-exec-start-link">{linkedCase?.name ?? "Business Case link unavailable"}<ArrowRight size={13} /></span>
+              </button>;
+            })}</div> : <div className="aj-exec-empty">No projects are currently in Draft or Pending Approval.</div>}
+          </section>
+
+          <section className="aj-exec-streams" aria-labelledby="aj-exec-streams-title">
+            <header className="aj-exec-section-head"><div><span className="aj-label">Cross-cutting portfolio grouping</span><h2 id="aj-exec-streams-title">Value streams</h2></div>
+              <button type="button" className="aj-link" onClick={() => openHomeTab("streams")}>Explore all <ArrowRight size={13} /></button>
+            </header>
+            <p className="aj-exec-stream-note">Each value stream carries its value proposition and rolls up its linked projects, cases and outcome measures.</p>
+            <div className="aj-cockpit-stream-list">
+              {streamCards.slice(0, 4).map(stream => {
+                const budgeted = stream.projects.filter(project => typeof project.budget === "number");
+                const budget = budgeted.reduce((sum, project) => sum + (project.budget ?? 0), 0);
+                const tone = stream.health === "red" ? "critical" : stream.health === "amber" ? "risk" : "steady";
+                return <button type="button" className="aj-cockpit-stream-row" key={stream.id} onClick={() => openStream(stream.name)}>
+                  <span className={`aj-cockpit-stream-dot is-${tone}`} />
+                  <span className="aj-cockpit-stream-main"><strong>{stream.name}</strong><small>{stream.projects.length} projects · {stream.cases?.length ?? 0} Business Cases · {stream.metrics.length} linked measures</small></span>
+                  <span className="aj-cockpit-stream-budget"><small>Project budget</small><strong>{budgeted.length ? money(budget) : "—"}</strong></span>
+                  <span className={`aj-cockpit-stream-health is-${tone}`}>{tone === "critical" ? "Critical" : tone === "risk" ? "At risk" : "On track"}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>;
+              })}
+              {!streamCards.length && <div className="aj-exec-empty">No value streams are available.</div>}
+            </div>
+            <p className="aj-cockpit-footnote">Project budgets are delivery context, not realized benefits. Stream totals follow linked project records.</p>
+          </section>
+        </div>
+
+        <aside className="aj-exec-side" aria-label="AI insights and mathematical audit">
+          <section className="aj-exec-ai">
+            <header><div><span className="aj-label">AI Copilot Insights</span><h2>Reviewable recommendations</h2></div><Sparkles size={17} /></header>
+            {caseRecommendations.length ? caseRecommendations.map(({ record, recommendation }) => <article key={`${record.id}:${recommendation.id}`}>
+              <span>{recommendation.type} · {record.name}</span><p>{recommendation.text}</p><small>{recommendation.rationale}</small>
+              <button type="button" className="aj-link" onClick={() => openCaseInsights(record.id)}>Review case insight <ArrowRight size={12} /></button>
+            </article>) : findings.slice(0, 2).map(finding => <article key={finding.id}>
+              <span>{finding.status} · {finding.projectName}</span><p>{finding.insight}</p><small>Proposed next step: {finding.recommendation}</small>
+              <button type="button" className="aj-link" onClick={() => openProject(finding.projectId)}>Review project finding <ArrowRight size={12} /></button>
+            </article>)}
+            {!caseRecommendations.length && !findings.length && <div className="aj-exec-empty">No saved insights are awaiting review.</div>}
+            <button type="button" className="aj-exec-inbox-link" onClick={openActionInbox}>Open Action Inbox <span>{pendingActions}</span><ArrowRight size={13} /></button>
+            <p className="aj-exec-human-note">Agents advise. People review and apply changes.</p>
+          </section>
+
+          <section className="aj-exec-math">
+            <header><div><span className="aj-label">Traceable calculations</span><h2>Mathematical Audit</h2></div></header>
+            <div className="aj-exec-audit-tabs" aria-label="Choose calculation">
+              <button type="button" aria-pressed={traceMetric === "annual"} onClick={() => { setTraceMetric("annual"); setAuditOpen(true); }}>Benefits</button>
+              <button type="button" aria-pressed={traceMetric === "roi" || traceMetric === null} onClick={() => { setTraceMetric("roi"); setAuditOpen(true); }}>ROI</button>
+              <button type="button" aria-pressed={traceMetric === "targets"} onClick={() => { setTraceMetric("targets"); setAuditOpen(true); }}>KPI progress</button>
+            </div>
+            {auditOpen ? <RollupInspector metric={traceMetric ?? "roi"} projects={portfolioValueProjects} cases={cases} sourceProjects={projects as ValueJourneyProject[]} openCase={openCase} openProject={openProject} openKpis={openKpis} onClose={() => { setTraceMetric(null); setAuditOpen(false); }} /> : <button type="button" className="aj-exec-audit-open" onClick={() => setAuditOpen(true)}>Open calculation and source records <ArrowRight size={13} /></button>}
+          </section>
+        </aside>
+      </section>
     </>}
     {homeTab === "streams" && <>
     <section className="aj-section aj-stream-section" aria-labelledby="aj-stream-heading">
