@@ -12,6 +12,12 @@ CDP polling expressions must return serializable primitives, not DOM nodes. Nati
 
 **How to apply:** Return booleans from readiness checks and select native dialogs as native elements, or use an accessibility-aware locator. When a pointer click fails, inspect the element under its coordinates before assuming state logic is broken: overlapping styles in the integrated view can intercept a correctly located control.
 
+After requesting a reload, wait for a changed navigation epoch before testing restored state.
+
+**Why:** a reload request can return while the previous document still satisfies a generic ready check, producing false failures while React unmounts that old document.
+
+**How to apply:** capture `performance.timeOrigin`, request the reload, then wait for a different origin together with query-backed readiness before checking restored preferences or records.
+
 **Why:** focusing a tab did not activate its panel in the verification browser.
 Segment project summaries also mounted before their separate project query
 completed, briefly showing zero coverage despite existing records.

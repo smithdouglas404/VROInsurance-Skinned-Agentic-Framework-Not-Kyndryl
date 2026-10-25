@@ -469,7 +469,7 @@ test("Y06 persisted material measurement analysis routes to a human review in a 
          // rollback-only synthetic case. The pre-existing returned €0 review is
          // deliberately untouched.
          const financeActorId = "y08-synthetic-finance";
-         const financeReviewId = `y08-finance-${marker}`;
+         const financeReviewId = randomUUID();
          let financePortfolio = parseVroPortfolio(finalPortfolioRow.state, configId);
          const forecastBeforeFinance = vroPortfolioTotals(financePortfolio).forecast;
          financePortfolio = applyVroPortfolio(financePortfolio, {

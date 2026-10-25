@@ -34,7 +34,7 @@ type AllianzReportObjective = {
   division?: string;
   metrics: AllianzReportMetric[];
 };
-type VroObjectivesResponse = {
+export type VroObjectivesResponse = {
   configId: string;
   currency: "EUR";
   period: "Annual run-rate";
@@ -114,7 +114,7 @@ function readNumber(value: number | null | undefined, digits = 1) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
 }
 
-async function loadObjectives(configId: string): Promise<VroObjectivesResponse> {
+export async function loadObjectives(configId: string): Promise<VroObjectivesResponse> {
   const response = await tenantFetch("/api/vro-objectives", {
     headers: { "x-config-id": configId },
   });

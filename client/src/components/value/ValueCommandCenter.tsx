@@ -82,7 +82,7 @@ function SummaryBasisRow({ row, testId }: { row: BusinessOutcomeRow; testId: str
   </details>;
 }
 
-export function ValueCommandCenter({ compact = false }: { compact?: boolean } = {}) {
+export function ValueCommandCenter({ compact = false, countsOnly = false }: { compact?: boolean; countsOnly?: boolean } = {}) {
   const company = useCompanyConfig();
   const configResolved = useCompanyConfigResolved();
   const isAllianz = company.id === ALLIANZ_VRO_CONFIG_ID;
@@ -220,12 +220,12 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
   const outcomeValue = (id: string, fallback: string) => vro.outcomes.find(outcome => outcome.id === id)?.value ?? fallback;
   const metrics = isAllianz && totals ? [
     { id: "business-planning-scenario", label: "Planning scenario", value: outcomeValue("business-planning-scenario", formatter.format(totals.forecast)), note: "Portfolio outlook", icon: Coins },
-    { id: "business-benefits", label: "Benefits realization", value: outcomeValue("business-benefits", "0%"), note: "Current outcome measure", icon: Target },
-    { id: "business-return", label: "Investment return", value: outcomeValue("business-return", "0%"), note: "Portfolio return scenario", icon: ShieldAlert },
+    { id: "business-benefits", label: "Benefits realization", value: outcomeValue("business-benefits", "Not available"), note: "Current outcome measure", icon: Target },
+    { id: "business-return", label: "Investment return", value: outcomeValue("business-return", "Not available"), note: "Portfolio return scenario", icon: ShieldAlert },
     { id: "finance-validated", label: "Finance validated", value: formatter.format(totals.delivered), note: "Approved benefit versions", icon: BriefcaseBusiness },
   ] : [];
 
-  if (compact) {
+  if (compact || countsOnly) {
     const opportunityIds = new Set(cases.filter(item => isOpportunityRecord(item.lifecycle)).map(item => item.lifecycle.caseId));
     const caseIds = new Set([...(catalogQuery.data?.businessCases.map(item => item.id) ?? []),
       ...cases.filter(item => !isOpportunityRecord(item.lifecycle)).map(item => item.lifecycle.caseId)]);
@@ -240,10 +240,10 @@ export function ValueCommandCenter({ compact = false }: { compact?: boolean } = 
             : <Link href="/dashboard?tab=projects"><strong>{projects.length}</strong> Portfolio projects</Link>}
         </div>
         {isAllianz && <p className="text-[12px] text-slate-500">{projects.length - valueTrackedProjectIds.size} projects without a Business Case link remain in Segments and PMO ({projects.length} total projects).</p>}
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
+        {!countsOnly && <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{metrics.map(metric => <div key={metric.label} className="av-summary-metric">
           <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small>
-        </div>)}</div>
-        {isAllianz && totals && <details className="av-summary-basis" data-testid="value-summary-basis">
+        </div>)}</div>}
+        {!countsOnly && isAllianz && totals && <details className="av-summary-basis" data-testid="value-summary-basis">
           <summary>How these values are calculated</summary>
           <div className="av-summary-basis-grid">
             {metrics.map(metric => {

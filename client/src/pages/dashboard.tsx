@@ -303,7 +303,7 @@ function DashboardContent() {
           </div>
         )}
         {/* Title section - Only show on Overview tab */}
-        {activeTab === "overview" && (
+        {activeTab === "overview" && !isAllianz && (
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -326,7 +326,7 @@ function DashboardContent() {
           url.searchParams.set("tab", tab);
           if (tab !== "kpi-tracking") url.searchParams.delete("kpiView");
           window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-        }} className="mt-8">
+        }} className={activeTab === "overview" && isAllianz ? "mt-0" : "mt-8"}>
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
             {!companyConfigResolved ? (
