@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Express, Request, RequestHandler } from "express";
 import { eq, sql } from "drizzle-orm";
-import { validateFocusBillingExport, validateFocusBillingMappings } from "@shared/vroFocusBilling";
+import { validateFocusBillingExport, validateFocusBillingMappings, focusBillingIdentity, currentFocusBillingRecords } from "@shared/vroFocusBilling";
 import { vroFocusBillingRecords } from "@shared/schema";
 import type { IStorage, TenantRequestLike } from "./storage";
 import { db } from "./db";
@@ -50,7 +50,8 @@ export function registerVroFocusBillingRoutes(app: Express, dependencies: VroFoc
       if (configId !== ALLIANZ_VRO_CONFIG_ID) return res.status(404).json({ error: "FOCUS billing ingestion is available in the VRO workspace." });
       const records = await db.select().from(vroFocusBillingRecords)
         .where(eq(vroFocusBillingRecords.configId, configId));
-      res.json({ configId, records });
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ configId, records: currentFocusBillingRecords(records), historicalRows: records.length });
     } catch (error) {
       console.error("FOCUS billing records failed:", error);
       res.status(500).json({ error: "Failed to load imported billing records" });
@@ -87,10 +88,10 @@ export function registerVroFocusBillingRoutes(app: Express, dependencies: VroFoc
           id: randomUUID(),
           batchId,
           configId,
-          provider: billingExport.provider,
+          provider: row.provider || billingExport.provider,
           sourceExportName: billingExport.sourceExportName,
           sourceRowIndex: index,
-          sourceRow: rawRows[index] as Record<string, unknown>,
+          sourceRow: { ...(rawRows[index] as Record<string, unknown>), dataBasis: row.dataBasis || "source" },
           resource: row.resource,
           resourceId: row.resourceId ?? null,
           periodStart: row.billingPeriod.start,
@@ -105,8 +106,24 @@ export function registerVroFocusBillingRoutes(app: Express, dependencies: VroFoc
           importedBy: actorId,
         };
       });
-      await db.insert(vroFocusBillingRecords).values(values);
-      res.status(201).json({ success: true, batchId, importedRows: values.length });
+      const identities = new Set(values.map(focusBillingIdentity));
+      if (identities.size !== values.length) throw new Error("Billing export has duplicate resource/period/project rows.");
+      const importedRows = await db.transaction(async tx => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`vro-billing:${configId}`}))`);
+        const current = currentFocusBillingRecords(await tx.select().from(vroFocusBillingRecords)
+          .where(eq(vroFocusBillingRecords.configId, configId)));
+        const indexed = new Map(current.map(row => [focusBillingIdentity(row), row]));
+        const changes = values.filter(row => {
+          const prior = indexed.get(focusBillingIdentity(row));
+          return !prior || Number(prior.cost) !== Number(row.cost) || prior.resource !== row.resource;
+        }).map(row => {
+          const prior = indexed.get(focusBillingIdentity(row));
+          return { ...row, importedAt: new Date(), sourceRow: { ...row.sourceRow, ...(prior ? { replacesRecordId: prior.id } : {}) } };
+        });
+        if (changes.length) await tx.insert(vroFocusBillingRecords).values(changes);
+        return changes.length;
+      });
+      res.status(importedRows ? 201 : 200).json({ success: true, batchId, importedRows, unchangedRows: values.length - importedRows });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to import billing export";
       const invalid = /billing export|billing row|project mapping|owner approval|map every|provider is required|source export name|resource|billing period|currency|finite, non-negative|must be|missing|invalid/i.test(message);

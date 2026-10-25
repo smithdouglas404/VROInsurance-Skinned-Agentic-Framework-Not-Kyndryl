@@ -16,6 +16,9 @@ import { applyAsanaPlanningFields } from "@shared/asanaOpportunitySync";
 import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
+import { LiveProjectKpis } from "@/components/value/LiveProjectKpis";
+import { VroPlanningWorkbook } from "@/components/value/VroPlanningWorkbook";
+import type { WorkbookCaseReview } from "@/lib/vroPlanningWorkbook";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
   "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
@@ -357,6 +360,19 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
     setClassificationError("");
     setSkillBundleConfirmed(true);
     setEditing(true);
+  };
+  const reviewWorkbookCase = (proposal: WorkbookCaseReview) => {
+    const record = cases.find(item => item.lifecycle.caseId === proposal.caseId)?.lifecycle;
+    if (!record || !proposal.intake || proposal.error || record.version !== proposal.expectedVersion ||
+        ["approved", "converted"].includes(record.stage)) {
+      setAsanaReviewError("The workbook proposal is stale or not editable. Download current data and review it again.");
+      return;
+    }
+    editCase(record);
+    setForm(structuredClone(proposal.intake));
+    setSkillBundleConfirmed(false);
+    setClassificationConfirmed(false);
+    window.requestAnimationFrame(() => document.querySelector('[data-testid="strategic-opportunity-intake"]')?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   useEffect(() => {
     if (!asanaReviewId || !asanaSync.data || !data.data || !canEdit || reviewedAsanaId.current === asanaReviewId) return;
@@ -826,6 +842,11 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
 
   const casesList = cases;
   return <div className="space-y-6" data-testid="strategic-value-pipeline">
+    {view === "business-cases" && company.id === ALLIANZ_VRO_CONFIG_ID &&
+      <details className="rounded-lg border bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Excel · Business Case data and technology costs</summary>
+        <VroPlanningWorkbook configId={company.id} onReviewCase={reviewWorkbookCase} />
+      </details>}
     {asanaReviewError && <p role="alert" className="rounded-md border border-red-200 p-3 text-sm text-red-700">{asanaReviewError}</p>}
     {pendingAsanaReviewId && <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">Reviewing an Asana planning proposal. Confirm the applicable skill bundle before saving. Saving applies your reviewed fields and requires renewal of prior approvals.</p>}
     {view !== "business-cases" && <AsanaOpportunityIntake companyId={company.id} canEdit={canEdit} canManage={data.data?.role === "admin"}
@@ -880,6 +901,10 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
            {!editing && <AsanaCaseLink companyId={company.id} record={lifecycle} canEdit={canEdit} />}
+           {company.id === ALLIANZ_VRO_CONFIG_ID && (lifecycle.projectId || lifecycle.intake.existingProjectId) && <section aria-label="Linked project KPIs">
+             <p className="mb-2 text-sm text-muted-foreground">Live measures from the linked project. The approved Business Case baseline remains unchanged.</p>
+             <LiveProjectKpis configId={company.id} projectId={(lifecycle.projectId || lifecycle.intake.existingProjectId)!} />
+           </section>}
            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Sponsor / business owner</p><p className="mt-1 text-sm">{lifecycle.intake.sponsor} / {lifecycle.intake.businessOwner}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>
@@ -900,7 +925,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
              <p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "—"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p>{lifecycle.intake.regulatoryContext?.length ? <p className="mt-1"><strong>Applicable regulations:</strong> {lifecycle.intake.regulatoryContext.join(", ")}</p> : null}
            </div>
           <div className="grid gap-2 md:grid-cols-2"><div className="rounded border p-3"><h3 className="text-sm font-semibold">Investment criteria</h3>{lifecycle.intake.criteria.map(c => <div key={c.id} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.name} <span className="text-xs text-muted-foreground">({c.weight}%{c.minimumScore != null ? ` · minimum ${c.minimumScore}` : ""})</span></span><span className={c.minimumScore != null && c.score != null && c.score < c.minimumScore ? "font-medium text-red-700" : ""}>{c.score === null ? "Pending" : `${c.score}/100${c.minimumScore != null && c.score < c.minimumScore ? " · below minimum" : ""}`}</span></div>)}</div>
-            <div className="rounded border p-3"><h3 className="text-sm font-semibold">Outcome and measures</h3>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: baseline {m.baseline}{m.unit} → current {m.current}{m.unit} → target {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p>{m.baselinePeriod && <p className="text-xs text-muted-foreground">Baseline period: {m.baselinePeriod}</p>}{m.baselineReference && <p className="text-xs text-muted-foreground">Baseline reference: {m.baselineReference}</p>}</div>)}</div></div>
+            <div className="rounded border p-3"><h3 className="text-sm font-semibold">Business Case assessment measures</h3><p className="mt-1 text-xs text-muted-foreground">Saved assessment. Live project KPI values are shown separately above when a project is linked.</p>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: baseline {m.baseline}{m.unit} → assessed value {m.current}{m.unit} → target {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p>{m.baselinePeriod && <p className="text-xs text-muted-foreground">Baseline period: {m.baselinePeriod}</p>}{m.baselineReference && <p className="text-xs text-muted-foreground">Baseline reference: {m.baselineReference}</p>}</div>)}</div></div>
            <div className="rounded-md border p-4">
              <div className="flex flex-wrap items-start justify-between gap-3">
                <div>

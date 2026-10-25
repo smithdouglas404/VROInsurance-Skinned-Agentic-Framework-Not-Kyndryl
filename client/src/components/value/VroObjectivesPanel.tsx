@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, Dices, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
@@ -383,6 +383,13 @@ export function VroObjectivesPanel() {
         {objectivesQuery.data && <span className="vro-objectives__scope">
           {objectivesQuery.data.coverage.totalProjects} projects included
         </span>}
+        {objectivesQuery.data && <button type="button" className="vro-objectives__text-link" onClick={() => {
+          const panel = document.getElementById("vro-planning-workbook");
+          for (let parent = panel?.parentElement; parent; parent = parent.parentElement) {
+            if (parent instanceof HTMLDetailsElement) parent.open = true;
+          }
+          panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}>Excel data &amp; template</button>}
       </header>
 
       {objectivesQuery.isLoading ? (
@@ -811,10 +818,17 @@ function ValueDriverTree({
   pcOperatingProfitMetric: AllianzReportMetric | null;
   operatingProfitTargetEuros: number | null;
 }) {
+  const driverTreeRef = useRef<HTMLDetailsElement>(null);
+  const serviceMapRef = useRef<HTMLDetailsElement>(null);
   const targetShare = operatingProfitTargetEuros
     ? totals.netContributionEuros / operatingProfitTargetEuros * 100
     : null;
-  return <details className="vro-driver-tree" data-testid="vro-value-driver-tree">
+  const openExcelPanel = () => {
+    if (driverTreeRef.current) driverTreeRef.current.open = true;
+    if (serviceMapRef.current) serviceMapRef.current.open = true;
+    window.setTimeout(() => document.getElementById("vro-planning-workbook")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  return <details ref={driverTreeRef} className="vro-driver-tree" data-testid="vro-value-driver-tree">
     <summary><span><span className="vro-objectives__eyebrow">Value driver tree</span><strong>Group financial goals → project drivers</strong></span><ChevronDown size={17} /></summary>
     <div className="vro-driver-tree__body">
       <p className="vro-driver-tree__caveat">Trace Group measures to the projects and operating inputs that support them. Project contribution stays separate from Group results.</p>
@@ -914,6 +928,7 @@ function ValueDriverTree({
         <article className="vro-driver-tree__node">
           <strong>Technology costs</strong>
           <span>{readCurrency(totals.techRunEuros + totals.amortizationEuros, currency)} annual cost</span>
+          <button type="button" className="vro-objectives__text-link" onClick={openExcelPanel}>Excel planning workbook</button>
           <ul><li>Annual technology run cost</li><li>Annual amortization</li><li>Investment and annual operating expense</li></ul>
         </article>
         <article className="vro-driver-tree__node">
@@ -927,7 +942,7 @@ function ValueDriverTree({
         <span>Quality attainment: {readPercent(totals.qualityAchievementPercent)}</span>
         <span>Annual volume: project-level input</span>
       </div>
-      <details className="vro-service-catalog" data-testid="vro-service-catalog">
+      <details ref={serviceMapRef} className="vro-service-catalog" data-testid="vro-service-catalog">
         <summary><span><strong>Service map</strong><small>ITIL service value chain · {serviceCatalog.length} service groups · {serviceCatalog.reduce((count, item) => count + item.projects.length, 0)} linked projects</small></span><ChevronDown size={16} /></summary>
         <VroFocusBillingImport configId={configId} projects={projects} />
         {serviceCatalog.length === 0 ? <p>No service records are available.</p> : (

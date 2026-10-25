@@ -21,6 +21,7 @@ const workspaceExactPaths = new Set([
   "/api/kpis", "/api/projects/ingest", "/api/value-streams/dashboard", "/api/portfolio/dora",
   "/api/vro/asana/intake",
   "/api/vro/asana/sync", "/api/vro/asana/sync/settings", "/api/vro/asana/sync/refresh", "/api/vro/asana/sync/link",
+  "/api/vro/focus-billing", "/api/vro/focus-billing/import",
 ]);
 
 function isAllowedWorkspacePath(path: string): boolean {

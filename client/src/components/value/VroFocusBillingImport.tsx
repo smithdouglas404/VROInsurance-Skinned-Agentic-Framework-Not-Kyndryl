@@ -6,6 +6,7 @@ import {
   previewFocusBillingExport, validateFocusBillingExport, validateFocusBillingMappings,
   type FocusBillingExport,
 } from "@shared/vroFocusBilling";
+import { VroPlanningWorkbook } from "./VroPlanningWorkbook";
 
 type ImportedRecord = {
   id: string;
@@ -25,6 +26,7 @@ type ImportedRecord = {
   mappingApprovedBy: string;
   importedBy: string;
   importedAt: string;
+  sourceRow?: { dataBasis?: "planning" | "source" };
 };
 
 export function VroFocusBillingImport({
@@ -118,7 +120,11 @@ export function VroFocusBillingImport({
   }
 
   const preview = exportData ? previewFocusBillingExport(exportData) : null;
-  return <section className="vro-service-catalog__focus-import" aria-labelledby="focus-billing-import-title">
+  return <>
+    <VroPlanningWorkbook configId={configId} />
+    <details className="mt-4">
+      <summary className="cursor-pointer text-sm font-semibold">Legacy structured JSON importer and imported source records</summary>
+      <section className="vro-service-catalog__focus-import mt-3" aria-labelledby="focus-billing-import-title">
     <h3 id="focus-billing-import-title">Import FOCUS billing export</h3>
     <p>Provider-agnostic structured import only. No cloud APIs are called. Validate and review the source data before saving; imported costs remain separate from modeled project costs. Saving requires an administrator to approve the mapping.</p>
     <label className="block text-sm font-medium">
@@ -190,8 +196,11 @@ export function VroFocusBillingImport({
               {record.provider} · {record.resource} · {record.currency} {record.cost} · {record.periodStart}–{record.periodEnd}
               {" · "}{record.projectId} · {record.operatingEntity} / {record.serviceHub}
               {" · "}source: {record.sourceExportName} (row {record.sourceRowIndex + 1})
+              {" · "}data basis: {record.sourceRow?.dataBasis || "source"}
               {" · "}approved by {record.mappingApprovedBy}; imported by {record.importedBy}
             </li>)}</ul>}
     </div>
-  </section>;
+      </section>
+    </details>
+  </>;
 }

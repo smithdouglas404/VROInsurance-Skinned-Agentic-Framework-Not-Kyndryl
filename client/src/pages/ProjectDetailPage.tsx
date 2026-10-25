@@ -12,6 +12,8 @@ import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { ProjectReturnScenarios } from "@/components/ProjectReturnScenarios";
 import { ProjectFinancialScenario } from "@/components/ProjectFinancialScenario";
 import { ProjectApplicationGenerator } from "@/components/value/ProjectApplicationGenerator";
+import { LiveProjectKpis } from "@/components/value/LiveProjectKpis";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { useParams, useLocation, Link } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -913,6 +915,7 @@ export default function ProjectDetailPage() {
             <DoraTelemetryStrip projectId={project.id} />
             <PreDeployGateCard projectId={project.id} projectName={project.name} />
             <OperationalHealthCard projectId={project.id} />
+            {configId === ALLIANZ_VRO_CONFIG_ID && <LiveProjectKpis configId={configId} projectId={project.id} />}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
                 <CardHeader>
