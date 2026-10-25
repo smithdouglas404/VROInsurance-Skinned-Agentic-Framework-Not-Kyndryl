@@ -57,7 +57,7 @@ Opportunity and Business Case planning use their own guided, versioned skills. T
 
 **Why:** The owner explicitly corrected the earlier BMAD-at-opportunity proposal: "the BMAD process only kicks in as part of the project once it is accepted and person clicks on a BMAD button". They then required "Product Management Menu and then in there is only Projects in draft or pending" and human approval before the project moves to its associated segment. These later instructions supersede earlier BMAD-at-opportunity and gray-pending-project-in-segment proposals.
 
-**How to apply:** Keep pre-project planning drafts source-grounded, revisioned and human-reviewed; unknown facts become questions. Saving an opportunity/case does not launch BMAD. For a use-case project, expose explicit Generate from its project widget at any point in project planning, using the saved requirements to request an actual Replit application and retain the returned link. Never present an app or URL as generated without a successful provider result. Project-finalization authority and external generation authentication must be resolved explicitly before enabling those actions.
+**How to apply:** Keep pre-project planning drafts source-grounded, revisioned and human-reviewed; unknown facts become questions. Saving an opportunity/case does not launch BMAD. For a use-case project, expose explicit Generate from its project widget at any point in project planning, using the saved requirements to request an actual application and retain the returned link. Never present an app or URL as generated without a successful provider result. Project-finalization authority and external generation authentication must be resolved explicitly before enabling those actions.
 
 Carry organizational/business KPI assignments and project-level KPI assignments, including their baselines, targets, units, periods, evidence and OKR/key-result links, from Business Case through draft project planning to the approved project. These scopes coexist; do not duplicate or replace the organizational KPI simply because a project contributes to it.
 
@@ -70,3 +70,11 @@ The Skills Library must help users maintain phase-specific Opportunity/Product a
 **Why:** The owner explicitly described skills as a standard process that many users will not know how to author from scratch, and asked for editable best-practice templates plus LLM evaluation before saving.
 
 **How to apply:** Treat the Opportunity/Product and Business Case templates as separate phase-specific authoring aids, not BMAD. Bind evaluation feedback to the draft being reviewed, preserve prior versions, and require an explicit human save; do not claim the skill is validated merely because an LLM evaluated its wording.
+
+## Use-case application generation provider
+
+The owner approved Vercel v0 for use-case application generation, while the main VRO application remains on Replit. This supersedes the earlier requirement to generate these applications through Replit MCP. Generation uses a saved requirements revision, explicit confirmation of what may leave VRO, and a persistent link to the same project. Publishing is a separate human decision.
+
+**Why:** The owner asked whether to use Vercel after the Replit app-creation connection was unavailable, then explicitly accepted the recommendation to use v0's application-generation API.
+
+**How to apply:** Distinguish v0 authentication from the Vercel deployment connector. Use private generations and keep provider credentials server-side. Current v0 API v2 previews require server-held short-lived tokens and an isolated preview proxy on a different site from VRO; a same-origin iframe is not an acceptable shortcut. Do not claim generation or preview completion before a real provider result and working preview are verified.
