@@ -2,6 +2,7 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/ConnectedJourney.tsx": () => import("../components/mockups/allianz-value-journey/ConnectedJourney.tsx"),
+  "./components/mockups/allianz-value-journey/EccSkillsPreview.tsx": () => import("../components/mockups/allianz-value-journey/EccSkillsPreview.tsx"),
   "./components/mockups/allianz-value-journey/KpiWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/KpiWorkspace.tsx"),
   "./components/mockups/allianz-value-journey/ProvidedValueRealizationScreens.tsx": () => import("../components/mockups/allianz-value-journey/ProvidedValueRealizationScreens.tsx"),
   "./components/mockups/allianz-value-journey/StakeholderCockpit.tsx": () => import("../components/mockups/allianz-value-journey/StakeholderCockpit.tsx"),

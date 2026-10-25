@@ -1,0 +1,51 @@
+.ecc-skills-preview {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ecc-skills-preview__boundary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid #d4e0e4;
+  border-left: 3px solid #14718a;
+  background: #f4f8f9;
+  color: #183b50;
+  font: 12px/1.45 "DM Sans", sans-serif;
+}
+
+.ecc-skills-preview__boundary strong {
+  flex: none;
+  font-weight: 700;
+}
+
+.ecc-skills-preview__boundary span {
+  color: #5c707a;
+  text-align: right;
+}
+
+.ecc-skills-preview iframe {
+  display: block;
+  width: 100%;
+  min-height: 850px;
+  border: 1px solid #1d2130;
+  border-radius: 5px;
+  background: #080a0e;
+}
+
+@media (max-width: 760px) {
+  .ecc-skills-preview__boundary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ecc-skills-preview__boundary span {
+    text-align: left;
+  }
+  .ecc-skills-preview iframe {
+    min-height: 720px;
+  }
+}

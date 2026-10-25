@@ -1,4 +1,4 @@
-import { type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from "react";
+import { lazy, Suspense, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from "react";
 import { StakeholderCockpit } from "./StakeholderCockpit";
 import { ProvidedValueRealizationScreens } from "./ProvidedValueRealizationScreens";
 import {
@@ -12,7 +12,8 @@ import { PortfolioValueOverview, type PortfolioValueProject } from "./_Portfolio
 import { PmoWorkspace, type PmoProject } from "./_PmoWorkspace";
 import { ActionInbox, type ApprovalWorkItem, type OversightEntry } from "./_ActionInbox";
 import { KpiWorkspace, type KpiAssociation, type KpiAssociationRecord, type KpiMeasure } from "./KpiWorkspace";
-import { SkillCatalog, type SkillUsageRecord } from "./_SkillCatalog";
+import type { SkillUsageRecord } from "./_SkillCatalog";
+const EccSkillsPreview = lazy(() => import("./EccSkillsPreview").then(module => ({ default: module.EccSkillsPreview })));
 import { AgentChangeWorkflow, AgentOversightEvidence, AgentReviewControls, type AgentDemoFinding } from "./_AgentChangeWorkflow";
 import { createJourneyKpis, initialJourneyCatalog } from "./_JourneyRegisters";
 import { LifecycleFlow, OutcomePathChart, RollupInspector, StreamLineage, ValueAgentReview, type HomeLifecycleStage, type ValueJourneyProject } from "./ValueRealizationLayers";
@@ -934,10 +935,7 @@ function ConnectedJourneyPrototype() {
           {view === "agents" && <AgentChangeWorkflow projects={projects} findings={agentFindings} onSimulate={simulateProjectMeasureChange} onDecision={decideAgentFinding} onReset={restoreScenarioReadings} onOpenProject={openProject} onOpenRules={() => nav("skills")} />}
           {view === "stream" && <StreamDetail name={streamFilter} cases={filteredCases} projects={filteredProjects} opportunities={filteredOpportunities} openCase={openBusinessCase} openProject={openProject} openOpportunity={openOpportunity} />}
           {view === "segment" && <SegmentWorkspace cases={businessCases} projects={projects} openProject={openProject} />}
-          {view === "skills" && <SkillCatalog skills={catalog} usageRecords={skillUsage} onOpenUsage={record => record.recordType === "Opportunity" ? openOpportunity(record.id) : record.recordType === "Business case" ? openBusinessCase(record.id) : openProject(record.id)} onSaveRevision={(id, revision) => {
-            setCatalog(prev => prev.map(s => s.id === id ? { ...s, version: revision.version, instructions: revision.instructions, rules: revision.rules, updatedAt: revision.publishedAt, history: [...s.history, { ...revision, author: "Local catalog editor" }] } : s));
-            notify("Skill guidance revision published", id, "Skill", "Sent", `Revision ${revision.version}: ${revision.note}. Existing assessments remain pinned; publishing guidance does not change enforced controls.`);
-          }} />}
+          {view === "skills" && <Suspense fallback={<div className="aj-card">Loading the packaged ECC dashboard…</div>}><EccSkillsPreview skills={catalog} usageRecords={skillUsage} /></Suspense>}
           {view === "portfolio" && <PortfolioWorkspace projects={projects} openProject={openProject} routineRecord={routineRecord} setRoutineRecord={setRoutineRecord} />}
           {view === "ma" && <ContextView kind="M&A" goBack={() => nav("home")} />}
           {view === "kpis" && <div className="aj-embedded-kpis"><KpiWorkspace kpis={kpiRegister} associationRecords={kpiAssociations} enterpriseAssociation={{ id: "allianz-group", name: "Allianz Group" }} onOpenAssociation={openAssociation} onSaveKpi={kpi => {
