@@ -2167,3 +2167,59 @@ Files re-uploaded unchanged and retained in `attached_assets/`:
 - `Pasted-Agent-2-Business-Case-Portfolio-Evaluation-Agent-Setup-_1792991023425.txt`.
 
 The source examples remain subject to the later explicit owner decision for one logical VRO Agent and the current business rules: AI findings are proposals, required initial fields are title/description/segment/type, financial estimates are optional, duplicate candidates do not reject/merge, no score auto-promotes a case, and health multipliers cannot be reported as realized/Finance-validated value.
+
+## Owner re-upload — exact Monday workspace and board schema (2026-10-26)
+
+Source file retained unchanged: `attached_assets/Pasted-Act-as-a-monday-com-Solutions-Architect-and-Enterprise-_1792991965432.txt`.
+
+```text
+Act as a monday.com Solutions Architect and Enterprise PMO Lead.
+
+I need you to build out a complete Value Realization Office (VRO) and Project Portfolio Management (PPM) structure in my monday.com account via MCP.
+
+Execute the following steps:
+
+1. WORKSPACE:
+   - Create a workspace named "Value Realization Office & PPM".
+
+2. BOARD 1: "VRO Master & Business Cases"
+   - Create a board named "VRO Master & Business Cases".
+   - Define the following groups:
+     * "Active Value Targets"
+     * "Opportunities & Intake"
+     * "Realized & Closed Cases"
+   - Add the following columns with exact data types:
+     * "Opportunity / Case Name" (Item Name)
+     * "Target Financial Value ($)" (Number column, formatted as USD)
+     * "Realized Financial Value ($)" (Number column, formatted as USD)
+     * "Strategic Priority" (Status column: High [Red], Medium [Orange], Low [Blue])
+     * "Realization Health" (Status column: On Track [Green], At Risk [Amber], Critical [Red], Realized [Purple])
+     * "Value Category" (Dropdown: Cost Reduction, Revenue Growth, Risk Mitigation, Operational Efficiency)
+     * "Value Owner" (People column)
+     * "Evaluation Score" (Rating or Number column from 1 to 100)
+     * "Evaluation Notes" (Long Text / Text column)
+
+3. BOARD 2: "Project Execution Portfolio"
+   - Create a board named "Project Execution Portfolio".
+   - Define the following groups:
+     * "In Delivery"
+     * "Planning & Intake"
+     * "Completed Projects"
+   - Add the following columns:
+     * "Project Name" (Item Name)
+     * "Project Sponsor" (People column)
+     * "Total Approved Budget ($)" (Number column, USD)
+     * "Budget Spent ($)" (Number column, USD)
+     * "Progress %" (Numbers column or Progress Bar, 0 to 100)
+     * "Delivery Health" (Status column: On Track [Green], Minor Delay [Yellow], Blocked [Red])
+     * "Target Completion Date" (Date column)
+
+4. RELATIONAL LINKAGE:
+   - Add a "Connect Boards" column on the "VRO Master & Business Cases" board linking to the "Project Execution Portfolio" board (allow multiple items to be connected).
+   - Label this column "Linked Execution Projects".
+   - Add a reciprocal Connect Boards column on "Project Execution Portfolio" labeled "Linked VRO Business Case".
+
+Output confirmation for each board created, including their generated board IDs for future reference.
+```
+
+This is a third board-topology proposal in the source record. Its workspace name, board names, groups, reduced field set and reciprocal-link labels differ from the earlier master prompt and the later dedicated private Opportunity Intake selection. Retain it as an exact input; reconcile the whole topology before creating additional boards.
