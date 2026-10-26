@@ -47,6 +47,12 @@ For the current Allianz workspace, use Monday's direct GraphQL API and webhooks 
 
 **How to apply:** Use `MONDAY_API_TOKEN` securely for the current workspace. Do not ask for a Client ID or put the token in chat. If the product later needs multiple customer-owned Monday accounts, design a separate per-account OAuth authorization flow rather than reusing the shared demo token.
 
+The Monday account/workspace being connected for this work is a demo environment, not production.
+
+**Why:** The owner explicitly said this is the demo account to use.
+
+**How to apply:** Use it for VRO demonstration setup only. Keep demo/synthetic data from being represented as Finance-validated actuals, while avoiding unnecessary internal demo labels in the UI.
+
 Admins and authorized editors may submit files through the central Import Center. Admins manage connections and approved mappings; editors use approved mappings and the existing review process.
 
 **Why:** The owner explicitly selected shared Admin/editor submission rather than Admin-only intake.
