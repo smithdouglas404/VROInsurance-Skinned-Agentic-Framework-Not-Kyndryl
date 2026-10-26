@@ -56,6 +56,7 @@ import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
 import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import MondayVroIntegrationPage from "@/pages/MondayVroIntegrationPage";
+import VroImportCenterPage from "@/pages/VroImportCenterPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
 import MnaWorkspacePage from "@/pages/MnaWorkspacePage";
@@ -115,6 +116,7 @@ function Router() {
       <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
       <Route path="/admin/ai-cost-settings" component={AdminAICostSettingsPage} />
       <Route path="/admin/monday-vro" component={MondayVroIntegrationPage} />
+      <Route path="/admin/import-center" component={VroImportCenterPage} />
       <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
       <Route path="/white-label" component={WhiteLabelWizardPage} />
       <Route key="company-switcher" path="/white-label/switch" component={WhiteLabelWizardPage} />

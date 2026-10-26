@@ -123,17 +123,30 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
       const query = z.object({
         entityId: z.string().trim().min(1).max(200).optional(),
         recordedAsOf: z.string().datetime({ offset: true }).optional(),
+        effectiveAsOf: z.string().datetime({ offset: true }).optional(),
+        maxHops: z.coerce.number().int().min(1).max(5).default(1),
         limit: z.coerce.number().int().min(1).max(500).default(100),
       }).strict().parse(req.query);
+      const effectiveAsOf = query.effectiveAsOf ? new Date(query.effectiveAsOf) : new Date();
       const graph = await readVroTemporalGraph(who.id, {
         entityId: query.entityId,
+        maxHops: query.maxHops,
         recordedAsOf: query.recordedAsOf ? new Date(query.recordedAsOf) : undefined,
+        effectiveAsOf,
         limit: query.limit,
       });
       res.json({
         ...graph,
         recordedAsOf: query.recordedAsOf || null,
+        effectiveAsOf: effectiveAsOf.toISOString(),
         scope: "Allianz VRO tenant only",
+        traversal: {
+          startEntityId: query.entityId || null,
+          maxHops: query.entityId ? query.maxHops : 0,
+          description: query.entityId
+            ? `Tenant-scoped relationship expansion from the selected entity, bounded to ${query.maxHops} hop(s).`
+            : "No path expansion: returns tenant-scoped entities, facts, and relationships.",
+        },
       });
     } catch (error) { failure(error, res); }
   });

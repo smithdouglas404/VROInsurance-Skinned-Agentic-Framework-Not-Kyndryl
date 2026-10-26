@@ -1,14 +1,16 @@
 import { sql } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { VRO_ONTOLOGY_VERSION, type VroEntityType } from "@shared/vroOntology";
 import { mondayVroTemporalFacts, type WebhookEvent } from "@shared/schema";
 import { db } from "./db";
 import { MondayClient, getMondayApiToken, type MondayItem } from "./mondayClient";
 import { storage } from "./storage";
 import { broadcastVroRefresh } from "./websocket";
 import { persistMondayWebhookProjection, type MondayGraphProjection } from "./vroTemporalGraph";
+import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
 
-type TargetField = "modeledValue" | "evaluationNotes";
-type EntityType = "opportunity" | "business_case" | "project";
+type TargetField = string;
+type EntityType = Extract<VroEntityType, "opportunity" | "business_case" | "project">;
 interface MondayVroMapping {
   configId: string;
   boardId: string;
@@ -40,9 +42,11 @@ function parseMapping(configuration: string | null): MondayVroMapping | null {
     if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID || !mapping.boardId ||
         !["opportunity", "business_case", "project"].includes(String(mapping.entityType)) ||
         !mapping.columns || typeof mapping.columns !== "object") return null;
-    const columns = Object.fromEntries(Object.entries(mapping.columns).filter(([, target]) =>
-      !!target && ["modeledValue", "evaluationNotes"].includes(String((target as { targetField?: unknown }).targetField)),
-    )) as MondayVroMapping["columns"];
+    const columns = Object.fromEntries(Object.entries(mapping.columns).filter(([, target]) => {
+      const targetField = String((target as { targetField?: unknown } | null)?.targetField || "");
+      return targetField === "modeledValue" || targetField === "evaluationNotes" ||
+        Boolean(getVroMappedTarget(mapping.entityType as EntityType, targetField));
+    })) as MondayVroMapping["columns"];
     if (Object.keys(columns).length !== Object.keys(mapping.columns).length) return null;
     return { ...mapping as MondayVroMapping, columns };
   } catch {
@@ -62,15 +66,32 @@ function parseEvent(payload: string): { boardId: string; itemId: string } | null
   }
 }
 
-function mappedValue(item: MondayItem, columnId: string, targetField: TargetField): string | number | null {
+function mappedValue(item: MondayItem, columnId: string, targetField: TargetField, entityType: EntityType): string | number | null {
   const column = item.column_values?.find(value => value.id === columnId);
   if (!column) return null;
   if (targetField === "evaluationNotes") {
     const value = (column.text || "").trim();
     return value ? value.slice(0, 6000) : null;
   }
+  const target = getVroMappedTarget(entityType, targetField);
+  const kind = targetField === "modeledValue" ? "number" : target?.kind === "relationship" ? "text" : target?.kind;
+  if (!kind) throw new Error(`Monday target "${targetField}" is not a supported ontology field.`);
+  if (kind === "text") {
+    const value = (column.text || "").trim();
+    return value ? value.slice(0, 6000) : null;
+  }
   let raw: unknown;
   try { raw = column.value ? JSON.parse(column.value) : null; } catch { raw = null; }
+  if (kind === "date") {
+    const candidate = raw && typeof raw === "object" && "date" in raw
+      ? String((raw as { date?: unknown }).date || "")
+      : String(column.text || "");
+    if (!candidate) return null;
+    if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/.test(candidate)) {
+      throw new Error(`Mapped Monday column ${columnId} must contain an ISO date.`);
+    }
+    return candidate;
+  }
   const candidate = raw && typeof raw === "object" && "number" in raw
     ? (raw as { number?: unknown }).number
     : raw;
@@ -134,9 +155,31 @@ export async function processMondayWebhookEvent(
   const entityType = link?.entityType || mapping.entityType;
   const entityId = link?.entityId || `monday:${parsed.boardId}:${item.id}`;
   const facts: typeof mondayVroTemporalFacts.$inferInsert[] = [];
+  const relationships: NonNullable<MondayGraphProjection["relationships"]> = [];
   for (const [columnId, { targetField }] of Object.entries(mapping.columns)) {
-    const value = mappedValue(item, columnId, targetField);
+    const value = mappedValue(item, columnId, targetField, entityType);
     if (value === null) continue;
+    const target = getVroMappedTarget(entityType, targetField);
+    if (target?.kind === "relationship") {
+      const references = (target.relationship.multiple ? String(value).split(/[;,]/) : [String(value)])
+        .map(reference => reference.trim())
+        .filter(Boolean);
+      for (const reference of references) {
+        const resolved = await resolveVroCanonicalReference(mapping.configId, target.relationship.entityType, reference);
+        if (resolved.status === "missing") {
+          throw new Error(`Monday ${target.relationship.label} ID "${reference}" does not resolve to a canonical VRO record.`);
+        }
+        if (resolved.status === "ambiguous") {
+          throw new Error(`Monday ${target.relationship.label} ID "${reference}" resolves to multiple canonical VRO records.`);
+        }
+        relationships.push({
+          predicate: target.relationship.predicate,
+          entityType: target.relationship.entityType,
+          entityId: resolved.entityId,
+          displayName: resolved.displayName,
+        });
+      }
+    }
     facts.push({
       configId: mapping.configId,
       boardId: parsed.boardId,
@@ -164,6 +207,8 @@ export async function processMondayWebhookEvent(
       sourceRevision: item.updated_at || event.externalEventId || event.id,
       sourceUpdatedAt: item.updated_at ? new Date(item.updated_at) : null,
       mappingVersion: mapping.version || "1",
+      ontologyVersion: VRO_ONTOLOGY_VERSION,
+      relationships,
       values: facts.map(fact => ({
         targetField: fact.targetField,
         sourceColumnId: fact.sourceColumnId,

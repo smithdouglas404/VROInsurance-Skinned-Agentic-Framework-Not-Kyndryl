@@ -47,6 +47,12 @@ Centralize customer source connections, document/Excel intake, saved mappings an
 
 **How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Keep source records distinct from canonical VRO entities until an explicit mapping exists. Preserve existing documents and history on disconnect.
 
+Temporal relationship revision identity must stay stable when a mapping changes its target: key the logical relationship by source record, predicate and target type, while putting the target entity ID in the idempotency key.
+
+**Why:** Including the target ID in the logical key makes a corrected link look like a second current edge instead of superseding the old edge, which breaks both current and recorded-as-of graph views.
+
+**How to apply:** When writing relationship revisions, keep the logical key constant across target changes and use a new idempotency key for the revised target. Test that current reads show the replacement and historical reads retain the prior target.
+
 For the current Allianz workspace, use Monday's direct GraphQL API and webhooks for application runtime integration, not Monday MCP. The direct API accepts a Monday personal API token; keep it in Replit Secrets, not adapter/database configuration. A Replit OAuth Client ID flow is not required for this single-workspace token setup.
 
 **Why:** The owner explicitly chose the Monday API over MCP and corrected the mistaken OAuth setup; the app requires durable backend sync, while MCP is an agent-tool connection rather than the app's runtime sync path.

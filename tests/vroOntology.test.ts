@@ -58,11 +58,19 @@ test("Waterfall and SAFe retain separate native constructs without universal equ
   assert.ok(safe.constructs.includes("ART"));
   assert.deepEqual(waterfall.canonicalMappings, []);
   assert.deepEqual(safe.canonicalMappings, []);
+  assert.ok(waterfall.nativeRelationships.some((relationship) =>
+    relationship.subject === "project" && relationship.object === "phase"));
+  assert.ok(safe.nativeRelationships.some((relationship) =>
+    relationship.subject === "ART" && relationship.object === "program-increment"));
 
   const allProfileText = JSON.stringify(VRO_METHODOLOGY_PROFILES).toLowerCase();
   assert.match(allProfileText, /do not infer equivalence/);
   assert.doesNotMatch(allProfileText, /phase\s*(?:→|->|to)\s*(?:program increment|pi)/);
   assert.doesNotMatch(allProfileText, /department\s*(?:→|->|to)\s*art/);
+  assert.equal(waterfall.nativeRelationships.some((relationship) =>
+    relationship.object === "program-increment"), false);
+  assert.equal(safe.nativeRelationships.some((relationship) =>
+    relationship.subject === "department" || relationship.object === "department"), false);
 });
 
 test("field metadata records ownership and protects sensitive updates", () => {
@@ -74,4 +82,11 @@ test("field metadata records ownership and protects sensitive updates", () => {
   assert.equal(requiresVroFieldReview("business_case", "npv"), true);
   assert.equal(requiresVroFieldReview("project", "description"), false);
   assert.equal(requiresVroFieldReview("project", "unknownField"), false);
+
+  for (const entityType of VRO_ENTITY_TYPES) {
+    for (const metadata of Object.values(VRO_ENTITIES[entityType].fields)) {
+      assert.ok(["vro_owned", "source_authoritative", "shared_review"].includes(metadata.ownership));
+      assert.equal(typeof metadata.protected, "boolean");
+    }
+  }
 });

@@ -19,6 +19,7 @@ export interface MondayGraphProjection {
   validFrom?: Date | null;
   validTo?: Date | null;
   mappingVersion: string;
+  ontologyVersion?: string;
   relationships?: Array<{
     predicate: string;
     entityType: string;
@@ -39,6 +40,8 @@ export interface MondayGraphProjection {
 
 export interface VroGraphReadOptions {
   entityId?: string;
+  /** Maximum relationship hops from entityId; bounded to five for predictable reads. */
+  maxHops?: number;
   /** Transaction-time cutoff: only evidence recorded at or before this instant is visible. */
   recordedAsOf?: Date;
   /** Valid/effective-time instant at which facts and relationships must apply. Defaults to now. */
@@ -77,6 +80,30 @@ async function createVroTemporalGraphSchema() {
     ON vro_graph_entities(config_id, entity_type)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_entities_source_idx
     ON vro_graph_entities(config_id, source_system, source_record_key)`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_graph_entity_versions (
+    id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+    config_id text NOT NULL,
+    entity_id varchar NOT NULL REFERENCES vro_graph_entities(id) ON DELETE CASCADE,
+    logical_key text NOT NULL,
+    idempotency_key text NOT NULL,
+    source_system text NOT NULL,
+    source_record_key text NOT NULL,
+    source_revision text NOT NULL,
+    display_name text NOT NULL,
+    source_identity jsonb NOT NULL DEFAULT '{}'::jsonb,
+    valid_from timestamp,
+    valid_to timestamp,
+    recorded_at timestamp NOT NULL DEFAULT now(),
+    source_updated_at timestamp,
+    mapping_version text NOT NULL,
+    ontology_version text NOT NULL DEFAULT '1.0.0',
+    evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
+    supersedes_entity_version_id varchar
+  )`);
+  await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS vro_graph_entity_versions_idempotency_uidx
+    ON vro_graph_entity_versions(config_id, idempotency_key)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_entity_versions_history_idx
+    ON vro_graph_entity_versions(config_id, entity_id, recorded_at)`);
 
   await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_graph_facts (
     id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -99,9 +126,12 @@ async function createVroTemporalGraphSchema() {
     recorded_at timestamp NOT NULL DEFAULT now(),
     source_updated_at timestamp,
     mapping_version text NOT NULL,
+    ontology_version text NOT NULL DEFAULT '1.0.0',
     evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
     supersedes_fact_id varchar
   )`);
+  await db.execute(sql`ALTER TABLE vro_graph_facts
+    ADD COLUMN IF NOT EXISTS ontology_version text NOT NULL DEFAULT '1.0.0'`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS vro_graph_facts_idempotency_uidx
     ON vro_graph_facts(config_id, idempotency_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_facts_logical_history_idx
@@ -127,9 +157,12 @@ async function createVroTemporalGraphSchema() {
     valid_to timestamp,
     recorded_at timestamp NOT NULL DEFAULT now(),
     mapping_version text NOT NULL,
+    ontology_version text NOT NULL DEFAULT '1.0.0',
     evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
     supersedes_relationship_id varchar
   )`);
+  await db.execute(sql`ALTER TABLE vro_graph_relationships
+    ADD COLUMN IF NOT EXISTS ontology_version text NOT NULL DEFAULT '1.0.0'`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS vro_graph_relationships_idempotency_uidx
     ON vro_graph_relationships(config_id, idempotency_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_relationships_logical_history_idx
@@ -174,12 +207,56 @@ async function upsertEntity(
   return id;
 }
 
+async function recordEntityVersion(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  input: { entityId: string; displayName: string; sourceIdentity: Record<string, unknown> },
+  projection: MondayGraphProjection,
+) {
+  const sourceSystem = projection.sourceSystem || "monday";
+  const sourceRecordKey = projection.sourceRecordKey || `${sourceSystem}:${projection.boardId}:${projection.itemId}`;
+  const logicalKey = `${input.entityId}:metadata`;
+  const ontologyVersion = projection.ontologyVersion || "1.0.0";
+  const idempotencyKey = hash(JSON.stringify({
+    configId: projection.configId,
+    entityId: input.entityId,
+    sourceRecordKey,
+    sourceRevision: projection.sourceRevision,
+    mappingVersion: projection.mappingVersion,
+    ontologyVersion,
+    displayName: input.displayName,
+    sourceIdentity: input.sourceIdentity,
+  }));
+  const previous = await tx.execute(sql`
+    SELECT id FROM vro_graph_entity_versions
+    WHERE config_id=${projection.configId} AND logical_key=${logicalKey}
+    ORDER BY recorded_at DESC, id DESC LIMIT 1
+  `);
+  await tx.execute(sql`
+    INSERT INTO vro_graph_entity_versions
+      (config_id, entity_id, logical_key, idempotency_key, source_system, source_record_key,
+       source_revision, display_name, source_identity, valid_from, valid_to, source_updated_at,
+       mapping_version, ontology_version, evidence, supersedes_entity_version_id)
+    VALUES
+      (${projection.configId}, ${input.entityId}, ${logicalKey}, ${idempotencyKey}, ${sourceSystem},
+       ${sourceRecordKey}, ${projection.sourceRevision}, ${input.displayName},
+       ${JSON.stringify(input.sourceIdentity)}::jsonb, ${projection.validFrom || null}, ${projection.validTo || null},
+       ${projection.sourceUpdatedAt || null}, ${projection.mappingVersion}, ${ontologyVersion},
+       ${JSON.stringify({
+         boardId: projection.boardId,
+         itemId: projection.itemId,
+         sourceEventId: projection.sourceEventId,
+       })}::jsonb, ${previous.rows[0]?.id || null})
+    ON CONFLICT (config_id, idempotency_key) DO NOTHING
+  `);
+}
+
 async function persistProjection(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   projection: MondayGraphProjection,
 ) {
   const sourceSystem = projection.sourceSystem || "monday";
   const sourceRecordKey = projection.sourceRecordKey || `${sourceSystem}:${projection.boardId}:${projection.itemId}`;
+  const sourceIdentity = { boardId: projection.boardId, itemId: projection.itemId, mappedEntityType: projection.mappedEntityType };
   const sourceEntityId = await upsertEntity(tx, {
     configId: projection.configId,
     entityType: "source_record",
@@ -187,8 +264,9 @@ async function persistProjection(
     displayName: projection.itemName,
     sourceSystem,
     sourceRecordKey,
-    sourceIdentity: { boardId: projection.boardId, itemId: projection.itemId, mappedEntityType: projection.mappedEntityType },
+    sourceIdentity,
   });
+  await recordEntityVersion(tx, { entityId: sourceEntityId, displayName: projection.itemName, sourceIdentity }, projection);
 
   // Every mapped source record gets a typed ontology entity. If no existing VRO
   // record was explicitly linked, its stable source key is the entity identity;
@@ -197,6 +275,12 @@ async function persistProjection(
     (projection.mappedEntityId
       ? `vro:${projection.mappedEntityType}:${projection.mappedEntityId}`
       : `${sourceSystem}:${projection.boardId}:${projection.itemId}`);
+  const targetIdentity = {
+    canonicalId: projection.mappedEntityId || null,
+    boardId: projection.boardId,
+    itemId: projection.itemId,
+    sourceSystem,
+  };
   const targetEntityId = await upsertEntity(tx, {
     configId: projection.configId,
     entityType: projection.mappedEntityType,
@@ -204,13 +288,9 @@ async function persistProjection(
     displayName: projection.itemName,
     sourceSystem,
     sourceRecordKey,
-    sourceIdentity: {
-      canonicalId: projection.mappedEntityId || null,
-      boardId: projection.boardId,
-      itemId: projection.itemId,
-      sourceSystem,
-    },
+    sourceIdentity: targetIdentity,
   });
+  await recordEntityVersion(tx, { entityId: targetEntityId, displayName: projection.itemName, sourceIdentity: targetIdentity }, projection);
 
   const writeRelationship = async (
     subjectEntityId: string,
@@ -232,12 +312,12 @@ async function persistProjection(
       INSERT INTO vro_graph_relationships
         (config_id, subject_entity_id, predicate, object_entity_id, logical_key, idempotency_key,
          source_system, source_record_key, source_revision, source_updated_at, valid_from, valid_to,
-         mapping_version, evidence, supersedes_relationship_id)
+         mapping_version, ontology_version, evidence, supersedes_relationship_id)
       VALUES
         (${projection.configId}, ${subjectEntityId}, ${predicate}, ${objectEntityId}, ${logicalKey}, ${idempotencyKey},
          ${sourceSystem}, ${sourceRecordKey}, ${projection.sourceRevision}, ${projection.sourceUpdatedAt || null},
          ${validFrom ?? projection.validFrom ?? null}, ${validTo ?? projection.validTo ?? null},
-         ${projection.mappingVersion}, ${JSON.stringify(evidence)}::jsonb, ${supersedesId})
+         ${projection.mappingVersion}, ${projection.ontologyVersion || "1.0.0"}, ${JSON.stringify(evidence)}::jsonb, ${supersedesId})
       ON CONFLICT (config_id, idempotency_key) DO NOTHING
     `);
   };
@@ -251,20 +331,23 @@ async function persistProjection(
   );
 
   for (const relationship of projection.relationships || []) {
+    const targetIdentity = { canonicalId: relationship.entityId };
+    const targetName = relationship.displayName || relationship.entityId;
     const targetId = await upsertEntity(tx, {
       configId: projection.configId,
       entityType: relationship.entityType,
       canonicalKey: `vro:${relationship.entityType}:${relationship.entityId}`,
-      displayName: relationship.displayName || relationship.entityId,
+      displayName: targetName,
       sourceSystem,
       sourceRecordKey,
-      sourceIdentity: { canonicalId: relationship.entityId },
+      sourceIdentity: targetIdentity,
     });
+    await recordEntityVersion(tx, { entityId: targetId, displayName: targetName, sourceIdentity: targetIdentity }, projection);
     await writeRelationship(
       targetEntityId,
       relationship.predicate,
       targetId,
-      `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}:${relationship.entityId}`,
+      `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}`,
       { boardId: projection.boardId, itemId: projection.itemId, sourceEventId: projection.sourceEventId },
       relationship.validFrom,
       relationship.validTo,
@@ -286,13 +369,13 @@ async function persistProjection(
       INSERT INTO vro_graph_facts
         (config_id, entity_id, logical_key, idempotency_key, source_system, source_record_key,
          source_revision, fact_type, property_key, value, recorded_at, source_updated_at,
-         valid_from, valid_to, mapping_version, evidence, supersedes_fact_id)
+         valid_from, valid_to, mapping_version, ontology_version, evidence, supersedes_fact_id)
       VALUES
         (${projection.configId}, ${targetEntityId}, ${logicalKey}, ${idempotencyKey}, ${sourceSystem}, ${sourceRecordKey},
          ${projection.sourceRevision}, ${factType}, ${fact.targetField}, ${JSON.stringify(fact.value)}::jsonb,
           now(), ${projection.sourceUpdatedAt || null},
           ${fact.validFrom ?? projection.validFrom ?? null}, ${fact.validTo ?? projection.validTo ?? null},
-          ${projection.mappingVersion},
+         ${projection.mappingVersion}, ${projection.ontologyVersion || "1.0.0"},
          ${JSON.stringify({
            boardId: projection.boardId,
            itemId: projection.itemId,
@@ -332,11 +415,25 @@ export async function readVroTemporalGraph(configId: string, options: VroGraphRe
   await ensureVroTemporalGraphSchema();
   const limit = Math.min(Math.max(Math.trunc(options.limit || 100), 1), 500);
   const effectiveAsOf = options.effectiveAsOf || new Date();
-  const entityFilter = options.entityId ? sql`AND e.id=${options.entityId}` : sql``;
-  const factEntityFilter = options.entityId ? sql`AND f.entity_id=${options.entityId}` : sql``;
-  const relationshipFilter = options.entityId
-    ? sql`AND (r.subject_entity_id=${options.entityId} OR r.object_entity_id=${options.entityId})`
+  const maxHops = options.entityId ? Math.min(Math.max(Math.trunc(options.maxHops || 1), 1), 5) : 0;
+  const entityRecordedFilter = options.recordedAsOf
+    ? sql`AND e.created_at <= ${options.recordedAsOf}`
     : sql``;
+  const entityVersionRecordedFilter = options.recordedAsOf
+    ? sql`AND ev.recorded_at <= ${options.recordedAsOf}`
+    : sql``;
+  const entityVersionEffectiveFilter = sql`AND (ev.valid_from IS NULL OR ev.valid_from <= ${effectiveAsOf})
+    AND (ev.valid_to IS NULL OR ev.valid_to > ${effectiveAsOf})`;
+  const entityVersionSupersededFilter = options.recordedAsOf
+    ? sql`AND NOT EXISTS (
+        SELECT 1 FROM vro_graph_entity_versions successor
+        WHERE successor.config_id=ev.config_id AND successor.supersedes_entity_version_id=ev.id
+          AND successor.recorded_at <= ${options.recordedAsOf}
+      )`
+    : sql`AND NOT EXISTS (
+        SELECT 1 FROM vro_graph_entity_versions successor
+        WHERE successor.config_id=ev.config_id AND successor.supersedes_entity_version_id=ev.id
+      )`;
   const factRecordedFilter = options.recordedAsOf ? sql`AND f.recorded_at <= ${options.recordedAsOf}` : sql``;
   const relationshipRecordedFilter = options.recordedAsOf ? sql`AND r.recorded_at <= ${options.recordedAsOf}` : sql``;
   const factSupersededFilter = options.recordedAsOf
@@ -359,9 +456,78 @@ export async function readVroTemporalGraph(configId: string, options: VroGraphRe
         SELECT 1 FROM vro_graph_relationships successor
         WHERE successor.config_id=r.config_id AND successor.supersedes_relationship_id=r.id
       )`;
+  let reachableIds: string[] | null = null;
+  if (options.entityId) {
+    const reachable = await db.execute(sql`
+      WITH RECURSIVE visible_relationships AS (
+        SELECT r.subject_entity_id, r.object_entity_id
+        FROM vro_graph_relationships r
+        WHERE r.config_id=${configId} ${relationshipRecordedFilter} ${relationshipSupersededFilter}
+          AND (r.valid_from IS NULL OR r.valid_from <= ${effectiveAsOf})
+          AND (r.valid_to IS NULL OR r.valid_to > ${effectiveAsOf})
+          AND EXISTS (
+            SELECT 1 FROM vro_graph_entities subject_entity
+            WHERE subject_entity.id=r.subject_entity_id AND subject_entity.config_id=r.config_id
+          )
+          AND EXISTS (
+            SELECT 1 FROM vro_graph_entities object_entity
+            WHERE object_entity.id=r.object_entity_id AND object_entity.config_id=r.config_id
+          )
+      ),
+      walk(entity_id, depth, path) AS (
+        SELECT e.id, 0, ARRAY[e.id]::varchar[]
+        FROM vro_graph_entities e
+        WHERE e.config_id=${configId} AND e.id=${options.entityId}
+          ${entityRecordedFilter}
+        UNION ALL
+        SELECT next_entity.id, walk.depth + 1, walk.path || next_entity.id
+        FROM walk
+        JOIN visible_relationships r
+          ON r.subject_entity_id=walk.entity_id OR r.object_entity_id=walk.entity_id
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN r.subject_entity_id=walk.entity_id THEN r.object_entity_id ELSE r.subject_entity_id END AS id
+        ) next_entity
+        WHERE walk.depth < ${maxHops} AND NOT next_entity.id=ANY(walk.path)
+      )
+      SELECT DISTINCT entity_id FROM walk
+    `);
+    reachableIds = reachable.rows.map(row => String(row.entity_id));
+  }
+  const reachableFilter = reachableIds?.length
+    ? sql.join(reachableIds.map(id => sql`${id}`), sql`, `)
+    : null;
+  const entityFilter = reachableIds
+    ? reachableFilter
+      ? sql`AND e.id IN (${reachableFilter})`
+      : sql`AND e.id=${options.entityId}`
+    : sql``;
+  const factEntityFilter = reachableIds
+    ? reachableFilter
+      ? sql`AND f.entity_id IN (${reachableFilter})`
+      : sql`AND f.entity_id=${options.entityId}`
+    : sql``;
+  const relationshipFilter = reachableIds
+    ? reachableFilter
+      ? sql`AND r.subject_entity_id IN (${reachableFilter}) AND r.object_entity_id IN (${reachableFilter})`
+      : sql`AND (r.subject_entity_id=${options.entityId} OR r.object_entity_id=${options.entityId})`
+    : sql``;
   const entities = await db.execute(sql`
-    SELECT e.* FROM vro_graph_entities e
-    WHERE e.config_id=${configId} ${entityFilter}
+    SELECT e.id, e.config_id, e.entity_type, e.canonical_key,
+      CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.display_name ELSE COALESCE(ev.display_name, e.display_name) END AS display_name,
+      e.source_system, e.source_record_key,
+      CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.source_identity ELSE COALESCE(ev.source_identity, e.source_identity) END AS source_identity,
+      e.created_at, e.updated_at,
+      ev.id AS metadata_version_id, ev.recorded_at AS metadata_recorded_at,
+      ev.mapping_version AS metadata_mapping_version, ev.ontology_version AS metadata_ontology_version,
+      (ev.id IS NOT NULL) AS metadata_version_available
+    FROM vro_graph_entities e
+    LEFT JOIN LATERAL (
+      SELECT ev.* FROM vro_graph_entity_versions ev
+      WHERE ev.config_id=e.config_id AND ev.entity_id=e.id
+        ${entityVersionRecordedFilter} ${entityVersionEffectiveFilter} ${entityVersionSupersededFilter}
+      ORDER BY ev.recorded_at DESC, ev.id DESC LIMIT 1
+    ) ev ON TRUE
+    WHERE e.config_id=${configId} ${entityFilter} ${entityRecordedFilter}
     ORDER BY e.updated_at DESC, e.id
     LIMIT ${limit}
   `);
@@ -395,5 +561,10 @@ export async function readVroTemporalGraph(configId: string, options: VroGraphRe
     ORDER BY r.recorded_at DESC, r.id
     LIMIT ${limit}
   `);
-  return { entities: entities.rows, facts: facts.rows, relationships: relationships.rows };
+  return {
+    entities: entities.rows,
+    facts: facts.rows,
+    relationships: relationships.rows,
+    traversal: { startEntityId: options.entityId || null, maxHops },
+  };
 }

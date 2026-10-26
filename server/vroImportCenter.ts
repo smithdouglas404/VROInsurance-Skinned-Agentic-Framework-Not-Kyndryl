@@ -5,15 +5,25 @@ import * as XLSX from "xlsx";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import {
+  getVroFieldMetadata,
+  VRO_ENTITY_TYPES,
+  VRO_METHODOLOGY_PROFILES,
+  VRO_ONTOLOGY_VERSION,
+  VRO_RELATIONSHIPS,
+  VRO_RELATIONSHIP_FIELDS,
+  type VroEntityType,
+} from "@shared/vroOntology";
 import { accessPolicy } from "./roleMiddleware";
 import { getExplicitRequestConfigId } from "./storage";
 import { isAllianzVroCompany } from "./vroAgentStore";
 import { db } from "./db";
 import { appendVroSourceProjection } from "./vroTemporalGraph";
+import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
 
-const ENTITY_TYPES = ["opportunity", "business_case", "project", "kpi", "value_stream", "segment"] as const;
-type EntityType = typeof ENTITY_TYPES[number];
+const ENTITY_TYPES = VRO_ENTITY_TYPES;
+type EntityType = VroEntityType;
 
 const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text" | "number" | "date" }>> = {
   opportunity: [
@@ -25,9 +35,11 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
     { key: "indicative_annual_value", label: "Indicative annual value", kind: "number" },
     { key: "requested_investment", label: "Requested investment", kind: "number" },
     { key: "currency", label: "Currency", kind: "text" },
+    { key: "reporting_period", label: "Reporting period", kind: "text" },
+    { key: "baseline_value", label: "Baseline value", kind: "number" },
+    { key: "unit", label: "Value unit", kind: "text" },
     { key: "value_statement", label: "Value statement", kind: "text" },
     { key: "value_metrics", label: "Value metrics", kind: "text" },
-    { key: "status", label: "Status", kind: "text" },
   ],
   business_case: [
     { key: "title", label: "Title", kind: "text" },
@@ -37,12 +49,12 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
     { key: "opportunity_id", label: "Linked opportunity", kind: "text" },
     { key: "target_financial_value", label: "Target financial value", kind: "number" },
     { key: "requested_investment", label: "Requested investment", kind: "number" },
-    { key: "npv", label: "NPV", kind: "number" },
-    { key: "irr", label: "IRR", kind: "number" },
     { key: "payback_period_months", label: "Payback period (months)", kind: "number" },
     { key: "currency", label: "Currency", kind: "text" },
+    { key: "reporting_period", label: "Reporting period", kind: "text" },
+    { key: "baseline_value", label: "Baseline value", kind: "number" },
+    { key: "unit", label: "Value unit", kind: "text" },
     { key: "risk_tier", label: "Risk tier", kind: "text" },
-    { key: "status", label: "Status", kind: "text" },
   ],
   project: [
     { key: "title", label: "Title", kind: "text" },
@@ -56,7 +68,16 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
     { key: "progress_percent", label: "Progress (%)", kind: "number" },
     { key: "start_date", label: "Start date", kind: "date" },
     { key: "end_date", label: "End date", kind: "date" },
-    { key: "status", label: "Status", kind: "text" },
+    { key: "waterfall_phase", label: "Waterfall phase", kind: "text" },
+    { key: "waterfall_milestone", label: "Waterfall milestone", kind: "text" },
+    { key: "wbs_code", label: "Work breakdown structure code", kind: "text" },
+    { key: "art_id", label: "SAFe ART ID", kind: "text" },
+    { key: "pi_id", label: "SAFe PI ID", kind: "text" },
+    { key: "feature_id", label: "SAFe feature ID", kind: "text" },
+    { key: "story_id", label: "SAFe story ID", kind: "text" },
+    { key: "reporting_period", label: "Reporting period", kind: "text" },
+    { key: "currency", label: "Currency", kind: "text" },
+    { key: "unit", label: "Value unit", kind: "text" },
   ],
   kpi: [
     { key: "title", label: "Title", kind: "text" },
@@ -67,7 +88,8 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
     { key: "unit", label: "Unit", kind: "text" },
     { key: "direction", label: "Improvement direction", kind: "text" },
     { key: "reporting_period", label: "Reporting period", kind: "text" },
-    { key: "status", label: "Status", kind: "text" },
+    { key: "baseline_value", label: "Baseline value", kind: "number" },
+    { key: "currency", label: "Currency", kind: "text" },
   ],
   value_stream: [
     { key: "title", label: "Title", kind: "text" },
@@ -76,22 +98,25 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
     { key: "target_value", label: "Target value", kind: "number" },
     { key: "current_value", label: "Current value", kind: "number" },
     { key: "unit", label: "Unit", kind: "text" },
-    { key: "status", label: "Status", kind: "text" },
+    { key: "currency", label: "Currency", kind: "text" },
+    { key: "reporting_period", label: "Reporting period", kind: "text" },
+    { key: "baseline_value", label: "Baseline value", kind: "number" },
   ],
   segment: [
     { key: "title", label: "Title", kind: "text" },
     { key: "description", label: "Description", kind: "text" },
     { key: "operating_entity", label: "Operating entity", kind: "text" },
-    { key: "status", label: "Status", kind: "text" },
+  ],
+  use_case: [
+    { key: "title", label: "Title", kind: "text" },
+    { key: "description", label: "Description", kind: "text" },
+    { key: "owner", label: "Owner", kind: "text" },
   ],
 };
 
-const RELATION_FIELDS: Record<string, { predicate: string; entityType: EntityType }> = {
-  business_segment_id: { predicate: "belongs_to_segment", entityType: "segment" },
-  value_stream_id: { predicate: "aligns_to_value_stream", entityType: "value_stream" },
-  opportunity_id: { predicate: "arises_from_opportunity", entityType: "opportunity" },
-  business_case_id: { predicate: "governed_by_business_case", entityType: "business_case" },
-};
+const RELATION_FIELDS = Object.fromEntries(
+  VRO_RELATIONSHIP_FIELDS.map(relation => [relation.field, relation]),
+) as Record<string, (typeof VRO_RELATIONSHIP_FIELDS)[number]>;
 
 const mappingSchema = z.object({
   batchId: z.string().uuid(),
@@ -103,6 +128,7 @@ const mappingSchema = z.object({
     sourceColumn: z.string().trim().min(1).max(200),
     targetField: z.string().trim().min(1).max(100),
   }).strict()).min(1).max(60),
+  methodology: z.enum(["waterfall", "safe"]).optional(),
 }).strict();
 
 const upload = multer({
@@ -155,6 +181,12 @@ async function ensureSchema() {
         created_at timestamp NOT NULL DEFAULT now(),
         applied_at timestamp
       )`);
+      await db.execute(sql`ALTER TABLE vro_import_batches
+        ADD COLUMN IF NOT EXISTS header_row integer NOT NULL DEFAULT 1`);
+      await db.execute(sql`ALTER TABLE vro_import_batches
+        ADD COLUMN IF NOT EXISTS data_start_row integer NOT NULL DEFAULT 2`);
+      await db.execute(sql`ALTER TABLE vro_import_batches
+        ADD COLUMN IF NOT EXISTS data_end_row integer`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_import_batches_tenant_idx
         ON vro_import_batches(config_id, created_at DESC)`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_import_rows (
@@ -201,15 +233,26 @@ function safeCellValue(value: unknown): unknown {
   return value == null ? null : String(value);
 }
 
-function parseWorkbook(buffer: Buffer, fileName: string) {
+export function parseWorkbook(
+  buffer: Buffer,
+  fileName: string,
+  options: { sheetName?: string; headerRow?: number; dataStartRow?: number; dataEndRow?: number } = {},
+) {
   const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true, raw: true });
-  const sheetName = workbook.SheetNames[0];
+  const sheetName = options.sheetName || workbook.SheetNames[0];
   if (!sheetName) throw new Error("The workbook has no sheets.");
+  if (!workbook.SheetNames.includes(sheetName)) throw new Error(`Worksheet "${sheetName}" was not found in this workbook.`);
   const sheet = workbook.Sheets[sheetName];
   const range = sheet?.["!ref"];
-  if (!range) throw new Error("The first worksheet is empty.");
+  if (!range) throw new Error(`Worksheet "${sheetName}" is empty.`);
   const decoded = XLSX.utils.decode_range(range);
-  if (decoded.e.r - decoded.s.r > 2000 || decoded.e.c - decoded.s.c > 59) {
+  const headerRow = options.headerRow ?? decoded.s.r + 1;
+  const dataStartRow = options.dataStartRow ?? headerRow + 1;
+  const dataEndRow = options.dataEndRow ?? decoded.e.r + 1;
+  if (headerRow < decoded.s.r + 1 || dataStartRow <= headerRow || dataEndRow < dataStartRow || dataEndRow > decoded.e.r + 1) {
+    throw new Error("Choose a valid header row and data range from the selected worksheet.");
+  }
+  if (dataEndRow - dataStartRow + 1 > 2000 || decoded.e.c - decoded.s.c > 59) {
     throw new Error("The import is limited to 2,000 data rows and 60 columns.");
   }
   for (const [address, cell] of Object.entries(sheet)) {
@@ -218,15 +261,35 @@ function parseWorkbook(buffer: Buffer, fileName: string) {
       throw new Error("Formula cells are not accepted. Replace formulas with reviewed values before upload.");
     }
   }
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: null, raw: true });
-  if (!rows.length) throw new Error("The first worksheet has no data rows.");
-  const headers = Object.keys(rows[0]);
+  const rowValues = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    range: { s: { r: headerRow - 1, c: decoded.s.c }, e: { r: dataEndRow - 1, c: decoded.e.c } },
+    defval: null,
+    raw: true,
+    blankrows: true,
+  });
+  const headerValues = rowValues[0] || [];
+  const headers = headerValues.map((value, index) => String(value ?? "").trim() || `Column ${index + 1}`);
+  if (new Set(headers).size !== headers.length) throw new Error("Worksheet column headers must be unique before mapping.");
+  if (headers.includes("__sourceRowNumber")) throw new Error('Rename the reserved "__sourceRowNumber" worksheet column.');
+  const rows = rowValues.slice(dataStartRow - headerRow)
+    .map((values, index) => {
+      const row: Record<string, unknown> = Object.fromEntries(headers.map((header, columnIndex) => [header, values[columnIndex] ?? null]));
+      row.__sourceRowNumber = dataStartRow + index;
+      return row;
+    })
+    .filter(row => headers.some(header => row[header] !== null && row[header] !== ""));
+  if (!rows.length) throw new Error("The selected worksheet range has no data rows.");
   if (!headers.length) throw new Error("The worksheet does not have a header row.");
-  const cleanRows = rows.map(row => Object.fromEntries(
-    headers.map(header => [header, safeCellValue(row[header])]),
-  ));
+  const cleanRows = rows.map(row => ({
+    ...Object.fromEntries(headers.map(header => [header, safeCellValue(row[header])])),
+    __sourceRowNumber: row.__sourceRowNumber,
+  }));
   return {
     sheetName,
+    headerRow,
+    dataStartRow,
+    dataEndRow,
     headers,
     rows: cleanRows,
     hash: createHash("sha256").update(buffer).digest("hex"),
@@ -234,7 +297,20 @@ function parseWorkbook(buffer: Buffer, fileName: string) {
   };
 }
 
-function validateFieldMapping(
+function importMappingIdentity(configId: string, entityType: string, name: string): string {
+  return createHash("sha256")
+    .update(`${configId}|${entityType}|${name.toLowerCase()}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+function sourceRevisionFor(raw: Record<string, unknown>, mapped: Record<string, unknown>): string {
+  const visibleMapped = Object.fromEntries(Object.entries(mapped).filter(([key]) => !key.startsWith("__")));
+  const relationships = Array.isArray(mapped.__resolvedRelationships) ? mapped.__resolvedRelationships : [];
+  return createHash("sha256").update(JSON.stringify({ raw, mapped: visibleMapped, relationships })).digest("hex");
+}
+
+export function validateFieldMapping(
   mapping: z.infer<typeof mappingSchema>,
   headers: string[],
 ) {
@@ -246,12 +322,31 @@ function validateFieldMapping(
   const targetFields = new Set<string>();
   for (const field of mapping.fields) {
     if (!available.has(field.sourceColumn)) errors.push(`Source column "${field.sourceColumn}" does not exist in the uploaded worksheet.`);
-    if (!entityFields.has(field.targetField)) errors.push(`"${field.targetField}" is not a supported ${mapping.entityType.replaceAll("_", " ")} field.`);
-    if (RELATION_FIELDS[field.targetField]) errors.push(`"${field.targetField}" is a relationship; map it with a saved relationship field instead of a fact.`);
+    const relation = RELATION_FIELDS[field.targetField];
+    const sharedTarget = getVroMappedTarget(mapping.entityType, field.targetField);
+    if (!entityFields.has(field.targetField) && !sharedTarget) {
+      errors.push(`"${field.targetField}" is not a supported ${mapping.entityType.replaceAll("_", " ")} field or relationship.`);
+    }
+    if (relation && !relation.sourceTypes.includes(mapping.entityType)) {
+      errors.push(`"${field.targetField}" is not a valid relationship for a ${mapping.entityType.replaceAll("_", " ")}.`);
+    } else if (relation && sharedTarget?.kind !== "relationship") {
+      errors.push(`"${field.targetField}" does not match a typed relationship in ontology version ${VRO_ONTOLOGY_VERSION}.`);
+    }
     if (targetFields.has(field.targetField)) errors.push(`Target field "${field.targetField}" is mapped more than once.`);
     targetFields.add(field.targetField);
   }
-  if (!targetFields.has("title")) errors.push("Map a source column to Title.");
+  if (!mapping.fields.some(field => field.targetField === "title")) {
+    errors.push("Map a source column to Title before saving this mapping.");
+  }
+  if (mapping.entityType === "project" && !mapping.methodology) {
+    errors.push("Choose the project methodology explicitly: Waterfall or SAFe.");
+  }
+  if (mapping.methodology === "waterfall" && ["art_id", "pi_id", "feature_id", "story_id"].some(key => targetFields.has(key))) {
+    errors.push("SAFe ART/PI/feature/story fields cannot be mapped into a Waterfall project profile.");
+  }
+  if (mapping.methodology === "safe" && ["waterfall_phase", "waterfall_milestone", "wbs_code"].some(key => targetFields.has(key))) {
+    errors.push("Waterfall phase/milestone/WBS fields cannot be mapped into a SAFe project profile.");
+  }
   return errors;
 }
 
@@ -264,10 +359,18 @@ export function registerVroImportCenterRoutes(app: Express) {
     if (!configId) return;
     res.json({
       configId,
+      ontologyVersion: VRO_ONTOLOGY_VERSION,
+      methodologyProfiles: VRO_METHODOLOGY_PROFILES,
+      relationships: VRO_RELATIONSHIPS,
       entityTypes: ENTITY_TYPES.map(entityType => ({
         entityType,
-        fields: FIELDS[entityType],
-        relationships: Object.entries(RELATION_FIELDS).map(([field, relation]) => ({ field, ...relation })),
+        fields: FIELDS[entityType].map(field => ({
+          ...field,
+          metadata: getVroFieldMetadata(entityType, field.key) || null,
+        })),
+        relationships: Object.entries(RELATION_FIELDS)
+          .filter(([, relation]) => relation.sourceTypes.includes(entityType))
+          .map(([, relation]) => relation),
       })),
     });
   });
@@ -280,13 +383,46 @@ export function registerVroImportCenterRoutes(app: Express) {
       const [mappings, batches] = await Promise.all([
         db.execute(sql`SELECT id, name, entity_type, version, status, created_by, approved_by, created_at, updated_at
           FROM vro_import_mappings WHERE config_id=${configId} ORDER BY updated_at DESC LIMIT 100`),
-        db.execute(sql`SELECT id, source_file_name, sheet_name, mapping_id, status, total_rows, mapped_rows,
-          rejected_rows, created_by, created_at, applied_at
+        db.execute(sql`SELECT id, source_file_name, sheet_name, header_row, data_start_row, data_end_row,
+          mapping_id, status, total_rows, mapped_rows, rejected_rows, created_by, created_at, applied_at
           FROM vro_import_batches WHERE config_id=${configId} ORDER BY created_at DESC LIMIT 100`),
       ]);
       res.json({ mappings: mappings.rows, batches: batches.rows, scope: "Allianz tenant" });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : "Could not load Import Center." });
+    }
+  });
+
+  app.post("/api/admin/import-center/uploads/inspect", submitter, upload.single("file"), async (req, res) => {
+    try {
+      const configId = await authorizeAllianz(req, res);
+      if (!configId) return;
+      if (!req.file) return res.status(400).json({ error: "Choose an Excel or CSV file to inspect." });
+      const workbook = XLSX.read(req.file.buffer, { type: "buffer", cellDates: true, raw: true });
+      if (!workbook.SheetNames.length) return res.status(400).json({ error: "The workbook has no worksheets." });
+      const sheets = workbook.SheetNames.map(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+        const range = sheet?.["!ref"];
+        if (!range) return { sheetName, headerPreview: [], rowCount: 0, columnCount: 0 };
+        const decoded = XLSX.utils.decode_range(range);
+        const header = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+          header: 1,
+          range: decoded.s.r,
+          defval: null,
+          raw: true,
+        })[0] || [];
+        return {
+          sheetName,
+          headerPreview: header.slice(0, 60).map((value, index) => String(value ?? "").trim() || `Column ${index + 1}`),
+          rowCount: decoded.e.r - decoded.s.r + 1,
+          columnCount: Math.min(decoded.e.c - decoded.s.c + 1, 60),
+          startRow: decoded.s.r + 1,
+          endRow: decoded.e.r + 1,
+        };
+      });
+      res.json({ sourceFileName: req.file.originalname.slice(0, 250), sheets, scope: "Allianz tenant" });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : "Could not inspect the workbook." });
     }
   });
 
@@ -296,16 +432,39 @@ export function registerVroImportCenterRoutes(app: Express) {
       if (!configId) return;
       if (!req.file) return res.status(400).json({ error: "Choose an Excel or CSV file." });
       await ensureSchema();
-      const parsed = parseWorkbook(req.file.buffer, req.file.originalname);
+      const optionsSchema = z.object({
+        sheetName: z.string().trim().min(1).max(200).optional(),
+        headerRow: z.coerce.number().int().min(1).max(2001).optional(),
+        dataStartRow: z.coerce.number().int().min(2).max(2002).optional(),
+        dataEndRow: z.coerce.number().int().min(2).max(2002).optional(),
+      }).strict();
+      const options = optionsSchema.parse({
+        ...(req.body?.sheetName ? { sheetName: req.body.sheetName } : {}),
+        ...(req.body?.headerRow ? { headerRow: req.body.headerRow } : {}),
+        ...(req.body?.dataStartRow ? { dataStartRow: req.body.dataStartRow } : {}),
+        ...(req.body?.dataEndRow ? { dataEndRow: req.body.dataEndRow } : {}),
+      });
+      const parsed = parseWorkbook(req.file.buffer, req.file.originalname, options);
       const id = randomUUID();
       const user = actor(req);
       await db.execute(sql`INSERT INTO vro_import_batches
-        (id, config_id, source_file_name, source_file_sha256, sheet_name, headers, raw_rows, status, total_rows, created_by)
+        (id, config_id, source_file_name, source_file_sha256, sheet_name, header_row, data_start_row, data_end_row,
+         headers, raw_rows, status, total_rows, created_by)
         VALUES (${id}, ${configId}, ${parsed.sourceFileName}, ${parsed.hash}, ${parsed.sheetName},
+          ${parsed.headerRow}, ${parsed.dataStartRow}, ${parsed.dataEndRow},
           ${JSON.stringify(parsed.headers)}::jsonb, ${JSON.stringify(parsed.rows)}::jsonb, 'uploaded',
           ${parsed.rows.length}, ${user.id})`);
       res.status(201).json({
-        batch: { id, sourceFileName: parsed.sourceFileName, sheetName: parsed.sheetName, totalRows: parsed.rows.length, status: "uploaded" },
+        batch: {
+          id,
+          sourceFileName: parsed.sourceFileName,
+          sheetName: parsed.sheetName,
+          headerRow: parsed.headerRow,
+          dataStartRow: parsed.dataStartRow,
+          dataEndRow: parsed.dataEndRow,
+          totalRows: parsed.rows.length,
+          status: "uploaded",
+        },
         headers: parsed.headers,
         sampleRows: parsed.rows.slice(0, 8),
       });
@@ -333,15 +492,20 @@ export function registerVroImportCenterRoutes(app: Express) {
         sourceKeyColumn: parsed.data.sourceKeyColumn,
         displayNameColumn: parsed.data.displayNameColumn,
         fields: parsed.data.fields,
+        methodology: parsed.data.methodology || null,
       };
       const schemaHash = createHash("sha256").update(JSON.stringify(headers)).digest("hex");
       const status = user.role === "admin" ? "approved" : "pending_approval";
+      const previous = await db.execute(sql`SELECT COALESCE(MAX(version), 0)::integer AS version
+        FROM vro_import_mappings
+        WHERE config_id=${configId} AND name=${parsed.data.name} AND entity_type=${parsed.data.entityType}`);
+      const version = Number(previous.rows[0]?.version || 0) + 1;
       await db.execute(sql`INSERT INTO vro_import_mappings
         (id, config_id, name, entity_type, source_schema_hash, mapping_json, version, status, created_by, approved_by)
         VALUES (${id}, ${configId}, ${parsed.data.name}, ${parsed.data.entityType}, ${schemaHash},
-          ${JSON.stringify(mappingData)}::jsonb, 1, ${status}, ${user.id}, ${status === "approved" ? user.id : null})`);
+          ${JSON.stringify(mappingData)}::jsonb, ${version}, ${status}, ${user.id}, ${status === "approved" ? user.id : null})`);
       await db.execute(sql`UPDATE vro_import_batches SET mapping_id=${id} WHERE id=${parsed.data.batchId} AND config_id=${configId}`);
-      res.status(201).json({ mapping: { id, name: parsed.data.name, entityType: parsed.data.entityType, version: 1, status } });
+      res.status(201).json({ mapping: { id, name: parsed.data.name, entityType: parsed.data.entityType, version, status } });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : "Could not save the mapping." });
     }
@@ -376,29 +540,103 @@ export function registerVroImportCenterRoutes(app: Express) {
       const headers = batch.headers as string[];
       const schemaHash = createHash("sha256").update(JSON.stringify(headers)).digest("hex");
       if (schemaHash !== mappingRow.source_schema_hash) return res.status(409).json({ error: "The worksheet columns differ from this saved mapping. Create a new mapping version." });
-      const mapping = mappingRow.mapping_json as { sourceKeyColumn: string; displayNameColumn: string; fields: Array<{ sourceColumn: string; targetField: string }> };
+      const mapping = mappingRow.mapping_json as {
+        sourceKeyColumn: string;
+        displayNameColumn: string;
+        fields: Array<{ sourceColumn: string; targetField: string }>;
+        methodology?: "waterfall" | "safe" | null;
+      };
       const definition = mappingSchema.parse({
         batchId: batch.id, name: mappingRow.name, entityType: mappingRow.entity_type,
-        sourceKeyColumn: mapping.sourceKeyColumn, displayNameColumn: mapping.displayNameColumn, fields: mapping.fields,
+        sourceKeyColumn: mapping.sourceKeyColumn, displayNameColumn: mapping.displayNameColumn,
+        fields: mapping.fields, methodology: mapping.methodology || undefined,
       });
       const mapErrors = validateFieldMapping(definition, headers);
       if (mapErrors.length) return res.status(400).json({ error: "Saved mapping is not valid for this file.", details: mapErrors });
       const rawRows = batch.raw_rows as Array<Record<string, unknown>>;
       await db.execute(sql`DELETE FROM vro_import_rows WHERE config_id=${configId} AND batch_id=${batch.id}`);
-      const preview: Array<{ rowNumber: number; sourceKey: string; title: string; mapped: Record<string, unknown>; errors: string[] }> = [];
+      const preview: Array<{
+        rowNumber: number;
+        sourceKey: string;
+        title: string;
+        action: "create" | "update" | "unchanged" | "quarantined";
+        before: Record<string, unknown>;
+        mapped: Record<string, unknown>;
+        errors: string[];
+      }> = [];
       let mappedCount = 0;
+      let createCount = 0;
+      let updateCount = 0;
+      let unchangedCount = 0;
+      let quarantinedCount = 0;
+      const mappingIdentity = importMappingIdentity(configId, mappingRow.entity_type, mappingRow.name);
+      const canonicalPrefix = `excel:${mappingRow.entity_type}:${mappingIdentity}:`;
+      const existingRows = await db.execute(sql`
+        SELECT DISTINCT ON (e.canonical_key) e.canonical_key, f.source_revision
+        FROM vro_graph_entities e
+        LEFT JOIN vro_graph_facts f ON f.config_id=e.config_id AND f.entity_id=e.id
+        WHERE e.config_id=${configId} AND e.entity_type=${mappingRow.entity_type}
+          AND left(e.canonical_key, length(${canonicalPrefix}))=${canonicalPrefix}
+        ORDER BY e.canonical_key, f.recorded_at DESC NULLS LAST, f.id DESC
+      `);
+      const existingRevisionByKey = new Map<string, string | null>(
+        existingRows.rows.map(row => [String(row.canonical_key), row.source_revision == null ? null : String(row.source_revision)]),
+      );
+      const sourceKeyCounts = new Map<string, number>();
+      for (const raw of rawRows) {
+        const key = String(raw[mapping.sourceKeyColumn] ?? "").trim();
+        if (key) sourceKeyCounts.set(key, (sourceKeyCounts.get(key) || 0) + 1);
+      }
+      const referenceCache = new Map<string, ReturnType<typeof resolveVroCanonicalReference>>();
       for (let index = 0; index < rawRows.length; index++) {
         const raw = rawRows[index];
+        const rowNumber = Number(raw.__sourceRowNumber || Number(batch.data_start_row || 2) + index);
         const sourceKey = String(raw[mapping.sourceKeyColumn] ?? "").trim();
         const title = String(raw[mapping.displayNameColumn] ?? "").trim();
         const mapped: Record<string, unknown> = { title };
         const errors: string[] = [];
+        const resolvedRelationships: Array<{ predicate: string; entityType: EntityType; entityId: string; displayName: string }> = [];
         if (!sourceKey) errors.push(`Missing stable source key in "${mapping.sourceKeyColumn}".`);
+        else if (sourceKey.length > 200) errors.push("Stable source keys must be no longer than 200 characters.");
+        else if ((sourceKeyCounts.get(sourceKey) || 0) > 1) errors.push(`Source key "${sourceKey}" appears more than once in this worksheet.`);
         if (!title) errors.push(`Missing title in "${mapping.displayNameColumn}".`);
         for (const field of mapping.fields) {
-          const descriptor = FIELDS[mappingRow.entity_type as EntityType].find(item => item.key === field.targetField);
+          const relation = RELATION_FIELDS[field.targetField];
           const value = safeCellValue(raw[field.sourceColumn]);
           if (value === null || value === undefined || value === "") continue;
+          if (relation) {
+            const references = (relation.multiple ? String(value).split(/[;,]/) : [String(value)])
+              .map(reference => reference.trim())
+              .filter(Boolean);
+            if (!references.length) {
+              errors.push(`"${field.sourceColumn}" contains no ${relation.label} IDs.`);
+              continue;
+            }
+            mapped[field.targetField] = relation.multiple ? references.join(", ") : references[0];
+            for (const reference of references) {
+              const cacheKey = `${relation.entityType}:${reference}`;
+              let resolution = referenceCache.get(cacheKey);
+              if (!resolution) {
+                resolution = resolveVroCanonicalReference(configId, relation.entityType, reference);
+                referenceCache.set(cacheKey, resolution);
+              }
+              const resolved = await resolution;
+              if (resolved.status === "missing") {
+                errors.push(`"${field.sourceColumn}" references unknown ${relation.label} ID "${reference}".`);
+              } else if (resolved.status === "ambiguous") {
+                errors.push(`"${field.sourceColumn}" references ambiguous ${relation.label} ID "${reference}".`);
+              } else {
+                resolvedRelationships.push({
+                  predicate: relation.predicate,
+                  entityType: relation.entityType,
+                  entityId: resolved.entityId,
+                  displayName: resolved.displayName,
+                });
+              }
+            }
+            continue;
+          }
+          const descriptor = FIELDS[mappingRow.entity_type as EntityType].find(item => item.key === field.targetField);
           if (descriptor?.kind === "number") {
             const numeric = typeof value === "number" ? value : Number(String(value).replace(/,/g, ""));
             if (!Number.isFinite(numeric)) errors.push(`"${field.sourceColumn}" must be numeric for ${descriptor.label}.`);
@@ -407,24 +645,86 @@ export function registerVroImportCenterRoutes(app: Express) {
             const date = value instanceof Date ? value : new Date(String(value));
             if (Number.isNaN(date.getTime())) errors.push(`"${field.sourceColumn}" must contain a valid date.`);
             else mapped[field.targetField] = date.toISOString();
+          } else if (field.targetField === "currency") {
+            const currency = String(value).trim().toUpperCase();
+            if (!/^[A-Z]{3}$/.test(currency)) errors.push(`"${field.sourceColumn}" must contain a three-letter currency code.`);
+            else mapped[field.targetField] = currency;
+          } else if (field.targetField === "methodology") {
+            const normalized = String(value).trim().toLowerCase();
+            const rowMethodology = normalized === "safe" || normalized === "scaled agile framework"
+              ? "safe" : normalized === "waterfall" ? "waterfall" : null;
+            if (!rowMethodology) {
+              errors.push(`"${field.sourceColumn}" must explicitly identify Waterfall or SAFe; no methodology conversion is inferred.`);
+            } else if (mapping.methodology && rowMethodology !== mapping.methodology) {
+              errors.push(`"${field.sourceColumn}" conflicts with the selected ${mapping.methodology === "safe" ? "SAFe" : "Waterfall"} profile.`);
+            } else {
+              mapped[field.targetField] = rowMethodology;
+            }
           } else {
             mapped[field.targetField] = value;
           }
         }
+        if (mappingRow.entity_type === "project" && mapping.methodology && mapped.methodology === undefined) {
+          mapped.methodology = mapping.methodology;
+        }
+        mapped.__resolvedRelationships = resolvedRelationships;
+        const sourceRevision = sourceRevisionFor(raw, mapped);
+        const canonicalKey = `${canonicalPrefix}${sourceKey}`;
+        const hasExisting = sourceKey ? existingRevisionByKey.has(canonicalKey) : false;
+        const existingRevision = existingRevisionByKey.get(canonicalKey);
+        const action = errors.length
+          ? "quarantined"
+          : !hasExisting
+            ? "create"
+            : existingRevision === sourceRevision
+              ? "unchanged"
+              : "update";
+        mapped.__action = action;
         const rowId = randomUUID();
         const status = errors.length ? "rejected" : "validated";
         if (!errors.length) mappedCount++;
+        if (action === "create") createCount++;
+        else if (action === "update") updateCount++;
+        else if (action === "unchanged") unchangedCount++;
+        else quarantinedCount++;
         await db.execute(sql`INSERT INTO vro_import_rows
           (id, config_id, batch_id, row_number, source_key, raw_data, mapped_data, validation_errors, status)
-          VALUES (${rowId}, ${configId}, ${batch.id}, ${index + 2}, ${sourceKey || `row-${index + 2}`},
+          VALUES (${rowId}, ${configId}, ${batch.id}, ${rowNumber}, ${sourceKey || `row-${rowNumber}`},
             ${JSON.stringify(raw)}::jsonb, ${JSON.stringify(mapped)}::jsonb, ${JSON.stringify(errors)}::jsonb, ${status})`);
-        if (preview.length < 25) preview.push({ rowNumber: index + 2, sourceKey, title, mapped, errors });
+        if (preview.length < 25) {
+          const visibleMapped = Object.fromEntries(Object.entries(mapped).filter(([key]) => !key.startsWith("__")));
+          let before: Record<string, unknown> = {};
+          if (hasExisting) {
+            const previousFacts = await db.execute(sql`
+              SELECT DISTINCT ON (f.property_key) f.property_key, f.value
+              FROM vro_graph_facts f
+              JOIN vro_graph_entities e ON e.id=f.entity_id AND e.config_id=f.config_id
+              WHERE f.config_id=${configId} AND e.canonical_key=${canonicalKey}
+                AND NOT EXISTS (
+                  SELECT 1 FROM vro_graph_facts successor
+                  WHERE successor.config_id=f.config_id AND successor.supersedes_fact_id=f.id
+                )
+              ORDER BY f.property_key, f.recorded_at DESC, f.id DESC
+            `);
+            before = Object.fromEntries(previousFacts.rows.map(row => [String(row.property_key), row.value]));
+          }
+          preview.push({ rowNumber, sourceKey, title, action, before, mapped: visibleMapped, errors });
+        }
       }
       const rejectedCount = rawRows.length - mappedCount;
       const batchStatus = mappingRow.status === "approved" ? "previewed" : "awaiting_mapping_approval";
       await db.execute(sql`UPDATE vro_import_batches SET mapping_id=${mappingRow.id}, status=${batchStatus},
         mapped_rows=${mappedCount}, rejected_rows=${rejectedCount} WHERE id=${batch.id} AND config_id=${configId}`);
-      res.json({ batchId: batch.id, mappingStatus: mappingRow.status, status: batchStatus, totalRows: rawRows.length, mappedRows: mappedCount, rejectedRows: rejectedCount, preview });
+      res.json({
+        batchId: batch.id,
+        mappingStatus: mappingRow.status,
+        status: batchStatus,
+        totalRows: rawRows.length,
+        mappedRows: mappedCount,
+        rejectedRows: rejectedCount,
+        actions: { create: createCount, update: updateCount, unchanged: unchangedCount, quarantined: quarantinedCount },
+        preview,
+      });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : "Could not preview the import." });
     }
@@ -435,21 +735,35 @@ export function registerVroImportCenterRoutes(app: Express) {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
       await ensureSchema();
-      const [batch] = (await db.execute(sql`SELECT b.*, m.entity_type, m.mapping_json, m.version AS mapping_version, m.status AS mapping_status
+      const [batch] = (await db.execute(sql`SELECT b.*, m.name, m.entity_type, m.mapping_json, m.version AS mapping_version, m.status AS mapping_status
         FROM vro_import_batches b JOIN vro_import_mappings m ON m.id=b.mapping_id
         WHERE b.id=${req.params.id} AND b.config_id=${configId} AND m.config_id=${configId}`)).rows as any[];
       if (!batch) return res.status(404).json({ error: "Import batch or saved mapping not found." });
       if (batch.mapping_status !== "approved") return res.status(409).json({ error: "An administrator must approve this mapping before data can be applied." });
       if (!["previewed", "partial"].includes(batch.status)) return res.status(409).json({ error: "Preview the batch with its approved mapping before applying it." });
-      const mapping = batch.mapping_json as { sourceKeyColumn: string; displayNameColumn: string; fields: Array<{ sourceColumn: string; targetField: string }> };
+      const mapping = batch.mapping_json as {
+        sourceKeyColumn: string;
+        displayNameColumn: string;
+        fields: Array<{ sourceColumn: string; targetField: string }>;
+        methodology?: "waterfall" | "safe" | null;
+      };
+      const mappingIdentity = importMappingIdentity(configId, batch.entity_type, String(batch.name || batch.mapping_id));
       const rows = await db.execute(sql`SELECT * FROM vro_import_rows
         WHERE config_id=${configId} AND batch_id=${batch.id} AND status='validated' ORDER BY row_number`);
       let applied = 0;
+      let unchanged = 0;
       for (const row of rows.rows as any[]) {
         const raw = row.raw_data as Record<string, unknown>;
         const mapped = row.mapped_data as Record<string, unknown>;
-        const sourceRecordKey = `excel:${configId}:${batch.id}:${row.source_key}`;
+        if (mapped.__action === "unchanged") {
+          await db.execute(sql`UPDATE vro_import_rows SET status='unchanged'
+            WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
+          unchanged++;
+          continue;
+        }
+        const sourceRecordKey = `excel:${configId}:${batch.entity_type}:${mappingIdentity}:${row.source_key}`;
         const values = mapping.fields.flatMap(field => {
+          if (RELATION_FIELDS[field.targetField]) return [];
           const value = mapped[field.targetField];
           return value === undefined ? [] : [{
             targetField: field.targetField,
@@ -458,29 +772,21 @@ export function registerVroImportCenterRoutes(app: Express) {
             value,
           }];
         });
-        const relations = Object.entries(RELATION_FIELDS).flatMap(([field, relation]) => {
-          const value = mapped[field];
-          if (value === undefined || value === null || value === "") return [];
-          return [{
-            predicate: relation.predicate,
-            entityType: relation.entityType,
-            entityId: String(value),
-            displayName: String(value),
-          }];
-        });
-        const sourceRevision = createHash("sha256").update(JSON.stringify({ raw, mapped })).digest("hex");
+        const relations = Array.isArray(mapped.__resolvedRelationships) ? mapped.__resolvedRelationships : [];
+        const sourceRevision = sourceRevisionFor(raw, mapped);
         await appendVroSourceProjection({
           configId,
-          boardId: `import:${batch.id}`,
-          itemId: String(row.row_number),
+          boardId: `import:${mappingIdentity}`,
+          itemId: String(row.source_key),
           itemName: String(mapped.title || raw[mapping.displayNameColumn] || row.source_key),
           mappedEntityType: batch.entity_type,
           sourceSystem: "excel",
           sourceRecordKey,
-          canonicalEntityKey: `excel:${batch.entity_type}:${batch.mapping_id}:${row.source_key}`,
+          canonicalEntityKey: `excel:${batch.entity_type}:${mappingIdentity}:${row.source_key}`,
           sourceEventId: batch.id,
           sourceRevision,
           mappingVersion: `v${batch.mapping_version}`,
+          ontologyVersion: VRO_ONTOLOGY_VERSION,
           relationships: relations,
           values,
         });
@@ -492,7 +798,13 @@ export function registerVroImportCenterRoutes(app: Express) {
       await db.execute(sql`UPDATE vro_import_batches SET status=${finalStatus}, applied_at=now()
         WHERE id=${batch.id} AND config_id=${configId}`);
       broadcastVroRefresh(configId);
-      res.json({ batchId: batch.id, status: finalStatus, appliedRows: applied, rejectedRows: Number(batch.rejected_rows) });
+      res.json({
+        batchId: batch.id,
+        status: finalStatus,
+        appliedRows: applied,
+        unchangedRows: unchanged,
+        rejectedRows: Number(batch.rejected_rows),
+      });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : "Could not apply the import." });
     }

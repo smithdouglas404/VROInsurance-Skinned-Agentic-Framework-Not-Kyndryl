@@ -2,18 +2,20 @@ import type { Express } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import type { VroEntityType } from "@shared/vroOntology";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy } from "./roleMiddleware";
 import { isAllianzVroCompany } from "./vroAgentStore";
 import { getMondayApiToken, MondayClient } from "./mondayClient";
 import { registerMondayBoardWebhook } from "./mondayWorkForms";
+import { getVroMappedTarget } from "./vroMappingService";
 
 const registrationSchema = z.object({
   adapterId: z.string().min(1).max(100),
   boardId: z.string().min(1).max(100),
   entityType: z.enum(["opportunity", "business_case", "project"]),
   columns: z.record(z.object({
-    targetField: z.enum(["modeledValue", "evaluationNotes"]),
+    targetField: z.string().trim().min(1).max(100),
   }).strict()).refine(columns => Object.keys(columns).length > 0 && Object.keys(columns).length <= 20),
   itemLinks: z.record(z.object({
     entityType: z.enum(["opportunity", "business_case", "project"]),
@@ -27,18 +29,35 @@ export function isFinanceActualMondayColumn(title: string): boolean {
 }
 
 export function validateMappedColumns(
-  columns: Record<string, { targetField: "modeledValue" | "evaluationNotes" }>,
+  columns: Record<string, { targetField: string }>,
   availableColumns: Array<{ id: string; title: string; type: string }>,
+  entityType: VroEntityType = "business_case",
 ): string | null {
   const byId = new Map(availableColumns.map(column => [column.id, column]));
+  const seenTargets = new Set<string>();
   for (const [columnId, mapping] of Object.entries(columns)) {
+    if (seenTargets.has(mapping.targetField)) return `VRO target "${mapping.targetField}" is mapped more than once.`;
+    seenTargets.add(mapping.targetField);
     const column = byId.get(columnId);
     if (!column) return `Monday column ${columnId} is not available on this board.`;
     if (isFinanceActualMondayColumn(column.title)) {
       return `The Finance actual column "${column.title}" cannot be used as an AI/model input. Map the separate modeled-value column instead.`;
     }
-    if (mapping.targetField === "modeledValue" && !["numbers", "numeric", "formula", "rating"].includes(column.type.toLowerCase())) {
-      return `The modeled-value mapping must use a numeric Monday column. "${column.title}" is ${column.type}.`;
+    const mappedTarget = mapping.targetField === "modeledValue"
+      ? "number"
+      : mapping.targetField === "evaluationNotes"
+        ? "text"
+        : getVroMappedTarget(entityType, mapping.targetField)?.kind;
+    const kind = mappedTarget === "relationship" ? "text" : mappedTarget;
+    if (!kind) return `"${mapping.targetField}" is not a supported ${entityType.replaceAll("_", " ")} ontology field.`;
+    const columnType = column.type.toLowerCase();
+    const isCompatible = kind === "number"
+      ? ["numbers", "numeric", "formula", "rating"].includes(columnType)
+      : kind === "date"
+        ? ["date", "timeline"].includes(columnType)
+        : ["text", "long_text", "rich_text", "status", "dropdown", "color", "people", "email", "phone", "link"].includes(columnType);
+    if (!isCompatible) {
+      return `The ${kind} mapping for "${mapping.targetField}" cannot use Monday column "${column.title}" (${column.type}).`;
     }
   }
   return null;
@@ -166,7 +185,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         res.status(400).json({ error: "At least one mapped column does not exist on the selected Monday board." });
         return;
       }
-      const mappingError = validateMappedColumns(request.columns, availableColumns);
+      const mappingError = validateMappedColumns(request.columns, availableColumns, request.entityType);
       if (mappingError) {
         res.status(400).json({ error: mappingError });
         return;
