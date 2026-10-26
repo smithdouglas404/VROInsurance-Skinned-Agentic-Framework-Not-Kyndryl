@@ -7,7 +7,7 @@ This document extends the existing application. It does not replace the approved
 ### Confirmed operating decisions
 
 Native Monday AI and webhook/live-refresh requirements are expanded in
-`research/monday-native-ai-features-rules.md`, mapped to MAI01–MAI26 in the same
+`research/monday-native-ai-features-rules.md`, mapped to MAI01–MAI29 in the same
 master checklist. Preserve the original supplied examples, but do not adopt
 their automatic promotion/rejection or progress-based “realized value” rules.
 
@@ -23,7 +23,7 @@ The owner selected:
 - **Cutover:** preview and migrate selected existing Asana links to Monday.
 - **Agent model:** one logical VRO Agent owns the lifecycle identity, Skills, memory policy and audit trail; Monday AI is a constrained pre-validation surface, not a second domain-agent system or approval authority.
 
-These decisions supersede the alternatives originally presented in this draft. They do not authorize disconnecting Asana, choosing migration records without review, or writing into an unverified Monday workspace. The actual connection, board capabilities, field mappings and selected migration manifest still require inspection.
+These decisions supersede the alternatives originally presented in this draft. They do not authorize disconnecting Asana, choosing migration records without review, or writing into an unverified Monday workspace. Direct API authentication and the private intake board have since been verified; the customer-owned connection/disconnect flow, full board topology, field mappings and selected migration manifest remain unverified.
 
 ## 1. Source, scope and actual current state
 
@@ -65,6 +65,22 @@ It specifies a workspace called **Insurance VRO & PPM Hub**, a combined **VRO Op
 The inspected `server`/`shared` code contains ontology and history components, but no identified, general bitemporal entity/relationship/fact layer that satisfies this request. This is a gap assessment, not a claim that every integration or query path has been exhaustively audited.
 
 **Provisioning update — 2026-10-26:** the owner supplied a direct Monday personal API token; a live API request authenticated and read the account's boards. A private `Allianz Project Opportunity Intake` board (`18437060319`) and 12 intake columns were created and read back in the Main workspace (`workspace_id:null`). This is not a WorkForm, agent, webhook, business-case/project board, mapping, or live sync. No seed records were created. The original account/workspace manifest and the remaining required integrations still need verification; do not mark MON/MAI/ADM acceptance complete based on this partial write.
+
+### Owner-verbatim coverage audit
+
+The following crosswalk is based on the full `research/allianz-vro-owner-verbatim.md`, not only the newest attachments. The 71 Monday/Admin/native-AI requirements are already present in the single checklist (MON01–MON30, MAI01–MAI29, ADM01–ADM12); “captured” below does not mean implemented.
+
+| Owner-verbatim material | Checklist coverage | Verified implementation state |
+| --- | --- | --- |
+| Monday replaces Asana; system-of-record authority, selected migration, VRO approvals remain formal — lines 1134–1165, 938–1035 | MON01–MON03, MON21–MON24, MON30 | Direct API token works and the private intake board exists. No controlled cutover, selected-record migration, customer-owned connection flow or bidirectional sync is verified. |
+| Monday AI rules and two supplied evaluator prompts — lines 1167–1325, 2110–2169 | MAI01–MAI17, MAI25, MON19, MON23, MON26–MON28 | Prompts and safeguards are documented. No native VRO Agent or job is active. Later one-agent direction supersedes the two-agent names; the prompts map to Skills/jobs under one VRO Agent. |
+| Webhook route, dashboard and test examples — lines 1328–1837 | MAI18–MAI23, MAI29, MON21–MON24, MON29 | Sample source is retained and reviewed. The app can stage authenticated receipts, but no Monday subscription is registered and no complete event→source reread→VRO update→scoped UI refresh loop is verified. Do not install the sample's global broadcast or actual-value writeback. |
+| Monday workspace/board/project-plan prompt — lines 1844–1947 and the fuller 2026-10-26 source | MON03–MON10, MON20, MON26–MON30, MAI27–MAI29 | Only the separate private Opportunity Intake board was created. The earlier combined Opportunity/Business Case board and the later dedicated intake choice need a reconciled board manifest; no Business Case/execution/plan board or seeded records exist. |
+| Central Admin, own Monday connection, board choice, Excel/document mapping, ontology explorer and Import Center roles — lines 1964–1986 | ADM01–ADM12, MON11–MON18, MON24 | Requirements are captured. The current generic connection UI is not provider verification; there is no completed customer-owned connection, saved mapping, central import, graph projection or audit rehearsal. |
+| One VRO Agent, memory/technology and review authority — lines 2042–2058; initial gate and demo decisions earlier in the record | MAI14–MAI17, MAI25–MAI26, MON18, MON23–MON25 | One-agent architecture is documented. Existing app agent/runtime components are not yet a complete lifecycle orchestrator; Mem0 is not selected or installed; approvals remain in the VRO Action Inbox. |
+| Tool comparison and newer repeated source files — lines 2060–2169 | MAI24, MAI27, MON27 | The comparison is preserved as source claims, not proof of enabled Monday features. The fuller 128-line prompt is retained beside the earlier truncated copy. |
+
+**Unresolved requirement-record issue:** the original master prompt specifies an `Insurance VRO & PPM Hub` workspace and a combined `VRO Opportunities & Business Cases` board plus an execution portfolio, while the later recorded selection creates a separate private `Allianz Project Opportunity Intake` board. The checklist keeps both requirements visible, but the complete workspace/board topology has not been explicitly reconciled. Keep MON30 open; do not create or delete additional boards to guess.
 
 ## 2. Recommended architecture and ownership
 

@@ -36,9 +36,12 @@ but replace this behavior and inspect tenant/role enforcement on each route.
 Existing SAFe-only descriptions and display lists are not evidence of the
 requested editable, methodology-aware mapper or temporal graph.
 
-At this request's catalog inspection, Linear MCP was ready; Monday API remained
-in `connect` state. This is not evidence that a customer-facing Monday grant or
-application runtime connection exists.
+At the initial catalog inspection, Monday API was in `connect` state. On
+2026-10-26 the owner's `MONDAY_API_TOKEN` authenticated a direct API request and
+was used to create/read back the private Opportunity Intake board
+`18437060319`. This verifies that token's API access and that board only. It does
+not verify the customer-owned connect/reconnect/disconnect flow, per-customer
+board selection, saved mappings, webhook subscriptions or application sync.
 
 ## 2. Proposed Admin navigation
 
