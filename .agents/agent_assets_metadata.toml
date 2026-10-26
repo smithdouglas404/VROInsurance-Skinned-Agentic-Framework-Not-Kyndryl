@@ -406,3 +406,31 @@ mtime_ms = 1793021041303
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7daa9863-7820-4651-98a6-f60dba94c680/9d5e2b79-a2d3-4cb7-b133-f5a9dc04159e"
 storage_version_token = "1793021054145059"
 content_type = "image/png"
+
+[[outputs]]
+id = "rv7mGH46nlSWxBz8u_wSj"
+uri = "file://generated-artifacts/type/option-b-bottom-menu.png"
+type = "image"
+title = "Option B — bottom accordion menu (1440px, 10 × 13 type)"
+description = "Left: menu closed. Right: Value Realization opened upward as an accordion."
+logical_id = "53c1922e-9695-4fe4-8ad8-52e756116a09"
+content_hash = "sha256:f9cac4059cdb7fff23fdfdbb8ad6f087589d58188c553464d0cc51b63f2a40a2"
+size = 470900
+mtime_ms = 1793027424692
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/53c1922e-9695-4fe4-8ad8-52e756116a09/9f095693-2d0b-4136-b15f-74ed3a1ab129"
+storage_version_token = "1793027435473140"
+content_type = "image/png"
+
+[[outputs]]
+id = "a-OrfP-sI7E2I7p7YRfoT"
+uri = "file://generated-artifacts/type/option-c-top-menu.png"
+type = "image"
+title = "Option C — menu in the top bar (1440px, 10 × 13 type)"
+description = "Left: menu in the top bar. Right: Value Realization dropdown opened."
+logical_id = "df95032a-9418-46bd-9f03-ab043091ce2c"
+content_hash = "sha256:a008360e3f34acfc5821c63e585b40688db183bb835521fcc2d5ea3e5425d0ca"
+size = 474425
+mtime_ms = 1793027433552
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/df95032a-9418-46bd-9f03-ab043091ce2c/dda81816-94f5-4f1e-9fd1-c782ab1102fe"
+storage_version_token = "1793027436118850"
+content_type = "image/png"
