@@ -41,6 +41,12 @@ Centralize customer source connections, document/Excel intake, saved mappings an
 
 **How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Preserve existing documents and history on disconnect.
 
+For the current Allianz workspace, use Monday's direct GraphQL API and webhooks for application runtime integration, not Monday MCP. The direct API accepts a Monday personal API token; keep it in Replit Secrets, not adapter/database configuration. A Replit OAuth Client ID flow is not required for this single-workspace token setup.
+
+**Why:** The owner explicitly chose the Monday API over MCP and corrected the mistaken OAuth setup; the app requires durable backend sync, while MCP is an agent-tool connection rather than the app's runtime sync path.
+
+**How to apply:** Use `MONDAY_API_TOKEN` securely for the current workspace. Do not ask for a Client ID or put the token in chat. If the product later needs multiple customer-owned Monday accounts, design a separate per-account OAuth authorization flow rather than reusing the shared demo token.
+
 Admins and authorized editors may submit files through the central Import Center. Admins manage connections and approved mappings; editors use approved mappings and the existing review process.
 
 **Why:** The owner explicitly selected shared Admin/editor submission rather than Admin-only intake.
