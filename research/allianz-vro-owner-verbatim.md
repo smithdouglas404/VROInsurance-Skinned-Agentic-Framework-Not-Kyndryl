@@ -2225,3 +2225,11 @@ Output confirmation for each board created, including their generated board IDs 
 ```
 
 This is a third board-topology proposal in the source record. Its workspace name, board names, groups, reduced field set and reciprocal-link labels differ from the earlier master prompt and the later dedicated private Opportunity Intake selection. Retain it as an exact input; reconcile the whole topology before creating additional boards.
+
+## Owner decision — Monday workspace-creation permission
+
+Question: “How should I proceed after Monday denied workspace creation?”
+
+Recorded selection: “Have a Monday admin grant workspace-creation access, then retry.”
+
+This records the selected path, not evidence that permissions were granted. No workspace was created by the denied API request.
