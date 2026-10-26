@@ -1993,7 +1993,7 @@ This is our conversation. You specifically said you had already done it. So I wa
 
 ### User-supplied progress-note attachment (not an owner requirement)
 
-The following attachment is preserved as source material. Its changing action counts are progress claims, not requirement counts or evidence that implementation is absent/present. Its “300-row” count is superseded by the current 366-row unique master checklist.
+The following attachment is preserved as source material. Its changing action counts are progress claims, not requirement counts or evidence that implementation is absent/present. Its “300-row” count is superseded by the current 368-row unique master checklist.
 
 Original attachment: `attached_assets/Pasted-17-actions-The-dedicated-Linear-project-is-created-and-_1792971318111.txt`
 
@@ -2038,3 +2038,21 @@ Searched the web for "Does monday.com provide an official remote MCP server and 
 4 actions
 Yes—you can use Monday.com’s official MCP alongside Asana and Linear. I checked the current documentation.
 ```
+
+## Owner clarification — one VRO Agent, memory, and operating reality
+
+### Owner question about agent memory and technology, verbatim
+
+```text
+Did you also lay out the agent, the memory, and what technology? Are you going to use the same stuff that our current agents are doing? Have you talked about integrating MEM0 into the agent? Have you worked out how the agent's going to interact within the system? And the last question I have is, I'm assuming this looks like this is a real system and it's not fake, that we're really using a system that could actually be used.
+```
+
+### Owner correction requiring one VRO Agent, verbatim
+
+```text
+I never said a opportunity and a business case agent and a pro-- I thought we named one agent to do what we're talking about. Maybe I'm wrong, but the whole thing that we need to do is make sure that on their side, that we're using their AI stuff to do the validation of the opportunity. We just need an agent that is really taking the VRO agent that should already exist and extend the VRO agent to manage all of the VRO processes, opportunities, business cases, KPIs. So think about everything that we're doing. This is a VRO application. We need just really one agent to manage all of these activities.
+```
+
+### Recorded interpretation
+
+One VRO Agent owns the orchestration identity and audit trail across the VRO lifecycle. Opportunity intake, Business/Investment Case review, approved-project planning, KPI/value monitoring and data mapping are skills/jobs of that agent—not separate agents. Monday native AI is a constrained pre-validation surface; its actual runtime and memory are not assumed to be shared with the application. Mem0 was asked about, but no installation or hosted service was approved.

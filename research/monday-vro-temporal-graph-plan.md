@@ -7,7 +7,7 @@ This document extends the existing application. It does not replace the approved
 ### Confirmed operating decisions
 
 Native Monday AI and webhook/live-refresh requirements are expanded in
-`research/monday-native-ai-features-rules.md`, mapped to MAI01–MAI24 in the same
+`research/monday-native-ai-features-rules.md`, mapped to MAI01–MAI26 in the same
 master checklist. Preserve the original supplied examples, but do not adopt
 their automatic promotion/rejection or progress-based “realized value” rules.
 
@@ -21,6 +21,7 @@ The owner selected:
 - **Approvals:** VRO Action Inbox remains the formal decision authority; mirror decisions to Monday.
 - **Delivery plans:** one methodology-specific detailed plan board per project.
 - **Cutover:** preview and migrate selected existing Asana links to Monday.
+- **Agent model:** one logical VRO Agent owns the lifecycle identity, Skills, memory policy and audit trail; Monday AI is a constrained pre-validation surface, not a second domain-agent system or approval authority.
 
 These decisions supersede the alternatives originally presented in this draft. They do not authorize disconnecting Asana, choosing migration records without review, or writing into an unverified Monday workspace. The actual connection, board capabilities, field mappings and selected migration manifest still require inspection.
 

@@ -1,0 +1,12 @@
+---
+name: Single VRO Agent
+description: Owner decision on the VRO agent boundary across lifecycle stages.
+---
+
+# Single VRO Agent
+
+**Rule:** Use one logical VRO Agent to manage the VRO lifecycle. Opportunity intake, Business/Investment Case review, approved-project planning, KPI/value monitoring and source mapping are stage-specific Skills or jobs of that agent, not separate domain agents.
+
+**Why:** The owner explicitly corrected the proposed opportunity-agent and business-case-agent split and said the existing VRO Agent should be extended to manage all these VRO processes.
+
+**How to apply:** When designing app orchestration or Monday-side pre-validation, preserve one agent identity, governed Skills, audit trail and memory policy. Treat Monday AI as a constrained execution surface; do not imply it shares runtime, memory or approval authority automatically.
