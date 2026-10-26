@@ -23,6 +23,12 @@ The owner wants native Monday AI to perform opportunity/Business Case pre-valida
 
 **How to apply:** Prefer supported native agent jobs/AI blocks for soft checks, retain typed/authenticated VRO enforcement and Action Inbox decisions, and preserve the supplied text separately from corrected requirements. Source examples do not override the existing separation of forecast from Finance-validated actuals or authorize automatic duplicate rejection/lifecycle advancement.
 
+Monday WorkForms have documented GraphQL provisioning and read-back calls (`create_form`, `create_form_question`, `form(formToken)`, `activate_form`); `existing_column_id` and `show_if_rules` require API version 2026-07 or later. As of 2026-10-25, most native Agent GraphQL mutations require unstable API version `dev`.
+
+**Why:** The verified platform documentation distinguishes supported WorkForms APIs from the less stable Agent API; assuming both can be provisioned the same way risks shipping an unsupported runtime or a form that was never read back.
+
+**How to apply:** Provision and verify WorkForms with the documented API/version, but use Monday Agent Builder UI until stable Agent API support and actual account triggers are confirmed. Never infer that a WorkForm submission trigger exists; inspect it in the customer account.
+
 Centralize customer source connections, document/Excel intake, saved mappings and ontology/lineage inspection in the Admin experience. Contextual upload entry points should lead to that shared workflow, not maintain independent importers.
 
 **Why:** The owner wants clients to inspect genuine connection, saved mapping and graph evidence, connect their own Monday and select their own boards, rather than trust an opaque or simulated integration.

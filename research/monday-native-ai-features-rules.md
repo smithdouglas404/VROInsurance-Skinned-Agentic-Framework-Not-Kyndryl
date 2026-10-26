@@ -19,7 +19,7 @@ Monday pre-validation is useful, but an LLM prompt cannot replace server authori
 
 ## 2. Complete supplied-source inventory
 
-All five files were read in full; preserve the originals unchanged.
+All six files were read in full; preserve the originals unchanged.
 
 | Source | Contents | Adaptation required |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ All five files were read in full; preserve the originals unchanged.
 | `attached_assets/Pasted--How-the-Webhook-Architecture-Works-When-an-AI-Agent-in_1792968409131.txt` | Webhook handshake, Express handler, GraphQL registration and real-time update instructions. | Add authentication, scope, durable processing, reconciliation, safe acknowledgments and protected-field enforcement. |
 | `attached_assets/Pasted-Here-is-a-complete-production-ready-React-dashboard-com_1792968440616.txt` | React/Socket.io dashboard sample. | Reference behavior only; do not replace approved light V2 layout, render fixture values as current data or broadcast unrelated items into the current view. |
 | `attached_assets/Pasted-Here-is-a-lightweight-Node-js-test-script-test-webhook-_1792968466394.txt` | Simulated challenge, financial-value and AI-note events. | Use isolated fixtures with assertions and negative cases; do not send fabricated realized benefits into live records. |
+| `attached_assets/Pasted-There-are-tools-both-within-work-management-ecosystems-_1792975889362.txt` | Market/tool comparison describing WorkForms, native agents, interactive evaluation and alternative platforms. | This is explanatory text, not executable application code or proof that the named capabilities are enabled. Use official Monday API documentation below for supported calls. |
 
 The source files' descriptions such as “production-ready” are their own claims, not acceptance evidence. The original text belongs in the verbatim appendix even where its implementation recommendation is rejected.
 
@@ -38,24 +39,83 @@ Official documentation reviewed:
 1. [Build and configure an AI agent](https://support.monday.com/hc/en-us/articles/38411699315346-Build-and-configure-your-AI-agent)
 2. [Run and manage AI agents](https://support.monday.com/hc/en-us/articles/38411316441874-Run-and-manage-your-AI-agents)
 3. [AI Feature Catalog](https://support.monday.com/hc/en-us/articles/24047211522194-AI-Feature-Catalog)
-4. [Board webhooks](https://developer.monday.com/api-reference/reference/webhooks)
-5. [Build on Monday with AI](https://developer.monday.com/api-reference/docs/build-on-monday-with-ai)
+4. [WorkForms GraphQL API](https://developer.monday.com/api-reference/reference/form)
+5. [WorkForms question and input types](https://developer.monday.com/api-reference/reference/forms-other-types)
+6. [Native Agent GraphQL API](https://developer.monday.com/api-reference/reference/agents)
+7. [Boards](https://developer.monday.com/api-reference/reference/boards), [columns](https://developer.monday.com/api-reference/reference/columns), and [items](https://developer.monday.com/api-reference/reference/items)
+8. [Board webhooks](https://developer.monday.com/api-reference/reference/webhooks)
+9. [Build on Monday with AI](https://developer.monday.com/api-reference/docs/build-on-monday-with-ai)
 
 | Capability | Appropriate use here | Verification boundary |
 | --- | --- | --- |
-| Native AI agents with instructions, knowledge/access, tools and skills | One VRO Agent with narrow stage-specific Jobs/Skills for pre-validation. | Verify the actual account entitlement, whether one agent can run the required jobs, selected boards and write permissions. Do not assume shared runtime or memory with the app. |
+| Native AI agents with instructions, knowledge/access, tools and skills | One VRO Agent with narrow stage-specific Jobs/Skills for pre-validation. | Monday's current Agent GraphQL docs expose create/update, trigger, skill and resource operations, but most are marked `API-Version: dev` (unstable); the `agents` query is documented for 2027-01, a release candidate as of 2026-10-25. Do not make production provisioning depend on those preview operations. Verify actual account entitlement and permissions. |
 | Focused Jobs, including recurring jobs; default When Assigned/When Mentioned jobs | Re-evaluate material changes, request missing information, follow up on unresolved questions. | Exact event recipes must be inspected. Do not assume every desired trigger or batch operation exists. |
 | AI blocks: custom prompts, labels, people assignment, action items, extraction, summaries and document generation | Initial extraction, classification suggestions, concise executive summaries and routed questions. | Stage changes and financial certification remain separate. Credits and feature availability apply. |
-| WorkForms and AI-assisted form creation | Structured crowdsourced opportunity submission using the existing four required fields. | Form generation does not prove fields, attachments, conditions or required validations are correctly configured. |
+| WorkForms GraphQL API | Provision a Monday-native opportunity intake form and its response board with `create_form`; add/adjust questions using `create_form_question`, `update_form_question`, `update_form` and `update_form_settings`; query it back with `form(formToken: ...)`; activate only after verification. | The official API supports question types including ShortText, LongText, SingleSelect, MultiSelect, Number and File. `existing_column_id` and `show_if_rules` are available in API versions 2026-07 and later. Test the actual account's upload, access and question-to-column behavior before launch. |
+| Board/column/item GraphQL API | Create the response/operational boards and typed columns where required (`create_board`, `create_column`); create ordinary or mirrored items with `create_item`. | Board/column/item writes require `boards:write`. A WorkForm submission already creates the response-board item; do not create a duplicate item when processing its webhook. Store returned IDs and reconcile before provisioning again. |
 | Formula column and AI Formula Builder | Draft deterministic forecast/burn indicators for review. | Test the actual formula and inputs; AI-generated formula text is not verified accounting logic. Some advanced column operations may require application-side calculation. |
 | Activity/run logs | Operational evidence of actions, run timing, steps, results and usage. | Not automatically an immutable copy of every prompt, input, rule version or private model reasoning. Save governed snapshots separately. |
 | Restricted column permissions | Prevent agent edits of formal stages, signed baselines and financial actuals. | Do not make an agent board owner to bypass restrictions. If usable restrictions are unavailable, use read-only source access and a separate writable output board. |
 | Board webhooks and GraphQL registration | Notify VRO about source changes and evaluation results. | Webhook type, auth mechanism, scopes and subscription are verified separately from AI access. |
-| MCP/API board operations | Inspect/provision supported data structures and mappings. | No verified native Agent Builder configuration API/tool is assumed. Inspect available tools; use supported UI setup where required. |
+| MCP/API board operations | Inspect/provision supported data structures and mappings. | WorkForms/board GraphQL operations are documented. Native Agent GraphQL operations are also documented, but most currently require unstable `API-Version: dev`; do not treat them as production-ready until the account and a stable version are verified. |
+
+### Exact Monday form construction and field contract
+
+The newly uploaded comparison note is not code. The actual form-building API is in Monday's GraphQL Form reference:
+
+1. `create_form(board_kind, destination_workspace_id, destination_name, ...)` creates a WorkForm and its response board, returning `boardId` and a form `token`.
+2. Use that `boardId` to inspect the response board and create any required typed board columns with `create_column`.
+3. Add questions with `create_form_question(formToken, question)`. Set `title`, `type`, `required`, `description`, `options`; for API versions 2026-07+, use `existing_column_id` to bind a question to an existing board column and `show_if_rules` for conditional questions.
+4. Query `form(formToken)` and the response board to verify question IDs, requiredness, types, options and actual column IDs. Apply updates with `update_form_question`/`update_form`; activate with `activate_form` only after read-back and submission tests pass.
+5. Store the Monday account, workspace, response-board ID, form token, question IDs, column IDs, mapping version and activation state in the tenant's saved integration configuration. Do not log tokens or create a duplicate form on retries.
+
+The current app's `server/mondayClient.ts` sends `API-Version: 2024-01`; that cannot be treated as ready for the WorkForms capabilities above. The form implementation must negotiate and test a supported API version that includes the required features, with an explicit version compatibility test. Monday docs require edit access for form mutations; board, column and item mutations document the `boards:write` scope.
+
+| Monday surface | Fields / behavior |
+| --- | --- |
+| **Project Opportunity WorkForm** | Required: title, basic description, business segment and primary opportunity type. Offer “Not sure yet” as an explicit unknown where needed; it triggers a follow-up, not a fabricated mapping. Opportunity types include innovation, revenue-generating, cost reduction and efficiency. Capture regulatory applicability separately. Optional: indicative ROI/return, requested investment, value-realization statement/metrics, context and multiple supporting files. |
+| **Case progression** | A Business/Investment Case must originate from an eligible saved Opportunity and retain its source ID. Do not expose an unrestricted standalone case form that can create unlinked cases or bypass the VRO Action Inbox. Open the case-entry flow from that Opportunity after its VRO human gate; write the resulting draft to Monday with the source link. |
+| **Business/Investment Case experience** | The governed case UI must include the owner's required Investment, Go/No-Go and Stakeholders sections. Pipeline, AI Insights and AIOps are optional sections. Capture segment, opportunity/case lineage, investment and time-phased CAPEX/OPEX, benefits and baselines, currencies/periods, KPI/OKR links, risks, stakeholders, evidence and the eventual project type. Case approval remains a VRO Action Inbox decision. |
+| **Evidence uploads** | Use a Monday File question/column where the account permits the required formats and multiplicity; verify the actual file limits, retained source references and downstream access. Keep source documents and evidence IDs in the VRO record; a file's existence is not validation. |
+
+Illustrative GraphQL call shape (IDs are resolved and saved at runtime; never hardcode these examples):
+
+```graphql
+mutation CreateProjectOpportunityForm($workspace: Float!, $name: String!) {
+  create_form(
+    board_kind: private
+    destination_workspace_id: $workspace
+    destination_name: $name
+  ) {
+    boardId
+    token
+  }
+}
+```
+
+```graphql
+mutation AddRequiredQuestion($token: String!, $question: CreationQuestionInput!) {
+  create_form_question(formToken: $token, question: $question) {
+    id
+    title
+    type
+    required
+  }
+}
+```
+
+The `CreationQuestionInput` above is illustrative GraphQL variable notation; validate the exact schema against the account's API version. `File` is an available form question type, but the required accepted extensions, multiple-file behavior, size limits and respondent permissions must be proven in the connected workspace. Do not assume an AI agent is directly “attached to a form”: configure a supported job/trigger on the WorkForm response board and verify the trigger catalog.
+
+### Monday pre-validation versus VRO processing
+
+- Monday-native WorkForms and AI can collect the submission, suggest follow-up questions, summarize evidence and write structured **pre-validation findings** to dedicated output fields/updates.
+- Monday's native AI is not an authorization boundary. Typed server validation and the existing VRO Agent still re-read the submitted item, source files and rule versions; the VRO Action Inbox alone records formal promotion/funding decisions.
+- As of the reviewed docs, `create_agent`, `create_blank_agent`, `update_agent`, trigger/skill/resource configuration operations are documented, but every Agent API operation other than the `agents` query and specified 2027-01 subscriptions is marked `API-Version: dev` (unstable). Use the Monday Agent Builder UI for initial native VRO Agent setup unless the selected account/version proves a supported stable API; do not silently send production writes through `dev`.
+- The user-provided two-agent prompt is preserved as source. Its two workflows become two Skills/jobs of the one VRO Agent, not two identities.
 
 ### Activation, permissions and cost
 
-Current Monday documentation states that agents become active during onboarding/creation; it does not match the supplied assumption of one final manual activation step. Begin with minimal/read-only access and no production change triggers, then pause/configure/review as the actual interface permits. Do not expose protected boards while an unfinished agent can run.
+Current Monday documentation distinguishes the UI and API paths: an agent onboarded in the Agent Builder is automatically activated, while GraphQL-created agents start `INACTIVE` and require `activate_agent`. Begin with minimal/read-only access and no production change triggers; verify the path's actual state and pause/configure/review controls before exposing any board.
 
 Write tools require explicit setup/review. Review sharing carefully: shared agents may retain access to private context and personal connected tools. Keep account/workspace/board scope narrow, restrict who can change instructions, and test permissions using the actual configured identity.
 
@@ -330,9 +390,10 @@ No “Actuarial checks passed” or “Approved baseline” label may come from 
 
 These are Linear implementation units mapped to the master, not a second active checklist. They are all open until implemented and verified.
 
-The owner's central Admin/import/ontology continuation adds ADM01–ADM12, and
-the single-agent/memory clarification adds MAI25–MAI26, for **68 Monday/AI/Admin
-requirements** in total (MON01–MON30, MAI01–MAI26, ADM01–ADM12).
+The owner's central Admin/import/ontology continuation adds ADM01–ADM12,
+the single-agent/memory clarification adds MAI25–MAI26, and the form/API
+implementation details add MAI27–MAI29, for **71 Monday/AI/Admin requirements**
+in total (MON01–MON30, MAI01–MAI29, ADM01–ADM12).
 See `research/vro-admin-data-connections-and-mapping.md`; do not create a
 duplicate feature backlog or treat the existing connection page as complete.
 
@@ -356,13 +417,13 @@ Live parent: [INN-398 — Monday replacement and governed native AI](https://lin
 | F01 — Preserve ontology and delivery methodology | MON03, MON07–MON10, MON14 | Extend existing IDs/types; maintain Waterfall and SAFe plan semantics without unsafe equivalences. |
 | F02 — Map Monday and uploads into governed VRO inputs | MON04–MON06, MON11–MON13, MON26–MON27, ADM05–ADM08 | Central upload center and persisted mapping editor; business-facing preview, correct fields/units/relationships, evidence provenance and governed apply/projection. |
 | F03 — Temporal graph and reproducible agent evidence | MON15–MON18, MAI16, ADM09 | Entity/edge/fact history, as-of knowledge, versioned evaluations, stale-result detection and clickable source-to-ontology lineage. |
-| F04 — Provision scoped Monday source and project boards | MON02, MON20, MON30, MAI01, ADM01–ADM04 | Central Admin; verified customer-owned connections, connect/disconnect, actual board selection and idempotent methodology-specific plan boards. |
-| F05 — VRO Agent opportunity-intake Skill | MAI02–MAI06, MAI25 | One VRO Agent performs intake questions, duplicate candidates, justified score and human-review readiness without auto-reject/promotion. |
-| F06 — VRO Agent case-evaluation Skill | MON19, MAI07–MAI13, MAI25 | The same VRO Agent performs financial completeness, grounded summary, typed risk and forecast checks without altering actuals. |
+| F04 — Provision scoped Monday source and project boards | MON02, MON20, MON30, MAI01, MAI27, MAI29, ADM01–ADM04 | Central Admin; verified customer-owned connections, connect/disconnect, actual board selection, idempotent WorkForm provisioning, stored field IDs and methodology-specific plan boards. |
+| F05 — VRO Agent opportunity-intake Skill | MAI02–MAI06, MAI25, MAI27 | One VRO Agent performs intake questions, duplicate candidates, justified score and human-review readiness without auto-reject/promotion; required WorkForm fields and evidence are verified. |
+| F06 — VRO Agent case-evaluation Skill | MON19, MAI07–MAI13, MAI25, MAI28 | The same VRO Agent performs financial completeness, grounded summary, typed risk and forecast checks without altering actuals; the case-entry flow remains linked to an eligible opportunity and uses required tabs. |
 | F07 — Govern the single VRO Agent and native AI execution | MON23, MAI14–MAI15, MAI17, MAI25–MAI26, ADM11 | Versioned skills/rules, one identity, memory policy, restricted permissions, material-change jobs, audit/cost controls and confirmed Admin/editor import authority. |
-| F08 — Secure durable exchange and webhook processing | MON21–MON22, MON24, MAI18–MAI20, ADM10 | Authenticated scoped ingress, durable queues, parsing/reconciliation, idempotency, conflict review, loop prevention and visible run/projection audit. |
+| F08 — Secure durable exchange and webhook processing | MON21–MON22, MON24, MAI18–MAI21, MAI29, ADM10 | Authenticated scoped ingress, durable queues, parsing/reconciliation, idempotency, conflict review, loop prevention and visible run/projection audit. |
 | F09 — Refresh the existing Workbench safely | MON25, MAI21–MAI22 | Committed scoped notifications, permission-aware refetch, reconnection and existing V2 widgets—not replacement fixtures. |
-| F10 — Rehearse cutover and prove end-to-end behavior | MON01, MON28–MON29, MAI23–MAI24, ADM12 | Selected migration preview, coherent data, central Admin import/graph rehearsal, robust automated/browser checks and full source/rule/issue traceability. |
+| F10 — Rehearse cutover and prove end-to-end behavior | MON01, MON28–MON29, MAI23–MAI24, MAI27–MAI29, ADM12 | Selected migration preview, actual WorkForm provision/read-back and submission, eligible Opportunity → VRO Action Inbox → linked Case flow, idempotent Monday mirror, central Admin import/graph rehearsal, robust automated/browser checks and full source/rule/issue traceability. |
 
 ## 9. Source-code review findings to carry into implementation
 
@@ -381,6 +442,13 @@ The supplied webhook/dashboard/test code is retained as source material; it has 
 - The “test” resolves on any HTTP status, checks no JSON assertions and can report apparent success on failure.
 - Test script lacks timeouts and explicit failed-test exit status; localhost/port assumptions are not portable evidence of Replit proxied or published behavior.
 - A value/health multiplier changes a modeled expectation, not an audited financial outcome.
+
+Current Monday application code was also inspected:
+
+- `server/mondayClient.ts` is a pre-existing generic project-plan importer, not the requested Opportunity/Business Case integration or WorkForms provisioner. It uses a single `apiKey` adapter field and hard-codes `API-Version: 2024-01`; it has no WorkForms API operations.
+- Its `syncBoard()` creates an app Project from the Monday board name and creates Features/Stories/Tasks directly from groups/items/subitems. It does not apply tenant-scoped opportunity/case mappings, preserve source revision evidence, enforce the opportunity-to-case gate, or demonstrate idempotent source-to-canonical reconciliation.
+- Its matching is name/substring based (`getColumnValue`, project name matching), and its state mapper collapses unknown source states into `not-started`. Do not route new opportunity or case submissions through this importer unchanged.
+- Replit-side implementation must add a tenant-scoped Monday connection/form provisioning service, saved board/form/question/column mapping, source staging, VRO Agent evaluation records, durable event processing and explicit case/project lifecycle commands. Reuse the existing VRO Agent, typed lifecycle and Action Inbox rather than making a second agent framework.
 
 ## 10. Required test matrix
 

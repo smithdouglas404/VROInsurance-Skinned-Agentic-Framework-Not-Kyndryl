@@ -4,27 +4,27 @@ This is a synchronization receipt, **not another implementation checklist**.
 Continue maintaining the same master checklist and owner verbatim source.
 Automatic synchronization remains disabled.
 
-## Verification status
+## Latest continuation — 2026-10-25
 
-**Local verification of the previous 354-row snapshot is complete; full Linear
-document read-back is pending.** The save calls
-for the updated documents and new issues returned success. A security warning
-interrupted the subsequent read-back check. The owner selected:
-“Verify the local files and leave Linear read-back pending (recommended).”
-No further Linear results were fetched or used for this verification.
+This section supersedes the older snapshots below. Automatic Linear sync remains disabled; the owner authorized this manual update.
 
-Those local checks confirmed 354 unique requirement rows (299 historically checked,
-55 open), 30 business rules, ten feature-to-issue mappings covering all 54
-MON/MAI requirements, and exact text matches for all six embedded source files.
-These checks do not prove remote document contents or completed implementation.
+- The local canonical checklist is **371 unique rows: 299 historically checked, 72 open**. Its Linear document is titled “Allianz VRO — Master implementation checklist (371 requirements).” Read-back counted all 371 requirement IDs and confirmed the current status split and MAI27–MAI29.
+- The owner-verbatim document was updated and read back; the latest comparison's opening and closing text are present. The full attachment matches exactly inside both local owner-verbatim and master files.
+- The Linear master requirements document received a concise Monday WorkForms/API/code addendum. Uploading the full 475 KB local master was rejected by Linear's 250,000-character content limit; the full checklist and full verbatim are preserved as separate documents in the same Allianz project instead. The compact addendum was read back successfully.
+- The dedicated project and Monday feature issues are verified as **Allianz VRO — Unified Workbench**. The parent and applicable features were updated with MAI27–MAI29 and the form/code acceptance details; their Todo statuses remain unchanged.
+- The next-session handoff was updated, uploaded to the same project and given the current 371-requirement title. Its Linear read-back is included in the final verification.
+- Linear verification checked project/document/issue content. It did **not** configure Monday, write a board/form/agent/webhook, change application code, or mark implementation complete.
 
-[Current Linear master — 366 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-366-requirements-8290723f653b)
+Current Linear documents:
 
-**Current continuation:** the single local register contains **366 unique rows:
-299 historically checked and 67 open**. It retains all previous rows, including
-MON01–MON30 and MAI01–MAI24, and adds ADM01–ADM12. Historical checkmarks are not a fresh acceptance
-audit. The sections below the current continuation describe the earlier
-300-row sync and remain historical context, not a competing active checklist.
+- [Current master checklist — 371 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-371-requirements-8290723f653b)
+- [Owner verbatim and source attachments](https://linear.app/smithfamilyusa/document/allianz-vro-owner-verbatim-requirements-and-images-9a2260260bd2)
+- [Master requirements and business rules, with WorkForms/API addendum](https://linear.app/smithfamilyusa/document/allianz-vro-master-requirements-and-business-rules-812b0a1ab6e6)
+- [Complete next-session handoff — 371 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-complete-next-session-handoff-371-requirements-60ab99ac3cb9)
+
+## Historical prior sync snapshots
+
+The remaining sections record earlier successful manual syncs and their verification limits; counts, URLs and “pending read-back” statements in those snapshots are historical. The current source of task status is `.local/tasks/vro-completion-checklist.md`, not the older 300-, 354- or 366-row attachments.
 
 ## Central Admin and mapping continuation
 

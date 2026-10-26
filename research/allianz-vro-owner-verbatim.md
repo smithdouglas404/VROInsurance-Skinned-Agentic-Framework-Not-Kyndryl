@@ -2056,3 +2056,53 @@ I never said a opportunity and a business case agent and a pro-- I thought we na
 ### Recorded interpretation
 
 One VRO Agent owns the orchestration identity and audit trail across the VRO lifecycle. Opportunity intake, Business/Investment Case review, approved-project planning, KPI/value monitoring and data mapping are skills/jobs of that agent—not separate agents. Monday native AI is a constrained pre-validation surface; its actual runtime and memory are not assumed to be shared with the application. Mem0 was asked about, but no installation or hosted service was approved.
+
+## Owner-supplied Monday tools and form-evaluation comparison
+
+Source file: `attached_assets/Pasted-There-are-tools-both-within-work-management-ecosystems-_1792975889362.txt`.
+
+```text
+There are tools—both within work management ecosystems (like monday.com, Asana, and Jira) and specialized enterprise PPM (Project Portfolio Management) platforms—that allow you to design custom opportunity/business case intake forms and assign AI agents or scoring models to evaluate them interactively.
+
+How Popular Tools Handle Custom Forms + AI Skills/Evaluations
+1. monday.com
+Custom Intake Forms: Using monday WorkForms, you can create customized business case and opportunity intake forms with conditional logic, required fields, and custom tracking columns.
+
+Attaching Skills/AI Agents: monday.com features Native AI Agents. You can attach a custom-built AI Agent or "Expert Agent" to a board or form submission workflow.
+
+Interactive Evaluation: The agent acts as an automated evaluator: it can read form responses, cross-reference external context or company data, score the request against weighted ROI/risk criteria, and post interactive questions or summary notes directly in the item updates.
+
+2. ClickUp
+Custom Intake Forms: ClickUp offers custom form views that map directly to custom task fields, tracking fields, and multi-stage approval workflows.
+
+Attaching Skills/AI Agents: ClickUp uses Super Agents and ClickUp Brain.
+
+Interactive Evaluation: You can attach pre-configured or custom evaluation skills (such as a Business Case Evaluator or Skill Assessment Evaluator Agent). The agent can automatically review incoming form submissions, request follow-up clarifications, extract key metrics, and calculate prioritization scores.
+
+3. Jira / Atlassian Ecosystem
+Custom Intake Forms: Jira Product Discovery (JPD) or Jira Service Management (JSM) allow you to build custom intake forms specifically for opportunities, ideas, and business cases.
+
+Attaching Skills/AI Agents: Jira integrates with Atlassian Rovo, an enterprise AI assistant powered by specialized "Rovo Agents" (which act as dedicated skills).
+
+Interactive Evaluation: You can assign a specific Rovo Agent (e.g., an Innovation & Business Case Assessor) to evaluate new JPD tickets, ask follow-up questions in comments, perform strategic alignment scoring, and draft business case summaries.
+
+4. Enterprise PPM Platforms (Smartsheet, Planisware, Wrike)
+Smartsheet PPM / Resource Management: Allows custom intake forms feeding into portfolio scoring models. You can pair forms with Resource Management by Smartsheet to match required skills against existing team capacity during evaluation.
+
+Planisware & Wrike: Built for formal PMO intake. They include built-in AI portfolio evaluations and request scoring workflows that analyze financial viability, strategic fit, and required skill sets prior to approval.
+
+Key Capabilities Comparison
+Platform	Custom Form Capabilities	AI Skill / Evaluation Mechanism	How Interactive Guidance Works
+monday.com	monday WorkForms + Custom Board Fields	monday AI Agents (Agent Builder)	Agents read form input, apply evaluation rules, post follow-up questions, and assign scores.
+ClickUp	ClickUp Forms + Custom Task Views	Super Agents & ClickUp Brain	Agents automatically triage submissions, ask for missing details, and score feasibility.
+Jira	Jira Product Discovery (JPD) Forms	Atlassian Rovo Agents	Custom Rovo Agents review tickets, comment on missing business criteria, and evaluate ROI.
+Smartsheet	Portfolio Intake Forms & Scoring Tables	Smartsheet AI Analytics + Resource Skills	Evaluates project request scoring while mapping required skill tags against available capacity.
+Implementation Recommendations
+If you want the most flexible custom form + agent builder experience: Go with monday.com or ClickUp. Both allow you to easily define form fields and assign an AI agent to monitor that board/list to run evaluations.
+
+If your team is product/engineering focused: Go with Jira Product Discovery + Atlassian Rovo. It is specifically optimized for capturing opportunities, weighting impact vs. effort, and using AI agents to critique business cases.
+
+If you need advanced resource capacity & skill matching: Consider Smartsheet or Planisware, which focus heavily on portfolio-level financial scoring and matching project needs against enterprise skill pools.
+```
+
+The comparison's platform descriptions are source claims. The Monday implementation uses verified Monday API documentation in `research/monday-native-ai-features-rules.md`; the comparison itself contains no executable code and is not evidence that the features are enabled in the owner's account.

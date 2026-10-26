@@ -34,9 +34,9 @@ for integration and data verification.
 
 ## 1. Read these sources first
 
-1. **The single active local checklist:** `.local/tasks/vro-completion-checklist.md` — **366 unique requirement rows, 299 historically checked, 67 open**. The 299 checked entries are historical checklist state, not a new audit proving every item works today. Keep all 366 rows in this same file; do not create a replacement list or mark items complete without evidence.
+1. **The single active local checklist:** `.local/tasks/vro-completion-checklist.md` — **371 unique requirement rows, 299 historically checked, 72 open**. The 299 checked entries are historical checklist state, not a new audit proving every item works today. Keep all 371 rows in this same file; do not create a replacement list or mark items complete without evidence.
 2. **The current project brief and issue links:** this `handoff.md`.
-3. **Owner's verbatim wording and original references:** `research/allianz-vro-owner-verbatim.md`. It includes the latest Admin request, the six complete source text attachments, the previous Monday master prompt with its original truncated ending, the user's confirmed form selections, and source-image references. This working conversation record is **not** a certified export of inaccessible chat or canvas history.
+3. **Owner's verbatim wording and original references:** `research/allianz-vro-owner-verbatim.md`. It includes the six Monday feature/reference text files, the separate Monday master prompt with its original truncated ending, the user's confirmed form selections, and source-image references. This working conversation record is **not** a certified export of inaccessible chat or canvas history.
 4. **Detailed Monday plan:** `research/monday-vro-temporal-graph-plan.md`.
 5. **Native Monday AI rules/features:** `research/monday-native-ai-features-rules.md`.
 6. **Admin/import/mapping requirements:** `research/vro-admin-data-connections-and-mapping.md`.
@@ -51,7 +51,7 @@ The current dedicated Linear project is **Allianz VRO — Unified Workbench**:
 
 - [Open the dedicated project](https://linear.app/smithfamilyusa/project/allianz-vro-unified-workbench-b1ec0e6d4522)
 - All of the scoped Linear issues below were created or updated **inside that project only**. Preserve separate Linear projects; do not move Allianz work to Agentic PPM, Strategic, or Capability and Disruption Innovation.
-- The previous document and issue save operations returned success. A prior full-document Linear read-back raised a security warning. The owner chose to verify local source files and leave full Linear read-back pending. Later writes also returned success, but there has still been **no full remote read-back verification**. Respect this distinction; never say that full Linear read-back passed.
+- A current Linear read-back confirmed the dedicated project and the Monday feature issues are in this project. The latest checklist and owner-verbatim documents were saved and read back. The combined local master exceeded Linear's 250,000-character document limit, so a concise current WorkForms/code addendum was saved into the existing Linear master instead; do not claim the entire 475 KB local master was uploaded as one document.
 - Later metadata-only destination checks found the dedicated parent/issues/docs in the intended project. The Admin specification's parent/feature links were saved with append-only issue links. Do not overwrite existing issue descriptions or status just to synchronize a link.
 
 ### Existing approved V2 Workbench issues — all Todo
@@ -68,31 +68,40 @@ The current dedicated Linear project is **Allianz VRO — Unified Workbench**:
 
 ### Monday, native AI and Admin issues — all Todo
 
-Parent [INN-398 — Replace Asana with Monday and govern native AI through VRO](https://linear.app/smithfamilyusa/issue/INN-398/replace-asana-with-monday-and-govern-native-ai-through-vro). It covers MON01–MON30, MAI01–MAI24 and ADM01–ADM12: **66 new requirements**, mapped across these same ten feature issues:
+Parent [INN-398 — Replace Asana with Monday and govern native AI through VRO](https://linear.app/smithfamilyusa/issue/INN-398/replace-asana-with-monday-and-govern-native-ai-through-vro). It covers MON01–MON30, MAI01–MAI29 and ADM01–ADM12: **71 requirements**, mapped across these same ten feature issues:
 
 | Feature | Linear issue | Checklist scope |
 | --- | --- | --- |
 | F01 — Preserve project meaning when mapping Monday and uploaded plans | [INN-399](https://linear.app/smithfamilyusa/issue/INN-399/preserve-project-meaning-when-mapping-monday-and-uploaded-plans) | MON03, MON07–MON10, MON14 |
 | F02 — Let people preview how Monday and uploaded data map into VRO | [INN-400](https://linear.app/smithfamilyusa/issue/INN-400/let-people-preview-how-monday-and-uploaded-data-map-into-vro) | MON04–MON06, MON11–MON13, MON26–MON27, ADM05–ADM08 |
 | F03 — Explain recommendations using historical data and rule versions | [INN-401](https://linear.app/smithfamilyusa/issue/INN-401/explain-recommendations-using-historical-data-and-rule-versions) | MON15–MON18, MAI16, ADM09 |
-| F04 — Set up the correct Monday boards and project plan structure | [INN-402](https://linear.app/smithfamilyusa/issue/INN-402/set-up-the-correct-monday-boards-and-project-plan-structure) | MON02, MON20, MON30, MAI01, ADM01–ADM04 |
-| F05 — Qualify opportunities in Monday without bypassing human review | [INN-403](https://linear.app/smithfamilyusa/issue/INN-403/qualify-opportunities-in-monday-without-bypassing-human-review) | MAI02–MAI06 |
-| F06 — Review case assumptions and delivery risk without inventing realized savings | [INN-404](https://linear.app/smithfamilyusa/issue/INN-404/review-case-assumptions-and-delivery-risk-without-inventing-realized) | MON19, MAI07–MAI13 |
-| F07 — Keep Monday agent rules controlled, reviewable and cost-aware | [INN-405](https://linear.app/smithfamilyusa/issue/INN-405/keep-monday-agent-rules-controlled-reviewable-and-cost-aware) | MON23, MAI14–MAI15, MAI17, ADM11 |
-| F08 — Exchange Monday changes securely without lost or repeated updates | [INN-406](https://linear.app/smithfamilyusa/issue/INN-406/exchange-monday-changes-securely-without-lost-or-repeated-updates) | MON21–MON22, MON24, MAI18–MAI20, ADM10 |
+| F04 — Set up the correct Monday boards and project plan structure | [INN-402](https://linear.app/smithfamilyusa/issue/INN-402/set-up-the-correct-monday-boards-and-project-plan-structure) | MON02, MON20, MON30, MAI01, MAI27, MAI29, ADM01–ADM04 |
+| F05 — Qualify opportunities in Monday without bypassing human review | [INN-403](https://linear.app/smithfamilyusa/issue/INN-403/qualify-opportunities-in-monday-without-bypassing-human-review) | MAI02–MAI06, MAI25, MAI27 |
+| F06 — Review case assumptions and delivery risk without inventing realized savings | [INN-404](https://linear.app/smithfamilyusa/issue/INN-404/review-case-assumptions-and-delivery-risk-without-inventing-realized) | MON19, MAI07–MAI13, MAI25, MAI28 |
+| F07 — Keep Monday agent rules controlled, reviewable and cost-aware | [INN-405](https://linear.app/smithfamilyusa/issue/INN-405/keep-monday-agent-rules-controlled-reviewable-and-cost-aware) | MON23, MAI14–MAI17, MAI25–MAI26, ADM11 |
+| F08 — Exchange Monday changes securely without lost or repeated updates | [INN-406](https://linear.app/smithfamilyusa/issue/INN-406/exchange-monday-changes-securely-without-lost-or-repeated-updates) | MON21–MON22, MON24, MAI18–MAI21, MAI29, ADM10 |
 | F09 — Refresh the existing Workbench with the right committed record changes | [INN-407](https://linear.app/smithfamilyusa/issue/INN-407/refresh-the-existing-workbench-with-the-right-committed-record-changes) | MON25, MAI21–MAI22 |
-| F10 — Rehearse selected migration and prove the full Monday-to-VRO flow | [INN-408](https://linear.app/smithfamilyusa/issue/INN-408/rehearse-selected-migration-and-prove-the-full-monday-to-vro-flow) | MON01, MON28–MON29, MAI23–MAI24, ADM12 |
+| F10 — Rehearse selected migration and prove the full Monday-to-VRO flow | [INN-408](https://linear.app/smithfamilyusa/issue/INN-408/rehearse-selected-migration-and-prove-the-full-monday-to-vro-flow) | MON01, MON28–MON29, MAI23–MAI24, MAI27–MAI29, ADM12 |
 
 Linear documents in the dedicated project:
 
-- [Current master checklist — 366 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-366-requirements-8290723f653b)
+- [Current master checklist — 371 requirements](https://linear.app/smithfamilyusa/document/allianz-vro-master-implementation-checklist-371-requirements-8290723f653b)
 - [Owner verbatim requirements and original images](https://linear.app/smithfamilyusa/document/allianz-vro-owner-verbatim-requirements-and-images-9a2260260bd2)
 - [Latest V2 design source and handoff files](https://linear.app/smithfamilyusa/document/allianz-vro-latest-v2-design-source-and-handoff-files-adc7c90f21e8)
 - [Monday integration, ontology and temporal-graph plan](https://linear.app/smithfamilyusa/document/allianz-vro-monday-replacement-ontology-and-temporal-graph-5e77c6e57a3d)
-- [Master requirements and business rules: 70 VRO-wide rules plus 30 Monday rules](https://linear.app/smithfamilyusa/document/allianz-vro-master-requirements-and-business-rules-812b0a1ab6e6)
+- [Master requirements and business rules, with Monday WorkForms/API addendum](https://linear.app/smithfamilyusa/document/allianz-vro-master-requirements-and-business-rules-812b0a1ab6e6)
 - [Admin connections, imports and ontology mapping](https://linear.app/smithfamilyusa/document/allianz-vro-admin-connections-imports-and-ontology-mapping-a05b0af902b7)
 - [Original design-image gallery](https://linear.app/smithfamilyusa/document/allianz-vro-original-design-images-fbbde8a82393)
-- Corrected full Markdown master (exact available owner wording, 366-row checklist, 70 VRO rules, 13 UI requirements, and 30 Monday rules) is attached to INN-393 as the authoritative file. It confirms `/dashboard` already renders `AllianzValueHome`; `/value-office` is separate. The older attachment remains linked but is marked superseded by the newer Resource.
+- The local Markdown master is 475 KB and cannot be uploaded as one Linear document because Linear caps document content at 250,000 characters. Its latest Monday API details are in the existing Linear master addendum; the complete 371-row checklist and owner verbatim are separate read-back-verified docs in the same project. INN-393 remains the UI acceptance issue; `/dashboard` renders `AllianzValueHome`, and `/value-office` is separate.
+
+### Latest Monday WorkForms and code finding — 2026-10-25
+
+- The newest uploaded comparison file is recommendations, not executable source code. Its exact wording is in the owner-verbatim document.
+- Monday's documented WorkForms sequence is `create_form` → `create_form_question` (typed, required fields) → read back `form(formToken)` and board columns → test submission/file behavior → `activate_form`. `existing_column_id` and `show_if_rules` require API version `2026-07` or later.
+- The current `server/mondayClient.ts` uses `API-Version: 2024-01`; `syncBoard()` is a generic board-to-project importer and has no Opportunity/Business Case WorkForms, tenant-scoped field mapping or lifecycle-safe staging. Do not use it for this intake.
+- Monday's Agent GraphQL operations are mostly unstable `API-Version: dev` as of this handoff. Use Agent Builder UI for initial configuration unless a stable API and actual account trigger/entitlement are verified.
+- Opportunity required inputs are title, description, segment and opportunity type; regulatory applicability is distinct; estimates and files are optional. Business/Investment Case entry stays in the controlled VRO UI after the VRO Action Inbox gate, carries opportunity/segment links, requires Investment/Go-No-Go/Stakeholders, and keeps Pipeline/AI Insights/AIOps optional.
+- MAI27–MAI29 record WorkForm provisioning, gated Case flow and the Replit integration boundary as **open**. No Monday board/form/agent/webhook was written or verified.
 
 ## 3. Non-negotiable product and workflow decisions
 
@@ -163,8 +172,8 @@ An AI/chat MCP connection, an app's user-authorized Monday account, specific cus
 - Supplied 85% similarity, 10× ROI, 2 percentage-point threshold and health factors are **examples, not adopted actuarial/business policy**. Version and approve real thresholds before enabling them.
 - `Target × Progress × Health` is, at best, an explicitly identified **forecast scenario**. It is not realized benefit or a Finance-validated amount.
 - Budget-burn alerts require defined denominators, units and a gap-versus-ratio interpretation.
-- Monday agents may become active during onboarding. Start minimally scoped/read-only, limit board access, verify write-tool and sharing/private-context controls and pause safely before exposing client data. Observe AI credits and run logs; do not assert entitlements, exact costs or configuration without actual account evidence.
-- Preserve the five latest attachments verbatim. Their sample webhook, dashboard and test source is **not production-ready evidence**; the sample has unverified input, global socket broadcast, hardcoded financial values, misleading “realized” calculations and success-on-any-HTTP-response tests. Correct these rather than installing blindly.
+- Monday UI-created agents may activate during onboarding; the documented Agent GraphQL path leaves agents inactive but most mutations require unstable `API-Version: dev` as of 2026-10-25. Use the Agent Builder UI initially unless stable API support is verified. Limit access, inspect triggers/permissions, and never infer an agent is connected because the app has an AI skill.
+- Preserve the six Monday feature/reference attachments and the separate Monday master prompt verbatim. Their sample webhook, dashboard and test source is **not production-ready evidence**; it has unverified input, global socket broadcast, hardcoded financial values, misleading “realized” calculations and success-on-any-HTTP-response tests. Correct these rather than installing blindly.
 
 ### Secure data flow
 
@@ -184,7 +193,7 @@ Webhook challenges prove endpoint control, not authenticity of future source eve
 
 ## 6. Next-session work sequence
 
-1. Start here, recheck the local canonical 366-row list, current Linear issue metadata, working tree and integration states. Preserve all prior decisions; do not spend time reconstructing the entire conversation again.
+1. Start here, recheck the local canonical 371-row list, current Linear issue metadata, working tree and integration states. Preserve all prior decisions; do not spend time reconstructing the entire conversation again.
 2. Continue with **INN-402 / ADM01–ADM04**: inspect current admin/integration routes, replace the false generic “connected” signal with provider-verified customer connection state, honor company and role authorization, connect/disconnect safely and list the customer's actual available boards. Do not configure Monday boards until the actual company authorization, account and selected board manifest are confirmed.
 3. In parallel with code analysis, build the central Admin UI in the existing approved Allianz V2 design. Cover connection status, Import Center, mappings, ontology/lineage, jobs and exceptions without introducing a new visual system or fake success values. Preserve existing screens and functionality.
 4. Finish **INN-400 / ADM05–ADM08**: persistent source-scoped mapping drafts/approved versions, shared file/Monday mapper, preview, validation, apply and graph state. Enforce the confirmed editor/admin roles and existing review gates.
@@ -192,16 +201,16 @@ Webhook challenges prove endpoint control, not authenticity of future source eve
 6. Integrate verified native Monday opportunities/cases/agents under **INN-403–INN-405**. Do not mutate protected stages or financial actuals. Confirm execution and access in the actual Monday account; an instruction document alone is not agent installation.
 7. Complete **INN-389–INN-397** against the approved V2 screens: value cockpit, mathematics, targets, project top three, business cases, KPI/Program Management, opportunity→case→project gates, shared use-case and BMAD flows, widget persistence, responsive screens and end-to-end tests.
 8. Rehearse **INN-408** with real authorized scope, two company/board contexts, repeated imports, reconnect/disconnect, permission denials, audit and temporal graph history. Attach evidence; only close issues/master rows after every relevant acceptance test passes.
-9. Keep the dedicated Linear issue/documents synchronized. Full remote-document read-back remains pending from the prior security warning; the owner explicitly chose local verification. **Do not retry a blocked full-document read-back to bypass the warning.** Subsequent authorized writes did return success. If a later request requires remote content and the scanner warns again, explain and ask before proceeding.
+9. Keep the dedicated Linear issue/documents synchronized manually; automatic sync remains disabled. Current read-back verified the checklist, owner verbatim, master addendum and affected feature issues in the correct project. Linear rejected the full 475 KB local master because document content is limited to 250,000 characters; keep its full requirements in the checklist and owner-verbatim docs, and the readable master addendum in Linear. If a future read triggers a security warning, explain it rather than trying to bypass it.
 
 ## 7. Current verified snapshot
 
-- One master: **366 unique rows, 299 historically checked, 67 open**.
-- New Monday/Admin scopes: MON01–MON30, MAI01–MAI24, ADM01–ADM12; all remain open. All 66 map to ten existing feature issues.
+- One master: **371 unique rows, 299 historically checked, 72 open**.
+- New Monday/Admin scopes: MON01–MON30, MAI01–MAI29, ADM01–ADM12; all remain open. All 71 map to the ten existing feature issues.
 - Native AI specifications contain 30 enumerated business rules; an additional Admin specification contains flow, role policy, source-verification gap and acceptance rehearsal.
-- All six embedded uploaded-source transcriptions matched the local original `.txt` files in local verification. The new request and the confirmed upload-role selection are preserved verbatim.
+- All six Monday feature/reference source transcriptions match their uploaded `.txt` files; the earlier Monday master prompt is preserved separately. The latest tool-comparison upload is prose, not code, and is recorded verbatim.
 - Local Markdown fences and checklist counts passed validation. This does **not** establish Linear's remote document content or application-feature completion.
-- Five newest source documents and their Linear links appear in the Monday/Admin sections above; latest authorized Linear writes returned success. Full remote read-back remains pending.
+- The current 371-row Linear checklist, owner-verbatim record, master API addendum and affected issues were read back from the dedicated Linear project. No Monday customer source was written.
 - No Monday customer source was authorized/verified; no customer board, agent, project or webhook is claimed provisioned.
 - No new Admin UI, genuine provider OAuth flow or mapper is claimed shipped.
 
