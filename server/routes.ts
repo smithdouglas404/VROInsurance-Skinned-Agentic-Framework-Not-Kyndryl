@@ -94,6 +94,7 @@ import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { registerMondayWebhookRoutes } from "./mondayWorkForms";
 import { registerMondayWebhookAdminRoutes } from "./mondayWebhookAdmin";
+import { registerVroImportCenterRoutes } from "./vroImportCenter";
 import { registerMCPServer } from "./mcpServer";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
@@ -363,6 +364,7 @@ export async function registerRoutes(
   // and the explicitly public client-management workflow separate.
   app.use("/api", accessPolicy.writeBoundary);
   registerMondayWebhookAdminRoutes(app);
+  registerVroImportCenterRoutes(app);
 
   registerAuthRoutes(app);
   registerVroDemoPersonaRoutes(app);
