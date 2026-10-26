@@ -19,7 +19,7 @@ Monday pre-validation is useful, but an LLM prompt cannot replace server authori
 
 ## 2. Complete supplied-source inventory
 
-All six files were read in full; preserve the originals unchanged.
+The original six Monday source files were read in full and remain unchanged. On 2026-10-26 the owner re-uploaded three related source files, including a fuller 128-line master prompt; preserve all versions unchanged and reconcile the newer continuation in the Monday plan.
 
 | Source | Contents | Adaptation required |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ All six files were read in full; preserve the originals unchanged.
 | `attached_assets/Pasted-Here-is-a-complete-production-ready-React-dashboard-com_1792968440616.txt` | React/Socket.io dashboard sample. | Reference behavior only; do not replace approved light V2 layout, render fixture values as current data or broadcast unrelated items into the current view. |
 | `attached_assets/Pasted-Here-is-a-lightweight-Node-js-test-script-test-webhook-_1792968466394.txt` | Simulated challenge, financial-value and AI-note events. | Use isolated fixtures with assertions and negative cases; do not send fabricated realized benefits into live records. |
 | `attached_assets/Pasted-There-are-tools-both-within-work-management-ecosystems-_1792975889362.txt` | Market/tool comparison describing WorkForms, native agents, interactive evaluation and alternative platforms. | This is explanatory text, not executable application code or proof that the named capabilities are enabled. Use official Monday API documentation below for supported calls. |
+| 2026-10-26 re-uploads: `Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792990837877.txt`, `Pasted-Key-AI-Rules-Guardrails-Across-the-Lifecycle1-Opportuni_1792990882330.txt`, and `Pasted-Agent-2-Business-Case-Portfolio-Evaluation-Agent-Setup-_1792991023425.txt` | A fuller copy of the original Monday build prompt, a reformatted AI-rule summary, and the Business Case/project evaluator prompt. | The later fuller prompt restores text missing from the earlier 99-line copy. Preserve both; the later one-VRO-Agent direction and financial/approval guardrails still govern. |
 
 The source files' descriptions such as “production-ready” are their own claims, not acceptance evidence. The original text belongs in the verbatim appendix even where its implementation recommendation is rejected.
 

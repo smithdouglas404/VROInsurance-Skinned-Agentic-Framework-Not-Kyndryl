@@ -1145,7 +1145,7 @@ Original attached master prompt, retained unchanged:
 
 `attached_assets/Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792967896257.txt`
 
-The attachment has 99 lines and stops at the third example's `Insurance Value Driver:` field. This is an explicit source limitation, not an inferred requirement.
+The first attachment has 99 lines and stops at the third example's `Insurance Value Driver:` field. The owner re-uploaded the fuller 128-line continuation on 2026-10-26; see the later source section below. The earlier limitation was real for that first copy, but is no longer a limitation of the source material available in the project.
 
 Specification: `research/monday-vro-temporal-graph-plan.md`.
 New requirements are recorded in the same master checklist as MON01–MON30.
@@ -1256,8 +1256,8 @@ When a new item is added to the "Stage 1: Opportunity Intake" group, execute the
 1. COMPLETENESS & QUALIFICATION CHECK:
    - Check if "Problem Statement / Concept", "Line of Business", and "Estimated Annual Value ($)" are filled out.
    - IF critical fields are missing: Post an item update stating: "Hi @Submitter, to move this opportunity to review, please provide: [List missing fields]." Keep "Stage Status" set to "Opportunity Intake".
-   
-2. DEDUPLICATION CHECK:
+
+ 2. DEDUPLICATION CHECK:
    - Scan existing board items in "Stage 1" and "Stage 2".
    - Compare the problem statement against existing items (e.g., matching "Claims Automation" against "FNOL Bot").
    - IF a duplicate is found (similarity > 85%): Post an update: "Potential Duplicate Flagged: This opportunity closely matches existing Case ID [ID/Name]. Merging recommended." and set "Stage Status" to "Rejected/Duplicate".
@@ -2106,3 +2106,64 @@ If you need advanced resource capacity & skill matching: Consider Smartsheet or 
 ```
 
 The comparison's platform descriptions are source claims. The Monday implementation uses verified Monday API documentation in `research/monday-native-ai-features-rules.md`; the comparison itself contains no executable code and is not evidence that the features are enabled in the owner's account.
+
+## Owner re-upload — Monday board and AI-agent source materials (2026-10-26)
+
+Owner wording:
+
+```text
+I am going to show you again I want to know why you dont have these
+Configuration prompts for two dedicated AI Agents built in the monday.com AI Agent Builder:
+Opportunity Triage & Gatekeeper Agent: Handles raw intakes, flags missing insurance context, checks for duplicates, and assigns strategic scores.
+Business Case & Portfolio Evaluation Agent: Enforces financial sanity checks, risk tagging, and calculates dynamic realized value based on live project health.
+Agent 1: Opportunity Triage & Gatekeeper Agent
+Setup in monday.com
+Role/Name: Insurance Opportunity Gatekeeper
+Target Board: VRO Opportunities & Business Cases
+Trigger: When a new item is created or submitted via WorkForm
+Configuration Prompt (Paste into Agent Builder Profile/Instructions)
+Plaintext
+1. You are the Insurance Opportunity Gatekeeper Agent for our Value Realization Office (VRO). Your job is to evaluate newly submitted opportunities, ensure data quality, run deduplication, and score strategic fit before an opportunity moves to a formal Business Case.
+
+When a new item is added to the "Stage 1: Opportunity Intake" group, execute the following steps:
+
+1. COMPLETENESS & QUALIFICATION CHECK:
+   - Check if "Problem Statement / Concept", "Line of Business", and "Estimated Annual Value ($)" are filled out.
+   - IF critical fields are missing: Post an item update stating: "Hi @Submitter, to move this opportunity to review, please provide: [List missing fields]." Keep "Stage Status" set to "Opportunity Intake".
+2. DEDUPLICATION CHECK:
+   - Scan existing board items in "Stage 1" and "Stage 2".
+   - Compare the problem statement against existing items (e.g., matching "Claims Automation" against "FNOL Bot").
+   - IF a duplicate is found (similarity > 85%): Post an update: "Potential Duplicate Flagged: This opportunity closely matches existing Case ID [ID/Name]. Merging recommended." and set "Stage Status" to "Rejected/Duplicate".
+
+3. STRATEGIC SCORING (1-5 Scale):
+   - Analyze the opportunity against core insurance drivers:
+     * High Score (4-5): Directly impacts Loss Ratio, Expense Ratio, or Combined Ratio (>0.5% impact) in core lines (P&C, Claims, Underwriting).
+     * Medium Score (3): Operational efficiency with indirect financial impact.
+     * Low Score (1-2): Peripheral support idea with unclear ROI or high regulatory friction.
+   - Update the "Initial Strategic Score" column with your rating.
+
+4. NEXT ACTION:
+   - If Strategic Score >= 3 and fields are complete, update "Stage Status" to "Business Case Under Review" and notify the VRO Lead.
+How to Activate These in monday.com
+Click AI Agents in the left navigation panel of your monday workspace.
+
+Click + New Agent and select Start from blank (or use the Agent Builder).
+
+Under the Profile tab, paste the respective prompt into the Instructions section.
+Support - Monday.com
+
+Under the Jobs tab, select your trigger board (VRO Opportunities & Business Cases) and trigger event (e.g., Item Created or Status Changed).
+
+Grant the agent permission to edit columns on the target board and toggle the agent state to Active.
+
+Want me to show you how to link these native monday AI Agents with your Replit app via webhooks?
+Yes
+```
+
+Files re-uploaded unchanged and retained in `attached_assets/`:
+
+- `Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792990837877.txt` (128 lines; fuller continuation of the earlier 99-line source).
+- `Pasted-Key-AI-Rules-Guardrails-Across-the-Lifecycle1-Opportuni_1792990882330.txt`.
+- `Pasted-Agent-2-Business-Case-Portfolio-Evaluation-Agent-Setup-_1792991023425.txt`.
+
+The source examples remain subject to the later explicit owner decision for one logical VRO Agent and the current business rules: AI findings are proposals, required initial fields are title/description/segment/type, financial estimates are optional, duplicate candidates do not reject/merge, no score auto-promotes a case, and health multipliers cannot be reported as realized/Finance-validated value.

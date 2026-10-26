@@ -39,13 +39,15 @@ These decisions supersede the alternatives originally presented in this draft. T
 
 ### Supplied master prompt
 
-Original, unchanged source:
+Earlier original source, unchanged:
 
 `attached_assets/Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792967896257.txt`
 
-It specifies a workspace called **Insurance VRO & PPM Hub**, a combined **VRO Opportunities & Business Cases** board, an **Insurance Project Execution Portfolio** board, reciprocal case/project links, insurance fields and sample records.
+The owner supplied a fuller 128-line re-upload on 2026-10-26:
+`attached_assets/Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792990837877.txt`.
+It specifies a workspace called **Insurance VRO & PPM Hub**, a combined **VRO Opportunities & Business Cases** board, an **Insurance Project Execution Portfolio** board, reciprocal case/project links, insurance fields, sample records and a progress/health formula. The owner also selected a separate private Allianz Project Opportunity Intake board; reconcile that later selection with the combined-board proposal rather than silently merging or duplicating records.
 
-**Source limitation:** the 99-line file stops at Item C's `Insurance Value Driver:` field. The rest of that example and any later instructions are not present. Do not claim those missing instructions were received. Do not invent their contents.
+**Version note:** the earlier 99-line file stops at Item C's `Insurance Value Driver:` field; the later upload restores that example and supplies the remaining project/link/formula text. Keep both exact files. The formula and seeded financial values are sample instructions, not approval to set Finance-validated benefits or production accounting policy.
 
 ### Code-grounded findings
 
@@ -62,7 +64,7 @@ It specifies a workspace called **Insurance VRO & PPM Hub**, a combined **VRO Op
 
 The inspected `server`/`shared` code contains ontology and history components, but no identified, general bitemporal entity/relationship/fact layer that satisfies this request. This is a gap assessment, not a claim that every integration or query path has been exhaustively audited.
 
-At preparation time, the integration catalog exposed a Monday API connection in **connect** state. A ready Monday MCP connection was not available. No Monday workspace, board, column, item, automation or seed data was created.
+**Provisioning update — 2026-10-26:** the owner supplied a direct Monday personal API token; a live API request authenticated and read the account's boards. A private `Allianz Project Opportunity Intake` board (`18437060319`) and 12 intake columns were created and read back in the Main workspace (`workspace_id:null`). This is not a WorkForm, agent, webhook, business-case/project board, mapping, or live sync. No seed records were created. The original account/workspace manifest and the remaining required integrations still need verification; do not mark MON/MAI/ADM acceptance complete based on this partial write.
 
 ## 2. Recommended architecture and ownership
 
