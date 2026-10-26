@@ -350,3 +350,17 @@ mtime_ms = 1792972709836
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/4435f0fe-4428-42d4-b98d-79f27a245a5c/c7ed2d10-4546-4d4a-998a-d0df2dcf57d2"
 storage_version_token = "1792972840993769"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "-7HoXv4qoMdXw87ZT9Eyn"
+uri = "file://generated-artifacts/type/portfolio-cockpit-1440-before-after.png"
+type = "image"
+title = "Portfolio cockpit at 1440px — before / after"
+description = "Top: approved V2. Bottom: proposed readable type scale with the same colors, spacing, icons and structure."
+logical_id = "a4f2af46-dfa3-4c64-ab5a-19449de0603c"
+content_hash = "sha256:a4cf4abc4eedb7e6c5d5cda8c7facdb85aadbb7b508a2fd2a4b71458c17665b9"
+size = 824386
+mtime_ms = 1793020226384
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/a4f2af46-dfa3-4c64-ab5a-19449de0603c/ed874890-21ff-4246-8371-e22830e160b5"
+storage_version_token = "1793020230692650"
+content_type = "image/png"
