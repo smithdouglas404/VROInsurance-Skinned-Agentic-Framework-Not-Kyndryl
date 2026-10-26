@@ -505,6 +505,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       const envelope = createIntakeEnvelopeSchema.parse(req.body);
       let intake = envelope.intake;
       const entryPoint = intake.entryPoint || "opportunity";
+      intake = { ...intake, entryPoint };
       if (entryPoint === "business-case" && (!envelope.sourceOpportunityId || !envelope.expectedOpportunityVersion))
         throw new VroInputError("Choose a saved, eligible Project Opportunity before creating a Business Case.");
       if (entryPoint !== "business-case" && (envelope.sourceOpportunityId || envelope.expectedOpportunityVersion))

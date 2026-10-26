@@ -17,9 +17,11 @@ import { VroObjectivesPanel } from "@/components/value/VroObjectivesPanel";
 import { useVroPortfolio } from "@/hooks/useVroPortfolio";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { latestSavedVroAnalysis, hasVroAgentReviewFlag, previewSavedVroAnalysis } from "@/lib/valueOfficeDashboard";
 import { displayValueProposition, displayValueStreamName } from "@/lib/valuePresentation";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import { approvedVroBaseline, portfolioProjectHealth, type VroBenefit, type VroProjectSummary } from "@shared/vroPortfolio";
+import { approvedVroBaseline, portfolioProjectHealth, vroPortfolioTotals, type VroBenefit, type VroProjectSummary } from "@shared/vroPortfolio";
+import { formatCompactCurrency } from "@shared/compactCurrency";
 import type { ValueOperationsReply } from "@shared/valueOperations";
 import "@/components/value/value-office-cockpit.css";
 
@@ -34,6 +36,7 @@ const views: { id: ViewId; label: string; eyebrow: string; title: string; descri
   { id: "governance", label: "Governance", eyebrow: "Governance / skills and oversight", title: "Governance", description: "Inspect skill versions, review analysis history and understand who can act." },
 ];
 const unavailable = "Unavailable in the current API response.";
+const euro = (value: number) => formatCompactCurrency(value, "EUR", "en-IE");
 const when = (value?: string | null) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : unavailable;
 
 async function loadOperations(configId: string): Promise<ValueOperationsReply> {
@@ -165,7 +168,11 @@ export default function ValueOfficeWorkspace() {
     const latest = latestFinanceReview(benefit);
     return latest?.decision === "approve";
   });
-  const latestAnalysis = [...(opState?.analyses ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  const latestAnalysis = latestSavedVroAnalysis(opState?.analyses);
+  const latestAnalysisFlagged = hasVroAgentReviewFlag(latestAnalysis);
+  const recentValueEvents = [...(opState?.events ?? [])]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
+  const valueTotals = portfolio ? vroPortfolioTotals(portfolio) : null;
 
   return <div className="value-office-shell value-office-unified">
     <header className="vo-header" data-testid="value-office-header">
@@ -263,6 +270,52 @@ export default function ValueOfficeWorkspace() {
                 <span><b>{financeValidatedBenefits.length}</b> Finance-validated benefits</span>
                 <Link href="/value-operations?tab=inbox"><b>{decisions.length}</b> human reviews <ArrowRight size={12} /></Link>
               </div>
+              <section className="space-y-3" data-testid="vro-live-value-summary" aria-label="Live VRO value summary">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-2"><Activity size={14} className="text-[#2675c8]" />Tenant-scoped VRO API refresh</span>
+                  <span aria-live="polite">{operations.isFetching ? "Refreshing…" : operations.dataUpdatedAt ? `Updated ${when(new Date(operations.dataUpdatedAt).toISOString())} · refreshes every 15 seconds` : "Waiting for the first source response"}</span>
+                </div>
+                {latestAnalysisFlagged && latestAnalysis && <div role="status" data-testid="vro-agent-review-flag" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                  <strong className="block">VRO Agent review attention</strong>
+                  <span className="mt-1 block">{latestAnalysis.text}</span>
+                  <small className="mt-2 block text-amber-800">Advisory saved analysis · {when(latestAnalysis.at)} · human review remains authoritative.</small>
+                </div>}
+                <div className="vo-metric-grid" data-testid="vro-live-kpi-cards">
+                  <MetricCard featured label="Forecast annual cash" value={valueTotals ? euro(valueTotals.forecast) : unavailable}
+                    note={valueTotals ? `Adopted linked benefits · ${valueTotals.period} period` : "No current VRO portfolio response"}
+                    fields={explanation("Forecast annual cash", "Existing VRO portfolio forecast calculation for adopted, linked benefits in one baseline period.", portfolio ? `${portfolio.benefits.length} portfolio benefits; ${valueTotals?.adoptedBenefits ?? 0} included after duplicate-period controls.` : unavailable, "Current VRO benefit input snapshots.", "Adopted benefits with explicit project links only.", unavailable, "Forecast only; not realized or Finance-validated value.", portfolio?.events.map(event => `${event.summary} · ${when(event.at)}`).join("; ") || "No portfolio events.", "Refresh uses the existing tenant-scoped VRO portfolio API.")} />
+                  <MetricCard label="Finance-validated cash" value={valueTotals ? euro(valueTotals.delivered) : unavailable}
+                    note="Recorded Finance review amounts · not realized value"
+                    fields={explanation("Finance-validated cash", "Sum of the existing Finance-approved review amounts for the adopted benefits included in the selected period.", portfolio ? `${financeValidatedBenefits.length} currently Finance-validated benefits.` : unavailable, "Version-bound Finance approval records.", "Adopted linked benefits in the VRO portfolio.", unavailable, "Approval amount is not a measurement of realized value.", portfolio?.reviews.map(review => `${review.kind}: ${review.decision} · ${when(review.at)}`).join("; ") || "No VRO reviews recorded.", "Only the existing portfolio state and review records are used.")} />
+                  <MetricCard label="Project delivery health" value={streamHealth.label}
+                    note={`${streamHealth.projectCount} linked projects · source status only`}
+                    fields={explanation("Project delivery health", "Conservative status rollup from current linked project statuses.", projects.map(project => `${project.name}: ${project.status}`).join("; ") || unavailable, unavailable, "Tenant-linked VRO projects.", unavailable, "No progress percentage is inferred because the source API does not return one.", unavailable, "Current project status values are refreshed from the VRO portfolio query.")} />
+                </div>
+                <div className="grid gap-3 xl:grid-cols-2">
+                  <Panel title="VRO Agent · saved analysis" subtitle="Latest persisted advisory note from the existing VRO Agent workflow. It cannot change approvals, baselines or actuals.">
+                    {latestAnalysis?.error ? <p role="alert" className="px-4 pb-4 text-sm text-destructive">Saved analysis failed: {latestAnalysis.error}</p>
+                      : latestAnalysis ? <div className="px-4 pb-4 text-sm text-[#566a80]">
+                        <p className="whitespace-pre-wrap text-xs leading-5">{previewSavedVroAnalysis(latestAnalysis.text)}</p>
+                        {latestAnalysis.text.length > 640 && <details className="mt-2 rounded border p-2 text-xs">
+                          <summary className="cursor-pointer font-medium">Read full saved analysis</summary>
+                          <pre className="mt-2 whitespace-pre-wrap font-sans text-xs leading-5">{latestAnalysis.text}</pre>
+                        </details>}
+                        <small className="mt-2 block text-xs text-muted-foreground">Saved {when(latestAnalysis.at)}{latestAnalysisFlagged ? " · review attention flagged from the saved note" : ""}</small>
+                      </div> : <p className="px-4 pb-4 text-sm text-muted-foreground">No saved VRO Agent analysis is available from the current Value Operations response.</p>}
+                  </Panel>
+                  <Panel title="Recent VRO events" subtitle="Saved source events from Value Operations; this view refreshes from the existing tenant API.">
+                    {recentValueEvents.length ? <div className="vo-record-list">
+                      {recentValueEvents.map(event => <article key={`live-event-${event.id}`}>
+                        <div className="vo-record-icon"><Workflow size={15} /></div>
+                        <div><strong>{event.summary}</strong><span>{event.type} · {when(event.at)} · {event.actor}</span>
+                          <p>Case {event.caseId} · Project {event.projectId || "not linked"} · Agent status {event.aiStatus}</p>
+                          <Link className="vo-link-button" href={`/value-operations?tab=monitoring&case=${encodeURIComponent(event.caseId)}`}>Open saved record <ArrowRight size={11} /></Link>
+                        </div>
+                      </article>)}
+                    </div> : <p className="px-4 pb-4 text-sm text-muted-foreground">No VRO event records are available in the current API response.</p>}
+                  </Panel>
+                </div>
+              </section>
               <section className="vo-stream-section">
                 <div className="vo-stream-section-head"><div><h2>Value streams</h2><p>Cross-cutting value propositions with their linked projects and measures.</p></div><span>{vro.streams.length} source streams</span></div>
                 {vro.streams.length ? <div className="vo-stream-accordions">{vro.streams.map(stream => {

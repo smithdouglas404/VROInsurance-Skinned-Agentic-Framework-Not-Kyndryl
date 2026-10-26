@@ -92,6 +92,7 @@ import { registerKpiRoutes } from "./kpiRoutes";
 import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
+import { registerMondayWebhookRoutes } from "./mondayWorkForms";
 import { registerMCPServer } from "./mcpServer";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
@@ -351,6 +352,10 @@ export async function registerRoutes(
 
   // Setup authentication (must be before other routes)
   await setupAuth(app);
+
+  // Monday challenge and signed event ingress are public webhook endpoints;
+  // authentication is enforced by the route's Monday JWT verifier, not sessions.
+  registerMondayWebhookRoutes(app);
 
   // Company data is public to browse, but all persisted API writes require an
   // authenticated tenant role. routeAccessPolicy keeps stateless AI responses

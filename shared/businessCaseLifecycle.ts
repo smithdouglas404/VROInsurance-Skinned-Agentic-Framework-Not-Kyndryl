@@ -193,16 +193,23 @@ export type LegacyBusinessCaseSkillRun = Omit<BusinessCaseSkillRun, "inputSnapsh
 /** Presentation classification, never an approval or authorization shortcut. */
 export function isOpportunityRecord(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
   if (record.intake.entryPoint === "business-case") return false;
+  if (record.stage === "assessment-approved" && record.intake.entryPoint === "opportunity") return true;
   if (["assessment-approved", "executive-review", "investment-ready", "approved", "converted"].includes(record.stage)) return false;
+  if (record.intake.entryPoint === "opportunity") return true;
   return !record.decisions.some(decision => decision.gate === "sponsor" && decision.decision === "approve-for-assessment");
 }
 
-/** A new Business Case may be prepared from a saved, still-editable opportunity.
- * Deferred, rejected and already-progressed records must continue through their
- * existing review path rather than being copied into a second case.
+/** A Business Case may start only after the current sponsor review approves the saved Opportunity.
+ * Deferred, rejected, returned, stale approvals and already-progressed records remain in their
+ * existing lifecycle rather than being copied into a second case.
  */
-export function canCreateBusinessCaseFromOpportunity(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions">): boolean {
-  return isOpportunityRecord(record) && ["draft", "returned"].includes(record.stage);
+export function canCreateBusinessCaseFromOpportunity(record: Pick<BusinessCaseLifecycle, "intake" | "stage" | "decisions" | "revision">): boolean {
+  return record.intake.entryPoint === "opportunity"
+    && record.stage === "assessment-approved"
+    && record.decisions.some(decision =>
+      decision.gate === "sponsor"
+      && decision.decision === "approve-for-assessment"
+      && decision.revision === record.revision);
 }
 
 export type BusinessCaseLifecycle = {

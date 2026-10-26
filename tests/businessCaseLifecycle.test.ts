@@ -28,7 +28,7 @@ test("new Business Cases must come from eligible saved opportunities while retai
   const normal = newBusinessCaseLifecycle({ caseId: "opportunity", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
   assert.equal(isOpportunityRecord(normal), true);
   assert.equal(Object.hasOwn(normal.intake, "entryPoint"), false);
-  assert.equal(canCreateBusinessCaseFromOpportunity(normal), true);
+  assert.equal(canCreateBusinessCaseFromOpportunity(normal), false, "an unapproved draft cannot enter Business Case planning");
   const direct = newBusinessCaseLifecycle({ caseId: "direct-case", configId: "tenant-1", actorId: "owner-1", intake: { ...intake(), entryPoint: "business-case" }, now: "2026-10-20T12:00:00Z" });
   assert.equal(direct.stage, "draft");
   assert.equal(isOpportunityRecord(direct), false);
@@ -36,12 +36,26 @@ test("new Business Cases must come from eligible saved opportunities while retai
   assert.ok(canPrepareInvestment(direct).length > 0);
 });
 
-test("only a draft or returned Project Opportunity may start a separate Business Case", () => {
-  const source = newBusinessCaseLifecycle({ caseId: "source", configId: "tenant-1", actorId: "owner-1", intake: intake(), now: "2026-10-20T12:00:00Z" });
-  assert.equal(canCreateBusinessCaseFromOpportunity(source), true);
+test("only a current sponsor-approved Project Opportunity may start a separate Business Case", () => {
+  const source = newBusinessCaseLifecycle({
+    caseId: "source", configId: "tenant-1", actorId: "owner-1",
+    intake: { ...intake(), entryPoint: "opportunity" }, now: "2026-10-20T12:00:00Z",
+  });
+  assert.equal(canCreateBusinessCaseFromOpportunity(source), false, "draft requires sponsor review");
   source.stage = "returned";
+  assert.equal(canCreateBusinessCaseFromOpportunity(source), false, "returned work must be resubmitted and reviewed");
+  source.stage = "assessment-approved";
+  source.decisions.push({
+    id: "current-sponsor-go", gate: "sponsor", decision: "approve-for-assessment",
+    actorId: "sponsor-1", actorRole: "sponsor", notes: "Approved for Business Case planning",
+    at: "2026-10-20T12:01:00Z", revision: source.revision, snapshot: structuredClone(source.intake),
+  });
+  assert.equal(isOpportunityRecord(source), true, "an approved source remains visible as an Opportunity until linked");
   assert.equal(canCreateBusinessCaseFromOpportunity(source), true);
-  for (const stage of ["assessment-approved", "executive-review", "investment-ready", "approved", "deferred", "rejected", "converted"] as const) {
+  source.decisions[0].revision = source.revision - 1;
+  assert.equal(canCreateBusinessCaseFromOpportunity(source), false, "stale sponsor approval cannot authorize conversion");
+  source.decisions[0].revision = source.revision;
+  for (const stage of ["executive-review", "investment-ready", "approved", "deferred", "rejected", "converted"] as const) {
     source.stage = stage;
     assert.equal(canCreateBusinessCaseFromOpportunity(source), false, `${stage} cannot bypass its current lifecycle`);
   }

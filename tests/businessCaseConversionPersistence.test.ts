@@ -7,7 +7,9 @@ import { accessPolicy } from "../server/roleMiddleware";
 import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "../server/businessCaseLifecycleRoutes";
 import { synchronizeValueCaseTx, updateMeasuredViews } from "../server/valueOperationsRoutes";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
-import { businessCaseIntakeSchema, canPrepareInvestment, newBusinessCaseLifecycle } from "../shared/businessCaseLifecycle";
+import {
+  businessCaseIntakeSchema, canCreateBusinessCaseFromOpportunity, canPrepareInvestment, newBusinessCaseLifecycle,
+} from "../shared/businessCaseLifecycle";
 import { VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
 import { activeSkillPins } from "../shared/valueSkillLibrary";
 import { applyValueOperation } from "../shared/valueOperationsEngine";
@@ -779,12 +781,23 @@ test("Y03 rollback-only CIO Editor Opportunity → linked Business Case → Admi
           intake, sourceDocuments: [], skillBundleConfirmed: true, classificationConfirmed: true,
         }, undefined, "cio");
         assert.equal(created.code, 201, JSON.stringify(created.body));
-        const sourceOpportunity = created.body.lifecycle;
-        createdIds.push(sourceOpportunity.caseId);
-        assert.equal(sourceOpportunity.stage, "draft");
-        assert.equal(sourceOpportunity.projectId, null);
-        assert.ok(sourceOpportunity.events.some((event: any) => event.type === "opportunity_created"));
+        const createdOpportunity = created.body.lifecycle;
+        createdIds.push(createdOpportunity.caseId);
+        assert.equal(createdOpportunity.stage, "draft");
+        assert.equal(createdOpportunity.intake.entryPoint, "opportunity", "the API persists its Opportunity default explicitly");
+        assert.equal(createdOpportunity.projectId, null);
+        assert.ok(createdOpportunity.events.some((event: any) => event.type === "opportunity_created"));
 
+        await assignPendingReview(createdOpportunity.caseId, "sponsor");
+        const approvedOpportunityResult = await invoke("/api/business-case-lifecycle/:id/decision", {
+          expectedVersion: createdOpportunity.version, decisionId: randomUUID(), gate: "sponsor",
+          decision: "approve-for-assessment", notes: "Approved to enter Business Case planning.",
+        }, createdOpportunity.caseId, "admin");
+        assert.equal(approvedOpportunityResult.code, 200, JSON.stringify(approvedOpportunityResult.body));
+        const sourceOpportunity = approvedOpportunityResult.body.lifecycle;
+        assert.equal(sourceOpportunity.stage, "assessment-approved");
+        assert.equal(sourceOpportunity.projectId, null);
+        assert.ok(canCreateBusinessCaseFromOpportunity(sourceOpportunity));
         const sourceVersion = sourceOpportunity.version;
         const sourceIntake = structuredClone(sourceOpportunity.intake);
         const sourceFileData = Buffer.from(`Transaction-local source evidence ${marker}`);
@@ -830,7 +843,7 @@ test("Y03 rollback-only CIO Editor Opportunity → linked Business Case → Admi
         const [sourceAfterCreate] = await tx.select().from(businessCaseLifecycles).where(and(
           eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, sourceOpportunity.caseId),
         ));
-        assert.equal(sourceAfterCreate.state.stage, "draft");
+        assert.equal(sourceAfterCreate.state.stage, "assessment-approved");
         assert.equal(sourceAfterCreate.state.version, sourceVersion);
         assert.deepEqual(sourceAfterCreate.state.intake, sourceIntake, "creating the Business Case must not change its Opportunity");
         assert.equal(sourceOpportunity.ownerActorId, `demo:${configId}:cio`);
@@ -954,7 +967,7 @@ test("Y03 rollback-only CIO Editor Opportunity → linked Business Case → Admi
         const [sourceAfterFunding] = await tx.select().from(businessCaseLifecycles).where(and(
           eq(businessCaseLifecycles.configId, configId), eq(businessCaseLifecycles.businessCaseId, sourceOpportunity.caseId),
         ));
-        assert.equal(sourceAfterFunding.state.stage, "draft");
+        assert.equal(sourceAfterFunding.state.stage, "assessment-approved");
         assert.equal(sourceAfterFunding.state.version, sourceVersion);
         assert.deepEqual(sourceAfterFunding.state.intake, sourceIntake, "funding the linked case must leave the source Opportunity unchanged");
         throw rollback;

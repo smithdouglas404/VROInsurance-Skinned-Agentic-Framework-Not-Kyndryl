@@ -33,7 +33,7 @@ export function useVroPortfolio() {
     queryFn: () => fetchValueStreamsDashboard<{ valueStreams: VroStreamSummary[] }>(company.id),
   });
   const query = useQuery({
-    queryKey, enabled, staleTime: 15000,
+    queryKey, enabled, staleTime: 15000, refetchInterval: 15000,
     queryFn: async () => {
       const data = await tenantFetch("/api/vro-portfolio", { headers }).then(r => json<Response>(r));
       if (data.state.configId !== company.id) throw new Error("The VRO data belongs to another company.");

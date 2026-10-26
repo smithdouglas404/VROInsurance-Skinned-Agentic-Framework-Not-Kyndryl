@@ -2,6 +2,8 @@ import { storage } from "./storage";
 
 export interface MondayConfig {
   apiKey: string;
+  apiVersion?: string;
+  fetcher?: typeof fetch;
 }
 
 export interface MondayBoard {
@@ -49,18 +51,22 @@ export interface MondaySyncResult {
 export class MondayClient {
   private baseUrl = 'https://api.monday.com/v2';
   private apiKey: string;
+  private apiVersion: string;
+  private fetcher: typeof fetch;
 
   constructor(config: MondayConfig) {
     this.apiKey = config.apiKey;
+    this.apiVersion = config.apiVersion || '2024-01';
+    this.fetcher = config.fetcher || fetch;
   }
 
-  private async graphql<T>(query: string, variables?: Record<string, any>): Promise<T> {
-    const response = await fetch(this.baseUrl, {
+  async graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+    const response = await this.fetcher(this.baseUrl, {
       method: 'POST',
       headers: {
         'Authorization': this.apiKey,
         'Content-Type': 'application/json',
-        'API-Version': '2024-01',
+        'API-Version': this.apiVersion,
       },
       body: JSON.stringify({ query, variables }),
     });
@@ -70,11 +76,12 @@ export class MondayClient {
       throw new Error(`Monday.com API error (${response.status}): ${errorText}`);
     }
 
-    const result = await response.json();
-    if (result.errors) {
+    const result = await response.json() as { data?: T; errors?: unknown[] };
+    if (result.errors?.length) {
       throw new Error(`Monday.com GraphQL error: ${JSON.stringify(result.errors)}`);
     }
 
+    if (!result.data) throw new Error('Monday.com returned an empty GraphQL response.');
     return result.data;
   }
 

@@ -29,6 +29,12 @@ Monday WorkForms have documented GraphQL provisioning and read-back calls (`crea
 
 **How to apply:** Provision and verify WorkForms with the documented API/version, but use Monday Agent Builder UI until stable Agent API support and actual account triggers are confirmed. Never infer that a WorkForm submission trigger exists; inspect it in the customer account.
 
+For integration-app webhooks, Monday signs some event requests with an Authorization JWT; validate the app Signing Secret, `exp`, and exact registered callback `aud`. The challenge exchange proves endpoint control only, and authenticated webhooks must be created with an integration-app token.
+
+**Why:** Monday's current authorization and webhook documentation identifies `aud` and `exp` as verification claims; treating the challenge as event authentication or assuming a body-matching `dat` claim would break or weaken real event handling.
+
+**How to apply:** Store the exact callback URL and app Signing Secret securely, fail closed if either is missing, and treat authenticated webhook events as prompts to re-read the source item before mapping or changing VRO records.
+
 Centralize customer source connections, document/Excel intake, saved mappings and ontology/lineage inspection in the Admin experience. Contextual upload entry points should lead to that shared workflow, not maintain independent importers.
 
 **Why:** The owner wants clients to inspect genuine connection, saved mapping and graph evidence, connect their own Monday and select their own boards, rather than trust an opaque or simulated integration.
