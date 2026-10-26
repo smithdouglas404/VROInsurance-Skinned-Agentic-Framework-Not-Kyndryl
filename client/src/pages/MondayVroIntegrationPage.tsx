@@ -1,0 +1,360 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, CheckCircle2, Loader2, Network, RefreshCw, Unplug } from "lucide-react";
+import { toast } from "sonner";
+import { useCompanyConfig } from "@/lib/company-config-context";
+import { tenantFetch } from "@/lib/queryClient";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type SetupResponse = {
+  tokenConfigured: boolean;
+  callbackConfigured: boolean;
+  adapters: Array<{ id: string; name: string; status: string | null; mapping: unknown }>;
+  boards: Array<{ id: string; name: string; state: string; kind: string }>;
+  endpoints: Array<{ id: string; name: string; enabled: boolean; endpointPath: string; eventTypes: string | null; createdAt: string | null }>;
+};
+
+type BoardColumnsResponse = {
+  board: { id: string; name: string };
+  columns: Array<{ id: string; title: string; type: string }>;
+};
+
+type GraphResponse = {
+  entities: Array<{ id: string; entity_type: string; canonical_key: string; display_name: string; source_system: string | null; updated_at: string }>;
+  facts: Array<{ id: string; entity_id: string; fact_type: string; property_key: string; value: unknown; source_system: string; source_record_key: string; source_revision: string; mapping_version: string; recorded_at: string; evidence: Record<string, unknown> }>;
+  relationships: Array<{ id: string; subject_entity_id: string; predicate: string; object_entity_id: string; source_system: string; recorded_at: string; mapping_version: string }>;
+  recordedAsOf: string | null;
+  scope: string;
+};
+
+async function readJson<T>(response: Response): Promise<T> {
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+  return body as T;
+}
+
+const selectClass = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200";
+
+export default function MondayVroIntegrationPage() {
+  const { id: configId } = useCompanyConfig();
+  const queryClient = useQueryClient();
+  const [adapterId, setAdapterId] = useState("");
+  const [boardId, setBoardId] = useState("");
+  const [entityType, setEntityType] = useState<"opportunity" | "business_case" | "project">("business_case");
+  const [modeledColumnId, setModeledColumnId] = useState("");
+  const [notesColumnId, setNotesColumnId] = useState("");
+
+  const setupQuery = useQuery({
+    queryKey: ["admin", "monday-vro-setup", configId],
+    enabled: Boolean(configId),
+    queryFn: async () => readJson<SetupResponse>(await tenantFetch("/api/admin/monday-vro/setup")),
+  });
+  const setup = setupQuery.data;
+  const graphQuery = useQuery({
+    queryKey: ["admin", "vro-temporal-graph", configId],
+    enabled: Boolean(configId),
+    queryFn: async () => readJson<GraphResponse>(await tenantFetch("/api/vro-portfolio/graph?limit=50")),
+    refetchOnWindowFocus: true,
+  });
+
+  const selectedAdapterId = adapterId || setup?.adapters[0]?.id || "";
+  const selectedBoardId = boardId || setup?.boards.find(board => board.name === "VRO Opportunities & Business Cases")?.id || setup?.boards[0]?.id || "";
+
+  const columnsQuery = useQuery({
+    queryKey: ["admin", "monday-vro-board-columns", configId, selectedBoardId],
+    enabled: Boolean(configId && selectedBoardId),
+    queryFn: async () => readJson<BoardColumnsResponse>(
+      await tenantFetch(`/api/admin/monday-vro/boards/${encodeURIComponent(selectedBoardId)}/columns`),
+    ),
+  });
+  const columns = columnsQuery.data?.columns || [];
+  const modeledValueColumns = columns.filter(column =>
+    ["numbers", "numeric", "formula", "rating"].includes(column.type.toLowerCase()) &&
+    !/^(realized financial value|finance[- ]validated cash|actual realized value)(?:\s*\([^)]*\))?$/i.test(column.title.trim()),
+  );
+  const evaluationNoteColumns = columns.filter(column =>
+    ["text", "long_text", "rich_text", "status"].includes(column.type.toLowerCase()),
+  );
+
+  useEffect(() => {
+    if (!modeledColumnId && columns.length) {
+      const match = columns.find(column => column.title === "Modeled Value at Current Delivery Health");
+      if (match) setModeledColumnId(match.id);
+    }
+    if (!notesColumnId && columns.length) {
+      const match = columns.find(column => column.title === "Evaluation Summary & AI Notes");
+      if (match) setNotesColumnId(match.id);
+    }
+  }, [columns, modeledColumnId, notesColumnId]);
+
+  const activeEndpointForBoard = useMemo(() => setup?.endpoints.find(endpoint => {
+    if (!endpoint.enabled) return false;
+    try { return JSON.parse(endpoint.eventTypes || "{}").boardId === selectedBoardId; }
+    catch { return false; }
+  }), [setup?.endpoints, selectedBoardId]);
+
+  const registerMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedAdapterId || !selectedBoardId || !modeledColumnId || !notesColumnId || modeledColumnId === notesColumnId) {
+        throw new Error("Choose a Monday connection, board, and two different columns.");
+      }
+      return readJson<{ boardName: string; webhookCount: number }>(
+        await tenantFetch("/api/admin/monday-vro/webhooks/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            adapterId: selectedAdapterId,
+            boardId: selectedBoardId,
+            entityType,
+            columns: {
+              [modeledColumnId]: { targetField: "modeledValue" },
+              [notesColumnId]: { targetField: "evaluationNotes" },
+            },
+          }),
+        }),
+      );
+    },
+    onSuccess: async result => {
+      toast.success(`Connected ${result.boardName}: ${result.webhookCount} column updates registered.`);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-setup", configId] });
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not register Monday updates."),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async (endpointId: string) => readJson(
+      await tenantFetch(`/api/admin/monday-vro/webhooks/${encodeURIComponent(endpointId)}`, { method: "DELETE" }),
+    ),
+    onSuccess: async () => {
+      toast.success("Monday webhook disconnected.");
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-setup", configId] });
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not disconnect Monday."),
+  });
+
+  const setupError = setupQuery.error instanceof Error ? setupQuery.error.message : null;
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8" data-testid="monday-vro-integration-page">
+      <RouteBreadcrumb />
+      <header>
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg bg-blue-50 p-2 text-blue-700"><Network className="h-5 w-5" /></div>
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">Monday API</h1>
+            <p className="text-sm text-slate-600">Map selected Monday fields to VRO and manage the live update connection.</p>
+          </div>
+        </div>
+      </header>
+
+      {setupQuery.isLoading ? (
+        <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Reading Monday boards and connection status…</div>
+      ) : setupError ? (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div><strong>Monday setup could not be loaded.</strong><p className="mt-1">{setupError}</p></div>
+        </div>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Connection status</CardTitle>
+              <CardDescription>The API token is used server-side. It is never shown in this screen or saved in the mapping.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-800">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Monday API connected
+              </Badge>
+              <Badge variant="outline" className={setup?.callbackConfigured
+                ? "gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "gap-1.5 border-amber-200 bg-amber-50 text-amber-800"}>
+                {setup?.callbackConfigured ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                {setup?.callbackConfigured ? "Published callback configured" : "Published callback URL missing"}
+              </Badge>
+              <span className="self-center text-sm text-slate-500">{setup?.boards.length || 0} boards available to this Monday account</span>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Board and field mapping</CardTitle>
+              <CardDescription>Only modeled value and evaluation notes are subscribed here. Finance actuals, approval decisions, and lifecycle status are not written by this integration.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5 md:grid-cols-2">
+              <label className="text-sm font-medium text-slate-700">
+                Monday API connection
+                <select className={selectClass} value={selectedAdapterId} onChange={event => setAdapterId(event.target.value)} data-testid="select-monday-adapter">
+                  {setup?.adapters.map(adapter => <option key={adapter.id} value={adapter.id}>{adapter.name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Monday board
+                <select className={selectClass} value={selectedBoardId} onChange={event => {
+                  setBoardId(event.target.value);
+                  setModeledColumnId("");
+                  setNotesColumnId("");
+                }} data-testid="select-monday-board">
+                  {setup?.boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Monday records represent
+                <select className={selectClass} value={entityType} onChange={event => setEntityType(event.target.value as typeof entityType)} data-testid="select-monday-entity-type">
+                  <option value="opportunity">Opportunities</option>
+                  <option value="business_case">Business cases</option>
+                  <option value="project">Projects</option>
+                </select>
+              </label>
+              <div className="text-sm text-slate-600 md:pt-6">
+                {columnsQuery.isLoading ? "Loading board columns…" : columnsQuery.error instanceof Error ? columnsQuery.error.message : `${columns.length} columns found`}
+              </div>
+              <label className="text-sm font-medium text-slate-700">
+                Modeled value
+                <select className={selectClass} value={modeledColumnId} onChange={event => setModeledColumnId(event.target.value)} disabled={columnsQuery.isLoading || !columns.length} data-testid="select-modeled-value-column">
+                  <option value="">Choose a Monday column</option>
+                  {modeledValueColumns.map(column => <option key={column.id} value={column.id}>{column.title} · {column.type}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700">
+                Evaluation notes
+                <select className={selectClass} value={notesColumnId} onChange={event => setNotesColumnId(event.target.value)} disabled={columnsQuery.isLoading || !columns.length} data-testid="select-evaluation-notes-column">
+                  <option value="">Choose a Monday column</option>
+                  {evaluationNoteColumns.map(column => <option key={column.id} value={column.id}>{column.title} · {column.type}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+                <Button
+                  onClick={() => registerMutation.mutate()}
+                  disabled={registerMutation.isPending || !setup?.adapters.length || !selectedBoardId || !modeledColumnId || !notesColumnId || modeledColumnId === notesColumnId || Boolean(activeEndpointForBoard)}
+                  data-testid="button-register-monday-webhooks"
+                >
+                  {registerMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                  Register mapped updates
+                </Button>
+                {activeEndpointForBoard && <span className="text-sm text-emerald-700">This board already has an active webhook.</span>}
+                {!setup?.adapters.length && <span role="alert" className="text-sm text-amber-800">No Monday API connection is registered for this workspace.</span>}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Webhook registrations</CardTitle>
+              <CardDescription>Webhook events are authenticated, re-read from Monday, and recorded as tenant-scoped VRO updates.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!setup?.endpoints.length ? (
+                <p className="text-sm text-slate-500">No Monday webhook is registered yet.</p>
+              ) : setup.endpoints.map(endpoint => (
+                <div key={endpoint.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
+                  <div>
+                    <div className="font-medium text-slate-900">{endpoint.name}</div>
+                    <div className="text-xs text-slate-500">{endpoint.endpointPath}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className={endpoint.enabled ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200"}>
+                      {endpoint.enabled ? "Connected" : "Disconnected"}
+                    </Badge>
+                    {endpoint.enabled && (
+                      <Button variant="outline" size="sm" onClick={() => disconnectMutation.mutate(endpoint.id)} disabled={disconnectMutation.isPending}>
+                        {disconnectMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
+                        Disconnect
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card data-testid="vro-temporal-graph-inspector">
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+              <div>
+                <CardTitle className="text-base">VRO temporal graph</CardTitle>
+                <CardDescription>
+                  Inspect source records, mapped facts, relationships, and recorded history in this Allianz workspace.
+                  This view shows persisted records only; it does not treat unmapped Monday items as approved VRO records.
+                </CardDescription>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => graphQuery.refetch()} disabled={graphQuery.isFetching}>
+                {graphQuery.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                Refresh graph
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {graphQuery.isError ? (
+                <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  {graphQuery.error instanceof Error ? graphQuery.error.message : "The graph could not be loaded."}
+                </p>
+              ) : graphQuery.isLoading ? (
+                <p className="text-sm text-slate-500">Loading persisted graph records…</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-2 text-sm">
+                    <Badge variant="outline">{graphQuery.data?.entities.length || 0} entities</Badge>
+                    <Badge variant="outline">{graphQuery.data?.relationships.length || 0} relationships</Badge>
+                    <Badge variant="outline">{graphQuery.data?.facts.length || 0} facts</Badge>
+                    <span className="self-center text-xs text-slate-500">{graphQuery.data?.scope}</span>
+                  </div>
+                  {!graphQuery.data?.entities.length ? (
+                    <p className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-600">
+                      No graph entities have been projected yet. A saved Monday mapping alone does not create graph records.
+                    </p>
+                  ) : (
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold text-slate-800">Entities</h3>
+                        {graphQuery.data.entities.map(entity => (
+                          <div key={entity.id} className="rounded-md border border-slate-200 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-medium text-slate-900">{entity.display_name}</span>
+                              <Badge variant="outline">{entity.entity_type.replaceAll("_", " ")}</Badge>
+                            </div>
+                            <p className="mt-1 break-all text-xs text-slate-500">{entity.canonical_key}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold text-slate-800">Recorded facts</h3>
+                        {!graphQuery.data.facts.length ? (
+                          <p className="text-sm text-slate-500">No facts are recorded for these entities yet.</p>
+                        ) : graphQuery.data.facts.map(fact => (
+                          <div key={fact.id} className="rounded-md border border-slate-200 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-medium text-slate-900">{fact.property_key.replaceAll(/([A-Z])/g, " $1")}</span>
+                              <Badge variant="outline">{fact.fact_type.replaceAll("_", " ")}</Badge>
+                            </div>
+                            <p className="mt-1 break-words text-sm text-slate-700">
+                              {typeof fact.value === "string" || typeof fact.value === "number" ? String(fact.value) : JSON.stringify(fact.value)}
+                            </p>
+                            <p className="mt-1 break-all text-xs text-slate-500">
+                              {fact.source_system} · {fact.source_record_key} · mapping {fact.mapping_version} · recorded {new Date(fact.recorded_at).toLocaleString()}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {graphQuery.data?.relationships.length ? (
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold text-slate-800">Relationships</h3>
+                      {graphQuery.data.relationships.map(relationship => (
+                        <div key={relationship.id} className="break-all rounded-md border border-slate-200 p-3 text-xs text-slate-600">
+                          {relationship.subject_entity_id} <span className="font-semibold text-slate-900">{relationship.predicate}</span> {relationship.object_entity_id}
+                          <span className="ml-2 text-slate-500">· {relationship.source_system} · {new Date(relationship.recorded_at).toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

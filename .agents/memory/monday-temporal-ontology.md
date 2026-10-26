@@ -35,11 +35,17 @@ For integration-app webhooks, Monday signs some event requests with an Authoriza
 
 **How to apply:** Store the exact callback URL and app Signing Secret securely, fail closed if either is missing, and treat authenticated webhook events as prompts to re-read the source item before mapping or changing VRO records.
 
+Personal-API-token board hooks must not assume the integration-app OAuth JWT exists. Use a unique per-endpoint high-entropy callback secret, store only its hash, bind the endpoint to one adapter/board and mapped columns, then re-read Monday before recording a temporal VRO fact.
+
+**Why:** The selected runtime credential is a Monday personal API token, while Monday's JWT signing flow is tied to integration-app OAuth. Treating a challenge as event authentication or trusting webhook payload values would leave the PAT webhook unauthenticated or stale.
+
+**How to apply:** Keep the generated secret only in the registered callback URL and compare its hash in constant time; do not log it or let AI/webhook updates alter approvals or Finance-validated actuals. Deliver refresh notifications only to clients subscribed to the matching VRO tenant.
+
 Centralize customer source connections, document/Excel intake, saved mappings and ontology/lineage inspection in the Admin experience. Contextual upload entry points should lead to that shared workflow, not maintain independent importers.
 
 **Why:** The owner wants clients to inspect genuine connection, saved mapping and graph evidence, connect their own Monday and select their own boards, rather than trust an opaque or simulated integration.
 
-**How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Preserve existing documents and history on disconnect.
+**How to apply:** Show separately verified source access and runtime sync/projection health; persist source-scoped mappings and expose clickable source-to-ontology lineage. Keep source records distinct from canonical VRO entities until an explicit mapping exists. Preserve existing documents and history on disconnect.
 
 For the current Allianz workspace, use Monday's direct GraphQL API and webhooks for application runtime integration, not Monday MCP. The direct API accepts a Monday personal API token; keep it in Replit Secrets, not adapter/database configuration. A Replit OAuth Client ID flow is not required for this single-workspace token setup.
 
@@ -58,3 +64,15 @@ Admins and authorized editors may submit files through the central Import Center
 **Why:** The owner explicitly selected shared Admin/editor submission rather than Admin-only intake.
 
 **How to apply:** Do not re-ask this choice or remove editor submission access. Submission does not grant credential management, mapping approval, Finance authority or permission to bypass human review. Enforce tenant and role scope server-side.
+
+Monday board provisioning tools can partially succeed when concurrent schema writes hit account locks; a reported timeout may still leave the requested column or board in place. The system `Name` column also cannot be renamed through the standard column-update API.
+
+**Why:** Retrying a timed-out creation without reading the board can make duplicate columns, while trying to rename `Name` returns an API validation error.
+
+**How to apply:** Provision boards and columns sequentially, read back the schema after any timeout before retrying, remove only confirmed agent-created empty duplicates, and treat the default `Name` column as the entity title instead of adding a redundant second title field.
+
+Monday Agent configuration calls may unexpectedly surface an agent as ACTIVE after it was created INACTIVE, and later configuration can leave its global identity blank. This occurred while configuring a VRO agent; every job and trigger was disabled, access was read-only, identity was reapplied, and the agent was explicitly deactivated and read back as INACTIVE with identity present.
+
+**Why:** Assuming the initial inactive state and identity persist through later configuration could start unattended processing or leave jobs without the intended cross-lifecycle guardrails.
+
+**How to apply:** Configure knowledge, skills and jobs first, set the global identity last, then read back identity, agent state, board permissions and every Job/trigger enabled flag. Explicitly deactivate and verify if configuration shows ACTIVE; keep it inactive until owner-approved review, permissions and runtime checks pass.

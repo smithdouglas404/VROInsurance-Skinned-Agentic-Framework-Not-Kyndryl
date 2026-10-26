@@ -1817,6 +1817,105 @@ export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
 export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
+// Monday-originated VRO facts are kept as an append-only temporal projection.
+// The source item is re-read before a fact is recorded; this table never stores
+// an approval or a Finance-validated actual as a writable target.
+export const mondayVroTemporalFacts = pgTable("monday_vro_temporal_facts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  boardId: text("board_id").notNull(),
+  itemId: text("item_id").notNull(),
+  itemName: text("item_name").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id").notNull(),
+  targetField: text("target_field").notNull(),
+  sourceColumnId: text("source_column_id").notNull(),
+  value: jsonb("value").notNull(),
+  sourceEventId: varchar("source_event_id").notNull().references(() => webhookEvents.id, { onDelete: "cascade" }),
+  mappingVersion: text("mapping_version").notNull(),
+  sourceUpdatedAt: timestamp("source_updated_at"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+}, (table) => ({
+  sourceEventField: uniqueIndex("monday_vro_temporal_facts_event_field_uidx").on(table.sourceEventId, table.sourceColumnId),
+  entityHistory: index("monday_vro_temporal_facts_entity_history_idx").on(table.configId, table.entityType, table.entityId, table.recordedAt),
+}));
+
+export type MondayVroTemporalFact = typeof mondayVroTemporalFacts.$inferSelect;
+
+// Shared VRO knowledge graph. Source-native events and workbook rows are projected
+// into stable tenant-scoped entities, immutable facts and relationship versions.
+export const vroGraphEntities = pgTable("vro_graph_entities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  entityType: text("entity_type").notNull(),
+  canonicalKey: text("canonical_key").notNull(),
+  displayName: text("display_name").notNull(),
+  sourceSystem: text("source_system"),
+  sourceRecordKey: text("source_record_key"),
+  sourceIdentity: jsonb("source_identity").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  identity: uniqueIndex("vro_graph_entities_identity_uidx").on(table.configId, table.entityType, table.canonicalKey),
+  tenantType: index("vro_graph_entities_tenant_type_idx").on(table.configId, table.entityType),
+  source: index("vro_graph_entities_source_idx").on(table.configId, table.sourceSystem, table.sourceRecordKey),
+}));
+
+export const vroGraphFacts = pgTable("vro_graph_facts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  entityId: varchar("entity_id").notNull().references(() => vroGraphEntities.id, { onDelete: "restrict" }),
+  logicalKey: text("logical_key").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  sourceSystem: text("source_system").notNull(),
+  sourceRecordKey: text("source_record_key").notNull(),
+  sourceRevision: text("source_revision").notNull(),
+  factType: text("fact_type").notNull(),
+  propertyKey: text("property_key").notNull(),
+  value: jsonb("value").$type<unknown>().notNull(),
+  unit: text("unit"),
+  currency: varchar("currency", { length: 3 }),
+  periodStart: text("period_start"),
+  periodEnd: text("period_end"),
+  validFrom: timestamp("valid_from"),
+  validTo: timestamp("valid_to"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+  sourceUpdatedAt: timestamp("source_updated_at"),
+  mappingVersion: text("mapping_version").notNull(),
+  evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  supersedesFactId: varchar("supersedes_fact_id"),
+}, (table) => ({
+  idempotency: uniqueIndex("vro_graph_facts_idempotency_uidx").on(table.configId, table.idempotencyKey),
+  logicalHistory: index("vro_graph_facts_logical_history_idx").on(table.configId, table.logicalKey, table.recordedAt),
+  entityHistory: index("vro_graph_facts_entity_history_idx").on(table.configId, table.entityId, table.recordedAt),
+  sourceHistory: index("vro_graph_facts_source_history_idx").on(table.configId, table.sourceSystem, table.sourceRecordKey, table.recordedAt),
+}));
+
+export const vroGraphRelationships = pgTable("vro_graph_relationships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  subjectEntityId: varchar("subject_entity_id").notNull().references(() => vroGraphEntities.id, { onDelete: "restrict" }),
+  predicate: text("predicate").notNull(),
+  objectEntityId: varchar("object_entity_id").notNull().references(() => vroGraphEntities.id, { onDelete: "restrict" }),
+  logicalKey: text("logical_key").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  sourceSystem: text("source_system").notNull(),
+  sourceRecordKey: text("source_record_key").notNull(),
+  sourceRevision: text("source_revision").notNull(),
+  sourceUpdatedAt: timestamp("source_updated_at"),
+  validFrom: timestamp("valid_from"),
+  validTo: timestamp("valid_to"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+  mappingVersion: text("mapping_version").notNull(),
+  evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  supersedesRelationshipId: varchar("supersedes_relationship_id"),
+}, (table) => ({
+  idempotency: uniqueIndex("vro_graph_relationships_idempotency_uidx").on(table.configId, table.idempotencyKey),
+  logicalHistory: index("vro_graph_relationships_logical_history_idx").on(table.configId, table.logicalKey, table.recordedAt),
+  subject: index("vro_graph_relationships_subject_idx").on(table.configId, table.subjectEntityId, table.predicate, table.recordedAt),
+  object: index("vro_graph_relationships_object_idx").on(table.configId, table.objectEntityId, table.predicate, table.recordedAt),
+}));
+
 // ============================================================================
 // MCP INGESTION SESSIONS - AI-powered data ingestion workflow
 // ============================================================================

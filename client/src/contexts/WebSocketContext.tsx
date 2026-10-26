@@ -107,6 +107,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
             } : undefined,
           });
         }
+
+        if ((message.type === 'vro-value-updated' || message.type === 'vro_refresh') && typeof message.data?.configId === 'string') {
+          const configId = message.data.configId;
+          // Query keys must include the same tenant ID; do not refresh another
+          // tenant's cached portfolio from a Monday event.
+          queryClient.invalidateQueries({
+            predicate: query => query.queryKey.includes(configId),
+          });
+        }
       } catch (e) {
         console.error('[WebSocket] Failed to parse message:', e);
       }

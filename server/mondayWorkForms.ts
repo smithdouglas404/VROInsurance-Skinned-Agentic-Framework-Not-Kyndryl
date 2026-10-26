@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { storage } from "./storage";
 import { getMondayApiToken, MondayClient } from "./mondayClient";
+import { startMondayWebhookWorker } from "./mondayWebhookProcessor";
 
 export const MONDAY_WORKFORMS_API_VERSION = "2026-07";
 
@@ -337,7 +338,7 @@ export function createMondayWorkFormsClient(apiKey: string) {
 /** GraphQL equivalent of the uploaded create_webhook example, with resolved IDs. */
 export async function registerMondayBoardWebhook(
   graphql: MondayGraphql,
-  input: { boardId: string; url: string },
+  input: { boardId: string; url: string; columnId?: string },
 ): Promise<{ id: string; boardId: string }> {
   const boardId = input.boardId.trim();
   let callback: URL;
@@ -345,14 +346,25 @@ export async function registerMondayBoardWebhook(
   if (!boardId || callback.protocol !== "https:") {
     throw new MondayWorkFormsError("Monday webhook registration requires a board ID and HTTPS callback URL.");
   }
-  const result = await graphql<{ create_webhook: { id: string | number; board_id: string | number } | null }>(`
+  const columnId = input.columnId?.trim();
+  const query = columnId ? `
+    mutation RegisterVROColumnWebhook($boardId: ID!, $url: String!, $config: JSON!) {
+      create_webhook(board_id: $boardId, url: $url, event: change_specific_column_value, config: $config) {
+        id
+        board_id
+      }
+    }
+  ` : `
     mutation RegisterVROWebhook($boardId: ID!, $url: String!) {
       create_webhook(board_id: $boardId, url: $url, event: change_column_value) {
         id
         board_id
       }
     }
-  `, { boardId, url: callback.toString() });
+  `;
+  const variables: Record<string, unknown> = { boardId, url: callback.toString() };
+  if (columnId) variables.config = { columnId };
+  const result = await graphql<{ create_webhook: { id: string | number; board_id: string | number } | null }>(query, variables);
   if (!result.create_webhook || String(result.create_webhook.board_id) !== boardId) {
     throw new MondayWorkFormsError("Monday webhook registration did not return the requested board.", 502);
   }
@@ -409,6 +421,13 @@ export function createMondayWebhookJwtAuthenticator(
 
 export interface MondayWebhookStore {
   getMcpAdapters(): Promise<Array<{ id: string; adapterType: string; configuration: string | null }>>;
+  getWebhookEndpoint?(id: string): Promise<{
+    id: string;
+    mcpAdapterId: string | null;
+    endpointPath: string;
+    secretToken: string | null;
+    isEnabled: string | null;
+  } | undefined>;
   createWebhookEvent(event: {
     webhookEndpointId?: string | null;
     eventType?: string | null;
@@ -425,6 +444,9 @@ export function createMondayWebhookHandler(options: {
   store: MondayWebhookStore;
   authenticate: MondayWebhookRequestAuthenticator;
   authenticationConfigured?: boolean;
+  webhookEndpointId?: string;
+  adapterId?: string | null;
+  authenticationMethod?: "jwt" | "endpoint_secret";
 }) {
   return async (req: Request, res: Response) => {
     if (!req.is("application/json")) {
@@ -483,22 +505,28 @@ export function createMondayWebhookHandler(options: {
     try {
       const adapters = await options.store.getMcpAdapters();
       const matching = adapters.flatMap(adapter => {
-        if (adapter.adapterType !== "monday") return [];
+        if (adapter.adapterType !== "monday" || (options.adapterId && adapter.id !== options.adapterId)) return [];
         try {
           const configuration = JSON.parse(adapter.configuration || "{}");
           const mapping = configuration.workForm as MondayWorkFormMapping | undefined;
-          return mapping?.boardId === boardId ? [{ adapter, mapping }] : [];
+          const vroMapping = configuration.mondayVroMapping as { boardId?: string; columns?: Record<string, unknown> } | undefined;
+          return mapping?.boardId === boardId || vroMapping?.boardId === boardId
+            ? [{ adapter, mapping, vroMapping }]
+            : [];
         } catch { return []; }
       });
       if (matching.length !== 1) {
-        res.status(403).json({ error: "Monday webhook board is not uniquely mapped to a configured WorkForm." });
+        res.status(403).json({ error: "Monday webhook board is not uniquely mapped to a configured VRO intake or saved VRO field mapping." });
         return;
       }
-      const { mapping } = matching[0];
+      const { mapping, vroMapping } = matching[0];
       if (eventType === "change_column_value" && event.columnId != null) {
-        const mappedColumnIds = new Set(Object.values(mapping.columnIds || {}));
+        const mappedColumnIds = new Set([
+          ...Object.values(mapping?.columnIds || {}),
+          ...Object.keys(vroMapping?.columns || {}),
+        ].map(String));
         if (!mappedColumnIds.has(String(event.columnId))) {
-          res.status(403).json({ error: "Monday webhook column is outside the configured WorkForm mapping." });
+          res.status(403).json({ error: "Monday webhook column is outside the saved VRO mapping." });
           return;
         }
       }
@@ -506,6 +534,7 @@ export function createMondayWebhookHandler(options: {
       // Durable inbox receipt only: webhook values are untrusted notifications,
       // so downstream processing must re-read the item before using any source data.
       await options.store.createWebhookEvent({
+        webhookEndpointId: options.webhookEndpointId,
         eventType: `monday:${eventType}`,
         externalEventId,
         payload: rawPayload,
@@ -513,7 +542,7 @@ export function createMondayWebhookHandler(options: {
           "content-type": req.get("content-type") || "",
           "user-agent": req.get("user-agent") || "",
         }),
-        signatureValid: "true",
+        signatureValid: options.authenticationMethod === "endpoint_secret" ? "endpoint_secret" : "true",
         status: "received",
       });
       res.status(202).json({ status: "received", boardId, itemId, eventId: externalEventId });
@@ -528,6 +557,7 @@ export function registerMondayWebhookRoutes(app: Express, options?: {
   store?: MondayWebhookStore;
   authenticate?: MondayWebhookRequestAuthenticator;
   authenticationConfigured?: boolean;
+  startWorker?: boolean;
 }) {
   const signingSecret = process.env.MONDAY_WEBHOOK_JWT_SECRET;
   const endpointAudience = process.env.MONDAY_WEBHOOK_ENDPOINT_URL;
@@ -537,4 +567,33 @@ export function registerMondayWebhookRoutes(app: Express, options?: {
     authenticationConfigured: options?.authenticationConfigured ?? Boolean(options?.authenticate || (signingSecret && endpointAudience)),
   });
   app.post("/api/monday-webhook", handler);
+  app.post("/api/monday-webhook/:endpointId/:token", async (req, res) => {
+    try {
+      const endpoint = await (options?.store || storage).getWebhookEndpoint?.(req.params.endpointId);
+      if (!endpoint || endpoint.isEnabled !== "true" ||
+          endpoint.endpointPath !== `/api/monday-webhook/${endpoint.id}` ||
+          !endpoint.secretToken || !/^[A-Za-z0-9_-]{40,100}$/.test(req.params.token)) {
+        res.status(404).json({ error: "Monday webhook endpoint not found." });
+        return;
+      }
+      const expected = Buffer.from(endpoint.secretToken, "hex");
+      const supplied = createHash("sha256").update(req.params.token).digest();
+      if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+        res.status(401).json({ error: "Monday webhook endpoint authentication failed." });
+        return;
+      }
+      const endpointHandler = createMondayWebhookHandler({
+        store: options?.store || storage,
+        authenticate: async () => true,
+        authenticationConfigured: true,
+        webhookEndpointId: endpoint.id,
+        adapterId: endpoint.mcpAdapterId,
+        authenticationMethod: "endpoint_secret",
+      });
+      await endpointHandler(req, res);
+    } catch {
+      res.status(503).json({ error: "Monday webhook endpoint could not be verified." });
+    }
+  });
+  if (options?.startWorker ?? !options?.store) startMondayWebhookWorker();
 }

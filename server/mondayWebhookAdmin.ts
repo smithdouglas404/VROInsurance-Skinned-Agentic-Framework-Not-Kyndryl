@@ -1,0 +1,319 @@
+import type { Express } from "express";
+import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { getExplicitRequestConfigId, storage } from "./storage";
+import { accessPolicy } from "./roleMiddleware";
+import { isAllianzVroCompany } from "./vroAgentStore";
+import { getMondayApiToken, MondayClient } from "./mondayClient";
+import { registerMondayBoardWebhook } from "./mondayWorkForms";
+
+const registrationSchema = z.object({
+  adapterId: z.string().min(1).max(100),
+  boardId: z.string().min(1).max(100),
+  entityType: z.enum(["opportunity", "business_case", "project"]),
+  columns: z.record(z.object({
+    targetField: z.enum(["modeledValue", "evaluationNotes"]),
+  }).strict()).refine(columns => Object.keys(columns).length > 0 && Object.keys(columns).length <= 20),
+  itemLinks: z.record(z.object({
+    entityType: z.enum(["opportunity", "business_case", "project"]),
+    entityId: z.string().min(1).max(200),
+  }).strict()).optional(),
+}).strict();
+
+export function isFinanceActualMondayColumn(title: string): boolean {
+  const normalized = title.trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*[$€£]\s*$/, "").trim();
+  return /^(realized financial value|finance[- ]validated cash|actual realized value)$/i.test(normalized);
+}
+
+export function validateMappedColumns(
+  columns: Record<string, { targetField: "modeledValue" | "evaluationNotes" }>,
+  availableColumns: Array<{ id: string; title: string; type: string }>,
+): string | null {
+  const byId = new Map(availableColumns.map(column => [column.id, column]));
+  for (const [columnId, mapping] of Object.entries(columns)) {
+    const column = byId.get(columnId);
+    if (!column) return `Monday column ${columnId} is not available on this board.`;
+    if (isFinanceActualMondayColumn(column.title)) {
+      return `The Finance actual column "${column.title}" cannot be used as an AI/model input. Map the separate modeled-value column instead.`;
+    }
+    if (mapping.targetField === "modeledValue" && !["numbers", "numeric", "formula", "rating"].includes(column.type.toLowerCase())) {
+      return `The modeled-value mapping must use a numeric Monday column. "${column.title}" is ${column.type}.`;
+    }
+  }
+  return null;
+}
+
+function webhookBaseUrl(): string {
+  const raw = process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL?.trim();
+  if (!raw) throw new Error("Set MONDAY_WEBHOOK_PUBLIC_BASE_URL to the published HTTPS app origin before registering Monday webhooks.");
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error("MONDAY_WEBHOOK_PUBLIC_BASE_URL is not a valid URL."); }
+  if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash ||
+      url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".picard.replit.dev")) {
+    throw new Error("Monday callbacks require the published HTTPS app origin, not a development preview URL.");
+  }
+  return url.origin;
+}
+
+export function registerMondayWebhookAdminRoutes(app: Express) {
+  const admin = accessPolicy.requireRoles("admin");
+  app.get("/api/admin/monday-vro/setup", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const [adapters, boards] = await Promise.all([
+        storage.getMcpAdapters(),
+        new MondayClient({ apiKey: token }).getBoards(),
+      ]);
+      const mondayAdapters = adapters
+        .filter(adapter => adapter.adapterType === "monday")
+        .map(adapter => {
+          let mapping: unknown = null;
+          try {
+            const configuration = JSON.parse(adapter.configuration || "{}") as Record<string, unknown>;
+            mapping = configuration.mondayVroMapping || null;
+          } catch {
+            // Keep malformed adapter configuration visible without exposing it.
+          }
+          return { id: adapter.id, name: adapter.name, status: adapter.status, mapping };
+        });
+      const adapterIds = new Set(mondayAdapters.map(adapter => adapter.id));
+      const endpoints = (await storage.getWebhookEndpoints())
+        .filter(endpoint => endpoint.mcpAdapterId && adapterIds.has(endpoint.mcpAdapterId))
+        .map(endpoint => ({
+          id: endpoint.id,
+          name: endpoint.name,
+          enabled: endpoint.isEnabled === "true",
+          endpointPath: endpoint.endpointPath,
+          eventTypes: endpoint.eventTypes,
+          createdAt: endpoint.createdAt,
+        }));
+      res.json({
+        tokenConfigured: true,
+        callbackConfigured: Boolean(process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL),
+        adapters: mondayAdapters,
+        boards: boards.map(board => ({ id: board.id, name: board.name, state: board.state, kind: board.board_kind })),
+        endpoints,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to load Monday API setup.";
+      res.status(502).json({ error: message });
+    }
+  });
+
+  app.get("/api/admin/monday-vro/boards/:boardId/columns", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const board = await new MondayClient({ apiKey: token }).getBoard(req.params.boardId);
+      const columns = await new MondayClient({ apiKey: token }).getBoardColumns(board.id);
+      res.json({ board: { id: board.id, name: board.name }, columns });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to read Monday board columns.";
+      res.status(502).json({ error: message });
+    }
+  });
+
+  app.post("/api/admin/monday-vro/webhooks/register", admin, async (req, res) => {
+    let endpointId: string | undefined;
+    let adapterIdForRollback: string | undefined;
+    let originalAdapterConfiguration: string | null | undefined;
+    const remoteWebhookIds: string[] = [];
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const request = registrationSchema.parse(req.body);
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const baseUrl = webhookBaseUrl();
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(candidate => candidate.id === request.adapterId && candidate.adapterType === "monday");
+      if (!adapter) {
+        res.status(404).json({ error: "The selected Monday API adapter was not found." });
+        return;
+      }
+      const client = new MondayClient({ apiKey: token });
+      const [board, availableColumns] = await Promise.all([
+        client.getBoard(request.boardId),
+        client.getBoardColumns(request.boardId),
+      ]);
+      const knownColumns = new Set(availableColumns.map(column => column.id));
+      const requestedColumns = Object.keys(request.columns);
+      if (requestedColumns.some(id => !knownColumns.has(id))) {
+        res.status(400).json({ error: "At least one mapped column does not exist on the selected Monday board." });
+        return;
+      }
+      const mappingError = validateMappedColumns(request.columns, availableColumns);
+      if (mappingError) {
+        res.status(400).json({ error: mappingError });
+        return;
+      }
+
+      const existingEndpoints = await storage.getWebhookEndpoints(adapter.sourceSystemId || undefined);
+      const alreadyRegistered = existingEndpoints.some(endpoint => {
+        if (endpoint.mcpAdapterId !== adapter.id || endpoint.isEnabled !== "true") return false;
+        try {
+          return JSON.parse(endpoint.eventTypes || "{}").boardId === request.boardId;
+        } catch {
+          return false;
+        }
+      });
+      if (alreadyRegistered) {
+        res.status(409).json({ error: "This board already has an active VRO webhook. Disconnect it before registering a replacement." });
+        return;
+      }
+
+      const adapterConfig = (() => {
+        try { return JSON.parse(adapter.configuration || "{}") as Record<string, unknown>; }
+        catch { throw new Error("The Monday adapter configuration is not valid JSON; no VRO mapping was saved."); }
+      })();
+      originalAdapterConfiguration = adapter.configuration;
+      adapterIdForRollback = adapter.id;
+      adapterConfig.mondayVroMapping = {
+        configId,
+        boardId: request.boardId,
+        entityType: request.entityType,
+        columns: request.columns,
+        itemLinks: request.itemLinks || {},
+        version: new Date().toISOString(),
+      };
+      await storage.updateMcpAdapter(adapter.id, { configuration: JSON.stringify(adapterConfig) });
+
+      const secret = randomBytes(32).toString("base64url");
+      const secretHash = createHash("sha256").update(secret).digest("hex");
+      const endpoint = await storage.createWebhookEndpoint({
+        name: `Allianz VRO — ${board.name}`,
+        description: "Authenticated Monday-to-VRO temporal update feed.",
+        sourceSystemId: adapter.sourceSystemId,
+        mcpAdapterId: adapter.id,
+        endpointPath: "/api/monday-webhook/pending",
+        secretToken: secretHash,
+        isEnabled: "true",
+        eventTypes: JSON.stringify({ boardId: request.boardId, columns: requestedColumns }),
+      });
+      endpointId = endpoint.id;
+      const endpointPath = `/api/monday-webhook/${endpoint.id}`;
+      await storage.updateWebhookEndpoint(endpoint.id, { endpointPath });
+      const callbackUrl = `${baseUrl}${endpointPath}/${secret}`;
+
+      for (const columnId of requestedColumns) {
+        const registered = await registerMondayBoardWebhook(
+          (query, variables) => client.graphql(query, variables),
+          { boardId: request.boardId, url: callbackUrl, columnId },
+        );
+        remoteWebhookIds.push(registered.id);
+      }
+
+      await storage.updateWebhookEndpoint(endpoint.id, {
+        eventTypes: JSON.stringify({ boardId: request.boardId, webhookIds: remoteWebhookIds, columns: requestedColumns }),
+      });
+      res.status(201).json({
+        status: "registered",
+        boardId: request.boardId,
+        boardName: board.name,
+        endpointId: endpoint.id,
+        mappedColumnIds: requestedColumns,
+        webhookCount: remoteWebhookIds.length,
+      });
+    } catch (error) {
+      if (remoteWebhookIds.length) {
+        const token = getMondayApiToken();
+        if (token) {
+          const client = new MondayClient({ apiKey: token });
+          for (const id of remoteWebhookIds) {
+            try {
+              await client.graphql(`mutation DeleteVROWebhook($webhookId: ID!) { delete_webhook(id: $webhookId) { id } }`, { webhookId: id });
+            } catch {
+              console.error("[Monday VRO] A partially registered webhook could not be removed.");
+            }
+          }
+        }
+      }
+      if (endpointId) {
+        try { await storage.deleteWebhookEndpoint(endpointId); } catch { /* Leave the failed endpoint visible for admin repair. */ }
+      }
+      if (adapterIdForRollback) {
+        try { await storage.updateMcpAdapter(adapterIdForRollback, { configuration: originalAdapterConfiguration || "{}" }); }
+        catch { console.error("[Monday VRO] Failed to restore the prior Monday field mapping after registration rollback."); }
+      }
+      const message = error instanceof Error ? error.message : "Monday webhook registration failed.";
+      const status = /MONDAY_WEBHOOK_PUBLIC_BASE_URL|published HTTPS/i.test(message) ? 412 :
+        error instanceof z.ZodError ? 400 : /not found/i.test(message) ? 404 : 502;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.delete("/api/admin/monday-vro/webhooks/:endpointId", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const endpoint = await storage.getWebhookEndpoint(req.params.endpointId);
+      if (!endpoint?.mcpAdapterId) {
+        res.status(404).json({ error: "Monday webhook endpoint not found." });
+        return;
+      }
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(candidate => candidate.id === endpoint.mcpAdapterId && candidate.adapterType === "monday");
+      if (!adapter) {
+        res.status(404).json({ error: "The webhook is not attached to a Monday API adapter." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      let registration: { boardId?: string; webhookIds?: string[] } = {};
+      try { registration = JSON.parse(endpoint.eventTypes || "{}"); } catch { /* Unknown remote hooks cannot be deleted safely. */ }
+      if (!registration.webhookIds?.length) {
+        res.status(409).json({ error: "This endpoint has no recorded Monday webhook IDs, so it cannot be safely disconnected automatically." });
+        return;
+      }
+      const client = new MondayClient({ apiKey: token });
+      for (const webhookId of registration.webhookIds) {
+        await client.graphql(`mutation DeleteVROWebhook($webhookId: ID!) { delete_webhook(id: $webhookId) { id } }`, { webhookId });
+      }
+      await storage.deleteWebhookEndpoint(endpoint.id);
+      try {
+        const configuration = JSON.parse(adapter.configuration || "{}") as Record<string, unknown>;
+        const mapping = configuration.mondayVroMapping as { boardId?: string } | undefined;
+        if (mapping?.boardId === registration.boardId) {
+          delete configuration.mondayVroMapping;
+          await storage.updateMcpAdapter(adapter.id, { configuration: JSON.stringify(configuration) });
+        }
+      } catch {
+        // Remote subscription and endpoint are already removed; malformed config is left for admin repair.
+      }
+      res.json({ status: "disconnected", endpointId: endpoint.id });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Monday webhook disconnect failed.";
+      res.status(502).json({ error: message });
+    }
+  });
+}

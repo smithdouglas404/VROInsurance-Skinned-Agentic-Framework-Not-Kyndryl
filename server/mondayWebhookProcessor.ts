@@ -1,0 +1,239 @@
+import { sql } from "drizzle-orm";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { mondayVroTemporalFacts, type WebhookEvent } from "@shared/schema";
+import { db } from "./db";
+import { MondayClient, getMondayApiToken, type MondayItem } from "./mondayClient";
+import { storage } from "./storage";
+import { broadcastVroRefresh } from "./websocket";
+import { persistMondayWebhookProjection, type MondayGraphProjection } from "./vroTemporalGraph";
+
+type TargetField = "modeledValue" | "evaluationNotes";
+type EntityType = "opportunity" | "business_case" | "project";
+interface MondayVroMapping {
+  configId: string;
+  boardId: string;
+  version?: string;
+  entityType: EntityType;
+  columns: Record<string, { targetField: TargetField }>;
+  itemLinks?: Record<string, { entityType: EntityType; entityId: string }>;
+}
+interface MondayEventBody {
+  event?: {
+    boardId?: string | number;
+    itemId?: string | number;
+    pulseId?: string | number;
+    type?: string;
+    columnId?: string | number;
+  };
+}
+interface ProcessorStore {
+  getWebhookEvents(webhookEndpointId?: string, limit?: number): Promise<WebhookEvent[]>;
+  getMcpAdapters(): Promise<Array<{ id: string; adapterType: string; configuration: string | null }>>;
+  getWebhookEndpoint?(id: string): Promise<{ mcpAdapterId: string | null } | undefined>;
+  updateWebhookEventStatus(id: string, status: string, error?: string): Promise<void>;
+}
+
+function parseMapping(configuration: string | null): MondayVroMapping | null {
+  try {
+    const parsed = JSON.parse(configuration || "{}") as Record<string, unknown>;
+    const mapping = parsed.mondayVroMapping as Partial<MondayVroMapping> | undefined;
+    if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID || !mapping.boardId ||
+        !["opportunity", "business_case", "project"].includes(String(mapping.entityType)) ||
+        !mapping.columns || typeof mapping.columns !== "object") return null;
+    const columns = Object.fromEntries(Object.entries(mapping.columns).filter(([, target]) =>
+      !!target && ["modeledValue", "evaluationNotes"].includes(String((target as { targetField?: unknown }).targetField)),
+    )) as MondayVroMapping["columns"];
+    if (Object.keys(columns).length !== Object.keys(mapping.columns).length) return null;
+    return { ...mapping as MondayVroMapping, columns };
+  } catch {
+    return null;
+  }
+}
+
+function parseEvent(payload: string): { boardId: string; itemId: string } | null {
+  try {
+    const event = (JSON.parse(payload) as MondayEventBody).event;
+    const boardId = event?.boardId == null ? "" : String(event.boardId);
+    const itemId = event?.itemId ?? event?.pulseId;
+    if (!boardId || itemId == null) return null;
+    return { boardId, itemId: String(itemId) };
+  } catch {
+    return null;
+  }
+}
+
+function mappedValue(item: MondayItem, columnId: string, targetField: TargetField): string | number | null {
+  const column = item.column_values?.find(value => value.id === columnId);
+  if (!column) return null;
+  if (targetField === "evaluationNotes") {
+    const value = (column.text || "").trim();
+    return value ? value.slice(0, 6000) : null;
+  }
+  let raw: unknown;
+  try { raw = column.value ? JSON.parse(column.value) : null; } catch { raw = null; }
+  const candidate = raw && typeof raw === "object" && "number" in raw
+    ? (raw as { number?: unknown }).number
+    : raw;
+  if (candidate === null || candidate === undefined || candidate === "") return null;
+  const numeric = typeof candidate === "number" ? candidate :
+    typeof candidate === "string" && /^-?\d+(?:\.\d+)?$/.test(candidate.trim()) ? Number(candidate) : NaN;
+  if (!Number.isFinite(numeric)) throw new Error(`Mapped Monday column ${columnId} is not a plain numeric value.`);
+  return numeric;
+}
+
+export async function ensureMondayVroTemporalFactSchema() {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS monday_vro_temporal_facts (
+    id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+    config_id text NOT NULL,
+    board_id text NOT NULL,
+    item_id text NOT NULL,
+    item_name text NOT NULL,
+    entity_type text NOT NULL,
+    entity_id text NOT NULL,
+    target_field text NOT NULL,
+    source_column_id text NOT NULL,
+    value jsonb NOT NULL,
+    source_event_id varchar NOT NULL REFERENCES webhook_events(id) ON DELETE CASCADE,
+    mapping_version text NOT NULL,
+    source_updated_at timestamp,
+    recorded_at timestamp NOT NULL DEFAULT now()
+  )`);
+  await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS monday_vro_temporal_facts_event_field_uidx
+    ON monday_vro_temporal_facts(source_event_id, source_column_id)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS monday_vro_temporal_facts_entity_history_idx
+    ON monday_vro_temporal_facts(config_id, entity_type, entity_id, recorded_at)`);
+}
+
+export async function processMondayWebhookEvent(
+  event: WebhookEvent,
+  dependencies: {
+    store: ProcessorStore;
+    rereadItem: (boardId: string, itemId: string) => Promise<MondayItem>;
+    persist?: (facts: typeof mondayVroTemporalFacts.$inferInsert[]) => Promise<void>;
+    projectGraph?: (projection: MondayGraphProjection) => Promise<void>;
+    publishRefresh?: (configId: string, details?: { entityId?: string; targetFields?: string[] }) => void;
+  },
+): Promise<{ status: "processed" | "ignored"; factCount: number }> {
+  const parsed = parseEvent(event.payload);
+  if (!parsed) throw new Error("Stored Monday event is missing its board or item ID.");
+  const linkedAdapterId = event.webhookEndpointId
+    ? (await dependencies.store.getWebhookEndpoint?.(event.webhookEndpointId))?.mcpAdapterId
+    : null;
+  const adapters = await dependencies.store.getMcpAdapters();
+  const candidates = adapters.flatMap(adapter => {
+    if (adapter.adapterType !== "monday" || (linkedAdapterId && adapter.id !== linkedAdapterId)) return [];
+    const mapping = parseMapping(adapter.configuration);
+    return mapping?.boardId === parsed.boardId ? [{ mapping }] : [];
+  });
+  if (candidates.length !== 1) {
+    throw new Error("No unique, saved Allianz VRO field mapping exists for this Monday board.");
+  }
+  const { mapping } = candidates[0];
+  const item = await dependencies.rereadItem(parsed.boardId, parsed.itemId);
+  const link = mapping.itemLinks?.[item.id];
+  const entityType = link?.entityType || mapping.entityType;
+  const entityId = link?.entityId || `monday:${parsed.boardId}:${item.id}`;
+  const facts: typeof mondayVroTemporalFacts.$inferInsert[] = [];
+  for (const [columnId, { targetField }] of Object.entries(mapping.columns)) {
+    const value = mappedValue(item, columnId, targetField);
+    if (value === null) continue;
+    facts.push({
+      configId: mapping.configId,
+      boardId: parsed.boardId,
+      itemId: item.id,
+      itemName: item.name.slice(0, 500),
+      entityType,
+      entityId,
+      targetField,
+      sourceColumnId: columnId,
+      value,
+      sourceEventId: event.id,
+      mappingVersion: mapping.version || "1",
+      sourceUpdatedAt: item.updated_at ? new Date(item.updated_at) : null,
+    });
+  }
+  if (facts.length) {
+    const projection: MondayGraphProjection = {
+      configId: mapping.configId,
+      boardId: parsed.boardId,
+      itemId: item.id,
+      itemName: item.name.slice(0, 500),
+      mappedEntityType: entityType,
+      ...(link ? { mappedEntityId: link.entityId } : {}),
+      sourceEventId: event.id,
+      sourceRevision: item.updated_at || event.externalEventId || event.id,
+      sourceUpdatedAt: item.updated_at ? new Date(item.updated_at) : null,
+      mappingVersion: mapping.version || "1",
+      values: facts.map(fact => ({
+        targetField: fact.targetField,
+        sourceColumnId: fact.sourceColumnId,
+        sourceColumnTitle: item.column_values?.find(column => column.id === fact.sourceColumnId)?.title,
+        value: fact.value,
+      })),
+    };
+    if (dependencies.persist) {
+      await dependencies.persist(facts);
+      await dependencies.projectGraph?.(projection);
+    } else {
+      await persistMondayWebhookProjection(facts, projection);
+    }
+    dependencies.publishRefresh?.(mapping.configId, {
+      entityId,
+      targetFields: [...new Set(facts.map(fact => fact.targetField))],
+    });
+    return { status: "processed", factCount: facts.length };
+  }
+  return { status: "ignored", factCount: 0 };
+}
+
+let workerTimer: NodeJS.Timeout | null = null;
+let workerRun: Promise<void> | null = null;
+
+export function startMondayWebhookWorker(options: {
+  store?: ProcessorStore;
+  intervalMs?: number;
+  client?: MondayClient;
+  onRefresh?: (configId: string) => void;
+} = {}) {
+  if (workerTimer) return;
+  const store = options.store || storage;
+  const token = getMondayApiToken();
+  const client = options.client || (token ? new MondayClient({ apiKey: token }) : null);
+  const schemaReady = ensureMondayVroTemporalFactSchema().then(() => true).catch(error => {
+    console.error("[Monday VRO] Temporal fact schema initialization failed:", error instanceof Error ? error.message : "unknown");
+    return false;
+  });
+  const run = async () => {
+    if (workerRun) return workerRun;
+    workerRun = (async () => {
+      try {
+        if (!await schemaReady) return;
+        const events = await store.getWebhookEvents(undefined, 200);
+        for (const event of events) {
+          if (event.status !== "received" || !event.eventType?.startsWith("monday:")) continue;
+          await store.updateWebhookEventStatus(event.id, "processing");
+          try {
+            if (!client) throw new Error("Monday API token is not configured for source re-reads.");
+            const result = await processMondayWebhookEvent(event, {
+              store,
+              rereadItem: (boardId, itemId) => client.getItem(boardId, itemId),
+              publishRefresh: options.onRefresh || broadcastVroRefresh,
+            });
+            await store.updateWebhookEventStatus(event.id, result.status);
+          } catch (error) {
+            const message = error instanceof Error ? error.message.slice(0, 1000) : "Monday source processing failed.";
+            await store.updateWebhookEventStatus(event.id, "failed", message);
+            console.error("[Monday VRO] Event processing failed:", message);
+          }
+        }
+      } catch (error) {
+        console.error("[Monday VRO] Worker poll failed:", error instanceof Error ? error.message : "unknown");
+      }
+    })().finally(() => { workerRun = null; });
+    return workerRun;
+  };
+  void run();
+  workerTimer = setInterval(() => { void run(); }, options.intervalMs ?? 3000);
+  workerTimer.unref?.();
+}
+

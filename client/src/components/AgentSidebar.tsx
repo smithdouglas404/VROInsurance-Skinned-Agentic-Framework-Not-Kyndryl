@@ -710,6 +710,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           {[
             { href: '/settings', icon: Settings, label: 'Settings', testId: 'nav-settings', ariaLabel: 'Navigate to Settings' },
             { href: '/mcp-config', icon: Network, label: 'MCP Config', testId: 'nav-mcp-config', ariaLabel: 'Navigate to MCP Configuration' },
+            { href: '/admin/monday-vro', icon: Network, label: 'Monday API', testId: 'nav-monday-api', ariaLabel: 'Navigate to Monday API setup' },
           ].map(item => {
             const linkEl = (
               <Link key={item.href} href={item.href} onClick={closeMobile} aria-label={item.ariaLabel}>

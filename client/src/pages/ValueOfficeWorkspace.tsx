@@ -15,6 +15,7 @@ import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
 import { VroObjectivesPanel } from "@/components/value/VroObjectivesPanel";
 import { useVroPortfolio } from "@/hooks/useVroPortfolio";
+import { MondayValueHistory } from "@/components/value/MondayValueHistory";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { latestSavedVroAnalysis, hasVroAgentReviewFlag, previewSavedVroAnalysis } from "@/lib/valueOfficeDashboard";
@@ -172,6 +173,9 @@ export default function ValueOfficeWorkspace() {
   const latestAnalysisFlagged = hasVroAgentReviewFlag(latestAnalysis);
   const recentValueEvents = [...(opState?.events ?? [])]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
+  const latestMondayModeledValue = [...vro.mondayUpdates]
+    .filter(fact => fact.targetField === "modeledValue" && typeof fact.value === "number")
+    .sort((a, b) => Date.parse(String(b.recordedAt)) - Date.parse(String(a.recordedAt)))[0];
   const valueTotals = portfolio ? vroPortfolioTotals(portfolio) : null;
 
   return <div className="value-office-shell value-office-unified">
@@ -290,7 +294,12 @@ export default function ValueOfficeWorkspace() {
                   <MetricCard label="Project delivery health" value={streamHealth.label}
                     note={`${streamHealth.projectCount} linked projects · source status only`}
                     fields={explanation("Project delivery health", "Conservative status rollup from current linked project statuses.", projects.map(project => `${project.name}: ${project.status}`).join("; ") || unavailable, unavailable, "Tenant-linked VRO projects.", unavailable, "No progress percentage is inferred because the source API does not return one.", unavailable, "Current project status values are refreshed from the VRO portfolio query.")} />
+                   {latestMondayModeledValue && <MetricCard label="Modeled value at current delivery health"
+                     value={euro(latestMondayModeledValue.value as number)}
+                     note={`${latestMondayModeledValue.itemName} · Monday source · ${when(String(latestMondayModeledValue.recordedAt))}`}
+                     fields={explanation("Modeled value at current delivery health", "Latest saved Monday value, re-read from its source item after a mapped column change.", `${latestMondayModeledValue.itemName} · recorded ${when(String(latestMondayModeledValue.recordedAt))}`, "Selected Monday board and mapped modeled-value column.", "Mapped Monday item.", unavailable, "This is a planning/model value, not Finance-validated realized value.", `Monday item ${latestMondayModeledValue.itemId} · column ${latestMondayModeledValue.sourceColumnId}`, "A tenant-scoped WebSocket event invalidates this VRO query so the screen reads the saved source fact again.")} />}
                 </div>
+                 <MondayValueHistory updates={vro.mondayUpdates} />
                 <div className="grid gap-3 xl:grid-cols-2">
                   <Panel title="VRO Agent · saved analysis" subtitle="Latest persisted advisory note from the existing VRO Agent workflow. It cannot change approvals, baselines or actuals.">
                     {latestAnalysis?.error ? <p role="alert" className="px-4 pb-4 text-sm text-destructive">Saved analysis failed: {latestAnalysis.error}</p>

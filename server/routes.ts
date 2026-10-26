@@ -93,6 +93,7 @@ import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { registerMondayWebhookRoutes } from "./mondayWorkForms";
+import { registerMondayWebhookAdminRoutes } from "./mondayWebhookAdmin";
 import { registerMCPServer } from "./mcpServer";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
@@ -361,6 +362,7 @@ export async function registerRoutes(
   // authenticated tenant role. routeAccessPolicy keeps stateless AI responses
   // and the explicitly public client-management workflow separate.
   app.use("/api", accessPolicy.writeBoundary);
+  registerMondayWebhookAdminRoutes(app);
 
   registerAuthRoutes(app);
   registerVroDemoPersonaRoutes(app);

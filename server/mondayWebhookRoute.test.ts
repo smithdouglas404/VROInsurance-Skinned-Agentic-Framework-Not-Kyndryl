@@ -1,15 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import express from "express";
 import { createServer } from "node:http";
 import type { Request } from "express";
+import { isFinanceActualMondayColumn, validateMappedColumns } from "./mondayWebhookAdmin";
 import {
   createMondayWebhookJwtAuthenticator,
   registerMondayBoardWebhook,
   registerMondayWebhookRoutes,
   type MondayWebhookStore,
 } from "./mondayWorkForms";
+
+test("Monday VRO mapping keeps Finance actual columns out of model inputs", () => {
+  assert.equal(isFinanceActualMondayColumn("Realized Financial Value ($)"), true);
+  assert.equal(isFinanceActualMondayColumn("Modeled Value at Current Delivery Health"), false);
+  assert.match(
+    validateMappedColumns(
+      { actual: { targetField: "modeledValue" } },
+      [{ id: "actual", title: "Realized Financial Value ($)", type: "numbers" }],
+    ) || "",
+    /cannot be used as an AI\/model input/,
+  );
+  assert.equal(
+    validateMappedColumns(
+      { modeled: { targetField: "modeledValue" } },
+      [{ id: "modeled", title: "Modeled Value at Current Delivery Health", type: "numbers" }],
+    ),
+    null,
+  );
+});
 
 function signedMondayJwt(secret: string, audience: string, issuedAt: number, expiresAt: number) {
   const encodedHeader = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
@@ -190,6 +210,64 @@ test("uploaded GraphQL webhook registration shape uses runtime board ID and HTTP
   }), /HTTPS/);
 });
 
+test("Monday can register a specific mapped column instead of subscribing to every board change", async () => {
+  let queryText = "";
+  let variables: Record<string, unknown> | undefined;
+  await registerMondayBoardWebhook(async <T>(query: string, input?: Record<string, unknown>) => {
+    queryText = query;
+    variables = input;
+    return { create_webhook: { id: "column-hook", board_id: "board-42" } } as T;
+  }, { boardId: "board-42", url: "https://example.test/api/monday-webhook", columnId: "modeled_value" });
+  assert.match(queryText, /change_specific_column_value/);
+  assert.deepEqual(variables, {
+    boardId: "board-42",
+    url: "https://example.test/api/monday-webhook",
+    config: { columnId: "modeled_value" },
+  });
+});
+
+test("path-authenticated Monday callback validates the endpoint secret before challenge or event handling", async () => {
+  const fixture = fakeStore();
+  const token = Buffer.alloc(32, 11).toString("base64url");
+  const endpointId = "endpoint-1";
+  const secretHash = createHash("sha256").update(token).digest("hex");
+  const store = {
+    ...fixture.store,
+    async getWebhookEndpoint(id: string) {
+      return id === endpointId ? {
+        id: endpointId,
+        mcpAdapterId: "monday-adapter",
+        endpointPath: `/api/monday-webhook/${endpointId}`,
+        secretToken: secretHash,
+        isEnabled: "true",
+      } : undefined;
+    },
+  } as MondayWebhookStore;
+  await withServer(app => registerMondayWebhookRoutes(app, { store }), async baseUrl => {
+    const badToken = await fetch(`${baseUrl}/api/monday-webhook/${endpointId}/${"a".repeat(43)}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ challenge: "challenge-test" }),
+    });
+    assert.equal(badToken.status, 401);
+    assert.equal(fixture.saved.length, 0);
+
+    const challenge = await fetch(`${baseUrl}/api/monday-webhook/${endpointId}/${token}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ challenge: "challenge-test" }),
+    });
+    assert.equal(challenge.status, 200);
+    assert.deepEqual(await challenge.json(), { challenge: "challenge-test" });
+
+    const event = await fetch(`${baseUrl}/api/monday-webhook/${endpointId}/${token}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ event: { boardId: "123", itemId: "987", columnId: "real_col", type: "change_column_value" } }),
+    });
+    assert.equal(event.status, 202);
+    assert.equal(fixture.saved[0].webhookEndpointId, endpointId);
+    assert.equal(fixture.saved[0].signatureValid, "endpoint_secret");
+  });
+});
+
 test("Monday JWT verifier checks its app audience, signature, expiry, and freshness", async () => {
   const secret = "local-only-test-secret";
   const now = Math.floor(Date.now() / 1000);
@@ -200,7 +278,9 @@ test("Monday JWT verifier checks its app audience, signature, expiry, and freshn
   assert.equal(await authenticate(request, { event: { boardId: "123", pulseId: "987", type: "create_item" } }), true);
   assert.equal(await createMondayWebhookJwtAuthenticator(secret, "https://other.example.test/api/monday-webhook")(request, {}), false);
   assert.equal(await createMondayWebhookJwtAuthenticator(undefined, audience)(request, {}), false);
-  const badSignature = { get: () => `${token.slice(0, -1)}x` } as unknown as Request;
+  const [header, claims, signature] = token.split(".");
+  const alteredSignature = `${signature[0] === "a" ? "b" : "a"}${signature.slice(1)}`;
+  const badSignature = { get: () => `${header}.${claims}.${alteredSignature}` } as unknown as Request;
   assert.equal(await authenticate(badSignature, {}), false);
 
   const expired = signedMondayJwt(secret, audience, now - 500, now - 1);

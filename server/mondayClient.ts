@@ -28,10 +28,18 @@ export interface MondayGroup {
   position: string;
 }
 
+export interface MondayBoardColumn {
+  id: string;
+  title: string;
+  type: string;
+}
+
 export interface MondayItem {
   id: string;
   name: string;
   state: string;
+  updated_at?: string;
+  board?: { id: string };
   group: { id: string; title: string };
   column_values: MondayColumnValue[];
   subitems?: MondayItem[];
@@ -160,6 +168,17 @@ export class MondayClient {
     return data.boards[0]?.groups || [];
   }
 
+  async getBoardColumns(boardId: string): Promise<MondayBoardColumn[]> {
+    const data = await this.graphql<{ boards: { columns: MondayBoardColumn[] }[] }>(`
+      query($boardId: [ID!]) {
+        boards(ids: $boardId) {
+          columns { id title type }
+        }
+      }
+    `, { boardId: [boardId] });
+    return data.boards[0]?.columns || [];
+  }
+
   async getItems(boardId: string): Promise<MondayItem[]> {
     const query = `
       query($boardId: [ID!]) {
@@ -199,6 +218,34 @@ export class MondayClient {
     `;
     const data = await this.graphql<{ boards: { items_page: { items: MondayItem[] } }[] }>(query, { boardId: [boardId] });
     return data.boards[0]?.items_page?.items || [];
+  }
+
+  async getItem(boardId: string, itemId: string): Promise<MondayItem> {
+    const query = `
+      query($itemIds: [ID!]) {
+        items(ids: $itemIds) {
+          id
+          name
+          state
+          updated_at
+          board { id }
+          group { id title }
+          column_values {
+            id
+            title: text
+            text
+            value
+            type
+          }
+        }
+      }
+    `;
+    const data = await this.graphql<{ items: MondayItem[] }>(query, { itemIds: [itemId] });
+    const item = data.items?.[0];
+    if (!item || String(item.board?.id || "") !== String(boardId)) {
+      throw new Error("Monday item was not found on the configured VRO board.");
+    }
+    return item;
   }
 
   private getColumnValue(item: MondayItem, columnTitle: string): string {

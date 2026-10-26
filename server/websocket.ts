@@ -1,9 +1,11 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { Server } from 'http';
 import { log } from './log';
+import { ALLIANZ_VRO_CONFIG_ID } from '@shared/vroAgent';
 
 let wss: WebSocketServer | null = null;
 const clients = new Set<WebSocket>();
+const vroSubscriptions = new Map<WebSocket, string>();
 
 export function setupWebSocket(server: Server) {
   // Share the HTTP server with Vite's HMR socket. A path-bound WebSocketServer
@@ -29,6 +31,9 @@ export function setupWebSocket(server: Server) {
         const data = JSON.parse(message.toString());
         if (data.type === 'ping') {
           ws.send(JSON.stringify({ type: 'pong' }));
+        } else if (data.type === 'subscribe_vro' && data.configId === ALLIANZ_VRO_CONFIG_ID) {
+          // The current live Monday webhook mapping is explicitly scoped to the Allianz demo tenant.
+          vroSubscriptions.set(ws, ALLIANZ_VRO_CONFIG_ID);
         }
       } catch (e) {
         log('Invalid WebSocket message received', 'websocket');
@@ -37,12 +42,14 @@ export function setupWebSocket(server: Server) {
 
     ws.on('close', () => {
       clients.delete(ws);
+      vroSubscriptions.delete(ws);
       log('WebSocket client disconnected', 'websocket');
     });
 
     ws.on('error', (error) => {
       log(`WebSocket error: ${error.message}`, 'websocket');
       clients.delete(ws);
+      vroSubscriptions.delete(ws);
     });
 
     ws.send(JSON.stringify({ type: 'connected', message: 'Real-time notifications active' }));
@@ -50,6 +57,25 @@ export function setupWebSocket(server: Server) {
 
   log('WebSocket server initialized on /ws', 'websocket');
   return wss;
+}
+
+/** Sends only a tenant-scoped invalidation signal; no source values or notes travel over the socket. */
+export function broadcastVroRefresh(
+  configId: string,
+  details?: { entityId?: string; targetFields?: string[] },
+) {
+  if (!wss || configId !== ALLIANZ_VRO_CONFIG_ID) return;
+  const payload = JSON.stringify({
+    type: 'vro-value-updated',
+    data: {
+      configId,
+      ...(details?.entityId ? { entityId: details.entityId } : {}),
+      ...(details?.targetFields?.length ? { targetFields: details.targetFields } : {}),
+    },
+  });
+  vroSubscriptions.forEach((subscribedConfig, client) => {
+    if (subscribedConfig === configId && client.readyState === WebSocket.OPEN) client.send(payload);
+  });
 }
 
 export function broadcastNotification(notification: {

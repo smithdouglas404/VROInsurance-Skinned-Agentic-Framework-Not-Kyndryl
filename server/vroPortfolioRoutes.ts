@@ -2,7 +2,9 @@ import type { Express, Request, RequestHandler } from "express";
 import { z, ZodError } from "zod";
 import { generateText } from "ai";
 import { createHash } from "node:crypto";
+import { desc, eq } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID, VroConflictError, VroInputError, calculateVroValue } from "@shared/vroAgent";
+import { mondayVroTemporalFacts } from "@shared/schema";
 import {
   createVroPortfolio, parseVroPortfolio, portfolioEnvelopeSchema, validateVroSkill, defaultPropertySample,
   vroRecommendations, vroPortfolioTotals, type VroPortfolioState, type VroSkillRun, type VroProjectSummary,
@@ -14,6 +16,9 @@ import { databaseVroPortfolioStore, appendVroSkillRun, type VroPortfolioStore } 
 import { executeNativeVroSkill, probeVroNativeSkills } from "./vroNativeSkills";
 import { getModel } from "./aiModels";
 import { reconcileValueOperations } from "./valueOperationsRoutes";
+import { db } from "./db";
+import { ensureMondayVroTemporalFactSchema } from "./mondayWebhookProcessor";
+import { readVroTemporalGraph } from "./vroTemporalGraph";
 
 const sampleSchema = z.object({
   policy: z.string().trim().min(1).max(200), location: z.string().trim().min(1).max(300),
@@ -98,7 +103,38 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
     res.setHeader("Cache-Control", "no-store");
     try {
       const who = await identity(req);
-      res.json({ state: who.member ? await store.load(who.id) : createVroPortfolio(), projects: await projectsFor(who.id), canPersist: who.canPersist, canReviewFinance: who.canReviewFinance, actorId: who.user });
+      if (who.member) await ensureMondayVroTemporalFactSchema();
+      const [state, projects, mondayUpdates] = await Promise.all([
+        who.member ? store.load(who.id) : Promise.resolve(createVroPortfolio()),
+        projectsFor(who.id),
+        who.member
+          ? db.select().from(mondayVroTemporalFacts).where(eq(mondayVroTemporalFacts.configId, who.id))
+            .orderBy(desc(mondayVroTemporalFacts.recordedAt)).limit(250)
+          : Promise.resolve([]),
+      ]);
+      res.json({ state, projects, mondayUpdates, canPersist: who.canPersist, canReviewFinance: who.canReviewFinance, actorId: who.user });
+    } catch (error) { failure(error, res); }
+  });
+  app.get("/api/vro-portfolio/graph", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const who = await identity(req);
+      if (!who.member) throw new VroHttpError(401, "Sign in to inspect the Allianz VRO graph.");
+      const query = z.object({
+        entityId: z.string().trim().min(1).max(200).optional(),
+        recordedAsOf: z.string().datetime({ offset: true }).optional(),
+        limit: z.coerce.number().int().min(1).max(500).default(100),
+      }).strict().parse(req.query);
+      const graph = await readVroTemporalGraph(who.id, {
+        entityId: query.entityId,
+        recordedAsOf: query.recordedAsOf ? new Date(query.recordedAsOf) : undefined,
+        limit: query.limit,
+      });
+      res.json({
+        ...graph,
+        recordedAsOf: query.recordedAsOf || null,
+        scope: "Allianz VRO tenant only",
+      });
     } catch (error) { failure(error, res); }
   });
   app.post("/api/vro-portfolio/commands", guard, async (req, res) => {

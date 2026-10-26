@@ -2963,7 +2963,7 @@ export class DatabaseStorage implements IStorage {
       status,
       processingError: error || null,
       syncJobRunId: syncJobRunId || null,
-      processedAt: status === 'processed' || status === 'failed' ? new Date() : null
+      processedAt: status === 'processed' || status === 'ignored' || status === 'failed' ? new Date() : null
     }).where(eq(webhookEvents.id, id));
   }
 

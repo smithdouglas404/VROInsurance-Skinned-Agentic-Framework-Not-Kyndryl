@@ -6,6 +6,8 @@ import { fetchValueStreamsDashboard, valueStreamsDashboardQueryKey } from "@/lib
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { applyVroPortfolio, parseVroPortfolio, type VroPortfolioState, type VroPortfolioCommand, type VroProjectSummary, type VroPolicySample } from "@shared/vroPortfolio";
 import type { BusinessOutcomesResponse } from "@shared/businessOutcomes";
+import type { MondayVroTemporalFact } from "@shared/schema";
+import { useWebSocketContext } from "@/contexts/WebSocketContext";
 
 export interface VroStreamSummary {
   id: string; name: string; description: string | null; owner: string | null;
@@ -13,7 +15,14 @@ export interface VroStreamSummary {
   impactedMetrics: { vro: { id: string; name: string; value: number | null; target: number | null; unit: string }[] };
   projects: { division: { id: string; name: string; status: string }[]; theme: { id: string; name: string; status: string }[] };
 }
-interface Response { state: VroPortfolioState; projects: VroProjectSummary[]; canPersist: boolean; canReviewFinance: boolean; actorId: string | null }
+interface Response {
+  state: VroPortfolioState;
+  projects: VroProjectSummary[];
+  mondayUpdates?: MondayVroTemporalFact[];
+  canPersist: boolean;
+  canReviewFinance: boolean;
+  actorId: string | null;
+}
 async function json<T>(response: globalThis.Response): Promise<T> {
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
@@ -21,10 +30,14 @@ async function json<T>(response: globalThis.Response): Promise<T> {
 }
 export function useVroPortfolio() {
   const company = useCompanyConfig();
+  const { isConnected, sendMessage } = useWebSocketContext();
   const enabled = company.id === ALLIANZ_VRO_CONFIG_ID;
   const cache = useQueryClient();
   const queryKey = ["vro-portfolio", company.id];
   const headers = { "x-config-id": company.id };
+  useEffect(() => {
+    if (enabled && isConnected) sendMessage({ type: "subscribe_vro", configId: company.id });
+  }, [company.id, enabled, isConnected, sendMessage]);
   const streamsQuery = useQuery({
     queryKey: valueStreamsDashboardQueryKey(company.id),
     enabled,
@@ -114,6 +127,7 @@ export function useVroPortfolio() {
   });
   return {
     enabled, state, projects: query.data?.projects || [], streams: streamsQuery.data?.valueStreams || [],
+    mondayUpdates: query.data?.mondayUpdates || [],
     storageMode: shared ? "team" as const : "device" as const,
     canPersist: !!query.data?.canPersist, canReviewFinance: !!query.data?.canReviewFinance,
     isLoading: query.isLoading || streamsQuery.isLoading || outcomes.isLoading, isPending: mutation.isPending || skillMutation.isPending || askMutation.isPending,
