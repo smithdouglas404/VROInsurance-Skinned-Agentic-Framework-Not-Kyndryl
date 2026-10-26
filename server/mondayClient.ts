@@ -6,6 +6,12 @@ export interface MondayConfig {
   fetcher?: typeof fetch;
 }
 
+/** Monday's direct GraphQL API accepts a personal API token in Authorization. */
+export function getMondayApiToken(env: NodeJS.ProcessEnv = process.env): string | null {
+  const token = env.MONDAY_API_TOKEN?.trim();
+  return token || null;
+}
+
 export interface MondayBoard {
   id: string;
   name: string;
@@ -361,14 +367,15 @@ export async function createMondayClientFromAdapter(adapterId: string): Promise<
 
   try {
     const config = JSON.parse(adapter.configuration || '{}');
-    
-    if (!config.apiKey) {
-      console.error('Monday.com adapter missing required field: apiKey');
+    const apiKey = getMondayApiToken();
+    if (!apiKey) {
+      console.error('Monday.com API token is not configured in Replit Secrets (MONDAY_API_TOKEN).');
       return null;
     }
     
     return new MondayClient({
-      apiKey: config.apiKey,
+      apiKey,
+      apiVersion: typeof config.apiVersion === 'string' ? config.apiVersion : undefined,
     });
   } catch (error) {
     console.error('Failed to create Monday.com client:', error);

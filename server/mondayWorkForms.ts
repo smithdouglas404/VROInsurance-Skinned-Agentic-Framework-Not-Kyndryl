@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { storage } from "./storage";
-import { MondayClient } from "./mondayClient";
+import { getMondayApiToken, MondayClient } from "./mondayClient";
 
 export const MONDAY_WORKFORMS_API_VERSION = "2026-07";
 
@@ -276,14 +276,15 @@ export async function ensureMondayWorkFormForAdapter(adapterId: string, setup: {
   } catch {
     throw new MondayWorkFormsError("Monday adapter configuration is invalid; WorkForm setup is unavailable.", 409);
   }
-  if (typeof configuration.apiKey !== "string" || !configuration.apiKey.trim()) {
+  const apiToken = getMondayApiToken();
+  if (!apiToken) {
     throw new MondayWorkFormsError(
-      "Monday API is disconnected: connect the Replit Monday API integration and configure an authorized Monday adapter before WorkForms setup.",
+      "Monday API is not configured. Add the Monday personal API token as the MONDAY_API_TOKEN Replit Secret before WorkForms setup.",
       503,
     );
   }
   const savedMapping = configuration.workForm as MondayWorkFormMapping | undefined;
-  const client = createMondayWorkFormsClient(configuration.apiKey);
+  const client = createMondayWorkFormsClient(apiToken);
   const adapterApi = createMondayWorkFormsAdapter(client.graphql.bind(client), {
     persistMapping: mapping => persistMondayWorkFormMapping(adapterId, mapping),
   });
