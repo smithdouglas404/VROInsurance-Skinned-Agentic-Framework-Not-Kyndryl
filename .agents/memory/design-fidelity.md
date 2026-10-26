@@ -13,3 +13,8 @@ The approved V2 source is `allianz-value-v2/UniversalValueWorkspaceV2` in the mo
 - Work on one item at a time. Do not start the next item until the current one is verified.
 - An item is done only when a side-by-side screenshot at the same viewport matches the approved V2 source, the existing workflows and data still work, and type checks and tests pass.
 - Never use a plan entry, partial code or a development-only check as proof that something is complete. Production requires a separate check after publishing.
+
+## Readable type and bottom menu (owner-approved 2026-10-26)
+The owner chose a 10px smallest size and 13px body text over the task's original 12/14 floor because it looks less busy. The owner also chose a bottom accordion menu over a left rail or top-bar menu to give the middle section more width. This is now the approved V2 reference.
+**Why:** The original V2 used 7–11px text, which the owner found too small. Larger type made the screen look busy until the left column was removed.
+**How to apply:** Do not raise the floor back to 12/14 or bring the left rail back without asking. The scale and menu are produced by the type-scale and layout-variant scripts in `scripts/`. Parity states drive navigation through the bottom menu.

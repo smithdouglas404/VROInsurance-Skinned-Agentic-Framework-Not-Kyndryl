@@ -95,6 +95,11 @@ const REBALANCE = `
 .uv2-home-stage-label { min-height: 34px; }
 .uv2-home-stage:not(:last-of-type)::after { top: 42px; }
 .uv2-home-stage small { font-size: ${L + 1}px; line-height: 1.25; white-space: normal; text-overflow: clip; }
+/* Lifecycle stage cards and case tabs: wrap rather than clip */
+.uv2-stage-label { flex-direction: column; align-items: flex-start; gap: 1px; }
+.uv2-stage-label small, .uv2-stage-skill { white-space: normal; text-overflow: clip; }
+.uv2-stage-skill { align-items: flex-start; }
+.uv2-case-tabs { flex-wrap: wrap; row-gap: 0; }
 @media (max-width: 1370px) {
   .uv2-workspace { grid-template-columns: 188px 244px minmax(480px, 1fr) 264px; }
   .uv2-home-stage-label { padding: 5px 9px; }
@@ -102,6 +107,9 @@ const REBALANCE = `
 }
 @media (max-width: 1120px) {
   .uv2-workspace { grid-template-columns: 196px 232px minmax(0, 1fr); }
+}
+@media (max-width: 800px) {
+  .uv2-records-panel { max-height: 600px; }
 }
 @media (max-width: 520px) {
   .uv2-topbar { grid-template-columns: 150px minmax(0, 1fr); }

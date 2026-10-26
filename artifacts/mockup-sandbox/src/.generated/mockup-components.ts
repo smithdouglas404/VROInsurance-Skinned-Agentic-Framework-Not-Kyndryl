@@ -10,12 +10,6 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx"),
   "./components/mockups/allianz-value-journey/ValueDriverTree.tsx": () => import("../components/mockups/allianz-value-journey/ValueDriverTree.tsx"),
   "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx"),
-  "./components/mockups/allianz-value-v2-layout-b-bottom-menu/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-layout-b-bottom-menu/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2-layout-c-top-menu/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-layout-c-top-menu/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2-readable/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-readable/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2-type-10x12/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-10x12/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2-type-10x13/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-10x13/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/allianz-value-v2-type-11x13/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-11x13/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx")
+  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx"),
+  "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx")
 };

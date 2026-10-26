@@ -384,6 +384,8 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
   const [activeStage, setActiveStage] = useState<StageId>("measure");
   const [activeNav, setActiveNav] = useState("overview");
   const [valueNavOpen, setValueNavOpen] = useState(true);
+  const [menuGroup, setMenuGroup] = useState<null | "value" | "connected">(null);
+  const go = (id: string, stage: StageId) => { setMenuGroup(null); selectNavigation(id, stage); };
   const [streamExpanded, setStreamExpanded] = useState(false);
   const [expandedStreamId, setExpandedStreamId] = useState<string | null>(null);
   const [widgetDialogOpen, setWidgetDialogOpen] = useState(false);
@@ -1123,26 +1125,6 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
       </header>
 
       <div className="uv2-workspace">
-        <nav className="uv2-nav-rail" aria-label="Unified Workbench navigation">
-          <div className="uv2-rail-label">WORKBENCH</div>
-          <button className={`uv2-nav-item ${activeNav === "overview" ? "is-active" : ""}`} onClick={() => selectNavigation("overview", "measure")} type="button"><Gauge size={17} /><span>Overview</span></button>
-          <button className={`uv2-nav-group ${valueNavOpen ? "is-open" : ""}`} aria-expanded={valueNavOpen} onClick={() => setValueNavOpen((open) => !open)} type="button"><span><Layers size={16} />Value Realization</span>{valueNavOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
-          {valueNavOpen && <div className="uv2-nav-subgroup">
-            <button className={`uv2-nav-subitem ${activeNav === "overview" ? "is-active" : ""}`} onClick={() => selectNavigation("overview", "measure")} type="button">Value Realization Overview</button>
-            <button className={`uv2-nav-subitem ${activeNav === "opportunities" ? "is-active" : ""}`} onClick={() => selectNavigation("opportunities", "discover")} type="button">Opportunities</button>
-            <button className={`uv2-nav-subitem ${activeNav === "cases" ? "is-active" : ""}`} onClick={() => selectNavigation("cases", "plan")} type="button">Business / Investment Cases</button>
-            <button className={`uv2-nav-subitem ${activeNav === "explore" ? "is-active" : ""}`} onClick={() => selectNavigation("explore", "measure")} type="button">Explore Portfolio</button>
-          </div>}
-          <div className="uv2-nav-related-label">CONNECTED WORK</div>
-          <button className={`uv2-nav-item ${activeNav === "projects" ? "is-active" : ""}`} onClick={() => selectNavigation("projects", "execute")} type="button"><FolderKanban size={17} /><span>Projects</span></button>
-          <button className={`uv2-nav-item ${activeNav === "kpis" ? "is-active" : ""}`} onClick={() => selectNavigation("kpis", "measure")} type="button"><Target size={17} /><span>KPIs</span></button>
-          <button className={`uv2-nav-item ${activeNav === "program" ? "is-active" : ""}`} onClick={() => selectNavigation("program", "execute")} type="button"><BriefcaseBusiness size={17} /><span>Program Management</span></button>
-          <button className={`uv2-nav-item ${activeNav === "skills" ? "is-active" : ""}`} onClick={() => selectNavigation("skills", "optimize")} type="button"><Sparkles size={17} /><span>Skills Library</span></button>
-          <div className="uv2-nav-spacer" />
-          <button className={`uv2-nav-item uv2-nav-inbox ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>{data.reviewCount}</b></button>
-          <button className="uv2-nav-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
-        </nav>
-
         <aside className="uv2-records-panel">
           <div className="uv2-stream-context">
             <button className="uv2-stream-context-toggle" aria-expanded={streamExpanded} onClick={() => setStreamExpanded((open) => !open)} type="button"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span>{streamExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
@@ -1277,6 +1259,41 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
           </div>
         </aside>
       </div>
+
+      <nav className="uv2-bottom-menu" aria-label="Unified Workbench navigation">
+        {menuGroup && <div className="uv2-bottom-panel">
+          <div className="uv2-bottom-section">
+            <button className="uv2-bottom-section-head" aria-expanded={menuGroup === "value"} onClick={() => setMenuGroup("value")} type="button"><span><Layers size={16} />Value Realization</span>{menuGroup === "value" ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>
+            {menuGroup === "value" && <div className="uv2-bottom-section-items">
+              {([
+              ["overview", "measure", "Value Realization Overview"],
+              ["opportunities", "discover", "Opportunities"],
+              ["cases", "plan", "Business / Investment Cases"],
+              ["explore", "measure", "Explore Portfolio"],
+            ] as const).map(([id, stage, label]) => <button key={label} className={activeNav === id ? "is-active" : ""} onClick={() => go(id, stage)} type="button">{label}</button>)}
+            </div>}
+          </div>
+          <div className="uv2-bottom-section">
+            <button className="uv2-bottom-section-head" aria-expanded={menuGroup === "connected"} onClick={() => setMenuGroup("connected")} type="button"><span><GitBranch size={16} />Connected work</span>{menuGroup === "connected" ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>
+            {menuGroup === "connected" && <div className="uv2-bottom-section-items">
+              {([
+              ["projects", "execute", "Projects", <FolderKanban size={16} />],
+              ["kpis", "measure", "KPIs", <Target size={16} />],
+              ["program", "execute", "Program Management", <BriefcaseBusiness size={16} />],
+              ["skills", "optimize", "Skills Library", <Sparkles size={16} />],
+            ] as const).map(([id, stage, label, icon]) => <button key={label} className={activeNav === id ? "is-active" : ""} onClick={() => go(id, stage)} type="button">{icon}{label}</button>)}
+            </div>}
+          </div>
+        </div>}
+        <div className="uv2-bottom-bar">
+          <button className={`uv2-bottom-item ${activeNav === "overview" ? "is-active" : ""}`} onClick={() => go("overview", "measure")} type="button"><Gauge size={17} /><span>Overview</span></button>
+          <button className={`uv2-bottom-item ${["opportunities", "cases", "explore"].includes(activeNav) ? "is-active" : ""}`} aria-expanded={menuGroup === "value"} onClick={() => setMenuGroup((g) => g === "value" ? null : "value")} type="button"><Layers size={17} /><span>Value Realization</span>{menuGroup === "value" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
+          <button className={`uv2-bottom-item ${["projects", "kpis", "program", "skills"].includes(activeNav) ? "is-active" : ""}`} aria-expanded={menuGroup === "connected"} onClick={() => setMenuGroup((g) => g === "connected" ? null : "connected")} type="button"><GitBranch size={17} /><span>Connected work</span>{menuGroup === "connected" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
+          <span className="uv2-bottom-spacer" />
+          <button className={`uv2-bottom-item ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setMenuGroup(null); setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>{data.reviewCount}</b></button>
+          <button className="uv2-bottom-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
+        </div>
+      </nav>
 
       {toast && <div className="uv2-toast" role="status"><Check size={15} />{toast}<button onClick={() => setToast("")} aria-label="Dismiss message" type="button"><X size={14} /></button></div>}
 

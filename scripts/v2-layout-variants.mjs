@@ -35,6 +35,10 @@ const connectedItems = `([
 const valueActive = `["opportunities", "cases", "explore"].includes(activeNav)`;
 const connectedActive = `["projects", "kpis", "program", "skills"].includes(activeNav)`;
 
+// The rail's inbox badge may be a literal (design sample) or a live-data expression (app).
+const inboxBadge = tsx.match(/uv2-nav-inbox[^\n]*?<span>Action Inbox<\/span><b>(.*?)<\/b>/)?.[1];
+if (!inboxBadge) throw new Error("inbox badge not found");
+
 // ---------- Variant B: bottom accordion menu ----------
 let b = removeRail(addState(tsx));
 const bottomMenu = `
@@ -58,7 +62,7 @@ const bottomMenu = `
           <button className={\`uv2-bottom-item \${${valueActive} ? "is-active" : ""}\`} aria-expanded={menuGroup === "value"} onClick={() => setMenuGroup((g) => g === "value" ? null : "value")} type="button"><Layers size={17} /><span>Value Realization</span>{menuGroup === "value" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
           <button className={\`uv2-bottom-item \${${connectedActive} ? "is-active" : ""}\`} aria-expanded={menuGroup === "connected"} onClick={() => setMenuGroup((g) => g === "connected" ? null : "connected")} type="button"><GitBranch size={17} /><span>Connected work</span>{menuGroup === "connected" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
           <span className="uv2-bottom-spacer" />
-          <button className={\`uv2-bottom-item \${activeNav === "inbox" ? "is-active" : ""}\`} onClick={() => { setMenuGroup(null); setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>2</b></button>
+          <button className={\`uv2-bottom-item \${activeNav === "inbox" ? "is-active" : ""}\`} onClick={() => { setMenuGroup(null); setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>${inboxBadge}</b></button>
           <button className="uv2-bottom-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
         </div>
       </nav>`;
@@ -70,7 +74,7 @@ const bottomMenu = `
 const cssB = css + `
 
 /* Layout option B — bottom accordion menu replaces the left navigation column */
-.uv2-app { grid-template-rows: 64px minmax(0, 1fr) 52px; position: relative; }
+.uv2-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 64px minmax(0, 1fr) 52px; position: relative; }
 .uv2-workspace { grid-template-columns: 252px minmax(520px, 1fr) 296px; padding-bottom: 0; }
 .uv2-bottom-menu { position: relative; z-index: 20; }
 .uv2-bottom-bar { display: flex; height: 100%; align-items: center; gap: 4px; margin: 0 8px; padding: 0 8px; border: 1px solid var(--uv2-line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--uv2-surface); }
@@ -93,7 +97,8 @@ const cssB = css + `
   .uv2-app { grid-template-rows: 58px auto; }
   .uv2-bottom-menu { position: sticky; bottom: 0; }
   .uv2-bottom-bar { height: 56px; margin: 0; overflow-x: auto; border-radius: 0; }
-  .uv2-bottom-item { flex-direction: column; gap: 2px; min-height: 48px; padding: 0 8px; font-size: 10px; }
+  .uv2-bottom-item { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 0 3px; font-size: 10px; line-height: 1.15; text-align: center; white-space: normal; }
+  .uv2-bottom-item b { position: absolute; top: 2px; right: 6px; }
   .uv2-bottom-item > svg + span + svg { display: none; }
   .uv2-bottom-spacer { display: none; }
   .uv2-bottom-panel { position: fixed; bottom: 62px; left: 8px; right: 8px; width: auto; }
