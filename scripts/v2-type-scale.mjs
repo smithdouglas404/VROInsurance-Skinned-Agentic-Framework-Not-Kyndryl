@@ -4,26 +4,26 @@
 // Usage: node scripts/v2-type-scale.mjs <input.css> <output.css>
 import { readFileSync, writeFileSync } from "node:fs";
 
-// Named type scale (px)
-export const TYPE_SCALE = {
-  label: 12,     // uppercase eyebrows, status pills, badges, keyboard hints
-  meta: 13,      // secondary captions inside labels/pills that were 10–11px
-  body: 14,      // body copy, record titles, table cells, form fields, nav
-  bodyStrong: 15,
-  subhead: 16,
-  title: 17,
-  section: 18,
-  figureSmall: 20,
-  heading: 22,
-  figure: 23,
-  display: 24,
-};
-
-const [input, output] = process.argv.slice(2);
+const [input, output, labelArg = "12", bodyArg = "14"] = process.argv.slice(2);
 if (!input || !output) {
-  console.error("Usage: node scripts/v2-type-scale.mjs <input.css> <output.css>");
+  console.error("Usage: node scripts/v2-type-scale.mjs <input.css> <output.css> [labelPx=12] [bodyPx=14]");
   process.exit(1);
 }
+const L = Number(labelArg);
+const B = Number(bodyArg);
+const d = B - 14;
+
+// Named type scale (px), derived from the label floor (L) and body size (B).
+export const TYPE_SCALE = {
+  label: L,          // uppercase eyebrows, status pills, badges, keyboard hints
+  meta: L + 1,       // secondary captions inside labels/pills that were 10–11px
+  body: B,           // body copy, record titles, table cells, form fields, nav
+  bodyStrong: B + 1,
+  subhead: B + 2,
+  title: B + 3,
+  section: B + 4,
+  figureSmall: 20 + d,
+};
 
 const LABEL_SELECTOR = /(status|badge|pill|chip|kbd|link-kind|kpi-state|stream-index|count|tag\b|eyebrow|rail-label|related-label)/i;
 
@@ -35,6 +35,9 @@ function isLabel(selector, body) {
 }
 
 function mapSize(px, label) {
+  return Math.max(px, rawSize(px, label));
+}
+function rawSize(px, label) {
   if (label) return px <= 10 ? TYPE_SCALE.label : px <= 12 ? TYPE_SCALE.meta : mapSize(px, false);
   if (px === 0) return 0;
   if (px <= 8.5) return TYPE_SCALE.label;
@@ -43,10 +46,10 @@ function mapSize(px, label) {
   if (px <= 12) return TYPE_SCALE.subhead;
   if (px <= 13) return TYPE_SCALE.title;
   if (px <= 14) return TYPE_SCALE.section;
-  if (px <= 16) return px + 3;
+  if (px <= 16) return px + 3 + d;
   if (px <= 17) return TYPE_SCALE.figureSmall;
-  if (px <= 19) return px + 3;
-  return px + 4;
+  if (px <= 19) return px + 3 + d;
+  return px + 4 + d;
 }
 
 const css = readFileSync(input, "utf8");
@@ -54,7 +57,7 @@ let changed = 0;
 // Innermost blocks: selector { declarations } with no nested braces.
 const out = css.replace(/([^{}]*)\{([^{}]*)\}/g, (whole, selector, body) => {
   if (!/font(-size)?\s*:/.test(body)) return whole;
-  if (selector.trim() === ".uv2-app") return `${selector}{${body.replace(/font-size\s*:\s*13px/, `font-size: ${TYPE_SCALE.bodyStrong}px`)}}`;
+  if (selector.trim() === ".uv2-app") return `${selector}{${body.replace(/font-size\s*:\s*13px/, `font-size: ${Math.max(13, TYPE_SCALE.bodyStrong)}px`)}}`;
   const label = isLabel(selector, body);
   let ratio = 1;
   let next = body.replace(/(font-size\s*:\s*)([0-9.]+)px/g, (_m, p, v) => {
@@ -81,6 +84,7 @@ const out = css.replace(/([^{}]*)\{([^{}]*)\}/g, (whole, selector, body) => {
 // Layout rebalance for the larger type: widen the side columns and let multi-word labels wrap
 // instead of shrinking or clipping text.
 const REBALANCE = `
+/* Type scale: label ${L}px, body ${B}px */
 
 /* Readable type scale — column and rail rebalance */
 .uv2-workspace { grid-template-columns: 214px 252px minmax(520px, 1fr) 296px; }
@@ -90,7 +94,7 @@ const REBALANCE = `
 .uv2-home-stage { grid-template-rows: 20px 36px auto; gap: 4px; }
 .uv2-home-stage-label { min-height: 34px; }
 .uv2-home-stage:not(:last-of-type)::after { top: 42px; }
-.uv2-home-stage small { font-size: 13px; line-height: 1.25; white-space: normal; text-overflow: clip; }
+.uv2-home-stage small { font-size: ${L + 1}px; line-height: 1.25; white-space: normal; text-overflow: clip; }
 @media (max-width: 1370px) {
   .uv2-workspace { grid-template-columns: 188px 244px minmax(480px, 1fr) 264px; }
   .uv2-home-stage-label { padding: 5px 9px; }
@@ -101,8 +105,8 @@ const REBALANCE = `
 }
 @media (max-width: 520px) {
   .uv2-topbar { grid-template-columns: 150px minmax(0, 1fr); }
-  .uv2-brand-lockup strong { font-size: 15px; white-space: nowrap; }
-  .uv2-brand-lockup small { font-size: 12px; white-space: nowrap; }
+  .uv2-brand-lockup strong { font-size: ${B + 1}px; white-space: nowrap; }
+  .uv2-brand-lockup small { font-size: ${L}px; white-space: nowrap; }
 }
 `;
 writeFileSync(output, out + REBALANCE);

@@ -364,3 +364,45 @@ mtime_ms = 1793020226384
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/a4f2af46-dfa3-4c64-ab5a-19449de0603c/ed874890-21ff-4246-8371-e22830e160b5"
 storage_version_token = "1793020230692650"
 content_type = "image/png"
+
+[[outputs]]
+id = "XxWALBCp-OFMsGjoq6YvT"
+uri = "file://generated-artifacts/type/l-10x12.png"
+type = "image"
+title = "Option 10x12 — labels 10px, body 12px"
+description = "Portfolio cockpit at 1440px with a 10px smallest size and 12px body text."
+logical_id = "cf1186b4-81a5-4541-ae47-efde5e66d6d8"
+content_hash = "sha256:ddb6818977b2b29851a31bb3bcd3b0ef7104834e34e50509d36f411ca15da609"
+size = 415343
+mtime_ms = 1793021034167
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/cf1186b4-81a5-4541-ae47-efde5e66d6d8/7fc5a060-3f5d-4af6-b0c5-d2c08f8df9d8"
+storage_version_token = "1793021052848246"
+content_type = "image/png"
+
+[[outputs]]
+id = "Nqhx2PszQ3Qmr_T2mA7gi"
+uri = "file://generated-artifacts/type/l-10x13.png"
+type = "image"
+title = "Option 10x13 — labels 10px, body 13px"
+description = "Portfolio cockpit at 1440px with a 10px smallest size and 13px body text."
+logical_id = "7a08eafe-c3eb-43e3-b812-68539bfb9d0e"
+content_hash = "sha256:59a82c1009f698ed0ea27f42120fe31b24f1754ff3f426962854dd48831cdf82"
+size = 422156
+mtime_ms = 1793021037603
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7a08eafe-c3eb-43e3-b812-68539bfb9d0e/2c38ad9c-73ca-4418-86ac-57d9f7aa0582"
+storage_version_token = "1793021053469157"
+content_type = "image/png"
+
+[[outputs]]
+id = "Xi_GtG9u_iscR5ZdYPaCv"
+uri = "file://generated-artifacts/type/l-11x13.png"
+type = "image"
+title = "Option 11x13 — labels 11px, body 13px"
+description = "Portfolio cockpit at 1440px with a 11px smallest size and 13px body text."
+logical_id = "7daa9863-7820-4651-98a6-f60dba94c680"
+content_hash = "sha256:5418962ae54f764d0e6c7a29b86b7b3061774e6d3d19c984e7e2235db467c288"
+size = 414918
+mtime_ms = 1793021041303
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7daa9863-7820-4651-98a6-f60dba94c680/9d5e2b79-a2d3-4cb7-b133-f5a9dc04159e"
+storage_version_token = "1793021054145059"
+content_type = "image/png"

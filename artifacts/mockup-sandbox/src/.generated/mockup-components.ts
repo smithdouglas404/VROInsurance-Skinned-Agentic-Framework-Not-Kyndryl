@@ -3,7 +3,7 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx"),
   "./components/mockups/allianz-value-v2-readable/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-readable/UniversalValueWorkspaceV2.tsx"),
-  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx"),
+  "./components/mockups/allianz-value-v2-type-10x12/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-10x12/UniversalValueWorkspaceV2.tsx"),
   "./components/mockups/allianz-value-journey/ConnectedJourney.tsx": () => import("../components/mockups/allianz-value-journey/ConnectedJourney.tsx"),
   "./components/mockups/allianz-value-journey/EccSkillsPreview.tsx": () => import("../components/mockups/allianz-value-journey/EccSkillsPreview.tsx"),
   "./components/mockups/allianz-value-journey/KpiWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/KpiWorkspace.tsx"),
@@ -12,5 +12,8 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/StakeholderCockpit.tsx": () => import("../components/mockups/allianz-value-journey/StakeholderCockpit.tsx"),
   "./components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx"),
   "./components/mockups/allianz-value-journey/ValueDriverTree.tsx": () => import("../components/mockups/allianz-value-journey/ValueDriverTree.tsx"),
-  "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx")
+  "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx"),
+  "./components/mockups/allianz-value-v2-type-10x13/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-10x13/UniversalValueWorkspaceV2.tsx"),
+  "./components/mockups/allianz-value-v2-type-11x13/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2-type-11x13/UniversalValueWorkspaceV2.tsx"),
+  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx")
 };
