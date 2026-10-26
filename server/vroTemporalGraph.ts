@@ -10,10 +10,19 @@ export interface MondayGraphProjection {
   itemName: string;
   mappedEntityType: string;
   mappedEntityId?: string;
+  sourceSystem?: string;
+  sourceRecordKey?: string;
+  canonicalEntityKey?: string;
   sourceEventId: string;
   sourceRevision: string;
   sourceUpdatedAt?: Date | null;
   mappingVersion: string;
+  relationships?: Array<{
+    predicate: string;
+    entityType: string;
+    entityId: string;
+    displayName?: string;
+  }>;
   values: Array<{
     targetField: string;
     sourceColumnId: string;
@@ -160,48 +169,91 @@ async function persistProjection(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   projection: MondayGraphProjection,
 ) {
-  const sourceRecordKey = `monday:${projection.boardId}:${projection.itemId}`;
+  const sourceSystem = projection.sourceSystem || "monday";
+  const sourceRecordKey = projection.sourceRecordKey || `${sourceSystem}:${projection.boardId}:${projection.itemId}`;
   const sourceEntityId = await upsertEntity(tx, {
     configId: projection.configId,
     entityType: "source_record",
     canonicalKey: sourceRecordKey,
     displayName: projection.itemName,
-    sourceSystem: "monday",
+    sourceSystem,
     sourceRecordKey,
     sourceIdentity: { boardId: projection.boardId, itemId: projection.itemId, mappedEntityType: projection.mappedEntityType },
   });
 
-  let targetEntityId = sourceEntityId;
-  if (projection.mappedEntityId) {
-    targetEntityId = await upsertEntity(tx, {
-      configId: projection.configId,
-      entityType: projection.mappedEntityType,
-      canonicalKey: `vro:${projection.mappedEntityType}:${projection.mappedEntityId}`,
-      displayName: projection.itemName,
-      sourceSystem: "monday",
-      sourceRecordKey,
-      sourceIdentity: { canonicalId: projection.mappedEntityId, boardId: projection.boardId, itemId: projection.itemId },
-    });
+  // Every mapped source record gets a typed ontology entity. If no existing VRO
+  // record was explicitly linked, its stable source key is the entity identity;
+  // the row is still mapped to the ontology without being treated as approved.
+  const canonicalEntityKey = projection.canonicalEntityKey ||
+    (projection.mappedEntityId
+      ? `vro:${projection.mappedEntityType}:${projection.mappedEntityId}`
+      : `${sourceSystem}:${projection.boardId}:${projection.itemId}`);
+  const targetEntityId = await upsertEntity(tx, {
+    configId: projection.configId,
+    entityType: projection.mappedEntityType,
+    canonicalKey: canonicalEntityKey,
+    displayName: projection.itemName,
+    sourceSystem,
+    sourceRecordKey,
+    sourceIdentity: {
+      canonicalId: projection.mappedEntityId || null,
+      boardId: projection.boardId,
+      itemId: projection.itemId,
+      sourceSystem,
+    },
+  });
 
-    const relationLogicalKey = `${sourceRecordKey}:maps_to:${projection.mappedEntityType}`;
-    const relationIdempotencyKey = hash(`${relationLogicalKey}:${projection.mappedEntityId}:${projection.mappingVersion}:${projection.sourceRevision}`);
-    const previousRelation = await tx.execute(sql`
+  const writeRelationship = async (
+    subjectEntityId: string,
+    predicate: string,
+    objectEntityId: string,
+    logicalKey: string,
+    evidence: Record<string, unknown>,
+  ) => {
+    const idempotencyKey = hash(`${logicalKey}:${objectEntityId}:${projection.mappingVersion}:${projection.sourceRevision}`);
+    const previous = await tx.execute(sql`
       SELECT id FROM vro_graph_relationships
-      WHERE config_id=${projection.configId} AND logical_key=${relationLogicalKey}
+      WHERE config_id=${projection.configId} AND logical_key=${logicalKey}
       ORDER BY recorded_at DESC, id DESC LIMIT 1
     `);
-    const supersedesRelationshipId = previousRelation.rows[0]?.id || null;
+    const supersedesId = previous.rows[0]?.id || null;
     await tx.execute(sql`
       INSERT INTO vro_graph_relationships
         (config_id, subject_entity_id, predicate, object_entity_id, logical_key, idempotency_key,
          source_system, source_record_key, source_revision, source_updated_at, mapping_version, evidence, supersedes_relationship_id)
       VALUES
-        (${projection.configId}, ${sourceEntityId}, 'maps_to', ${targetEntityId}, ${relationLogicalKey}, ${relationIdempotencyKey},
-         'monday', ${sourceRecordKey}, ${projection.sourceRevision}, ${projection.sourceUpdatedAt || null},
-         ${projection.mappingVersion}, ${JSON.stringify({ boardId: projection.boardId, itemId: projection.itemId, eventId: projection.sourceEventId })}::jsonb,
-         ${supersedesRelationshipId})
+        (${projection.configId}, ${subjectEntityId}, ${predicate}, ${objectEntityId}, ${logicalKey}, ${idempotencyKey},
+         ${sourceSystem}, ${sourceRecordKey}, ${projection.sourceRevision}, ${projection.sourceUpdatedAt || null},
+         ${projection.mappingVersion}, ${JSON.stringify(evidence)}::jsonb, ${supersedesId})
       ON CONFLICT (config_id, idempotency_key) DO NOTHING
     `);
+  };
+
+  await writeRelationship(
+    sourceEntityId,
+    "maps_to",
+    targetEntityId,
+    `${sourceRecordKey}:maps_to:${projection.mappedEntityType}`,
+    { boardId: projection.boardId, itemId: projection.itemId, sourceEventId: projection.sourceEventId },
+  );
+
+  for (const relationship of projection.relationships || []) {
+    const targetId = await upsertEntity(tx, {
+      configId: projection.configId,
+      entityType: relationship.entityType,
+      canonicalKey: `vro:${relationship.entityType}:${relationship.entityId}`,
+      displayName: relationship.displayName || relationship.entityId,
+      sourceSystem,
+      sourceRecordKey,
+      sourceIdentity: { canonicalId: relationship.entityId },
+    });
+    await writeRelationship(
+      targetEntityId,
+      relationship.predicate,
+      targetId,
+      `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}:${relationship.entityId}`,
+      { boardId: projection.boardId, itemId: projection.itemId, sourceEventId: projection.sourceEventId },
+    );
   }
 
   for (const fact of projection.values) {
@@ -221,7 +273,7 @@ async function persistProjection(
          source_revision, fact_type, property_key, value, recorded_at, source_updated_at,
          mapping_version, evidence, supersedes_fact_id)
       VALUES
-        (${projection.configId}, ${targetEntityId}, ${logicalKey}, ${idempotencyKey}, 'monday', ${sourceRecordKey},
+        (${projection.configId}, ${targetEntityId}, ${logicalKey}, ${idempotencyKey}, ${sourceSystem}, ${sourceRecordKey},
          ${projection.sourceRevision}, ${factType}, ${fact.targetField}, ${JSON.stringify(fact.value)}::jsonb,
          now(), ${projection.sourceUpdatedAt || null}, ${projection.mappingVersion},
          ${JSON.stringify({
@@ -250,6 +302,11 @@ export async function persistMondayWebhookProjection(
 }
 
 export async function appendMondayGraphProjection(projection: MondayGraphProjection) {
+  await ensureVroTemporalGraphSchema();
+  await db.transaction(tx => persistProjection(tx, projection));
+}
+
+export async function appendVroSourceProjection(projection: MondayGraphProjection) {
   await ensureVroTemporalGraphSchema();
   await db.transaction(tx => persistProjection(tx, projection));
 }
