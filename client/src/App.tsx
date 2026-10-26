@@ -29,7 +29,8 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { isUnifiedWorkbenchDashboardLanding } from "@/lib/dashboardLanding";
+import { isUnifiedWorkbenchDashboardLanding, isUnifiedWorkbenchV2Screen } from "@/lib/dashboardLanding";
+import UnifiedWorkbenchV2Page from "@/pages/UnifiedWorkbenchV2Page";
 import ValueProposition from "@/pages/value-proposition";
 import SegmentPage from "@/pages/SegmentPage";
 import SustainabilityPage from "@/pages/SustainabilityPage";
@@ -68,7 +69,9 @@ function Router() {
       <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={DashboardLanding} />
-      <Route path="/value-office" component={ValueOfficeWorkspace} />
+      <Route path="/value-office" component={UnifiedWorkbenchV2Page} />
+      {/* Previous workspace, kept reachable so none of its live workflows are lost while V2 is wired to data. */}
+      <Route path="/value-office/classic" component={ValueOfficeWorkspace} />
       <Route path="/mna" component={MnaWorkspacePage} />
       <Route path="/white-label/new" component={WhiteLabelWizardPage} />
       <Route path="/dashboard/pmo" component={Dashboard} />
@@ -125,7 +128,7 @@ function DashboardLanding() {
   const company = useCompanyConfig();
   const search = useSearch();
   return isUnifiedWorkbenchDashboardLanding(company.id, search)
-    ? <ValueOfficeWorkspace />
+    ? <UnifiedWorkbenchV2Page />
     : <Dashboard />;
 }
 
@@ -305,6 +308,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
 }
 
+/** App-wide floating overlays, suppressed where the V2 Unified Workbench owns the whole viewport. */
+function GlobalOverlays() {
+  const company = useCompanyConfig();
+  const [location] = useLocation();
+  const search = useSearch();
+  if (isUnifiedWorkbenchV2Screen(company.id, location, search)) return null;
+  return <>
+    <SideNotificationPanel />
+    <LiveEventDrawer />
+    <ConditionalAskPMChat />
+  </>;
+}
+
 function ConditionalAskPMChat() {
   const [location] = useLocation();
   // Exclude certain routes entirely
@@ -330,10 +346,8 @@ function App() {
                     <SidebarProvider>
                     <TooltipProvider>
                       <FloatingPanelProvider>
-                        <SideNotificationPanel />
-                        <LiveEventDrawer />
+                        <GlobalOverlays />
                         <QuotaPausedBanner />
-                        <ConditionalAskPMChat />
                         <Router />
                       </FloatingPanelProvider>
                     </TooltipProvider>

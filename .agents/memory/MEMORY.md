@@ -63,4 +63,5 @@
 - [ECC open-source skills](ecc-open-source-skills.md) — use ECC OSS only, not hosted ECC or GitHub; keep Allianz-owned skill revisions in the app database.
 - [Single VRO Agent](single-vro-agent.md) — one lifecycle agent owns opportunity, case, project, KPI and mapping skills; do not split into domain agents.
 - [Value lifecycle rail](value-lifecycle-rail.md) — keep the Allianz-light connected rail and stage-specific skills; route Optimize through HITL. “Unified Workbench” is the approved VRO shell name.
+- [Approved design fidelity](design-fidelity.md) — port the approved V2 code with exact visual parity; work on one item at a time; done only after screenshot comparison and tests.
 - [Monday temporal ontology](monday-temporal-ontology.md) — Monday replaces Asana; shared source mapping, distinct Waterfall/SAFe profiles and temporal graph reasoning.

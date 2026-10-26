@@ -130,7 +130,7 @@ export default function ValueOfficeWorkspace() {
   const go = (tab: ViewId) => {
     const next = new URLSearchParams(query);
     next.set("tab", tab);
-    setLocation(`/value-office?${next.toString()}`);
+    setLocation(`/value-office/classic?${next.toString()}`);
   };
   const refresh = () => { void vro.refresh(); void operations.refetch(); };
   const latestFinanceReview = (benefit: VroBenefit) => portfolio?.reviews
@@ -196,11 +196,11 @@ export default function ValueOfficeWorkspace() {
           <span><Layers size={16} />Value Realization</span>{valueNavOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         {valueNavOpen && <div className="vo-nav-children">
-          <Link className={active === "portfolio" ? "is-active" : ""} href="/value-office?tab=portfolio">Value Realization Overview</Link>
+          <Link className={active === "portfolio" ? "is-active" : ""} href="/value-office/classic?tab=portfolio">Value Realization Overview</Link>
           <Link href="/dashboard?tab=opportunities">Opportunities</Link>
           <Link href="/dashboard?tab=opportunities&create=opportunity">Create Project Opportunity</Link>
           <Link href="/dashboard?tab=business-cases&view=value-pipeline">Business / Investment Cases</Link>
-          <Link href="/value-office?tab=portfolio">Explore Portfolio</Link>
+          <Link href="/value-office/classic?tab=portfolio">Explore Portfolio</Link>
         </div>}
         <div className="vo-nav-section-label">CONNECTED WORK</div>
         <Link className="vo-nav-row" href="/dashboard?tab=portfolios"><FolderKanban size={16} />Projects</Link>
@@ -219,7 +219,7 @@ export default function ValueOfficeWorkspace() {
           <select id="vo-stream-select" value={streamFilter || ""} onChange={event => {
             const next = new URLSearchParams(query);
             event.target.value ? next.set("stream", event.target.value) : next.delete("stream");
-            setLocation(`/value-office?${next.toString()}`);
+            setLocation(`/value-office/classic?${next.toString()}`);
           }}>
             <option value="">All value streams</option>
             {vro.streams.map(stream => <option key={stream.id} value={stream.id}>{displayValueStreamName(stream.name)}</option>)}
@@ -251,9 +251,9 @@ export default function ValueOfficeWorkspace() {
           </div>
           <section className="vo-lifecycle-rail" aria-label="Connected value lifecycle">
             <Link className={`vo-lifecycle-stage${active === "portfolio" ? " is-current" : ""}`} href="/dashboard?tab=opportunities"><span className="vo-lifecycle-pill">Discover</span><small>Project Opportunity</small></Link>
-            <Link className={`vo-lifecycle-stage${active === "investments" ? " is-current" : ""}`} href="/value-office?tab=investments"><span className="vo-lifecycle-pill">Plan</span><small>Business Case</small></Link>
+            <Link className={`vo-lifecycle-stage${active === "investments" ? " is-current" : ""}`} href="/value-office/classic?tab=investments"><span className="vo-lifecycle-pill">Plan</span><small>Business Case</small></Link>
             <Link className="vo-lifecycle-stage" href="/dashboard?tab=portfolios"><span className="vo-lifecycle-pill">Execute</span><small>Project</small></Link>
-            <Link className={`vo-lifecycle-stage${active === "outcomes" ? " is-current" : ""}`} href="/value-office?tab=outcomes"><span className="vo-lifecycle-pill">Measure</span><small>KPIs &amp; value</small></Link>
+            <Link className={`vo-lifecycle-stage${active === "outcomes" ? " is-current" : ""}`} href="/value-office/classic?tab=outcomes"><span className="vo-lifecycle-pill">Measure</span><small>KPIs &amp; value</small></Link>
             <Link className={`vo-lifecycle-stage${active === "decisions" ? " is-current" : ""}`} href="/value-operations?tab=inbox"><span className="vo-lifecycle-pill">Optimize</span><small>Agent + human review</small></Link>
           </section>
           <nav className="vo-tabs" aria-label="Value Office views">
@@ -370,7 +370,7 @@ export default function ValueOfficeWorkspace() {
                 <select value={streamFilter || ""} onChange={event => {
                   const next = new URLSearchParams(query);
                   event.target.value ? next.set("stream", event.target.value) : next.delete("stream");
-                  setLocation(`/value-office?${next.toString()}`);
+                  setLocation(`/value-office/classic?${next.toString()}`);
                 }}><option value="">All value streams</option>{vro.streams.map(stream => <option key={stream.id} value={stream.id}>{displayValueStreamName(stream.name)}</option>)}</select>
                 <span>{streamFilter ? `${filteredProjects.length} linked projects` : `Showing ${visibleProjects.length} of ${projects.length} projects. Select a stream to see its contributing projects.`}</span>
               </label>
@@ -477,7 +477,7 @@ export default function ValueOfficeWorkspace() {
           {agentTab === "insights" && <section className="vo-agent-card">
             <span className="vo-agent-label">LATEST SAVED ANALYSIS</span>
             {latestAnalysis?.error ? <p className="vo-agent-error">Saved analysis failed: {latestAnalysis.error}</p>
-              : latestAnalysis?.text ? <><strong>Recorded finding</strong><p>{latestAnalysis.text.length > 360 ? `${latestAnalysis.text.slice(0, 357).trimEnd()}…` : latestAnalysis.text}</p><small>{when(latestAnalysis.at)}</small><Link className="vo-agent-record-link" href="/value-office?tab=governance">Open saved analysis <ArrowRight size={11} /></Link></>
+              : latestAnalysis?.text ? <><strong>Recorded finding</strong><p>{latestAnalysis.text.length > 360 ? `${latestAnalysis.text.slice(0, 357).trimEnd()}…` : latestAnalysis.text}</p><small>{when(latestAnalysis.at)}</small><Link className="vo-agent-record-link" href="/value-office/classic?tab=governance">Open saved analysis <ArrowRight size={11} /></Link></>
                 : <p>No saved analysis is available for this portfolio. This view does not start a new AI run.</p>}
             <div className="vo-agent-separation">Agents can provide findings; approval and source-record changes remain with authorized people.</div>
           </section>}

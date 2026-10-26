@@ -69,7 +69,7 @@ const contexts: Record<string, ValueOfficeContext> = {
 
 export function valueOfficeContext(pathname: string, search = ""): ValueOfficeContext {
   const tab = new URLSearchParams(search).get("tab");
-  if (pathname === "/value-office") {
+  if (pathname === "/value-office" || pathname === "/value-office/classic") {
     const cockpitTabs: Record<string, string> = {
       portfolio: "portfolios", investments: "business-cases", outcomes: "kpi-tracking",
       benefits: "attribution", evidence: "reviews", decisions: "inbox", governance: "monitoring",

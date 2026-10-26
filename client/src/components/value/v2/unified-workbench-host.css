@@ -1,0 +1,20 @@
+/*
+ * Host for the approved V2 Unified Workbench. The V2 CSS was authored against plain Tailwind
+ * preflight; the main app's base layer adds heading/paragraph sizes that V2 does not expect.
+ * Restore preflight defaults inside the host. Kept in the base layer so every V2 rule still wins.
+ */
+@layer base {
+  .uv2-host {
+    --font-sans: 'Inter', sans-serif;
+  }
+  .uv2-host :is(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+  .uv2-host p {
+    font-size: inherit;
+    line-height: inherit;
+  }
+}
