@@ -76,7 +76,7 @@ these document and issue updates do not deliver or certify those behaviors.
 - Parent: [INN-398 — Replace Asana with Monday and govern native AI through VRO](https://linear.app/smithfamilyusa/issue/INN-398/replace-asana-with-monday-and-govern-native-ai-through-vro).
 - Ten child implementation features: **INN-399–INN-408**, mapped to all 54 MON/MAI requirements in `research/monday-native-ai-features-rules.md`.
 - [Monday replacement, ontology and temporal graph plan](https://linear.app/smithfamilyusa/document/allianz-vro-monday-replacement-ontology-and-temporal-graph-5e77c6e57a3d).
-- [Native Monday AI features, 30 business rules, corrected prompts and acceptance tests](https://linear.app/smithfamilyusa/document/allianz-vro-native-monday-ai-features-and-business-rules-812b0a1ab6e6).
+- [Allianz VRO — Master Requirements and Business Rules (70 VRO-wide rules and 30 Monday rules)](https://linear.app/smithfamilyusa/document/allianz-vro-master-requirements-and-business-rules-812b0a1ab6e6).
 
 These issues are **Todo**, not completed work. Native Monday agents, boards,
 webhooks, source migration and runtime exchange have not been claimed configured.
@@ -130,9 +130,11 @@ verbatim requirements or create a competing business specification.
 | INN-396 — Lifecycle, KPI, BMAD, generation and approval verification | J06, Z14, Z16, Z17 |
 | INN-397 — Integrated desktop/mobile screens and owner review | J13, Y02 |
 
-The parent and all eight children were saved as Todo. No implementation was
-marked Done, no external agent was assigned, and no permissions, lifecycle
-states or tenant business records were changed by this synchronization.
+The parent and all eight children remain Todo in Linear. That is a task-state
+fact, not proof that the mapped source behavior is absent: the repository
+already contains some of those flows. No issue was marked Done in this
+synchronization, no external agent was assigned, and no permissions, lifecycle
+states or tenant business records were changed.
 
 ## Cross-screen scope
 
@@ -147,3 +149,14 @@ attachments, segment/KPI mappings and human approval behavior.
 Reuse this project and these issues/documents. Compare changed source content;
 do not recreate them or infer completion from an older checked box.
 Requirements synchronization is separate from application implementation.
+
+## Master requirements and business-rules update — 2026-10-25
+
+- Local canonical Markdown: `research/allianz-vro-master-requirements.md`.
+- It contains 70 cross-lifecycle VRO rules, 13 separately classified screen requirements, all 30 Monday-native rules, the complete available owner-verbatim record (including the latest message), and the exact 366-row checklist (299 historically checked, 67 open).
+- The existing Linear rules document in the dedicated Allianz VRO project now contains the readable 70-rule register, UI requirements, corrected code audit, current status, links, and all 30 Monday rules. The successful update contains 65,353 characters.
+- The corrected 440,376-byte complete Markdown master is attached as a Resource to the cross-screen implementation issue INN-393. The direct upload returned HTTP 200 and Linear confirmed the new attachment row. The title/subtitle mark it authoritative and superseding; it includes the exact source appendices.
+- Linear's native-document API rejected the entire 439,140-byte master because native document content is limited to 250,000 characters. No claim is made that the rejected oversized update succeeded; the readable native doc plus complete Markdown Resource are the supported split.
+- Current source and checklist confirm `/dashboard` already renders `AllianzValueHome` for a resolved Allianz tenant; `/value-office` is a separate workspace. A temporary route swap was reverted before restart. Do not claim that the route was changed.
+- `npm run check` passed. The full suite reported 1,478 passed, 1 failed, and 9 skipped of 1,488 tests. The single failure was the unrelated `tests/mnaReviewBrowser.test.ts` “Save version” click; its diagnostic showed the button in the page but the test could not click it. Do not claim the suite is green.
+- Remote read-back remains unverified, per the earlier decision to leave it pending after the security warning. The earlier full-master Resource link could not be safely retrieved for removal without that read-back; the new attachment is explicitly marked as the authoritative correction. Local content, row counts, exact appended source copies, upload response, and native-document save response were checked.

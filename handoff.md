@@ -89,9 +89,10 @@ Linear documents in the dedicated project:
 - [Owner verbatim requirements and original images](https://linear.app/smithfamilyusa/document/allianz-vro-owner-verbatim-requirements-and-images-9a2260260bd2)
 - [Latest V2 design source and handoff files](https://linear.app/smithfamilyusa/document/allianz-vro-latest-v2-design-source-and-handoff-files-adc7c90f21e8)
 - [Monday integration, ontology and temporal-graph plan](https://linear.app/smithfamilyusa/document/allianz-vro-monday-replacement-ontology-and-temporal-graph-5e77c6e57a3d)
-- [Native Monday AI features, business rules and tests](https://linear.app/smithfamilyusa/document/allianz-vro-native-monday-ai-features-and-business-rules-812b0a1ab6e6)
+- [Master requirements and business rules: 70 VRO-wide rules plus 30 Monday rules](https://linear.app/smithfamilyusa/document/allianz-vro-master-requirements-and-business-rules-812b0a1ab6e6)
 - [Admin connections, imports and ontology mapping](https://linear.app/smithfamilyusa/document/allianz-vro-admin-connections-imports-and-ontology-mapping-a05b0af902b7)
 - [Original design-image gallery](https://linear.app/smithfamilyusa/document/allianz-vro-original-design-images-fbbde8a82393)
+- Corrected full Markdown master (exact available owner wording, 366-row checklist, 70 VRO rules, 13 UI requirements, and 30 Monday rules) is attached to INN-393 as the authoritative file. It confirms `/dashboard` already renders `AllianzValueHome`; `/value-office` is separate. The older attachment remains linked but is marked superseded by the newer Resource.
 
 ## 3. Non-negotiable product and workflow decisions
 

@@ -12,15 +12,24 @@ Double-check decisions against the current authoritative source and concrete
 verification before acting or repeating a status. If the source is unavailable,
 state the uncertainty once and do not restate it as though it were new evidence.
 
+Do not treat a scoped rule list, progress note, action count, or Linear task state
+as the complete requirements baseline. Trace the owner’s available verbatim,
+resolved choices, supplied sources, and row-level checklist into one master
+document; keep domain rules distinct from screen requirements and implementation
+evidence.
+
 **Why:** The owner repeatedly found tasks represented as merged or complete while
 their acceptance checklists remained largely unchecked, and expects task status
-to be reconciled before it is reported.
+to be reconciled before it is reported. A 30-rule Monday integration catalog
+also proved narrower than the requested end-to-end VRO baseline; a “300 rows”
+progress note did not match the current 366-row checklist.
 
 **How to apply:** Before a consequential decision or completion claim, verify the
 current authoritative record and the relevant acceptance checklist, then record
 concrete evidence. If the source cannot be checked in the current mode, state
 that limitation once, leave reconciliation unchecked, and never infer merge
-eligibility from a stale local note.
+eligibility from a stale local note. Inspect the actual default route as well as
+any new workspace route before claiming a redesigned screen is live.
 
 ## Manual Linear mirror and isolation
 

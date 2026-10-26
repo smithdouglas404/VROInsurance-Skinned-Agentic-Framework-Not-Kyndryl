@@ -1,6 +1,6 @@
 # Allianz VRO — owner wording and original references
 
-Captured and extended through 2026-10-24.
+Captured and extended through 2026-10-25.
 
 ## Scope and preservation
 
@@ -1984,3 +1984,57 @@ Admins and authorized editors (recommended)
 ```
 
 This is the owner's form selection, not a claim that application permissions have already been implemented or verified.
+
+### V76 — Owner request to audit all requirements and rules (2026-10-25)
+
+```text
+This is our conversation. You specifically said you had already done it. So I want to look at the code. I want to make sure it's fucking correct. How is it that you said all of this stuff? Look at it. I want the requirements. It's in the business rules. I actually told you to do that. I want to look at all my stuff verbatim and put it in there. I want you to define every fucking rule and put it in there. I think you missed a lot
+```
+
+### User-supplied progress-note attachment (not an owner requirement)
+
+The following attachment is preserved as source material. Its changing action counts are progress claims, not requirement counts or evidence that implementation is absent/present. Its “300-row” count is superseded by the current 366-row unique master checklist.
+
+Original attachment: `attached_assets/Pasted-17-actions-The-dedicated-Linear-project-is-created-and-_1792971318111.txt`
+
+```text
+17 actions
+The dedicated Linear project is created, and the full 300-row checklist is uploaded. I also found that Linear interpreted bare references such as “#174” as links to an unrelated repository. I’m correcting the reading copy to say “Replit task 174”; the downloadable original stays unchanged.
+
+I’m now adding the current implementation work and design references inside this new project only.
+
+
+67 actions
+The Linear project now has the implementation issue, eight open acceptance checks, the full checklist, the working verbatim document, 35 original reference images, and the latest V2 design source files.
+
+The cross-screen redesign is explicitly included. I’m doing a final check of the saved records and links; no work has been marked Done, and your other projects have not been changed.
+
+
+19 actions
+Done—the manual sync is complete in a separate [Allianz VRO — Unified Workbench project](https://linear.app/smithfamilyusa/project/allianz-vro-unified-workbench-b1ec0e6d4522). Your other Linear projects were not changed.
+
+Synced and checked:
+
+The full 300-row master checklist.
+The working verbatim requirements.
+35 original reference images.
+The latest V2 design source, original handoff ZIP and implementation plan.
+One implementation issue with eight open acceptance checks.
+The other-screen redesign is explicitly included in [INN-393](https://linear.app/smithfamilyusa/issue/INN-393/apply-v2-design-to-all-connected-vro-screens): Opportunities, Investment Cases, Projects/Product Management, KPIs, PMO, Skills and Action Inbox. Separate checks cover preserving your lifecycle, mappings and approval logic.
+
+Those redesign checks remain Todo—not falsely marked complete. Automatic sync has not been re-enabled.
+
+Worked for 10 minutes
+I also need to look at can I use the monday.com MCP as well?
+
+1 hour ago
+I’ll check whether Monday.com’s MCP is available here and how it could work alongside Asana without mixing your project data.
+
+
+7 actions
+
+Searched the web for "Does monday.com provide an official remote MCP server and how is it connected with OAuth?"
+
+4 actions
+Yes—you can use Monday.com’s official MCP alongside Asana and Linear. I checked the current documentation.
+```

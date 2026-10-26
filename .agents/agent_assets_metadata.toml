@@ -336,3 +336,17 @@ mtime_ms = 1792969971791
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7b1d8308-8c0d-4697-9fa8-77ce58add53e/4a3db2f8-1651-4a2f-a7c8-0eba5fa8bbb2"
 storage_version_token = "1792970247783066"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "OaYBwvU3S2zMCyDmY4Qqa"
+uri = "file://research/allianz-vro-master-requirements.md"
+type = "text"
+title = "Allianz VRO Master Requirements and Business Rules"
+description = "Corrected source-of-truth Markdown: 70 VRO rules, 13 screen requirements, 30 Monday rules, the available verbatim record, and all 366 checklist rows."
+logical_id = "4435f0fe-4428-42d4-b98d-79f27a245a5c"
+content_hash = "sha256:69e265fc169781034ff60997b97017ca20e6469a24d70e11a16924f5c2347227"
+size = 440376
+mtime_ms = 1792972709836
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/4435f0fe-4428-42d4-b98d-79f27a245a5c/c7ed2d10-4546-4d4a-998a-d0df2dcf57d2"
+storage_version_token = "1792972840993769"
+content_type = "text/markdown"
