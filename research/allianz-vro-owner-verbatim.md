@@ -2166,6 +2166,8 @@ Files re-uploaded unchanged and retained in `attached_assets/`:
 - `Pasted-Key-AI-Rules-Guardrails-Across-the-Lifecycle1-Opportuni_1792990882330.txt`.
 - `Pasted-Agent-2-Business-Case-Portfolio-Evaluation-Agent-Setup-_1792991023425.txt`.
 
+The later upload `Pasted-Act-as-an-Enterprise-Solutions-Architect-specializing-i_1792992138561.txt` is byte-for-byte identical to the 128-line source above; it does not alter that request or add a new board topology.
+
 The source examples remain subject to the later explicit owner decision for one logical VRO Agent and the current business rules: AI findings are proposals, required initial fields are title/description/segment/type, financial estimates are optional, duplicate candidates do not reject/merge, no score auto-promotes a case, and health multipliers cannot be reported as realized/Finance-validated value.
 
 ## Owner re-upload — exact Monday workspace and board schema (2026-10-26)
