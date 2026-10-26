@@ -38,3 +38,11 @@ Keep Allianz VRO work in its dedicated “Allianz VRO — Unified Workbench” L
 **Why:** The owner disabled automatic synchronization, requested a manual requirements/task sync, and specifically warned that their other Linear project must remain separate.
 
 **How to apply:** Resolve the dedicated project before writes, reuse its existing documents/issues on subsequent syncs, preserve exact source Markdown alongside readable copies, and distinguish synced requirements from implemented or verified application behavior.
+
+## Build-mode execution expectation
+
+In Build mode, do not substitute status narration, checklist reconciliation, or new requirements for implementation. Work the acceptance blocker first and continue all feasible work in the same scope; stop only when a specific external action or owner decision is required.
+
+**Why:** The owner repeatedly corrected status-only responses while code and end-to-end acceptance gaps remained, and asked that the existing master checklist—not a new list—guide the work.
+
+**How to apply:** Read the relevant source, implement the requested behavior, run focused verification, then update the existing checklist/handoff with evidence. If publication or an external permission blocks the remaining step, state exactly which action is needed and keep any other unblocked work within scope.
