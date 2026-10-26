@@ -47,6 +47,7 @@ import { registerMnaRoutes } from "./mnaRoutes";
 import { registerVroAgentRoutes } from "./vroAgentRoutes";
 import { ensureVroAgentSchema } from "./vroAgentStore";
 import { registerVroPortfolioRoutes } from "./vroPortfolioRoutes";
+import { registerUnifiedWorkbenchRoutes } from "./unifiedWorkbenchRoutes";
 import { registerAllianzAsanaRoutes } from "./asanaVroRoutes";
 import { ensureVroPortfolioSchema } from "./vroPortfolioStore";
 import { ensureBusinessCaseLifecycleSchema, registerBusinessCaseLifecycleRoutes } from "./businessCaseLifecycleRoutes";
@@ -415,6 +416,7 @@ export async function registerRoutes(
   registerVroAgentRoutes(app);
   await ensureVroPortfolioSchema();
   registerVroPortfolioRoutes(app);
+  registerUnifiedWorkbenchRoutes(app);
   await ensureBusinessCaseLifecycleSchema();
   await ensureValueOperationsSchema();
   registerBusinessCaseLifecycleRoutes(app);

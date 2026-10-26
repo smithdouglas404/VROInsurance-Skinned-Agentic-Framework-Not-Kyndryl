@@ -18,3 +18,23 @@
     line-height: inherit;
   }
 }
+
+/* Loading, empty and error states shown before the V2 workspace has records to render. */
+.uv2-host--status {
+  display: flex;
+  min-height: 60vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #3b4a5c;
+}
+.uv2-host--status button {
+  margin-top: 4px;
+  border: 1px solid #c9d3df;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: #fff;
+}

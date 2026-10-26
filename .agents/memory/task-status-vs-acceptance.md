@@ -31,6 +31,14 @@ that limitation once, leave reconciliation unchecked, and never infer merge
 eligibility from a stale local note. Inspect the actual default route as well as
 any new workspace route before claiming a redesigned screen is live.
 
+## Outside AI status reports
+
+The owner sometimes pastes status reports or code from other AI tools that call steps "Done" and name files, tables, endpoints and test counts. Treat them as proposals. Check every named artifact against the repository and database before accepting any claim. Bring in sound design ideas, such as bi-temporal valid-time vs system-time and exact-match-then-human-review entity resolution, by extending the existing VRO graph and Import Center. Do not create parallel tables or generic adapters.
+
+**Why:** One such report claimed steps 1–4 were complete, but none of the files, tables, Import Center screen or webhook path it named existed. Its adapter would also have shown missing realized value as €0, and its schema had no tenant column and cascade-deleted history.
+
+**How to apply:** For each claimed artifact, search the repository and query the database. Report the result to the owner item by item, split into what exists, what doesn't exist, and what's worth adopting. Do not share such a log with the client as a status record.
+
 ## Manual Linear mirror and isolation
 
 Keep Allianz VRO work in its dedicated “Allianz VRO — Unified Workbench” Linear project. Do not move or update issues in the owner's other projects. Keep synchronization manual unless the owner explicitly requests automation.
