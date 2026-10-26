@@ -1,6 +1,6 @@
 # Allianz VRO — owner wording and original references
 
-Captured and extended through 2026-10-25.
+Captured and extended through 2026-10-26.
 
 ## Scope and preservation
 
@@ -2238,4 +2238,10 @@ This records the selected path, not evidence that permissions were granted. No w
 
 ```text
 Right now, have you fully synced the Linear? Because we're getting ready to use Linear as the process for designing and developing against issues and features. And remember, there's more than just our code base in there. So I think our stuff needs to be delineated as Allianz and not the other stuff. So I'm assuming that there's two different sets of features based on two different types of applications And before you actually do the syncing, I want to make sure that you do have the following in your mind and that we've actually put it there. We developed the linking between the opportunities and the business case. We've updated the fields, et cetera, over there, and the boards with the additional data that we need to collect. That we've also collected whatever forms on their side, we've developed those appropriately to capture that information. We also have AI agents over there that are actually doing some reviews of the data, pre-qualifications, before data comes over. We have the Monday to ontology to knowledge graph created so that our graph is also getting populated. We also have an admin screen that's based on the mapping so that we can demonstrate that there's mappings, and the person can upload an Excel and then perform a mapping. Or we actually allow them to tie to their Monday, and then it actually allows them to map the Monday artifacts or columns, et cetera, to ours, and then we can publish that, and then that allows them to integrate with the knowledge graph, as well as any fields that we have within our application. And we actually have the KPI activities done as per the requirements in the verbatims that we have. And I need you to take what I've just said here and make sure that those are also in the verbatim. So I need you to go through the verbatims. I need you to go through all of the other stuff that we currently have in there and make sure that now we have a comprehensive list in Linear. But I want to see what that comprehension list is that you've captured before you send it over there.
+```
+
+## Owner follow-up — sync authorization and IT/OT overview request (2026-10-26)
+
+```text
+Aren't you going to sync everything that you have above? The INN 398.99, 3408, and there's a whole bunch of stuff above in our chat with all of the programs I have up here. Can you make sure that you now sync Linear? And then after you sync Linear, let's talk about what do you think the next steps are, because I see about on Linear separation, because I'm ready to start developing. Is there any overview of IT's OT area in terms of any status reports or anything that are basically distributed in this room? Just to get an idea of what they are. Some of you
 ```
