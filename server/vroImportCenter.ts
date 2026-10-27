@@ -126,6 +126,7 @@ const mappingSchema = z.object({
   displayNameColumn: z.string().trim().min(1).max(200),
   fields: z.array(z.object({
     sourceColumn: z.string().trim().min(1).max(200),
+    sourceColumnId: z.string().trim().min(1).max(240).optional(),
     targetField: z.string().trim().min(1).max(100),
   }).strict()).min(1).max(60),
   methodology: z.enum(["waterfall", "safe"]).optional(),
@@ -187,6 +188,8 @@ async function ensureSchema() {
         ADD COLUMN IF NOT EXISTS data_start_row integer NOT NULL DEFAULT 2`);
       await db.execute(sql`ALTER TABLE vro_import_batches
         ADD COLUMN IF NOT EXISTS data_end_row integer`);
+      await db.execute(sql`ALTER TABLE vro_import_batches
+        ADD COLUMN IF NOT EXISTS start_column integer NOT NULL DEFAULT 0`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_import_batches_tenant_idx
         ON vro_import_batches(config_id, created_at DESC)`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_import_rows (
@@ -199,9 +202,15 @@ async function ensureSchema() {
         mapped_data jsonb,
         validation_errors jsonb NOT NULL DEFAULT '[]'::jsonb,
         status text NOT NULL DEFAULT 'staged',
+        projection_status text NOT NULL DEFAULT 'not_started',
+        projection_error text,
         applied_at timestamp,
         UNIQUE(batch_id, row_number)
       )`);
+      await db.execute(sql`ALTER TABLE vro_import_rows
+        ADD COLUMN IF NOT EXISTS projection_status text NOT NULL DEFAULT 'not_started'`);
+      await db.execute(sql`ALTER TABLE vro_import_rows
+        ADD COLUMN IF NOT EXISTS projection_error text`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_import_rows_batch_idx
         ON vro_import_rows(config_id, batch_id, status, row_number)`);
     })().catch(error => {
@@ -290,6 +299,7 @@ export function parseWorkbook(
     headerRow,
     dataStartRow,
     dataEndRow,
+    startColumn: decoded.s.c,
     headers,
     rows: cleanRows,
     hash: createHash("sha256").update(buffer).digest("hex"),
@@ -348,6 +358,66 @@ export function validateFieldMapping(
     errors.push("Waterfall phase/milestone/WBS fields cannot be mapped into a SAFe project profile.");
   }
   return errors;
+}
+
+const monetaryTargets = new Set([
+  "indicative_annual_value", "requested_investment", "target_financial_value", "npv",
+  "investment", "annual_value", "operating_cost", "implementation_cost",
+]);
+
+export function validateMappedMeasureContext(
+  mapped: Record<string, unknown>,
+  mapping: Pick<z.infer<typeof mappingSchema>, "fields">,
+) {
+  const errors: string[] = [];
+  const mappedTargets = new Set(mapping.fields.map(field => field.targetField));
+  const hasMonetaryValue = [...monetaryTargets].some(target =>
+    mappedTargets.has(target) && typeof mapped[target] === "number",
+  );
+  if (hasMonetaryValue && !mapped.currency) {
+    errors.push("Map an explicit currency for monetary values. No currency is assumed.");
+  }
+  const hasMeasurement = ["baseline_value", "current_value", "target_value", "indicative_annual_value"]
+    .some(target => mappedTargets.has(target) && typeof mapped[target] === "number");
+  if (hasMeasurement && !mapped.unit) {
+    errors.push("Map the value unit for baseline, current, target, or annual measures.");
+  }
+  if (hasMeasurement && !mapped.reporting_period) {
+    errors.push("Map the reporting period for baseline, current, target, or annual measures.");
+  }
+  return errors;
+}
+
+export function sourceCellEvidence(
+  headers: string[],
+  mapping: Pick<z.infer<typeof mappingSchema>, "fields">,
+  raw: Record<string, unknown>,
+  rowNumber: number,
+  sourceFileName: string,
+  sourceFileSha256: string,
+  sheetName: string,
+  startColumn = 0,
+) {
+  const columns = [...new Set(mapping.fields.map(field => field.sourceColumn))];
+  return {
+    sourceSystem: "excel",
+    sourceFileName,
+    sourceFileSha256,
+    sheetName,
+    rowNumber,
+    cells: columns.map(sourceColumn => {
+      const columnIndex = headers.indexOf(sourceColumn);
+      const mappedField = mapping.fields.find(field => field.sourceColumn === sourceColumn);
+      return {
+        sourceColumn,
+        ...(mappedField?.sourceColumnId ? { sourceColumnId: mappedField.sourceColumnId } : {}),
+        cellAddress: columnIndex >= 0
+          ? XLSX.utils.encode_cell({ r: rowNumber - 1, c: startColumn + columnIndex })
+          : null,
+        value: safeCellValue(raw[sourceColumn]),
+      };
+    }),
+  };
 }
 
 export function registerVroImportCenterRoutes(app: Express) {
@@ -448,10 +518,10 @@ export function registerVroImportCenterRoutes(app: Express) {
       const id = randomUUID();
       const user = actor(req);
       await db.execute(sql`INSERT INTO vro_import_batches
-        (id, config_id, source_file_name, source_file_sha256, sheet_name, header_row, data_start_row, data_end_row,
+        (id, config_id, source_file_name, source_file_sha256, sheet_name, header_row, data_start_row, data_end_row, start_column,
          headers, raw_rows, status, total_rows, created_by)
         VALUES (${id}, ${configId}, ${parsed.sourceFileName}, ${parsed.hash}, ${parsed.sheetName},
-          ${parsed.headerRow}, ${parsed.dataStartRow}, ${parsed.dataEndRow},
+          ${parsed.headerRow}, ${parsed.dataStartRow}, ${parsed.dataEndRow}, ${parsed.startColumn},
           ${JSON.stringify(parsed.headers)}::jsonb, ${JSON.stringify(parsed.rows)}::jsonb, 'uploaded',
           ${parsed.rows.length}, ${user.id})`);
       res.status(201).json({
@@ -480,7 +550,7 @@ export function registerVroImportCenterRoutes(app: Express) {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
       await ensureSchema();
-      const [batchResult] = (await db.execute(sql`SELECT headers FROM vro_import_batches
+      const [batchResult] = (await db.execute(sql`SELECT headers, sheet_name FROM vro_import_batches
         WHERE id=${parsed.data.batchId} AND config_id=${configId}`)).rows;
       if (!batchResult) return res.status(404).json({ error: "The uploaded workbook was not found in this workspace." });
       const headers = batchResult.headers as string[];
@@ -488,13 +558,23 @@ export function registerVroImportCenterRoutes(app: Express) {
       if (validationErrors.length) return res.status(400).json({ error: "Fix the mapping before saving it.", details: validationErrors });
       const user = actor(req);
       const id = randomUUID();
+      const schemaHash = createHash("sha256").update(JSON.stringify(headers)).digest("hex");
       const mappingData = {
         sourceKeyColumn: parsed.data.sourceKeyColumn,
         displayNameColumn: parsed.data.displayNameColumn,
-        fields: parsed.data.fields,
+        sourceSheetName: String(batchResult.sheet_name),
+        sourceSchemaFingerprint: schemaHash,
+        ontologyVersion: VRO_ONTOLOGY_VERSION,
+        methodologyProfileVersion: parsed.data.methodology ? `${parsed.data.methodology}:1` : null,
+        fields: parsed.data.fields.map(field => {
+          const columnIndex = headers.indexOf(field.sourceColumn);
+          const identityDigest = createHash("sha256")
+            .update(`excel|${String(batchResult.sheet_name)}|${columnIndex}`)
+            .digest("hex").slice(0, 20);
+          return { ...field, sourceColumnId: `excel:${identityDigest}` };
+        }),
         methodology: parsed.data.methodology || null,
       };
-      const schemaHash = createHash("sha256").update(JSON.stringify(headers)).digest("hex");
       const status = user.role === "admin" ? "approved" : "pending_approval";
       const previous = await db.execute(sql`SELECT COALESCE(MAX(version), 0)::integer AS version
         FROM vro_import_mappings
@@ -543,9 +623,13 @@ export function registerVroImportCenterRoutes(app: Express) {
       const mapping = mappingRow.mapping_json as {
         sourceKeyColumn: string;
         displayNameColumn: string;
-        fields: Array<{ sourceColumn: string; targetField: string }>;
+        sourceSheetName?: string | null;
+        fields: Array<{ sourceColumn: string; sourceColumnId?: string; targetField: string }>;
         methodology?: "waterfall" | "safe" | null;
       };
+      if (mapping.sourceSheetName && mapping.sourceSheetName !== batch.sheet_name) {
+        return res.status(409).json({ error: "This mapping belongs to a different worksheet. Create a new mapping version for this sheet." });
+      }
       const definition = mappingSchema.parse({
         batchId: batch.id, name: mappingRow.name, entityType: mappingRow.entity_type,
         sourceKeyColumn: mapping.sourceKeyColumn, displayNameColumn: mapping.displayNameColumn,
@@ -664,6 +748,7 @@ export function registerVroImportCenterRoutes(app: Express) {
             mapped[field.targetField] = value;
           }
         }
+        errors.push(...validateMappedMeasureContext(mapped, definition));
         if (mappingRow.entity_type === "project" && mapping.methodology && mapped.methodology === undefined) {
           mapped.methodology = mapping.methodology;
         }
@@ -744,14 +829,17 @@ export function registerVroImportCenterRoutes(app: Express) {
       const mapping = batch.mapping_json as {
         sourceKeyColumn: string;
         displayNameColumn: string;
-        fields: Array<{ sourceColumn: string; targetField: string }>;
+        fields: Array<{ sourceColumn: string; sourceColumnId?: string; targetField: string }>;
         methodology?: "waterfall" | "safe" | null;
       };
       const mappingIdentity = importMappingIdentity(configId, batch.entity_type, String(batch.name || batch.mapping_id));
       const rows = await db.execute(sql`SELECT * FROM vro_import_rows
-        WHERE config_id=${configId} AND batch_id=${batch.id} AND status='validated' ORDER BY row_number`);
+        WHERE config_id=${configId} AND batch_id=${batch.id} AND status='validated'
+          AND projection_status <> 'succeeded'
+        ORDER BY row_number`);
       let applied = 0;
       let unchanged = 0;
+      let failed = 0;
       for (const row of rows.rows as any[]) {
         const raw = row.raw_data as Record<string, unknown>;
         const mapped = row.mapped_data as Record<string, unknown>;
@@ -767,34 +855,57 @@ export function registerVroImportCenterRoutes(app: Express) {
           const value = mapped[field.targetField];
           return value === undefined ? [] : [{
             targetField: field.targetField,
-            sourceColumnId: field.sourceColumn,
+            sourceColumnId: field.sourceColumnId || field.sourceColumn,
             sourceColumnTitle: field.sourceColumn,
             value,
+            unit: typeof mapped.unit === "string" ? mapped.unit : null,
+            currency: typeof mapped.currency === "string" ? mapped.currency : null,
+            periodLabel: typeof mapped.reporting_period === "string" ? mapped.reporting_period : null,
           }];
         });
         const relations = Array.isArray(mapped.__resolvedRelationships) ? mapped.__resolvedRelationships : [];
         const sourceRevision = sourceRevisionFor(raw, mapped);
-        await appendVroSourceProjection({
-          configId,
-          boardId: `import:${mappingIdentity}`,
-          itemId: String(row.source_key),
-          itemName: String(mapped.title || raw[mapping.displayNameColumn] || row.source_key),
-          mappedEntityType: batch.entity_type,
-          sourceSystem: "excel",
-          sourceRecordKey,
-          canonicalEntityKey: `excel:${batch.entity_type}:${mappingIdentity}:${row.source_key}`,
-          sourceEventId: batch.id,
-          sourceRevision,
-          mappingVersion: `v${batch.mapping_version}`,
-          ontologyVersion: VRO_ONTOLOGY_VERSION,
-          relationships: relations,
-          values,
-        });
-        await db.execute(sql`UPDATE vro_import_rows SET status='applied', applied_at=now()
+        const sourceEvidence = sourceCellEvidence(
+          batch.headers as string[],
+          mapping,
+          raw,
+          Number(row.row_number),
+          String(batch.source_file_name),
+          String(batch.source_file_sha256),
+          String(batch.sheet_name),
+          Number(batch.start_column || 0),
+        );
+        await db.execute(sql`UPDATE vro_import_rows SET projection_status='pending', projection_error=NULL
           WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
-        applied++;
+        try {
+          await appendVroSourceProjection({
+            configId,
+            boardId: `import:${mappingIdentity}`,
+            itemId: String(row.source_key),
+            itemName: String(mapped.title || raw[mapping.displayNameColumn] || row.source_key),
+            mappedEntityType: batch.entity_type,
+            sourceSystem: "excel",
+            sourceRecordKey,
+            sourceEventId: batch.id,
+            sourceRevision,
+            mappingVersion: `v${batch.mapping_version}`,
+            ontologyVersion: VRO_ONTOLOGY_VERSION,
+            sourceEvidence,
+            relationships: relations,
+            values,
+          });
+          await db.execute(sql`UPDATE vro_import_rows SET status='applied', projection_status='succeeded',
+            projection_error=NULL, applied_at=now()
+            WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
+          applied++;
+        } catch (error) {
+          const message = error instanceof Error ? error.message.slice(0, 1000) : "Graph projection failed.";
+          await db.execute(sql`UPDATE vro_import_rows SET projection_status='failed', projection_error=${message}
+            WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
+          failed++;
+        }
       }
-      const finalStatus = Number(batch.rejected_rows) > 0 ? "partial" : "applied";
+      const finalStatus = Number(batch.rejected_rows) > 0 || failed > 0 ? "partial" : "applied";
       await db.execute(sql`UPDATE vro_import_batches SET status=${finalStatus}, applied_at=now()
         WHERE id=${batch.id} AND config_id=${configId}`);
       broadcastVroRefresh(configId);
@@ -804,6 +915,7 @@ export function registerVroImportCenterRoutes(app: Express) {
         appliedRows: applied,
         unchangedRows: unchanged,
         rejectedRows: Number(batch.rejected_rows),
+        failedRows: failed,
       });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : "Could not apply the import." });

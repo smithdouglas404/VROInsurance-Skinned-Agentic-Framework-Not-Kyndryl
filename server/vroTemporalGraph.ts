@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { mondayVroTemporalFacts } from "@shared/schema";
 import { db } from "./db";
@@ -12,7 +12,6 @@ export interface MondayGraphProjection {
   mappedEntityId?: string;
   sourceSystem?: string;
   sourceRecordKey?: string;
-  canonicalEntityKey?: string;
   sourceEventId: string;
   sourceRevision: string;
   sourceUpdatedAt?: Date | null;
@@ -20,6 +19,8 @@ export interface MondayGraphProjection {
   validTo?: Date | null;
   mappingVersion: string;
   ontologyVersion?: string;
+  /** Source locator and reviewed import context kept beside graph assertions. */
+  sourceEvidence?: Record<string, unknown>;
   relationships?: Array<{
     predicate: string;
     entityType: string;
@@ -33,6 +34,9 @@ export interface MondayGraphProjection {
     sourceColumnId: string;
     sourceColumnTitle?: string;
     value: unknown;
+    unit?: string | null;
+    currency?: string | null;
+    periodLabel?: string | null;
     validFrom?: Date | null;
     validTo?: Date | null;
   }>;
@@ -132,6 +136,8 @@ async function createVroTemporalGraphSchema() {
   )`);
   await db.execute(sql`ALTER TABLE vro_graph_facts
     ADD COLUMN IF NOT EXISTS ontology_version text NOT NULL DEFAULT '1.0.0'`);
+  await db.execute(sql`ALTER TABLE vro_graph_facts
+    ADD COLUMN IF NOT EXISTS period_label text`);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS vro_graph_facts_idempotency_uidx
     ON vro_graph_facts(config_id, idempotency_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_facts_logical_history_idx
@@ -241,10 +247,11 @@ async function recordEntityVersion(
        ${sourceRecordKey}, ${projection.sourceRevision}, ${input.displayName},
        ${JSON.stringify(input.sourceIdentity)}::jsonb, ${projection.validFrom || null}, ${projection.validTo || null},
        ${projection.sourceUpdatedAt || null}, ${projection.mappingVersion}, ${ontologyVersion},
-       ${JSON.stringify({
+        ${JSON.stringify({
          boardId: projection.boardId,
          itemId: projection.itemId,
          sourceEventId: projection.sourceEventId,
+          ...(projection.sourceEvidence ? { source: projection.sourceEvidence } : {}),
        })}::jsonb, ${previous.rows[0]?.id || null})
     ON CONFLICT (config_id, idempotency_key) DO NOTHING
   `);
@@ -268,13 +275,32 @@ async function persistProjection(
   });
   await recordEntityVersion(tx, { entityId: sourceEntityId, displayName: projection.itemName, sourceIdentity }, projection);
 
-  // Every mapped source record gets a typed ontology entity. If no existing VRO
-  // record was explicitly linked, its stable source key is the entity identity;
-  // the row is still mapped to the ontology without being treated as approved.
-  const canonicalEntityKey = projection.canonicalEntityKey ||
-    (projection.mappedEntityId
-      ? `vro:${projection.mappedEntityType}:${projection.mappedEntityId}`
-      : `${sourceSystem}:${projection.boardId}:${projection.itemId}`);
+  // The source locator is provenance, not the canonical identity of the
+  // ontology entity. Reuse a previously generated VRO identity for this source
+  // record when it is still unlinked; otherwise allocate an internal identity.
+  const previousUnlinkedTarget = projection.mappedEntityId
+    ? null
+    : await tx.execute(sql`
+        SELECT target.canonical_key
+        FROM vro_graph_relationships mapping
+        JOIN vro_graph_entities target
+          ON target.id=mapping.object_entity_id AND target.config_id=mapping.config_id
+        WHERE mapping.config_id=${projection.configId}
+          AND mapping.subject_entity_id=${sourceEntityId}
+          AND mapping.predicate='maps_to'
+          AND target.entity_type=${projection.mappedEntityType}
+          AND target.source_identity->>'canonicalId' IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM vro_graph_relationships successor
+            WHERE successor.config_id=mapping.config_id
+              AND successor.supersedes_relationship_id=mapping.id
+          )
+        ORDER BY mapping.recorded_at DESC, mapping.id DESC
+        LIMIT 1
+      `);
+  const canonicalEntityKey = projection.mappedEntityId
+    ? `vro:${projection.mappedEntityType}:${projection.mappedEntityId}`
+    : String(previousUnlinkedTarget?.rows[0]?.canonical_key || `vro:${projection.mappedEntityType}:${randomUUID()}`);
   const targetIdentity = {
     canonicalId: projection.mappedEntityId || null,
     boardId: projection.boardId,
@@ -327,7 +353,12 @@ async function persistProjection(
     "maps_to",
     targetEntityId,
     `${sourceRecordKey}:maps_to:${projection.mappedEntityType}`,
-    { boardId: projection.boardId, itemId: projection.itemId, sourceEventId: projection.sourceEventId },
+    {
+      boardId: projection.boardId,
+      itemId: projection.itemId,
+      sourceEventId: projection.sourceEventId,
+      ...(projection.sourceEvidence ? { source: projection.sourceEvidence } : {}),
+    },
   );
 
   for (const relationship of projection.relationships || []) {
@@ -348,7 +379,12 @@ async function persistProjection(
       relationship.predicate,
       targetId,
       `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}`,
-      { boardId: projection.boardId, itemId: projection.itemId, sourceEventId: projection.sourceEventId },
+      {
+        boardId: projection.boardId,
+        itemId: projection.itemId,
+        sourceEventId: projection.sourceEventId,
+        ...(projection.sourceEvidence ? { source: projection.sourceEvidence } : {}),
+      },
       relationship.validFrom,
       relationship.validTo,
     );
@@ -368,11 +404,12 @@ async function persistProjection(
     await tx.execute(sql`
       INSERT INTO vro_graph_facts
         (config_id, entity_id, logical_key, idempotency_key, source_system, source_record_key,
-         source_revision, fact_type, property_key, value, recorded_at, source_updated_at,
+         source_revision, fact_type, property_key, value, unit, currency, period_label, recorded_at, source_updated_at,
          valid_from, valid_to, mapping_version, ontology_version, evidence, supersedes_fact_id)
       VALUES
         (${projection.configId}, ${targetEntityId}, ${logicalKey}, ${idempotencyKey}, ${sourceSystem}, ${sourceRecordKey},
-         ${projection.sourceRevision}, ${factType}, ${fact.targetField}, ${JSON.stringify(fact.value)}::jsonb,
+          ${projection.sourceRevision}, ${factType}, ${fact.targetField}, ${JSON.stringify(fact.value)}::jsonb,
+          ${fact.unit || null}, ${fact.currency || null}, ${fact.periodLabel || null},
           now(), ${projection.sourceUpdatedAt || null},
           ${fact.validFrom ?? projection.validFrom ?? null}, ${fact.validTo ?? projection.validTo ?? null},
          ${projection.mappingVersion}, ${projection.ontologyVersion || "1.0.0"},
@@ -383,6 +420,7 @@ async function persistProjection(
            sourceEventId: projection.sourceEventId,
            sourceColumnId: fact.sourceColumnId,
            sourceColumnTitle: fact.sourceColumnTitle || null,
+            ...(projection.sourceEvidence ? { source: projection.sourceEvidence } : {}),
          })}::jsonb,
          ${supersedesFactId})
       ON CONFLICT (config_id, idempotency_key) DO NOTHING

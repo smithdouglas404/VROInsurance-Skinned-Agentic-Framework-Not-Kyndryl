@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 import {
-  AlertCircle, ArrowRight, CheckCircle2, CircleHelp, FileSpreadsheet, Loader2,
+  AlertCircle, ArrowRight, CheckCircle2, CircleHelp, Download, FileSpreadsheet, Loader2,
   RefreshCw, Save, Upload, XCircle,
 } from "lucide-react";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -87,7 +88,7 @@ type PreviewResponse = {
   actions: { create: number; update: number; unchanged: number; quarantined: number };
   preview: PreviewRow[];
 };
-type ApplyResponse = { batchId: string; status: string; appliedRows: number; unchangedRows: number; rejectedRows: number };
+type ApplyResponse = { batchId: string; status: string; appliedRows: number; unchangedRows: number; rejectedRows: number; failedRows: number };
 type FieldMap = { sourceColumn: string; targetField: string };
 
 const inputClass = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-50";
@@ -200,7 +201,7 @@ export default function VroImportCenterPage() {
   const previewIsCurrent = Boolean(preview && preview.batchId === selectedBatchId && preview.mappingStatus === "approved");
   const canApply = Boolean(
     selectedBatchId && previewIsCurrent && mappingApproved &&
-    ["previewed", "partial"].includes(preview?.status || "") && !applyResult,
+    ["previewed", "partial"].includes(preview?.status || "") && (!applyResult || applyResult.failedRows > 0),
   );
 
   const inspectWorkbook = async (file?: File) => {
@@ -332,7 +333,7 @@ export default function VroImportCenterPage() {
         }),
       );
       setApplyResult(result);
-      setPreview(null);
+      if (result.failedRows === 0) setPreview(null);
       await loadData();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "The batch could not be applied.");
@@ -360,6 +361,30 @@ export default function VroImportCenterPage() {
   const updateFieldMap = (index: number, key: keyof FieldMap, value: string) => {
     setFieldMaps(current => current.map((field, fieldIndex) => fieldIndex === index ? { ...field, [key]: value } : field));
   };
+  const downloadTemplate = () => {
+    if (!selectedEntity || !ontology) return;
+    const dataSheetName = entityType === "business_case" ? "Business Case Data" : `${entityLabels[entityType] || humanize(entityType)} Data`;
+    const headers = [
+      "source_record_id",
+      ...selectedEntity.fields.map(field => field.key).filter(key => key !== "title"),
+      ...selectedEntity.relationships.map(relation => relation.field),
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headers]), dataSheetName);
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+      ["VRO Import Template", `Ontology ${ontology.ontologyVersion}`],
+      ["Purpose", "Stage reviewed source evidence for mapping and preview. This template does not create or approve a canonical business-case or project lifecycle record."],
+      ["Source identity", "Keep the source system's stable record ID in source_record_id. Do not invent a VRO ID or use a source ID as a canonical ID."],
+      ["Currency", "Provide an explicit three-letter currency code for monetary values. No currency or exchange rate is assumed."],
+      ["Measures", "Provide unit and reporting_period for measured values. Keep blank distinct from zero."],
+      ["Relationships", "Relationship columns must contain exact existing canonical IDs. Unknown or ambiguous references are quarantined for review."],
+      ["Methodology", "Map project type separately from methodology. Waterfall and SAFe constructs cannot be cross-mapped."],
+      ["Business Case", "Use the Business Case lifecycle to complete its required sections, preserve evidence/attachments, and obtain approvals. Import Center apply only adds reviewed source evidence to the temporal graph."],
+      ["Data sheet", dataSheetName],
+      ["Columns", headers.join(", ")],
+    ]), "Instructions");
+    XLSX.writeFile(workbook, `vro-${entityType}-import-template.xlsx`);
+  };
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8" data-testid="vro-import-center-page">
@@ -369,8 +394,8 @@ export default function VroImportCenterPage() {
           <div className="rounded-lg bg-blue-50 p-2 text-blue-700"><FileSpreadsheet className="h-5 w-5" aria-hidden="true" /></div>
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Import Center</h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Stage a workbook, map columns and relationships to the VRO ontology, review row-level changes, then apply approved source evidence to the temporal graph.
+              <p className="mt-1 max-w-2xl text-sm text-slate-600">
+              Stage workbook rows, map values and relationships to the VRO ontology, review the preview, then apply approved source evidence to the temporal graph.
             </p>
           </div>
         </div>
@@ -604,6 +629,16 @@ export default function VroImportCenterPage() {
                       </select>
                     </label>
                   </div>
+                  {selectedEntity && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-blue-100 bg-blue-50/60 p-3">
+                      <p className="text-xs text-slate-700">
+                        Template columns reflect ontology {ontology?.ontologyVersion}. Business Case imports remain source evidence until reviewed through the lifecycle workflow.
+                      </p>
+                      <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+                        <Download className="mr-2 h-4 w-4" aria-hidden="true" />Download template
+                      </Button>
+                    </div>
+                  )}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -776,7 +811,10 @@ export default function VroImportCenterPage() {
                     {applyResult.status === "applied" ? <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" /> : <AlertCircle className="h-4 w-4 text-amber-700" aria-hidden="true" />}
                     Apply response: {humanize(applyResult.status)}
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">{applyResult.appliedRows} source rows written · {applyResult.unchangedRows} unchanged · {applyResult.rejectedRows} quarantined. This reflects the API response.</p>
+              <p className="mt-1 text-sm text-slate-600">{applyResult.appliedRows} source rows written · {applyResult.unchangedRows} unchanged · {applyResult.rejectedRows} quarantined · {applyResult.failedRows} graph projections failed.</p>
+              {applyResult.failedRows > 0 && (
+                <p className="mt-2 text-sm text-amber-800">Successful rows are retained. Failed rows remain retryable; reapply the batch after the graph issue is resolved.</p>
+              )}
                 </div>
               )}
             </CardContent>

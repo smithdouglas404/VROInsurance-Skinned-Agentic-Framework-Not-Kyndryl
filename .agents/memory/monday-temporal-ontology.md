@@ -53,6 +53,12 @@ Temporal relationship revision identity must stay stable when a mapping changes 
 
 **How to apply:** When writing relationship revisions, keep the logical key constant across target changes and use a new idempotency key for the revised target. Test that current reads show the replacement and historical reads retain the prior target.
 
+An unlinked import must not use its external source key as the canonical key of a business entity. Keep the source record and its locator as provenance, assign a stable internal VRO identity to the mapped graph entity, and connect them with a typed mapping edge; canonical lifecycle records still require their governed write path.
+
+**Why:** External identifiers are source-owned and may be corrected or reused. Treating them as VRO identity conflates source provenance with a canonical record, while writing lifecycle tables directly can bypass required sections and approvals.
+
+**How to apply:** Reuse the internally assigned identity for revisions from the same source record, resolve exact canonical links explicitly, and preserve source evidence without changing lifecycle records through the generic import path.
+
 For the current Allianz workspace, use Monday's direct GraphQL API and webhooks for application runtime integration, not Monday MCP. The direct API accepts a Monday personal API token; keep it in Replit Secrets, not adapter/database configuration. A Replit OAuth Client ID flow is not required for this single-workspace token setup.
 
 **Why:** The owner explicitly chose the Monday API over MCP and corrected the mistaken OAuth setup; the app requires durable backend sync, while MCP is an agent-tool connection rather than the app's runtime sync path.

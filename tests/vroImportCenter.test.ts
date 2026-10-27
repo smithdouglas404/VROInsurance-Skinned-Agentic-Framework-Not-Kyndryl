@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import XLSX from "xlsx";
-import { parseWorkbook, validateFieldMapping } from "../server/vroImportCenter";
+import { parseWorkbook, sourceCellEvidence, validateFieldMapping, validateMappedMeasureContext } from "../server/vroImportCenter";
 
 function workbookBuffer() {
   const workbook = XLSX.utils.book_new();
@@ -30,6 +30,7 @@ test("workbook parser honors selected sheet, header row, and physical data range
 
   assert.equal(parsed.sheetName, "Data");
   assert.equal(parsed.headerRow, 2);
+  assert.equal(parsed.startColumn, 0);
   assert.deepEqual(parsed.headers, ["Source ID", "Project", "Amount"]);
   assert.deepEqual(parsed.rows, [
     { "Source ID": "p-1", Project: "First project", Amount: 100, __sourceRowNumber: 3 },
@@ -74,4 +75,41 @@ test("mapping validation requires a title and a valid methodology-specific relat
     ...base,
     fields: [{ sourceColumn: "Source ID", targetField: "description" }],
   }, ["Source ID", "Project", "Business case ID", "ART"]).some(error => /Map a source column to Title/i.test(error)));
+});
+
+test("financial mapping never assumes a currency, and measures retain unit and period requirements", () => {
+  const mapping = {
+    fields: [
+      { sourceColumn: "Amount", targetField: "target_financial_value" },
+      { sourceColumn: "Baseline", targetField: "baseline_value" },
+    ],
+  } as Parameters<typeof validateMappedMeasureContext>[1];
+  assert.ok(validateMappedMeasureContext({ target_financial_value: 500 }, mapping)
+    .some(error => /No currency is assumed/i.test(error)));
+  assert.ok(validateMappedMeasureContext({
+    target_financial_value: 500, currency: "EUR", baseline_value: 0,
+  }, mapping).some(error => /value unit/i.test(error)));
+  assert.ok(validateMappedMeasureContext({
+    target_financial_value: 500, currency: "EUR", baseline_value: 0,
+    unit: "claims", reporting_period: "FY2025",
+  }, mapping).length === 0);
+});
+
+test("source evidence records worksheet row and exact workbook cell references", () => {
+  const mapping = {
+    fields: [{ sourceColumn: "Amount", targetField: "target_financial_value" }],
+  } as Parameters<typeof sourceCellEvidence>[1];
+  const evidence = sourceCellEvidence(
+    ["Source ID", "Amount"],
+    mapping,
+    { Amount: 500 },
+    7,
+    "portfolio.xlsx",
+    "abc123",
+    "Data",
+    2,
+  );
+  assert.equal(evidence.sheetName, "Data");
+  assert.equal(evidence.rowNumber, 7);
+  assert.deepEqual(evidence.cells, [{ sourceColumn: "Amount", cellAddress: "D7", value: 500 }]);
 });

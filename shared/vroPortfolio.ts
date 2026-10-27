@@ -66,7 +66,18 @@ export interface VroSkillRun {
   id: string; skillVersionId: string; benefitId: string; at: string; status: "completed" | "failed";
   runtime: "application-validation" | "claude-native"; input: Record<string, unknown>;
   findings: { controlId: string; requirement: string; passed: boolean; message: string }[];
-  output: string; error?: string; providerSkillId?: string; providerVersionId?: string;
+  output: string; error?: string; providerSkillId?: string; providerVersionId?: string; modelId?: string;
+  /** Immutable execution evidence; absent on legacy runs whose history cannot be reconstructed. */
+  snapshot?: {
+    configId: string; actorId: string; agentId: string; skillVersionId: string;
+    skillFingerprint: string; inputFingerprint: string; dependenciesFingerprint: string;
+    sourceRevision: { portfolioVersion: number; benefitVersion: number };
+    effectiveAsOf: string | null; recordedAt: string; ontologyVersion: string | null; mappingVersion: string | null;
+    skill: VroSkillVersion; input: Record<string, unknown>;
+    result: { authority: "advisory-only"; status: "completed" | "failed"; runtime: "application-validation" | "claude-native";
+      findings: VroSkillRun["findings"]; recommendations: VroRecommendation[]; output: string; error?: string;
+      providerSkillId?: string; providerVersionId?: string; modelId?: string };
+  };
 }
 export interface VroPortfolioState {
   schemaVersion: 1; configId: string; version: number;
@@ -140,7 +151,23 @@ const stateSchema = z.object({
   skillRuns: z.array(z.object({ id: text, skillVersionId: text, benefitId: text, at: text,
     status: z.enum(["completed", "failed"]), runtime: z.enum(["application-validation", "claude-native"]),
     input: z.record(z.unknown()), findings: z.array(findingSchema), output: z.string().max(50000),
-    error: z.string().optional(), providerSkillId: z.string().optional(), providerVersionId: z.string().optional() })).max(5000),
+    error: z.string().optional(), providerSkillId: z.string().optional(), providerVersionId: z.string().optional(),
+    modelId: z.string().optional(),
+    snapshot: z.object({ configId: text, actorId: text, agentId: text, skillVersionId: text,
+      skillFingerprint: z.string().regex(/^[a-f0-9]{64}$/), inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+      dependenciesFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+      sourceRevision: z.object({ portfolioVersion: z.number().int().positive(), benefitVersion: z.number().int().positive() }).strict(),
+      effectiveAsOf: z.string().datetime({ offset: true }).nullable(), recordedAt: text,
+      ontologyVersion: z.string().nullable(), mappingVersion: z.string().nullable(),
+      skill: z.object({ id: text, skill: z.enum(skillIds), version: z.number().int().positive(), instructions: z.string().min(20).max(12000),
+        requirement: text, controlId: text, threshold: z.number().finite().min(0).max(1e9), active: z.boolean(), createdAt: text, actor: text }).strict(),
+      input: z.record(z.unknown()),
+      result: z.object({ authority: z.literal("advisory-only"), status: z.enum(["completed", "failed"]), runtime: z.enum(["application-validation", "claude-native"]),
+        findings: z.array(findingSchema), recommendations: z.array(z.object({ id: z.string().min(1).max(1000), benefitId: text, title: text,
+          reason: z.string().max(12000), action: z.string().max(6000), priority: z.enum(["high", "medium"]),
+          projectId: z.string().nullable() }).strict()), output: z.string().max(50000), error: z.string().optional(),
+        providerSkillId: z.string().optional(), providerVersionId: z.string().optional(), modelId: z.string().optional() }).strict(),
+    }).strict().optional() })).max(5000),
   reviews: z.array(z.object({ id: text, benefitId: text, benefitVersion: z.number().int().positive(),
     kind: z.enum(["baseline", "finance"]), decision: z.enum(["approve", "return"]), amount: z.number().finite().min(0),
     notes: note, actor: text, at: text, snapshot: benefitSchema })).max(5000),
@@ -183,7 +210,11 @@ export function parseVroPortfolio(raw: unknown, configId: string): VroPortfolioS
       !Number.isInteger(state.version) || state.version < 1 ||
       !["benefits", "actions", "skills", "skillRuns", "reviews", "gates", "recommendationReviews", "events"].every(k => Array.isArray((state as any)[k])))
     throw new VroInputError("Invalid or foreign VRO portfolio workspace.");
-  return stateSchema.parse(state);
+  const parsed = stateSchema.parse(state);
+  if (parsed.skillRuns.some(run => run.snapshot && (run.snapshot.configId !== configId ||
+      run.snapshot.skillVersionId !== run.skillVersionId)))
+    throw new VroInputError("The VRO run snapshot does not belong to this workspace.");
+  return parsed;
 }
 export function applyVroPortfolio(raw: VroPortfolioState, rawEnvelope: VroPortfolioEnvelope, actor: string, now = new Date().toISOString()): VroPortfolioState {
   const state = structuredClone(parseVroPortfolio(raw, ALLIANZ_VRO_CONFIG_ID));
@@ -285,7 +316,44 @@ export function vroPortfolioTotals(state: VroPortfolioState) {
   }
   return { forecast, delivered, atRisk, adoptedBenefits: adopted.length, openActions: state.actions.filter(a => a.status !== "done").length, period };
 }
-export interface VroRecommendation { id: string; benefitId: string; title: string; reason: string; action: string; priority: "high" | "medium"; projectId: string | null }
+export interface VroRecommendation { id: string; benefitId: string; title: string; reason: string; action: string; priority: "high" | "medium"; projectId: string | null;
+  stale?: boolean; staleReasons?: string[] }
+export function vroSkillRunRecommendations(benefit: VroBenefit, skill: VroSkillVersion,
+  findings: VroSkillRun["findings"]): VroRecommendation[] {
+  return findings.filter(finding => !finding.passed).map(finding => ({
+    id: `${benefit.id}:skill:${skill.id}:${finding.controlId}`, benefitId: benefit.id, projectId: benefit.projectId,
+    title: `Resolve control ${finding.controlId}`,
+    reason: `${skill.skill} v${skill.version} · ${finding.requirement}: ${finding.message}`,
+    action: skill.skill === "policy-review" ? "Review the request and route the exposure change to the authorized underwriter." :
+      "Resolve the conversion finding and explicitly revalidate this benefit.", priority: "high",
+  }));
+}
+export function vroSkillRuleFingerprint(skill: VroSkillVersion): string {
+  return canonicalJson({ id: skill.id, skill: skill.skill, version: skill.version, instructions: skill.instructions,
+    requirement: skill.requirement, controlId: skill.controlId, threshold: skill.threshold });
+}
+export function vroSkillRunFreshness(state: VroPortfolioState, run: VroSkillRun): { status: "fresh" | "stale" | "unknown"; reasons: string[] } {
+  const snapshot = run.snapshot;
+  if (!snapshot) return { status: "unknown", reasons: [] };
+  const reasons: string[] = [];
+  const currentSkill = state.skills.find(skill => skill.id === snapshot.skillVersionId);
+  if (!currentSkill || vroSkillRuleFingerprint(currentSkill) !== vroSkillRuleFingerprint(snapshot.skill))
+    reasons.push("skill-rule-changed");
+  else if (state.skills.find(skill => skill.skill === currentSkill.skill && skill.active)?.id !== currentSkill.id)
+    reasons.push("active-skill-version-changed");
+  const benefit = state.benefits.find(item => item.id === run.benefitId);
+  if (!benefit) reasons.push("source-input-unavailable");
+  else {
+    const pinnedSkill = currentSkill ? { ...currentSkill, active: snapshot.skill.active } : snapshot.skill;
+    const currentInput = buildVroSkillInput(state, pinnedSkill, benefit.id,
+      snapshot.input.sample as VroPolicySample | undefined);
+    const savedInput = { ...snapshot.input };
+    delete (savedInput as Record<string, unknown>).fingerprint;
+    if (canonicalJson(currentInput) !== canonicalJson(savedInput)) reasons.push("source-input-changed");
+  }
+  return { status: reasons.length ? "stale" : "fresh", reasons };
+}
+
 export function vroRecommendations(state: VroPortfolioState, now = new Date().toISOString(), projects: VroProjectSummary[] = []): VroRecommendation[] {
   const recommendations: VroRecommendation[] = [];
   for (const b of state.benefits) {
@@ -311,10 +379,18 @@ export function vroRecommendations(state: VroPortfolioState, now = new Date().to
           snapshot?.id === b.id && snapshot.version === b.version;
       });
       if (!run) continue;
-      for (const finding of run.findings.filter(f => !f.passed))
-        add(`skill:${skill.id}:${finding.controlId}`, `Resolve control ${finding.controlId}`,
-          `${skill.skill} v${skill.version} · ${finding.requirement}: ${finding.message}`,
-          skill.skill === "policy-review" ? "Review the request and route the exposure change to the authorized underwriter." : "Resolve the conversion finding and explicitly revalidate this benefit.", "high");
+      recommendations.push(...vroSkillRunRecommendations(b, skill, run.findings));
+    }
+    for (const run of state.skillRuns.filter(item => item.benefitId === b.id && item.status === "completed")) {
+      const freshness = vroSkillRunFreshness(state, run);
+      if (freshness.status !== "stale") continue;
+      for (const finding of run.findings.filter(item => !item.passed)) {
+        const id = `${b.id}:stale-run:${run.id}:${finding.controlId}`;
+        recommendations.push({ id, benefitId: b.id, projectId: b.projectId, stale: true, staleReasons: freshness.reasons,
+          title: `Revalidate stale control ${finding.controlId}`,
+          reason: `Prior ${run.skillVersionId} recommendation used a changed dependency (${freshness.reasons.join(", ")}): ${finding.message}`,
+          action: "Run the current skill against the latest saved evidence before acting on this recommendation.", priority: "high" });
+      }
     }
   }
   return recommendations.filter(r => state.recommendationReviews.find(v => v.id === r.id)?.status !== "dismissed");
@@ -336,6 +412,16 @@ export function vroActionHistory(state: Pick<VroPortfolioState, "events">, actio
 export interface VroPolicySample { policy: string; location: string; requestedCover: string; currentSumInsured: number; requestedSumInsured: number; effectiveDate: string; reason: string }
 export const defaultPropertySample: VroPolicySample = { policy: "AZ-PROP-60218", location: "Munich distribution centre", requestedCover: "Property and business interruption",
   currentSumInsured: 5_000_000, requestedSumInsured: 7_500_000, effectiveDate: "2026-11-01", reason: "Additional warehouse equipment and increased stock" };
+export function buildVroSkillInput(state: VroPortfolioState, version: VroSkillVersion, benefitId: string,
+  sample: VroPolicySample = defaultPropertySample): Record<string, unknown> {
+  const benefit = state.benefits.find(item => item.id === benefitId);
+  if (!benefit) throw new VroInputError("Select a benefit in this company.");
+  const findings = validateVroSkill(state, version, benefit.id, sample);
+  return { benefit, skill: version, sample,
+    actions: state.actions.filter(action => action.benefitId === benefit.id), findings,
+    reviews: state.reviews.filter(review => review.benefitId === benefit.id),
+    calculations: calculateVroValue(benefit.inputs) };
+}
 export function validateVroSkill(state: VroPortfolioState, version: VroSkillVersion, benefitId: string, sample: VroPolicySample = defaultPropertySample): VroSkillRun["findings"] {
   const b = state.benefits.find(b => b.id === benefitId);
   if (!b) throw new VroInputError("Select a benefit in this company.");

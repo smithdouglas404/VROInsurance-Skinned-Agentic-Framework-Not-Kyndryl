@@ -7,7 +7,7 @@ import { createAccessPolicy } from "../server/accessPolicy";
 import { registerVroPortfolioRoutes } from "../server/vroPortfolioRoutes";
 import { appendVroSkillRun } from "../server/vroPortfolioStore";
 import { ALLIANZ_VRO_CONFIG_ID as tenant } from "../shared/vroAgent";
-import { applyVroPortfolio, createVroPortfolio } from "../shared/vroPortfolio";
+import { applyVroPortfolio, createVroPortfolio, vroRecommendations } from "../shared/vroPortfolio";
 
 test("VRO portfolio API protects shared state, validates links, scopes AI and records versioned executions", async t => {
   let state = createVroPortfolio(), reads = 0, writes = 0, calls = 0, context = "", failAsk = false, failNative = false;
@@ -42,6 +42,7 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}/api/vro-portfolio`;
   const headers = (user?: string, id = tenant) => ({ "Content-Type": "application/json", "x-config-id": id, ...(user ? { "x-test-user": user } : {}) });
   const post = (path: string, body: unknown, user?: string, id = tenant) => fetch(base + path, { method: "POST", headers: headers(user, id), body: JSON.stringify(body) });
+  const getRuns = (query = "", user = "editor", id = tenant) => fetch(`${base}/skills/runs${query}`, { headers: headers(user, id) });
   const envelope = () => ({ id: randomUUID(), expectedVersion: state.version, command: { type: "adopt_benefit", benefitId: "policy-amendment", projectId: "allianz-project" } });
   await t.test("missing and foreign scopes are rejected before storage access", async () => {
     assert.equal((await fetch(base)).status, 400);
@@ -70,12 +71,35 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     const runBody = () => ({ id: randomUUID(), expectedVersion: state.version, versionId: "policy-review:1", benefitId: "policy-amendment", mode: "validate" });
     const validated = await post("/skills/run", runBody(), "editor");
     assert.equal(validated.status, 200);
-    assert.equal((await validated.json()).state.skillRuns[0].runtime, "application-validation");
+    const validatedState = (await validated.json()).state;
+    assert.equal(validatedState.skillRuns[0].runtime, "application-validation");
+    const savedRun = validatedState.skillRuns[0];
+    assert.equal(savedRun.snapshot.configId, tenant);
+    assert.equal(savedRun.snapshot.actorId, "editor");
+    assert.equal(savedRun.snapshot.agentId, "allianz-vro-agent");
+    assert.equal(savedRun.snapshot.skillVersionId, savedRun.skillVersionId);
+    assert.equal(savedRun.snapshot.inputFingerprint, savedRun.input.fingerprint);
+    assert.equal(savedRun.snapshot.input.fingerprint, savedRun.snapshot.inputFingerprint);
+    assert.deepEqual(savedRun.snapshot.result.findings, savedRun.findings);
+    assert.equal(savedRun.snapshot.result.recommendations[0].benefitId, savedRun.benefitId);
+    assert.equal(savedRun.snapshot.ontologyVersion, null, "Unavailable ontology history is recorded as unavailable, not invented.");
+    assert.equal(savedRun.snapshot.mappingVersion, null);
+    assert.equal(savedRun.snapshot.effectiveAsOf, null, "The workspace has no effective-dated source revision; only recorded time is claimed.");
+    assert.equal(savedRun.snapshot.result.authority, "advisory-only");
+    assert.equal((await getRuns("?recordedAsOf=2000-01-01T00%3A00%3A00Z")).status, 200);
+    assert.equal((await (await getRuns("?recordedAsOf=2000-01-01T00%3A00%3A00Z")).json()).runs.length, 0);
+    const asOf = await (await getRuns(`?recordedAsOf=${encodeURIComponent(savedRun.snapshot.recordedAt)}`)).json();
+    assert.ok(asOf.runs.some((run: any) => run.id === savedRun.id));
+    assert.equal(asOf.runs.find((run: any) => run.id === savedRun.id).freshness.status, "fresh");
+    assert.equal((await getRuns("", "editor", "nextera")).status, 403, "Run snapshots are tenant-scoped.");
     assert.equal(calls, 0);
     for (let i = 0; i < 2; i++) {
       const native = await post("/skills/run", { ...runBody(), mode: "claude" }, "editor");
       assert.equal(native.status, 200);
-      assert.equal((await native.json()).state.skillRuns[0].providerVersionId, "pinned-v1");
+      const nativeRun = (await native.json()).state.skillRuns[0];
+      assert.equal(nativeRun.providerVersionId, "pinned-v1");
+      assert.equal(nativeRun.snapshot.result.modelId, "claude-sonnet-4-5");
+      assert.equal(nativeRun.snapshot.result.providerVersionId, "pinned-v1");
     }
     assert.equal(calls, 1);
     const stale = await post("/skills/run", { ...runBody(), expectedVersion: 1 }, "editor");
@@ -91,6 +115,42 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     assert.equal(failureRun.status, "failed");
     assert.match(failureRun.error, /HTTP 405/);
     assert.equal((await fetch(base, { headers: headers("editor") })).status, 200, "A blocked native run must not disable ordinary VRO reads.");
+
+    const immutableSnapshot = structuredClone(state.skillRuns.find(run => run.id === savedRun.id)!.snapshot);
+    const sourceChange = await post("/commands", { id: randomUUID(), expectedVersion: state.version, command: {
+      type: "save_action", action: { ...state.actions.find(action => action.id === "wfm-reset")!, status: "done",
+        evidence: "Source correction confirms the roster reset was completed.", cause: "Late source correction" },
+    } }, "editor");
+    assert.equal(sourceChange.status, 200);
+    const afterCorrection = await (await getRuns()).json();
+    const correctedRun = afterCorrection.runs.find((run: any) => run.id === savedRun.id);
+    assert.equal(correctedRun.freshness.status, "stale");
+    assert.ok(correctedRun.freshness.reasons.includes("source-input-changed"));
+    assert.ok(vroRecommendations(state).some(recommendation => recommendation.stale === true &&
+      recommendation.id.includes(savedRun.id)), "Changed inputs surface prior findings as explicitly stale recommendations.");
+    assert.deepEqual(state.skillRuns.find(run => run.id === savedRun.id)!.snapshot, immutableSnapshot,
+      "Late source corrections append evidence and never rewrite the prior run snapshot.");
+    const historicalRun = await (await getRuns(`?recordedAsOf=${encodeURIComponent(savedRun.snapshot.recordedAt)}`)).json();
+    assert.deepEqual(historicalRun.runs.find((run: any) => run.id === savedRun.id).snapshot, immutableSnapshot);
+
+    const draftSkill = await post("/commands", { id: randomUUID(), expectedVersion: state.version, command: {
+      type: "draft_skill", skill: "policy-review",
+      instructions: "Review policy exposure changes using the saved request and require underwriting where configured.",
+      requirement: "BRD-POL-01: Coverage increases require underwriting review before issue.",
+      controlId: "POL-EXPOSURE-01", threshold: 4_000_000,
+    } }, "editor");
+    assert.equal(draftSkill.status, 200);
+    const revision = state.skills.find(skill => skill.id === "policy-review:2")!;
+    const revisedRunBody = { id: randomUUID(), expectedVersion: state.version, versionId: revision.id,
+      benefitId: "policy-amendment", mode: "validate" };
+    assert.equal((await post("/skills/run", revisedRunBody, "editor")).status, 200);
+    assert.equal((await post("/commands", { id: randomUUID(), expectedVersion: state.version, command: {
+      type: "activate_skill", versionId: revision.id,
+    } }, "editor")).status, 200);
+    const afterSkillChange = await (await getRuns()).json();
+    const staleByRule = afterSkillChange.runs.find((run: any) => run.id === savedRun.id);
+    assert.ok(staleByRule.freshness.reasons.includes("active-skill-version-changed"));
+    assert.deepEqual(state.skillRuns.find(run => run.id === savedRun.id)!.snapshot, immutableSnapshot);
   });
   await t.test("anonymous validator tests remain device-local and foreign snapshot IDs are rejected", async () => {
     const before = writes, local = createVroPortfolio();

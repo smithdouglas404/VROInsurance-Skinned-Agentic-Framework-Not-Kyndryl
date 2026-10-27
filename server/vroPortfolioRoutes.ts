@@ -6,8 +6,9 @@ import { desc, eq } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID, VroConflictError, VroInputError, calculateVroValue } from "@shared/vroAgent";
 import { mondayVroTemporalFacts } from "@shared/schema";
 import {
-  createVroPortfolio, parseVroPortfolio, portfolioEnvelopeSchema, validateVroSkill, defaultPropertySample,
-  vroRecommendations, vroPortfolioTotals, type VroPortfolioState, type VroSkillRun, type VroProjectSummary,
+  createVroPortfolio, parseVroPortfolio, portfolioEnvelopeSchema, buildVroSkillInput, vroSkillRunFreshness,
+  defaultPropertySample, vroRecommendations, vroSkillRunRecommendations, vroSkillRuleFingerprint, vroPortfolioTotals,
+  type VroPortfolioState, type VroSkillRun, type VroProjectSummary,
 } from "@shared/vroPortfolio";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { authenticatedUserId, accessPolicy } from "./roleMiddleware";
@@ -177,6 +178,19 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
     try { await identity(req); res.json(await probeVroNativeSkills()); }
     catch (error) { failure(error, res); }
   });
+  app.get("/api/vro-portfolio/skills/runs", async (req, res) => {
+    try {
+      const who = await identity(req);
+      if (!who.member) throw new VroHttpError(401, "Sign in to inspect saved VRO skill runs.");
+      const query = z.object({ recordedAsOf: z.string().datetime({ offset: true }).optional() }).strict().parse(req.query);
+      const cutoff = query.recordedAsOf ? Date.parse(query.recordedAsOf) : Number.POSITIVE_INFINITY;
+      const state = await store.load(who.id);
+      const runs = state.skillRuns.filter(run => Date.parse(run.snapshot?.recordedAt || run.at) <= cutoff)
+        .map(run => ({ ...run, freshness: vroSkillRunFreshness(state, run) }));
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ configId: who.id, recordedAsOf: query.recordedAsOf || null, runs });
+    } catch (error) { failure(error, res); }
+  });
   app.post("/api/vro-portfolio/skills/run", async (req, res) => {
     try {
       const who = await identity(req);
@@ -188,10 +202,9 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
       const skill = state.skills.find(s => s.id === body.versionId);
       const benefit = state.benefits.find(b => b.id === body.benefitId);
       if (!skill || !benefit) throw new VroInputError("Select a saved skill version and benefit.");
-      const findings = validateVroSkill(state, skill, benefit.id, body.sample);
-      const input = { benefit, skill, sample: body.sample || defaultPropertySample,
-        actions: state.actions.filter(a => a.benefitId === benefit.id), findings,
-        reviews: state.reviews.filter(r => r.benefitId === benefit.id), calculations: calculateVroValue(benefit.inputs) };
+      const sample = body.sample || defaultPropertySample;
+      const input = buildVroSkillInput(state, skill, benefit.id, sample);
+      const findings = input.findings as VroSkillRun["findings"];
       if (body.mode === "claude" && JSON.stringify(input).length > 100000)
         throw new VroInputError("This skill snapshot is too large for one AI run. Narrow the benefit's supporting evidence.");
       const fingerprint = createHash("sha256").update(JSON.stringify(input)).digest("hex");
@@ -215,7 +228,27 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
           }
           try { run = { ...await pending, id: body.id }; } finally { activeRuns.delete(runKey); }
         }
+        run = { ...run, modelId: "claude-sonnet-4-5" };
       }
+      const recordedAt = run.at;
+      const skillFingerprint = createHash("sha256").update(vroSkillRuleFingerprint(skill)).digest("hex");
+      const dependenciesFingerprint = createHash("sha256").update(JSON.stringify({
+        configId: who.id, skillFingerprint, inputFingerprint: fingerprint,
+      })).digest("hex");
+      run = { ...run, snapshot: {
+        configId: who.id, actorId: who.user || "Device visitor", agentId: "allianz-vro-agent",
+        skillVersionId: skill.id, skillFingerprint, inputFingerprint: fingerprint, dependenciesFingerprint,
+        sourceRevision: { portfolioVersion: state.version, benefitVersion: benefit.version },
+        effectiveAsOf: null, recordedAt, ontologyVersion: null, mappingVersion: null,
+        skill: structuredClone(skill), input: structuredClone({ ...input, fingerprint }),
+        result: { authority: "advisory-only", status: run.status, runtime: run.runtime, findings: structuredClone(run.findings),
+          recommendations: vroSkillRunRecommendations(benefit, skill, run.findings),
+          output: run.output,
+          ...(run.error ? { error: run.error } : {}),
+          ...(run.providerSkillId ? { providerSkillId: run.providerSkillId } : {}),
+          ...(run.providerVersionId ? { providerVersionId: run.providerVersionId } : {}),
+          ...(run.modelId ? { modelId: run.modelId } : {}) },
+      } };
       const next = who.canPersist ? await store.recordRun(who.id, body.expectedVersion, run, who.user!) :
         appendVroSkillRun(state, body.expectedVersion, run, who.user || "Device visitor");
       res.json({ state: next });

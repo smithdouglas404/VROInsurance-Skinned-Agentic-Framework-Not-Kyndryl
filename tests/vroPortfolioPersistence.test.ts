@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { db, pool } from "../server/db";
 import { vroPortfolioWorkspaces } from "../shared/schema";
 import { createVroPortfolioStore, ensureVroPortfolioSchema } from "../server/vroPortfolioStore";
 import { createDatabaseVroAgentStore } from "../server/vroAgentStore";
 import { ALLIANZ_VRO_CONFIG_ID as tenant, defaultVroRequestFields } from "../shared/vroAgent";
-import { createVroPortfolio, validateVroSkill } from "../shared/vroPortfolio";
+import { buildVroSkillInput, createVroPortfolio, defaultPropertySample, vroSkillRuleFingerprint,
+  vroSkillRunRecommendations, validateVroSkill } from "../shared/vroPortfolio";
 
 test.after(async () => { await pool.end(); });
 test("database transactions preserve VRO edits, immutable skill runs and active policy enforcement without retaining test data", async () => {
@@ -23,10 +24,31 @@ test("database transactions preserve VRO edits, immutable skill runs and active 
       requirement: active.requirement, controlId: active.controlId, threshold: 3_000_000,
     } }, "test-reviewer");
     const revision = state.skills[0];
+    const input = buildVroSkillInput(state, revision, "policy-amendment", defaultPropertySample);
+    const inputFingerprint = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const skillFingerprint = createHash("sha256").update(vroSkillRuleFingerprint(revision)).digest("hex");
+    const findings = validateVroSkill(state, revision, "policy-amendment");
+    const output = "Versioned validator completed.";
+    const at = new Date().toISOString();
+    const savedInput = { ...input, fingerprint: inputFingerprint };
     state = await store.recordRun(tenant, state.version, { id: randomUUID(), skillVersionId: revision.id,
-      benefitId: "policy-amendment", at: new Date().toISOString(), status: "completed", runtime: "application-validation",
-      input: { currentSumInsured: 5_000_000, requestedSumInsured: 7_500_000 },
-      findings: validateVroSkill(state, revision, "policy-amendment"), output: "Versioned validator completed." }, "test-reviewer");
+      benefitId: "policy-amendment", at, status: "completed", runtime: "application-validation",
+      input: savedInput, findings, output, snapshot: {
+        configId: tenant, actorId: "test-reviewer", agentId: "allianz-vro-agent", skillVersionId: revision.id,
+        skillFingerprint, inputFingerprint,
+        dependenciesFingerprint: createHash("sha256").update(JSON.stringify({
+          configId: tenant, skillFingerprint, inputFingerprint,
+        })).digest("hex"),
+        sourceRevision: { portfolioVersion: state.version, benefitVersion: state.benefits[0].version },
+        effectiveAsOf: null, recordedAt: at, ontologyVersion: null, mappingVersion: null,
+        skill: structuredClone(revision), input: savedInput,
+        result: { authority: "advisory-only", status: "completed", runtime: "application-validation", findings,
+          recommendations: vroSkillRunRecommendations(state.benefits[0], revision, findings), output },
+      } }, "test-reviewer");
+    const persistedRun = (await store.load(tenant)).skillRuns[0];
+    assert.equal(persistedRun.snapshot?.inputFingerprint, inputFingerprint);
+    assert.deepEqual(persistedRun.snapshot?.result.recommendations,
+      vroSkillRunRecommendations(state.benefits[0], revision, findings));
     state = await store.command(tenant, { id: randomUUID(), expectedVersion: state.version, command: {
       type: "activate_skill", versionId: revision.id,
     } }, "test-reviewer");

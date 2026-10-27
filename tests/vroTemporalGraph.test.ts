@@ -19,14 +19,14 @@ test("VRO temporal graph separates effective and recorded time and preserves ten
     revision: string,
     value: string,
     relatedId: string,
-    overrides: { sourceRecordKey?: string; mappedEntityType?: string; mappedEntityId?: string; relatedType?: string; itemName?: string } = {},
+    overrides: { sourceRecordKey?: string; mappedEntityType?: string; mappedEntityId?: string | null; relatedType?: string; itemName?: string } = {},
   ) => ({
     configId,
     boardId: "temporal-test",
     itemId: overrides.sourceRecordKey || recordKey,
     itemName: overrides.itemName || "Temporal test record",
     mappedEntityType: overrides.mappedEntityType || "temporal_test",
-    mappedEntityId: overrides.mappedEntityId || recordKey,
+    ...(overrides.mappedEntityId === null ? {} : { mappedEntityId: overrides.mappedEntityId || recordKey }),
     sourceRecordKey: overrides.sourceRecordKey || recordKey,
     sourceEventId: `event-${revision}`,
     sourceRevision: revision,
@@ -68,6 +68,24 @@ test("VRO temporal graph separates effective and recorded time and preserves ten
     const firstFact = first.facts.find(fact => fact.property_key === "temporalStatus" && fact.source_record_key === recordKey);
     assert.ok(firstFact, "initial effective fact should be visible");
     assert.equal(firstFact.ontology_version, "test-ontology-v2");
+    const unlinkedKey = `temporal-unlinked-${tag}`;
+    await appendVroSourceProjection(projection(configA, "unlinked-1", "source", "target-unlinked", {
+      sourceRecordKey: unlinkedKey,
+      mappedEntityId: null,
+    }));
+    const unlinkedFirst = await readVroTemporalGraph(configA, { effectiveAsOf: new Date("2024-01-01T00:00:00.000Z") });
+    const generatedEntity = unlinkedFirst.entities.find(entity =>
+      entity.entity_type === "temporal_test" && entity.source_record_key === unlinkedKey);
+    assert.ok(generatedEntity);
+    assert.notEqual(generatedEntity.canonical_key, unlinkedKey, "external source IDs remain provenance rather than canonical identity");
+    await appendVroSourceProjection(projection(configA, "unlinked-2", "corrected", "target-unlinked", {
+      sourceRecordKey: unlinkedKey,
+      mappedEntityId: null,
+    }));
+    const unlinkedCorrected = await readVroTemporalGraph(configA, { effectiveAsOf: new Date("2024-01-01T00:00:00.000Z") });
+    assert.equal(unlinkedCorrected.entities.find(entity =>
+      entity.entity_type === "temporal_test" && entity.source_record_key === unlinkedKey)?.id, generatedEntity.id,
+    "revisions retain the generated canonical identity for the same source record");
     const firstRecordedAt = new Date(firstFact.recorded_at as string | Date);
     // pg timestamps can retain sub-millisecond precision that the JS Date parser
     // cannot represent. Put the cutoff safely after the first write, then ensure

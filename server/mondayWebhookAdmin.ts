@@ -10,10 +10,33 @@ import { getMondayApiToken, MondayClient } from "./mondayClient";
 import { registerMondayBoardWebhook } from "./mondayWorkForms";
 import { getVroMappedTarget } from "./vroMappingService";
 
+export type MondayVroMethodology = "waterfall" | "safe";
+
+const WATERFALL_PROJECT_FIELDS = new Set(["waterfallphase", "waterfallmilestone", "wbscode"]);
+const SAFE_PROJECT_FIELDS = new Set(["artid", "piid", "featureid", "storyid"]);
+
+/** Reject flat project fields that belong to the other explicit methodology profile. */
+export function validateMondayProjectProfileField(
+  entityType: VroEntityType,
+  targetField: string,
+  methodology?: MondayVroMethodology,
+): string | null {
+  if (!methodology || entityType !== "project") return null;
+  const normalized = targetField.replaceAll("_", "").toLowerCase();
+  if (methodology === "waterfall" && SAFE_PROJECT_FIELDS.has(normalized)) {
+    return `SAFe project field "${targetField}" cannot be mapped in a Waterfall profile.`;
+  }
+  if (methodology === "safe" && WATERFALL_PROJECT_FIELDS.has(normalized)) {
+    return `Waterfall project field "${targetField}" cannot be mapped in a SAFe profile.`;
+  }
+  return null;
+}
+
 const registrationSchema = z.object({
   adapterId: z.string().min(1).max(100),
   boardId: z.string().min(1).max(100),
   entityType: z.enum(["opportunity", "business_case", "project"]),
+  methodology: z.enum(["waterfall", "safe"]).optional(),
   columns: z.record(z.object({
     targetField: z.string().trim().min(1).max(100),
   }).strict()).refine(columns => Object.keys(columns).length > 0 && Object.keys(columns).length <= 20),
@@ -32,9 +55,20 @@ export function validateMappedColumns(
   columns: Record<string, { targetField: string }>,
   availableColumns: Array<{ id: string; title: string; type: string }>,
   entityType: VroEntityType = "business_case",
+  methodology?: MondayVroMethodology,
 ): string | null {
+  if (!["opportunity", "business_case", "project"].includes(entityType)) {
+    return `Unsupported Monday VRO entity type "${String(entityType)}".`;
+  }
+  if (methodology !== undefined && methodology !== "waterfall" && methodology !== "safe") {
+    return `Unsupported Monday VRO methodology "${String(methodology)}".`;
+  }
+  if (methodology && entityType !== "project") {
+    return "A Waterfall or SAFe methodology profile can only be selected for project mappings.";
+  }
   const byId = new Map(availableColumns.map(column => [column.id, column]));
   const seenTargets = new Set<string>();
+  let hasNativeProjectField = false;
   for (const [columnId, mapping] of Object.entries(columns)) {
     if (seenTargets.has(mapping.targetField)) return `VRO target "${mapping.targetField}" is mapped more than once.`;
     seenTargets.add(mapping.targetField);
@@ -43,6 +77,10 @@ export function validateMappedColumns(
     if (isFinanceActualMondayColumn(column.title)) {
       return `The Finance actual column "${column.title}" cannot be used as an AI/model input. Map the separate modeled-value column instead.`;
     }
+    const profileError = validateMondayProjectProfileField(entityType, mapping.targetField, methodology);
+    if (profileError) return profileError;
+    const normalizedTarget = mapping.targetField.replaceAll("_", "").toLowerCase();
+    hasNativeProjectField ||= WATERFALL_PROJECT_FIELDS.has(normalizedTarget) || SAFE_PROJECT_FIELDS.has(normalizedTarget);
     const mappedTarget = mapping.targetField === "modeledValue"
       ? "number"
       : mapping.targetField === "evaluationNotes"
@@ -59,6 +97,9 @@ export function validateMappedColumns(
     if (!isCompatible) {
       return `The ${kind} mapping for "${mapping.targetField}" cannot use Monday column "${column.title}" (${column.type}).`;
     }
+  }
+  if (entityType === "project" && hasNativeProjectField && !methodology) {
+    return "Choose Waterfall or SAFe explicitly before mapping native project plan fields.";
   }
   return null;
 }
@@ -162,6 +203,10 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         return;
       }
       const request = registrationSchema.parse(req.body);
+      if (request.methodology && Object.values(request.itemLinks || {}).some(link => link.entityType !== "project")) {
+        res.status(400).json({ error: "Project methodology mappings cannot override rows to a different VRO entity type." });
+        return;
+      }
       const token = getMondayApiToken();
       if (!token) {
         res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
@@ -185,7 +230,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         res.status(400).json({ error: "At least one mapped column does not exist on the selected Monday board." });
         return;
       }
-      const mappingError = validateMappedColumns(request.columns, availableColumns, request.entityType);
+      const mappingError = validateMappedColumns(request.columns, availableColumns, request.entityType, request.methodology);
       if (mappingError) {
         res.status(400).json({ error: mappingError });
         return;
@@ -215,6 +260,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         configId,
         boardId: request.boardId,
         entityType: request.entityType,
+        ...(request.methodology ? { methodology: request.methodology } : {}),
         columns: request.columns,
         itemLinks: request.itemLinks || {},
         version: new Date().toISOString(),

@@ -43,6 +43,12 @@ export function appendVroSkillRun(raw: VroPortfolioState, expectedVersion: numbe
   if (state.version !== expectedVersion) throw new VroConflictError("The workspace changed while the skill ran. Refresh and revalidate; no result was written over newer edits.");
   if (!state.skills.some(s => s.id === run.skillVersionId) || !state.benefits.some(b => b.id === run.benefitId))
     throw new VroConflictError("This skill or benefit is no longer in the workspace.");
+  if (run.snapshot && (run.snapshot.configId !== state.configId || run.snapshot.actorId !== actor ||
+      run.snapshot.skillVersionId !== run.skillVersionId || run.snapshot.sourceRevision.portfolioVersion !== state.version ||
+      run.snapshot.sourceRevision.benefitVersion !== state.benefits.find(b => b.id === run.benefitId)!.version ||
+      run.snapshot.inputFingerprint !== run.input.fingerprint ||
+      JSON.stringify(run.snapshot.input) !== JSON.stringify(run.input)))
+    throw new VroConflictError("The execution snapshot does not match this tenant, actor, or source revision.");
   state.skillRuns.unshift(run); state.version++;
   state.events.unshift({ id: run.id, command: run.id, type: "skill_run", actor, at: run.at, summary: `${run.runtime}: ${run.status}` });
   return state;

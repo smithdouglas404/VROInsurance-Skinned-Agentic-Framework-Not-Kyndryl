@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { applyVroCommand, businessCaseVroInputs, createVroWorkspace, defaultVroRequestFields, calculateVroValue, VroConflictError } from "../shared/vroAgent";
-import { applyVroPortfolio, approvedVroBaseline, createVroPortfolio, vroPortfolioTotals, vroRecommendations, vroActionHistory, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
+import { applyVroPortfolio, approvedVroBaseline, createVroPortfolio, vroPortfolioTotals, vroRecommendations, vroActionHistory,
+  vroSkillRunFreshness, validateVroSkill, defaultPropertySample, type VroPortfolioCommand } from "../shared/vroPortfolio";
 import { calculateCaseFinancials } from "../shared/businessCaseLifecycle";
 import { appendVroSkillRun } from "../server/vroPortfolioStore";
 
@@ -15,6 +16,8 @@ test("a completed current-version skill finding produces stable actionable advic
   const first = vroRecommendations(state, now).filter(r => r.id.includes(":skill:"));
   assert.equal(first.length, 1);
   assert.match(first[0].action, /authorized underwriter/);
+  assert.deepEqual(vroSkillRunFreshness(state, state.skillRuns[0]), { status: "unknown", reasons: [] },
+    "Legacy runs do not gain fabricated dependency history.");
   assert.deepEqual(vroRecommendations(state, now).filter(r => r.id.includes(":skill:")), first);
   state.benefits[0].version++;
   assert.equal(vroRecommendations(state, now).filter(r => r.id.includes(":skill:")).length, 0);

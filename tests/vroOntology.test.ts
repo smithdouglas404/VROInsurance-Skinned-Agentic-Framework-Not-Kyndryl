@@ -4,8 +4,11 @@ import {
   VRO_ENTITIES,
   VRO_ENTITY_TYPES,
   VRO_METHODOLOGY_PROFILES,
+  VRO_ONTOLOGY_ENTITY_TYPES,
+  VRO_ONTOLOGY_VERSION,
   VRO_RELATIONSHIPS,
   findVroRelationship,
+  getVroFieldKind,
   requiresVroFieldReview,
 } from "@shared/vroOntology";
 
@@ -28,9 +31,43 @@ test("canonical ontology includes core VRO entities with tenant-scoped source id
   }
 });
 
+test("expanded ontology covers governance, value, provenance, plans, and decision-support entities", () => {
+  const requiredFamilies = [
+    "objective", "okr", "kpi_definition", "kpi_observation", "target", "baseline",
+    "benefit", "benefit_allocation", "evidence", "document", "decision",
+    "source_record", "source_record_version", "mapping", "import_batch",
+    "project_plan_version", "work_item", "milestone", "dependency", "risk", "issue",
+    "deliverable", "review_request", "agent_run", "insight", "recommendation",
+    "proposed_change", "scenario", "finance_input",
+  ];
+  for (const entityType of requiredFamilies) {
+    assert.ok((VRO_ONTOLOGY_ENTITY_TYPES as readonly string[]).includes(entityType), `${entityType} is present`);
+    const definition = VRO_ENTITIES[entityType as keyof typeof VRO_ENTITIES];
+    assert.ok(definition.identity.canonicalKey);
+    assert.ok(definition.requiredFields.length > 0);
+  }
+
+  assert.equal(VRO_ENTITIES.project.fields.projectType.ownership, "shared_review");
+  assert.equal(VRO_ENTITIES.project.fields.methodology.ownership, "shared_review");
+  assert.notEqual(VRO_ENTITIES.project.fields.projectType, VRO_ENTITIES.project.fields.methodology);
+  assert.equal(VRO_ENTITIES.source_record.identity.canonicalKey, "sourceRecordId");
+  assert.deepEqual(VRO_ENTITIES.source_record.identity.sourceIdentity, ["sourceSystem", "sourceRecordKey"]);
+  assert.notEqual(VRO_ENTITIES.source_record.identity.canonicalKey, "sourceRecordKey");
+  assert.equal(getVroFieldKind("finance_input", "value"), "number");
+  assert.equal(getVroFieldKind("waterfall_task", "startDate"), "date");
+  for (const entityType of VRO_ONTOLOGY_ENTITY_TYPES) {
+    assert.ok(VRO_ENTITIES[entityType]);
+  }
+  assert.deepEqual(VRO_ENTITIES.project.requiredFields, ["title"]);
+  assert.equal(findVroRelationship("has_source_record", "safe_feature", "source_record")?.subjectToObject.max, "many");
+});
+
 test("relationships define typed endpoints and explicit directional cardinality", () => {
   const projectCase = findVroRelationship("governed_by_business_case", "project", "business_case");
   assert.ok(projectCase);
+  assert.equal(projectCase.version, VRO_ONTOLOGY_VERSION);
+  assert.equal(projectCase.ownership, "shared_review");
+  assert.equal(projectCase.protected, false);
   assert.deepEqual(projectCase.subjectToObject, { min: 0, max: "one" });
   assert.deepEqual(projectCase.objectToSubject, { min: 0, max: "many" });
   assert.equal(findVroRelationship("governed_by_business_case", "opportunity", "business_case"), undefined);
@@ -40,7 +77,18 @@ test("relationships define typed endpoints and explicit directional cardinality"
   assert.deepEqual(contains.subjectToObject, { min: 0, max: "many" });
   assert.deepEqual(contains.objectToSubject, { min: 0, max: "one" });
 
+  const observedKpi = findVroRelationship("observes_kpi", "kpi_observation", "kpi_definition");
+  assert.ok(observedKpi);
+  assert.deepEqual(observedKpi.subjectToObject, { min: 1, max: "one" });
+  assert.ok(findVroRelationship("has_plan_version", "project", "project_plan_version"));
+  assert.ok(findVroRelationship("has_source_record", "project", "source_record"));
+
   for (const relationship of VRO_RELATIONSHIPS) {
+    assert.equal(relationship.version, VRO_ONTOLOGY_VERSION);
+    assert.ok((VRO_ONTOLOGY_ENTITY_TYPES as readonly string[]).includes(relationship.subject));
+    assert.ok((VRO_ONTOLOGY_ENTITY_TYPES as readonly string[]).includes(relationship.object));
+    assert.ok(["vro_owned", "source_authoritative", "shared_review"].includes(relationship.ownership));
+    assert.equal(typeof relationship.protected, "boolean");
     for (const cardinality of [relationship.subjectToObject, relationship.objectToSubject]) {
       assert.ok(cardinality.min === 0 || cardinality.min === 1);
       assert.ok(cardinality.max === "one" || cardinality.max === "many");
@@ -54,8 +102,20 @@ test("Waterfall and SAFe retain separate native constructs without universal equ
   const safe = VRO_METHODOLOGY_PROFILES.safe;
 
   assert.ok(waterfall.constructs.includes("phase"));
+  assert.ok(waterfall.constructs.includes("work-package"));
+  assert.ok(waterfall.constructs.includes("calendar"));
+  assert.ok(waterfall.constructs.includes("resource"));
+  assert.ok(waterfall.constructs.includes("cost"));
   assert.ok(safe.constructs.includes("program-increment"));
   assert.ok(safe.constructs.includes("ART"));
+  assert.ok(safe.constructs.includes("portfolio-epic"));
+  assert.ok(safe.constructs.includes("capability"));
+  assert.ok(safe.constructs.includes("iteration"));
+  assert.ok(safe.constructs.includes("estimate"));
+  assert.ok(waterfall.nativeEntityTypes.includes("waterfall_task"));
+  assert.ok(safe.nativeEntityTypes.includes("safe_feature"));
+  assert.ok(waterfall.nativeEntityTypes.every(entity => VRO_ONTOLOGY_ENTITY_TYPES.includes(entity)));
+  assert.ok(safe.nativeEntityTypes.every(entity => VRO_ONTOLOGY_ENTITY_TYPES.includes(entity)));
   assert.deepEqual(waterfall.canonicalMappings, []);
   assert.deepEqual(safe.canonicalMappings, []);
   assert.ok(waterfall.nativeRelationships.some((relationship) =>
@@ -71,6 +131,9 @@ test("Waterfall and SAFe retain separate native constructs without universal equ
     relationship.object === "program-increment"), false);
   assert.equal(safe.nativeRelationships.some((relationship) =>
     relationship.subject === "department" || relationship.object === "department"), false);
+  assert.ok(findVroRelationship("has_phase", "project", "waterfall_phase"));
+  assert.ok(findVroRelationship("decomposes_into", "safe_portfolio_epic", "safe_capability"));
+  assert.ok(findVroRelationship("decomposes_into", "safe_feature", "safe_story"));
 });
 
 test("field metadata records ownership and protects sensitive updates", () => {

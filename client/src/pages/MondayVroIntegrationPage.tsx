@@ -50,6 +50,7 @@ export default function MondayVroIntegrationPage() {
   const [adapterId, setAdapterId] = useState("");
   const [boardId, setBoardId] = useState("");
   const [entityType, setEntityType] = useState<"opportunity" | "business_case" | "project">("business_case");
+  const [methodology, setMethodology] = useState<"waterfall" | "safe">("waterfall");
   const [modeledColumnId, setModeledColumnId] = useState("");
   const [notesColumnId, setNotesColumnId] = useState("");
   const [extraFieldMappings, setExtraFieldMappings] = useState<ExtraFieldMapping[]>([]);
@@ -66,10 +67,16 @@ export default function MondayVroIntegrationPage() {
     queryFn: async () => readJson<ImportOntologyResponse>(await tenantFetch("/api/admin/import-center/ontology")),
   });
   const selectedOntologyEntity = ontologyQuery.data?.entityTypes.find(entity => entity.entityType === entityType);
+  const profileSpecificFields = methodology === "waterfall"
+    ? new Set(["waterfallPhase", "waterfallMilestone", "wbsCode"])
+    : new Set(["artId", "piId", "featureId", "storyId"]);
+  const excludedProfileFields = methodology === "waterfall"
+    ? new Set(["artId", "piId", "featureId", "storyId"])
+    : new Set(["waterfallPhase", "waterfallMilestone", "wbsCode"]);
   const entityTargets = [
     ...(selectedOntologyEntity?.fields.map(field => ({
       key: field.key, label: field.label, kind: field.kind, protected: Boolean(field.metadata?.protected),
-    })) || []),
+    })).filter(field => entityType !== "project" || !excludedProfileFields.has(field.key)) || []),
     ...(selectedOntologyEntity?.relationships.map(relation => ({
       key: relation.field,
       label: relation.label,
@@ -143,6 +150,7 @@ export default function MondayVroIntegrationPage() {
             adapterId: selectedAdapterId,
             boardId: selectedBoardId,
             entityType,
+            ...(entityType === "project" ? { methodology } : {}),
             columns,
           }),
         }),
@@ -226,6 +234,21 @@ export default function MondayVroIntegrationPage() {
                   {setup?.adapters.map(adapter => <option key={adapter.id} value={adapter.id}>{adapter.name}</option>)}
                 </select>
               </label>
+              {entityType === "project" ? (
+                <label className="text-sm font-medium text-slate-700">
+                  Project delivery methodology
+                  <select className={selectClass} value={methodology} onChange={event => {
+                    const next = event.target.value as typeof methodology;
+                    setMethodology(next);
+                    setExtraFieldMappings(current => current.filter(mapping =>
+                      !profileSpecificFields.has(mapping.targetField),
+                    ));
+                  }} data-testid="select-monday-project-methodology">
+                    <option value="waterfall">Waterfall</option>
+                    <option value="safe">SAFe</option>
+                  </select>
+                </label>
+              ) : null}
               <label className="text-sm font-medium text-slate-700">
                 Monday board
                 <select className={selectClass} value={selectedBoardId} onChange={event => {
@@ -270,7 +293,10 @@ export default function MondayVroIntegrationPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-800">Additional ontology fields</h3>
-                    <p className="text-xs text-slate-500">Use the shared ontology catalog. Relationship values must resolve to canonical VRO IDs before they are projected.</p>
+                    <p className="text-xs text-slate-500">
+                      Use the shared ontology catalog. Relationship values must resolve to canonical VRO IDs.
+                      {entityType === "project" ? " Waterfall phase/WBS and SAFe ART/PI/feature/story fields remain profile-specific; Monday currently maps project fields and typed links, not complete native plan trees." : ""}
+                    </p>
                   </div>
                   <Button
                     type="button"

@@ -11,13 +11,41 @@ import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingSe
 
 type TargetField = string;
 type EntityType = Extract<VroEntityType, "opportunity" | "business_case" | "project">;
+type MondayVroMethodology = "waterfall" | "safe";
 interface MondayVroMapping {
   configId: string;
   boardId: string;
   version?: string;
   entityType: EntityType;
+  methodology?: MondayVroMethodology;
   columns: Record<string, { targetField: TargetField }>;
   itemLinks?: Record<string, { entityType: EntityType; entityId: string }>;
+}
+
+const WATERFALL_PROJECT_FIELDS = new Set(["waterfallphase", "waterfallmilestone", "wbscode"]);
+const SAFE_PROJECT_FIELDS = new Set(["artid", "piid", "featureid", "storyid"]);
+
+/** Stable Monday source locator; deliberately independent of methodology and mapping version. */
+export function mondaySourceRecordKey(boardId: string, itemId: string): string {
+  return `monday:${boardId}:${itemId}`;
+}
+
+function projectProfileIsValid(mapping: Partial<MondayVroMapping>): boolean {
+  if (mapping.methodology !== undefined &&
+      (mapping.methodology !== "waterfall" && mapping.methodology !== "safe" || mapping.entityType !== "project")) {
+    return false;
+  }
+  const nativeFields: string[] = Object.values(mapping.columns || {}).map(target =>
+    String((target as { targetField?: unknown } | null)?.targetField || "").replaceAll("_", "").toLowerCase(),
+  );
+  const hasWaterfall = nativeFields.some(field => WATERFALL_PROJECT_FIELDS.has(field));
+  const hasSafe = nativeFields.some(field => SAFE_PROJECT_FIELDS.has(field));
+  if (mapping.methodology === "waterfall" && hasSafe) return false;
+  if (mapping.methodology === "safe" && hasWaterfall) return false;
+  // Keep prior single-profile mappings readable, but fail closed when a legacy
+  // profile mixes native Waterfall and SAFe identifiers without declaring one.
+  if (!mapping.methodology && hasWaterfall && hasSafe) return false;
+  return true;
 }
 interface MondayEventBody {
   event?: {
@@ -39,9 +67,28 @@ function parseMapping(configuration: string | null): MondayVroMapping | null {
   try {
     const parsed = JSON.parse(configuration || "{}") as Record<string, unknown>;
     const mapping = parsed.mondayVroMapping as Partial<MondayVroMapping> | undefined;
-    if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID || !mapping.boardId ||
+    if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID ||
+        typeof mapping.boardId !== "string" || !mapping.boardId.trim() ||
         !["opportunity", "business_case", "project"].includes(String(mapping.entityType)) ||
-        !mapping.columns || typeof mapping.columns !== "object") return null;
+        !mapping.columns || typeof mapping.columns !== "object" || Array.isArray(mapping.columns) ||
+        !projectProfileIsValid(mapping)) return null;
+    if (mapping.itemLinks !== undefined) {
+      if (!mapping.itemLinks || typeof mapping.itemLinks !== "object" || Array.isArray(mapping.itemLinks)) return null;
+      const allowedEntityTypes = new Set(["opportunity", "business_case", "project"]);
+      for (const link of Object.values(mapping.itemLinks)) {
+        if (!link || typeof link !== "object" ||
+            !allowedEntityTypes.has(String((link as { entityType?: unknown }).entityType)) ||
+            typeof (link as { entityId?: unknown }).entityId !== "string" ||
+            !(link as { entityId: string }).entityId.trim()) return null;
+        const linkedType = (link as { entityType: EntityType }).entityType;
+        if (mapping.methodology && linkedType !== "project") return null;
+        for (const target of Object.values(mapping.columns)) {
+          const field = String((target as { targetField?: unknown } | null)?.targetField || "");
+          if (field !== "modeledValue" && field !== "evaluationNotes" &&
+              !getVroMappedTarget(linkedType, field)) return null;
+        }
+      }
+    }
     const columns = Object.fromEntries(Object.entries(mapping.columns).filter(([, target]) => {
       const targetField = String((target as { targetField?: unknown } | null)?.targetField || "");
       return targetField === "modeledValue" || targetField === "evaluationNotes" ||
@@ -153,7 +200,8 @@ export async function processMondayWebhookEvent(
   const item = await dependencies.rereadItem(parsed.boardId, parsed.itemId);
   const link = mapping.itemLinks?.[item.id];
   const entityType = link?.entityType || mapping.entityType;
-  const entityId = link?.entityId || `monday:${parsed.boardId}:${item.id}`;
+  const sourceRecordKey = mondaySourceRecordKey(parsed.boardId, item.id);
+  const entityId = link?.entityId || sourceRecordKey;
   const facts: typeof mondayVroTemporalFacts.$inferInsert[] = [];
   const relationships: NonNullable<MondayGraphProjection["relationships"]> = [];
   for (const [columnId, { targetField }] of Object.entries(mapping.columns)) {
@@ -203,6 +251,8 @@ export async function processMondayWebhookEvent(
       itemName: item.name.slice(0, 500),
       mappedEntityType: entityType,
       ...(link ? { mappedEntityId: link.entityId } : {}),
+      sourceSystem: "monday",
+      sourceRecordKey,
       sourceEventId: event.id,
       sourceRevision: item.updated_at || event.externalEventId || event.id,
       sourceUpdatedAt: item.updated_at ? new Date(item.updated_at) : null,
