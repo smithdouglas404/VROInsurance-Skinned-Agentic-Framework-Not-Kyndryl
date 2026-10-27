@@ -25,6 +25,26 @@ test("keeps broad tenant refresh only for legacy messages without record scope",
   assert.equal(shouldInvalidateVroQuery(["/api/value-streams", { configId: "other" }], { configId }), false);
 });
 
+test("refreshes the composed V2 workbench only for the matching tenant", () => {
+  const key = ["unified-workbench", configId];
+  assert.equal(
+    shouldInvalidateVroQuery(key, { configId, entityId: "project-1", entityType: "project" }),
+    true,
+  );
+  assert.equal(
+    shouldInvalidateVroQuery(key, { configId, targetFields: ["graphProjection"] }),
+    true,
+  );
+  assert.equal(
+    shouldInvalidateVroQuery(["unified-workbench", "other"], {
+      configId,
+      entityId: "project-1",
+      entityType: "project",
+    }),
+    false,
+  );
+});
+
 test("matches project updates to project and portfolio queries rather than unrelated tenant views", () => {
   const scope = { configId, entityId: "project-1", entityType: "project", targetFields: ["deliveryHealth"] };
   assert.equal(shouldInvalidateVroQuery(["/api/projects", { configId }], scope), true);

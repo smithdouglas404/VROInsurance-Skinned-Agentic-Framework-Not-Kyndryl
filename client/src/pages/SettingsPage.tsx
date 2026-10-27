@@ -677,9 +677,11 @@ function DataExport() {
 }
 
 export default function SettingsPage() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const capabilities = useCapabilities();
   const canManagePlatform = capabilities.canManagePlatform;
+  const returnToWorkbench = new URLSearchParams(location.split("?")[1] || "").get("from") === "value-office";
+  const backPath = returnToWorkbench ? "/value-office" : "/dashboard";
   
   return (
     <div>
@@ -689,7 +691,7 @@ export default function SettingsPage() {
         <Button 
           variant="ghost" 
           size="icon" 
-          onClick={() => setLocation('/dashboard')}
+          onClick={() => setLocation(backPath)}
           className="mr-2"
           data-testid="button-back"
           aria-label="Go back to dashboard"

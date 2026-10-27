@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useSearch } from "wouter";
+import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 import ValueOperationsPage from "@/pages/ValueOperationsPage";
 import {
   Activity,
@@ -504,7 +505,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
       return;
     }
     if (selectedJourney.project) {
-      setLocation(`/project/${encodeURIComponent(selectedJourney.project.id)}`);
+      setLocation(unifiedWorkbenchRecordPath("project", selectedJourney.project.id));
     } else if (selectedJourney.businessCase) {
       setActiveNav("cases");
       setActiveStage("plan");
@@ -1623,7 +1624,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
           <button className={`uv2-bottom-item ${["projects", "kpis", "program", "skills"].includes(activeNav) ? "is-active" : ""}`} aria-expanded={menuGroup === "connected"} onClick={() => setMenuGroup((g) => g === "connected" ? null : "connected")} type="button"><GitBranch size={17} /><span>Connected work</span>{menuGroup === "connected" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
           <span className="uv2-bottom-spacer" />
           <button className={`uv2-bottom-item ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setMenuGroup(null); openInbox(); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>{data.reviewCount}</b></button>
-          <button className="uv2-bottom-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
+          <button className="uv2-bottom-item" onClick={() => setLocation("/settings?from=value-office")} type="button"><Settings size={17} /><span>Settings</span></button>
         </div>
       </nav>
 

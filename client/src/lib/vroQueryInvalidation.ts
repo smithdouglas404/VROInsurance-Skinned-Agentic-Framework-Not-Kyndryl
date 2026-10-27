@@ -31,6 +31,11 @@ export function shouldInvalidateVroQuery(queryKey: readonly unknown[], scope: Vr
   const first = stringParts[0] || "";
   const second = stringParts[1] || "";
   const path = stringParts.join(" ").toLowerCase();
+  const isUnifiedWorkbenchQuery = first === "unified-workbench";
+  // The approved workbench composes opportunities, cases, projects, streams, KPIs,
+  // lifecycles and skills into one tenant-scoped response. Any VRO refresh for that
+  // tenant can change its rendered journeys, so invalidate the composed response too.
+  if (isUnifiedWorkbenchQuery) return true;
   const isGraphQuery = first === "admin" && second === "vro-temporal-graph";
   if (isGraphQuery) return true;
 

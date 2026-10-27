@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import UniversalValueWorkspaceV2 from "@/components/value/v2/UniversalValueWorkspaceV2";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { useWebSocketContext } from "@/contexts/WebSocketContext";
 import type { UnifiedWorkbenchData } from "@shared/unifiedWorkbench";
 import "@/components/value/v2/unified-workbench-host.css";
 
@@ -16,12 +18,19 @@ import "@/components/value/v2/unified-workbench-host.css";
  */
 export default function UnifiedWorkbenchV2Page() {
   const company = useCompanyConfig();
+  const { isConnected, sendMessage } = useWebSocketContext();
   const designSample = import.meta.env.DEV
     && new URLSearchParams(window.location.search).get("dataset") === "design-sample";
+  useEffect(() => {
+    if (!designSample && company.id && isConnected) {
+      sendMessage({ type: "subscribe_vro", configId: company.id });
+    }
+  }, [company.id, designSample, isConnected, sendMessage]);
   const query = useQuery({
     queryKey: ["unified-workbench", company.id],
     enabled: !designSample,
     staleTime: 60_000,
+    refetchOnReconnect: true,
     queryFn: async () => {
       const response = await tenantFetch("/api/unified-workbench", { headers: { "x-config-id": company.id } });
       const body = await response.json();
