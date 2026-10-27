@@ -2241,7 +2241,7 @@ This is our conversation. You specifically said you had already done it. So I wa
 
 ### User-supplied progress-note attachment (not an owner requirement)
 
-The following attachment is preserved as source material. Its changing action counts are progress claims, not requirement counts or evidence that implementation is absent/present. Its “300-row” count is superseded by the current 368-row unique master checklist.
+The following attachment is preserved as source material. Its changing action counts are progress claims, not requirement counts or evidence that implementation is absent/present. Its “300-row” count is superseded by the current 371-row active checklist; 368 was a dated intermediate snapshot.
 
 Original attachment: `attached_assets/Pasted-17-actions-The-dedicated-Linear-project-is-created-and-_1792971318111.txt`
 

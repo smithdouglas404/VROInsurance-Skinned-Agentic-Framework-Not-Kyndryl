@@ -31,6 +31,17 @@ that limitation once, leave reconciliation unchecked, and never infer merge
 eligibility from a stale local note. Inspect the actual default route as well as
 any new workspace route before claiming a redesigned screen is live.
 
+When totals conflict, derive checked/open counts from the unique IDs in the
+active register. Label intermediate totals as dated snapshots, and keep review
+rollups or work-package counts separate from requirement rows.
+
+**Why:** A task brief and older embedded master snapshots can lag the active
+register; counting review items alongside requirements would make both totals
+misleading.
+
+**How to apply:** Reconcile ID coverage and status counts before publishing a
+master crosswalk or describing the remaining work.
+
 ## Outside AI status reports
 
 The owner sometimes pastes status reports or code from other AI tools that call steps "Done" and name files, tables, endpoints and test counts. Treat them as proposals. Check every named artifact against the repository and database before accepting any claim. Bring in sound design ideas, such as bi-temporal valid-time vs system-time and exact-match-then-human-review entity resolution, by extending the existing VRO graph and Import Center. Do not create parallel tables or generic adapters.
