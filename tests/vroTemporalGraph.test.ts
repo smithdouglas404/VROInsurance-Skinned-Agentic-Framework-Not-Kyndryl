@@ -14,6 +14,11 @@ import {
   buildVroSkillRunGraphProjections,
   readVroTemporalGraph,
 } from "../server/vroTemporalGraph";
+import {
+  previewVroTemporalGraphReset,
+  resetVroTemporalGraphForConfig,
+  VroTemporalGraphPreviewChangedError,
+} from "../server/vroTemporalGraphAdmin";
 import type { VroSkillRun } from "../shared/vroPortfolio";
 import { VRO_ONTOLOGY_VERSION } from "../shared/vroOntology";
 
@@ -145,6 +150,68 @@ test("reference-only graph links do not steal a canonical node's source provenan
     await db.execute(sql`DELETE FROM vro_graph_facts WHERE config_id = ${configId}`);
     await db.execute(sql`DELETE FROM vro_graph_relationships WHERE config_id = ${configId}`);
     await db.execute(sql`DELETE FROM vro_graph_entities WHERE config_id = ${configId}`);
+  }
+});
+
+test("graph reset is preview-bound, audited, and isolated to the selected tenant", {
+  skip: !dbAvailable,
+}, async () => {
+  const tag = randomUUID();
+  const selectedConfigId = `graph-reset-${tag}`;
+  const otherConfigId = `graph-reset-other-${tag}`;
+  const actorId = `graph-reset-test-${tag}`;
+  const append = async (configId: string, itemId: string) => appendVroSourceProjection({
+    configId,
+    boardId: "graph-reset-test-board",
+    itemId,
+    itemName: `Test opportunity ${itemId}`,
+    mappedEntityType: "opportunity",
+    mappedEntityId: itemId,
+    sourceSystem: "monday",
+    sourceRecordKey: `graph-reset:${itemId}`,
+    sourceEventId: `graph-reset-event:${itemId}`,
+    sourceRevision: "revision-1",
+    mappingVersion: "graph-reset-test-v1",
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    values: [{ targetField: "title", sourceColumnId: "title", value: `Test opportunity ${itemId}` }],
+  });
+
+  try {
+    await append(selectedConfigId, `selected-${tag}-1`);
+    await append(otherConfigId, `other-${tag}-1`);
+    const stalePreview = await previewVroTemporalGraphReset(selectedConfigId);
+    await append(selectedConfigId, `selected-${tag}-2`);
+
+    await assert.rejects(
+      resetVroTemporalGraphForConfig(selectedConfigId, stalePreview, actorId),
+      VroTemporalGraphPreviewChangedError,
+    );
+    assert.equal((await readVroTemporalGraph(selectedConfigId)).entities.length > 0, true,
+      "a stale preview must not delete any graph data");
+
+    const currentPreview = await previewVroTemporalGraphReset(selectedConfigId);
+    const reset = await resetVroTemporalGraphForConfig(selectedConfigId, currentPreview, actorId);
+    assert.deepEqual(reset.counts, currentPreview.counts);
+    assert.equal(reset.approvedReviewsToRequeue, currentPreview.approvedReviewsToRequeue);
+    assert.equal((await readVroTemporalGraph(selectedConfigId)).entities.length, 0);
+    assert.ok((await readVroTemporalGraph(otherConfigId)).entities.length > 0,
+      "a tenant reset must preserve every other tenant's graph");
+
+    const audit = await db.execute<{ action_type: string; entity_id: string; user_id: string }>(sql`
+      SELECT action_type, entity_id, user_id FROM audit_trail
+      WHERE config_id=${selectedConfigId} AND action_type='vro_graph_reset'
+    `);
+    assert.equal(audit.rows.length, 1);
+    assert.equal(audit.rows[0]?.entity_id, selectedConfigId);
+    assert.equal(audit.rows[0]?.user_id, actorId);
+  } finally {
+    for (const configId of [selectedConfigId, otherConfigId]) {
+      await db.execute(sql`DELETE FROM vro_graph_relationships WHERE config_id=${configId}`);
+      await db.execute(sql`DELETE FROM vro_graph_facts WHERE config_id=${configId}`);
+      await db.execute(sql`DELETE FROM vro_graph_entity_versions WHERE config_id=${configId}`);
+      await db.execute(sql`DELETE FROM vro_graph_entities WHERE config_id=${configId}`);
+      await db.execute(sql`DELETE FROM audit_trail WHERE config_id=${configId} AND action_type='vro_graph_reset'`);
+    }
   }
 });
 

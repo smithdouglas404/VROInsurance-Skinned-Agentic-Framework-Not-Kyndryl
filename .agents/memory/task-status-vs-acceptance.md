@@ -65,3 +65,11 @@ In Build mode, do not substitute status narration, checklist reconciliation, or 
 **Why:** The owner repeatedly corrected status-only responses while code and end-to-end acceptance gaps remained, and asked that the existing master checklist—not a new list—guide the work.
 
 **How to apply:** Read the relevant source, implement the requested behavior, run focused verification, then update the existing checklist/handoff with evidence. If publication or an external permission blocks the remaining step, state exactly which action is needed and keep any other unblocked work within scope.
+
+## Never bypass required application gates
+
+Do not use direct database edits, synthetic identities, invented values, or alternate code paths to get around required authentication, source validation, human review, or lifecycle steps. A test is complete only when it passes through the supported end-to-end flow.
+
+**Why:** The owner explicitly requires 100% completion and said never to bypass the required process or use workarounds.
+
+**How to apply:** Use the registered UI/API flow and preserve actor, tenant, evidence, and decision checks. If required data or an authenticated human action is missing, stop at that gate, state exactly what is needed, and do not claim the record was approved or written.
