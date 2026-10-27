@@ -49,6 +49,11 @@ type PendingOpportunityReview = {
   created_at: string;
 };
 
+function getPendingOpportunityTitle(review: PendingOpportunityReview): string {
+  const title = review.candidate_snapshot.values?.find(value => value.targetField === "title")?.value;
+  return typeof title === "string" && title.trim() ? title.trim() : review.item_name;
+}
+
 type PendingDecisionSync = {
   id: string;
   item_name: string;
@@ -454,7 +459,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                     <article key={review.id} className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-medium text-slate-900">{review.item_name}</h3>
+                          <h3 className="text-sm font-medium text-slate-900">{getPendingOpportunityTitle(review)}</h3>
                           <p className="mt-1 text-xs text-slate-600">Pending review · Monday item {review.item_id}</p>
                         </div>
                         <Badge variant="outline" className="border-amber-300 text-amber-800">Not projected</Badge>
