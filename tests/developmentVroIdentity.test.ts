@@ -29,6 +29,49 @@ test("Asana intake persona access is limited to the exact approved read routes i
     assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime), null);
   }
 });
+test("Monday integration preview access is limited to exact tenant-scoped connector routes", () => {
+  const reviewId = "12345678-1234-1234-1234-123456789012";
+  const allowedPaths = [
+    "/api/vro/import-center",
+    "/api/vro/import-center/ontology",
+    "/api/vro/import-center/safe-relational/preview",
+    "/api/vro/import-center/safe-relational/apply",
+    "/api/vro/import-center/uploads/inspect",
+    "/api/vro/import-center/uploads",
+    "/api/vro/import-center/mappings",
+    "/api/vro/import-center/batches/import-batch-123",
+    "/api/vro/import-center/batches/import-batch-123/preview",
+    "/api/vro/import-center/batches/import-batch-123/apply",
+    "/api/vro/import-center/mappings/mapping-123/approve",
+    "/api/vro/monday-integration/setup",
+    "/api/vro/monday-integration/opportunity-reviews",
+    "/api/vro/monday-integration/workforms/setup",
+    "/api/vro/monday-integration/preview",
+    "/api/vro/monday-integration/webhooks/register",
+    "/api/vro/monday-integration/boards/board-123/columns",
+    `/api/vro/monday-integration/webhooks/${reviewId}`,
+    `/api/vro/monday-integration/opportunity-reviews/${reviewId}/reject`,
+  ];
+  for (const path of allowedPaths) {
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime)?.id, "admin", path);
+    assert.equal(developmentVroPersona(request(path, "other-company") as any, "other-company", runtime), null, path);
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID,
+      { nodeEnv: "production", deployment: undefined }), null, path);
+  }
+  assert.equal(developmentVroPersona(request(allowedPaths[1], ALLIANZ_VRO_CONFIG_ID, "cio") as any,
+    ALLIANZ_VRO_CONFIG_ID, runtime)?.id, "cio");
+  for (const path of [
+    "/api/admin/monday-vro/setup",
+    "/api/admin/import-center",
+    `/api/vro/monday-integration/opportunity-reviews/${reviewId}/approve`,
+    "/api/vro/monday-integration/webhooks/register/anything",
+    "/api/vro/monday-integration/boards/../columns",
+    "/api/vro/import-center/batches/import-batch-123/delete",
+    "/api/vro/import-center/uploads/inspect/anything",
+  ]) {
+    assert.equal(developmentVroPersona(request(path) as any, ALLIANZ_VRO_CONFIG_ID, runtime), null, path);
+  }
+});
 test("Allianz development workflow defaults to Admin without login or session cookies", () => {
   const req = request();
   const actor = developmentVroPersona(req as any, ALLIANZ_VRO_CONFIG_ID, runtime);

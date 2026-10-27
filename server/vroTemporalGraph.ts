@@ -42,6 +42,7 @@ export interface MondayGraphProjection {
     sourceColumnId: string;
     sourceColumnTitle?: string;
     value: unknown;
+    factType?: "source_annotation" | "modeled_forecast" | "agent_output";
     unit?: string | null;
     currency?: string | null;
     periodLabel?: string | null;
@@ -413,7 +414,8 @@ async function persistProjection(
   }
 
   for (const fact of projection.values) {
-    const factType = projection.factType || (fact.targetField === "modeledValue" ? "modeled_forecast" : "source_annotation");
+    const factType = fact.factType || projection.factType ||
+      (fact.targetField === "modeledValue" ? "modeled_forecast" : "source_annotation");
     const logicalKey = `${sourceRecordKey}:${fact.targetField}`;
     const valueHash = hash(JSON.stringify(fact.value));
     const idempotencyKey = hash(`${projection.configId}:${logicalKey}:${projection.sourceRevision}:${fact.sourceColumnId}:${projection.mappingVersion}:${targetEntityId}:${valueHash}`);

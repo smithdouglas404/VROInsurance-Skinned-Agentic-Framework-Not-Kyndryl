@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { WebhookEvent } from "@shared/schema";
-import { processMondayWebhookEvent } from "./mondayWebhookProcessor";
+import { mapMondayValue, processMondayWebhookEvent } from "./mondayWebhookProcessor";
 
 const mapping = {
   configId: ALLIANZ_VRO_CONFIG_ID,
@@ -32,6 +32,24 @@ function webhook(payload: unknown): WebhookEvent {
     processedAt: null,
   };
 }
+
+test("Monday mapping ignores blank status text and parses rating columns as numbers", () => {
+  const item = {
+    id: "item-rating",
+    name: "Opportunity",
+    state: "active",
+    group: { id: "g1", title: "Incoming responses" },
+    column_values: [
+      { id: "score", title: "Initial Strategic Score", type: "rating", text: "1", value: "{\"rating\":1}" },
+      { id: "line", title: "Line of Business", type: "status", text: "Underwriting", value: null as unknown as string },
+      { id: "unit", title: "Value Unit", type: "status", text: "Other", value: null as unknown as string },
+    ],
+  } as Parameters<typeof mapMondayValue>[0];
+
+  assert.equal(mapMondayValue(item, "score", "initialStrategicScore", "opportunity"), 1);
+  assert.equal(mapMondayValue(item, "line", "lineOfBusiness", "opportunity"), null);
+  assert.equal(mapMondayValue(item, "unit", "unit", "opportunity"), null);
+});
 
 test("Monday worker re-reads the item and persists only mapped, non-authoritative VRO facts", async () => {
   const saved: Record<string, unknown>[] = [];
@@ -92,6 +110,80 @@ test("Monday worker re-reads the item and persists only mapped, non-authoritativ
       { targetField: "evaluationNotes", sourceColumnId: "evaluation_notes", value: "Review the cost assumptions." },
     ],
   );
+});
+
+test("Monday worker ignores changes to unmapped human decision mirror columns", async () => {
+  let reread = false;
+  const result = await processMondayWebhookEvent(webhook({
+    event: {
+      boardId: "vro-board",
+      itemId: "item-7",
+      type: "change_column_value",
+      columnId: "vro_human_review_outcome",
+    },
+  }), {
+    store: {
+      async getMcpAdapters() {
+        return [{ id: "monday-1", adapterType: "monday", configuration: JSON.stringify({ mondayVroMapping: mapping }) }];
+      },
+      async getWebhookEvents() { return []; },
+      async updateWebhookEventStatus() {},
+    },
+    async rereadItem() {
+      reread = true;
+      throw new Error("An unmapped decision-column change must not re-read or re-project the source item.");
+    },
+  });
+
+  assert.deepEqual(result, { status: "ignored", factCount: 0 });
+  assert.equal(reread, false);
+});
+
+test("Monday WorkForm opportunities stay pending and classify agent outputs as advisory", async () => {
+  const opportunityMapping = {
+    configId: ALLIANZ_VRO_CONFIG_ID,
+    boardId: "vro-board",
+    version: "3",
+    entityType: "opportunity",
+    reviewRequired: true,
+    columns: {
+      findings: { targetField: "agentFindings" },
+      score: { targetField: "initialStrategicScore" },
+    },
+  };
+  let projection: Record<string, unknown> | undefined;
+  let graphProjected = false;
+  const result = await processMondayWebhookEvent(webhook({
+    event: { boardId: "vro-board", itemId: "opportunity-1" },
+  }), {
+    store: {
+      async getMcpAdapters() {
+        return [{ id: "monday-1", adapterType: "monday", configuration: JSON.stringify({ mondayVroMapping: opportunityMapping }) }];
+      },
+      async getWebhookEvents() { return []; },
+      async updateWebhookEventStatus() {},
+    },
+    async rereadItem() {
+      return {
+        id: "opportunity-1",
+        name: "Claims document automation",
+        updated_at: "2026-10-27T12:00:00Z",
+        column_values: [
+          { id: "findings", title: "Agent Findings", type: "long_text", text: "Needs human validation.", value: JSON.stringify({ text: "Needs human validation." }) },
+          { id: "score", title: "Initial Strategic Score", type: "rating", text: "4", value: JSON.stringify({ rating: 4 }) },
+        ],
+      };
+    },
+    async persist() {},
+    async projectGraph() { graphProjected = true; },
+    async stageOpportunityReview(_facts, value) { projection = value as unknown as Record<string, unknown>; },
+  });
+
+  assert.deepEqual(result, { status: "staged", factCount: 2 });
+  assert.equal(graphProjected, false);
+  const values = projection?.values as Array<{ targetField: string; value: unknown; factType: string }>;
+  assert.equal(values.find(value => value.targetField === "agentFindings")?.factType, "agent_output");
+  assert.equal(values.find(value => value.targetField === "initialStrategicScore")?.factType, "agent_output");
 });
 
 test("Monday worker fails closed when a board has no unique saved mapping", async () => {

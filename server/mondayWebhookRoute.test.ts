@@ -137,7 +137,7 @@ test("registered Monday webhook route handles challenge separately and durably s
   });
 });
 
-test("registered route rejects unauthenticated, out-of-scope, unsupported, and undurable events", async () => {
+test("registered route rejects unauthenticated, unsupported, and undurable events while acknowledging unmapped changes", async () => {
   const fixture = fakeStore();
   await withServer(app => {
     registerMondayWebhookRoutes(app, { store: fixture.store, authenticate: async () => false });
@@ -158,7 +158,8 @@ test("registered route rejects unauthenticated, out-of-scope, unsupported, and u
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ event: { boardId: "123", pulseId: "987", type: "change_column_value", columnId: "not_mapped" } }),
     });
-    assert.equal(wrongColumn.status, 403);
+    assert.equal(wrongColumn.status, 202);
+    assert.equal(authenticatedFixture.saved.length, 0);
     const unsupported = await fetch(`${baseUrl}/api/monday-webhook`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ event: { boardId: "123", pulseId: "987", type: "delete_pulse" } }),

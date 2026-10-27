@@ -22,12 +22,24 @@ const workspaceExactPaths = new Set([
   "/api/vro/asana/intake",
   "/api/vro/asana/sync", "/api/vro/asana/sync/settings", "/api/vro/asana/sync/refresh", "/api/vro/asana/sync/link",
   "/api/vro/focus-billing", "/api/vro/focus-billing/import",
+  "/api/vro/monday-integration/setup", "/api/vro/monday-integration/opportunity-reviews",
+  "/api/vro/monday-integration/workforms/setup", "/api/vro/monday-integration/preview",
+  "/api/vro/monday-integration/webhooks/register",
+  "/api/vro/import-center", "/api/vro/import-center/ontology",
+  "/api/vro/import-center/safe-relational/preview", "/api/vro/import-center/safe-relational/apply",
+  "/api/vro/import-center/uploads/inspect", "/api/vro/import-center/uploads",
+  "/api/vro/import-center/mappings",
 ]);
 
 function isAllowedWorkspacePath(path: string): boolean {
   return workspaceExactPaths.has(path) ||
     workspacePaths.some(prefix => path === prefix || path.startsWith(`${prefix}/`)) ||
     /^\/api\/projects\/[^/]+\/(?:full|status)$/.test(path) ||
+    /^\/api\/vro\/monday-integration\/boards\/[^/]+\/columns$/.test(path) ||
+    /^\/api\/vro\/monday-integration\/webhooks\/[a-f0-9-]{36}$/.test(path) ||
+    /^\/api\/vro\/monday-integration\/opportunity-reviews\/[a-f0-9-]{36}\/reject$/.test(path) ||
+    /^\/api\/vro\/import-center\/mappings\/[^/]+\/approve$/.test(path) ||
+    /^\/api\/vro\/import-center\/batches\/[^/]+(?:\/preview|\/apply)?$/.test(path) ||
      /^\/api\/vro\/asana\/intake\/\d{5,30}(?:\/evidence)?$/.test(path) ||
      /^\/api\/vro\/asana\/sync\/reviews\/[a-f0-9-]{36}\/(?:reject|evidence)$/.test(path) ||
     /^\/api\/kpis\/[^/]+\/history$/.test(path);

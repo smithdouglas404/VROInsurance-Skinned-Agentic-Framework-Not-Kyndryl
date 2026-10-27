@@ -62,7 +62,7 @@ export function setupWebSocket(server: Server) {
 /** Sends only a tenant-scoped invalidation signal; no source values or notes travel over the socket. */
 export function broadcastVroRefresh(
   configId: string,
-  details?: { entityId?: string; targetFields?: string[] },
+  details?: { entityId?: string; entityType?: string; targetFields?: string[] },
 ) {
   if (!wss || configId !== ALLIANZ_VRO_CONFIG_ID) return;
   const payload = JSON.stringify({
@@ -70,6 +70,7 @@ export function broadcastVroRefresh(
     data: {
       configId,
       ...(details?.entityId ? { entityId: details.entityId } : {}),
+      ...(details?.entityType ? { entityType: details.entityType } : {}),
       ...(details?.targetFields?.length ? { targetFields: details.targetFields } : {}),
     },
   });

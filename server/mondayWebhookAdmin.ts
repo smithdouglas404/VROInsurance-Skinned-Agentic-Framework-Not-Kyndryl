@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createHash, randomBytes } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import {
@@ -9,12 +10,22 @@ import {
   type VroImportableEntityType,
 } from "@shared/vroOntology";
 import { getExplicitRequestConfigId, storage } from "./storage";
-import { accessPolicy } from "./roleMiddleware";
+import { db } from "./db";
+import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
 import { isAllianzVroCompany } from "./vroAgentStore";
 import { getMondayApiToken, MondayClient, MONDAY_PREVIEW_MAX_ITEMS } from "./mondayClient";
-import { registerMondayBoardWebhook } from "./mondayWorkForms";
+import {
+  ensureMondayWorkFormForAdapter,
+  registerMondayBoardWebhook,
+  type MondayWorkFormQuestion,
+} from "./mondayWorkForms";
 import { getVroMappedTarget, resolveVroCanonicalReferenceReadOnly } from "./vroMappingService";
 import { buildMondayMappingPreview } from "./mondayMappingPreview";
+import { ensureMondayVroTemporalFactSchema } from "./mondayWebhookProcessor";
+import {
+  resolveMondayVroReviewDecisionColumns,
+  syncSavedMondayVroReviewDecision,
+} from "./mondayVroReviewDecision";
 
 export type MondayVroMethodology = "waterfall" | "safe";
 
@@ -66,11 +77,84 @@ const registrationSchema = z.object({
   columns: z.record(z.object({
     targetField: z.string().trim().min(1).max(100),
   }).strict()).refine(columns => Object.keys(columns).length > 0 && Object.keys(columns).length <= 20),
+  includeItemCreated: z.boolean().optional().default(false),
   itemLinks: z.record(z.object({
     entityType: z.enum(VRO_IMPORTABLE_ENTITY_TYPES),
     entityId: z.string().min(1).max(200),
   }).strict()).optional(),
 }).strict();
+
+export const opportunityWorkFormQuestions: MondayWorkFormQuestion[] = [
+  { key: "opportunityTitle", title: "Project Opportunity title", type: "ShortText", required: true },
+  { key: "basicDescription", title: "Basic Description", type: "LongText", required: true },
+  {
+    key: "businessSegment",
+    title: "Business Segment",
+    type: "SingleSelect",
+    required: true,
+    options: [
+      "Asia Pacific (Property-Casualty)", "Corporate and Other", "Asset Management",
+      "German Speaking Countries, Central Europe (Life/Health)",
+      "Western & Southern Europe (Life/Health)", "Asia Pacific (Life/Health)",
+      "Global Insurance Lines, Anglo Markets, Iberia, Latin America, Africa (Life/Health)",
+      "Property-Casualty", "Life/Health",
+      "German Speaking Countries, Central Europe (Property-Casualty)",
+      "Western & Southern Europe, Allianz Direct, Allianz Partners (Property-Casualty)",
+      "Global Insurance Lines, Anglo Markets, Iberia, Latin America, Africa (Property-Casualty)",
+      "USA (Life/Health)", "Not sure yet",
+    ],
+  },
+  {
+    key: "opportunityType",
+    title: "Opportunity Type",
+    type: "SingleSelect",
+    required: true,
+    options: ["Innovation", "Revenue generation", "Cost reduction", "Efficiency", "Not sure yet"],
+  },
+  {
+    key: "financialCurrency",
+    title: "Financial Currency",
+    type: "SingleSelect",
+    required: false,
+    options: ["USD", "EUR", "GBP", "Other", "Not sure yet"],
+  },
+  {
+    key: "valueUnit",
+    title: "Value Unit",
+    type: "SingleSelect",
+    required: false,
+    options: ["currency per year", "policies per year", "claims per year", "hours per year", "percentage points", "Other", "Not sure yet"],
+  },
+  { key: "reportingPeriod", title: "Reporting Period", type: "ShortText", required: false },
+  {
+    key: "lineOfBusiness",
+    title: "Line of Business",
+    type: "SingleSelect",
+    required: false,
+    options: ["Commercial P&C", "Personal Lines", "Life & Health", "Reinsurance", "Claims Operations", "Underwriting"],
+  },
+  {
+    key: "strategicOpportunity",
+    title: "Strategic Opportunity",
+    type: "SingleSelect",
+    required: false,
+    options: ["Yes", "No", "Not sure yet"],
+  },
+  {
+    key: "regulatoryNature",
+    title: "Regulatory Nature",
+    type: "SingleSelect",
+    required: false,
+    options: ["Yes", "No", "Not sure yet"],
+  },
+  { key: "estimatedAnnualValue", title: "Estimated Annual Value", type: "Number", required: false, description: "Indicative annual benefit. Include the currency and reporting period when known." },
+  { key: "estimatedImplementationCost", title: "Estimated Implementation Cost", type: "Number", required: false, description: "Indicative cost only; this is not an approved budget." },
+  { key: "indicativeInvestmentAsk", title: "Indicative Investment Ask", type: "Number", required: false, description: "Requested investment for review; this is not an approved budget." },
+  { key: "indicativeRoi", title: "Indicative ROI", type: "Number", required: false },
+  { key: "valueRealizationStatement", title: "Value Realization Statement", type: "LongText", required: false },
+  { key: "valueRealizationMetrics", title: "Value Realization Metrics", type: "LongText", required: false },
+  { key: "supportingDocuments", title: "Supporting Documents", type: "File", required: false },
+];
 
 export function isFinanceActualMondayColumn(title: string): boolean {
   const normalized = title.trim().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s*[$€£]\s*$/, "").trim();
@@ -140,20 +224,158 @@ export function validateMappedColumns(
 }
 
 function webhookBaseUrl(): string {
-  const raw = process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL?.trim();
-  if (!raw) throw new Error("Set MONDAY_WEBHOOK_PUBLIC_BASE_URL to the published HTTPS app origin before registering Monday webhooks.");
+  const allowDevelopmentPreview = process.env.NODE_ENV !== "production" &&
+    process.env.MONDAY_WEBHOOK_ALLOW_DEV_BASE_URL === "true";
+  const raw = (allowDevelopmentPreview
+    ? process.env.MONDAY_WEBHOOK_DEV_BASE_URL || process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL
+    : process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL)?.trim();
+  if (!raw) throw new Error(allowDevelopmentPreview
+    ? "Set MONDAY_WEBHOOK_DEV_BASE_URL to an HTTPS development origin before registering a test webhook."
+    : "Set MONDAY_WEBHOOK_PUBLIC_BASE_URL to the published HTTPS app origin before registering Monday webhooks.");
   let url: URL;
-  try { url = new URL(raw); } catch { throw new Error("MONDAY_WEBHOOK_PUBLIC_BASE_URL is not a valid URL."); }
+  try { url = new URL(raw); } catch { throw new Error("The configured Monday webhook base URL is not valid."); }
+  const previewHost = url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".picard.replit.dev");
   if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash ||
-      url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".picard.replit.dev")) {
-    throw new Error("Monday callbacks require the published HTTPS app origin, not a development preview URL.");
+      (previewHost && !allowDevelopmentPreview)) {
+    throw new Error("Monday callbacks require an HTTPS app origin. Development preview URLs require explicit non-production opt-in.");
   }
   return url.origin;
 }
 
 export function registerMondayWebhookAdminRoutes(app: Express) {
   const admin = accessPolicy.requireRoles("admin");
-  app.get("/api/admin/monday-vro/setup", admin, async (req, res) => {
+  const reviewer = accessPolicy.requireRoles("admin", "editor");
+  app.get("/api/vro/monday-integration/opportunity-reviews", reviewer, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      await ensureMondayVroTemporalFactSchema();
+      const result = await db.execute(sql`
+        SELECT id, board_id, item_id, item_name, source_revision, mapping_version,
+          ontology_version, candidate_snapshot, status, created_at
+        FROM monday_vro_opportunity_reviews
+        WHERE config_id=${configId} AND status='pending_review'
+        ORDER BY created_at DESC
+        LIMIT 100
+      `);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ reviews: result.rows });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : "Could not load Monday opportunity reviews." });
+    }
+  });
+  app.post("/api/vro/monday-integration/opportunity-reviews/:id/reject", reviewer, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      const reviewId = z.string().uuid().parse(req.params.id);
+      const { note } = z.object({ note: z.string().trim().min(5).max(1000) }).strict().parse(req.body);
+      const reviewerId = authenticatedUserId(req);
+      if (!reviewerId) {
+        res.status(401).json({ error: "Sign in to record a review decision." });
+        return;
+      }
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      await ensureMondayVroTemporalFactSchema();
+      const stagedResult = await db.execute(sql`
+        SELECT board_id, item_id, candidate_snapshot
+        FROM monday_vro_opportunity_reviews
+        WHERE id=${reviewId} AND config_id=${configId} AND status='pending_review'
+      `);
+      const staged = stagedResult.rows[0] as {
+        board_id: string;
+        item_id: string;
+        candidate_snapshot: { evidence?: { sourceUpdatedAt?: string | null } };
+      } | undefined;
+      if (!staged) {
+        res.status(409).json({ error: "This submission is no longer pending review." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday source could not be re-verified. No review decision was recorded." });
+        return;
+      }
+      const latestItem = await new MondayClient({ apiKey: token }).getItem(staged.board_id, staged.item_id);
+      const stagedUpdatedAt = staged.candidate_snapshot?.evidence?.sourceUpdatedAt;
+      if (!stagedUpdatedAt || !latestItem.updated_at ||
+          !Number.isFinite(Date.parse(stagedUpdatedAt)) ||
+          !Number.isFinite(Date.parse(latestItem.updated_at)) ||
+          Date.parse(stagedUpdatedAt) !== Date.parse(latestItem.updated_at)) {
+        res.status(409).json({ error: "The Monday submission changed after it was staged. Wait for the refreshed review, then try again." });
+        return;
+      }
+      const result = await db.execute(sql`
+        UPDATE monday_vro_opportunity_reviews
+        SET status='rejected', decision_note=${note}, reviewed_by=${reviewerId},
+          reviewed_at=now(), decision_sync_status='pending', decision_sync_error=NULL,
+          decision_synced_at=NULL, updated_at=now()
+        WHERE id=${reviewId} AND config_id=${configId} AND status='pending_review'
+        RETURNING id
+      `);
+      if (!result.rows.length) {
+        res.status(409).json({ error: "This submission is no longer pending review." });
+        return;
+      }
+      const decisionSync = await syncSavedMondayVroReviewDecision(configId, reviewId);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ ok: true, reviewId, decisionSync });
+    } catch (error) {
+      res.status(error instanceof z.ZodError ? 400 : 500).json({
+        error: error instanceof Error ? error.message : "Could not record the review decision.",
+      });
+    }
+  });
+  app.get("/api/vro/monday-integration/decision-syncs", reviewer, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      await ensureMondayVroTemporalFactSchema();
+      const result = await db.execute(sql`
+        SELECT id, item_name, item_id, status, decision_sync_status, decision_sync_error,
+          graph_projection_status, graph_projection_error, reviewed_at
+        FROM monday_vro_opportunity_reviews
+        WHERE config_id=${configId} AND status IN ('approved', 'rejected')
+          AND (
+            decision_sync_status IN ('pending', 'failed')
+            OR (status='approved' AND graph_projection_status IN ('pending', 'failed'))
+          )
+        ORDER BY reviewed_at DESC NULLS LAST
+        LIMIT 100
+      `);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ decisions: result.rows });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : "Could not load decision mirrors." });
+    }
+  });
+  app.post("/api/vro/monday-integration/opportunity-reviews/:id/sync", reviewer, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      const reviewId = z.string().uuid().parse(req.params.id);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      await ensureMondayVroTemporalFactSchema();
+      const decisionSync = await syncSavedMondayVroReviewDecision(configId, reviewId);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ ok: decisionSync.status === "synced", reviewId, decisionSync });
+    } catch (error) {
+      res.status(error instanceof z.ZodError ? 400 : 500).json({
+        error: error instanceof Error ? error.message : "Could not retry the Monday decision mirror.",
+      });
+    }
+  });
+  app.get("/api/vro/monday-integration/setup", admin, async (req, res) => {
     try {
       const configId = await getExplicitRequestConfigId(req);
       if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
@@ -173,13 +395,28 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         .filter(adapter => adapter.adapterType === "monday")
         .map(adapter => {
           let mapping: unknown = null;
+          let workForm: {
+            boardId: string;
+            state: string;
+            updatedAt: string;
+            formUrl: string;
+          } | null = null;
           try {
             const configuration = JSON.parse(adapter.configuration || "{}") as Record<string, unknown>;
             mapping = configuration.mondayVroMapping || null;
+            const savedForm = configuration.workForm as { boardId?: unknown; state?: unknown; updatedAt?: unknown; formToken?: unknown } | undefined;
+            if (savedForm && typeof savedForm.boardId === "string" && typeof savedForm.formToken === "string") {
+              workForm = {
+                boardId: savedForm.boardId,
+                state: typeof savedForm.state === "string" ? savedForm.state : "unknown",
+                updatedAt: typeof savedForm.updatedAt === "string" ? savedForm.updatedAt : "",
+                formUrl: `https://forms.monday.com/forms/${encodeURIComponent(savedForm.formToken)}`,
+              };
+            }
           } catch {
             // Keep malformed adapter configuration visible without exposing it.
           }
-          return { id: adapter.id, name: adapter.name, status: adapter.status, mapping };
+          return { id: adapter.id, name: adapter.name, status: adapter.status, mapping, workForm };
         });
       const adapterIds = new Set(mondayAdapters.map(adapter => adapter.id));
       const endpoints = (await storage.getWebhookEndpoints())
@@ -194,9 +431,24 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         }));
       res.json({
         tokenConfigured: true,
-        callbackConfigured: Boolean(process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL),
+        callbackConfigured: Boolean(
+          process.env.MONDAY_WEBHOOK_PUBLIC_BASE_URL ||
+          (process.env.NODE_ENV !== "production" && process.env.MONDAY_WEBHOOK_ALLOW_DEV_BASE_URL === "true" &&
+            process.env.MONDAY_WEBHOOK_DEV_BASE_URL),
+        ),
+        callbackMode: process.env.NODE_ENV !== "production" &&
+          process.env.MONDAY_WEBHOOK_ALLOW_DEV_BASE_URL === "true" &&
+          Boolean(process.env.MONDAY_WEBHOOK_DEV_BASE_URL)
+          ? "development-test" : "published",
         adapters: mondayAdapters,
-        boards: boards.map(board => ({ id: board.id, name: board.name, state: board.state, kind: board.board_kind })),
+        boards: boards.map(board => ({
+          id: board.id,
+          name: board.name,
+          state: board.state,
+          kind: board.board_kind,
+          workspaceId: board.workspace?.id || null,
+          workspaceName: board.workspace?.name || null,
+        })),
         endpoints,
       });
     } catch (error) {
@@ -205,7 +457,58 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/monday-vro/boards/:boardId/columns", admin, async (req, res) => {
+  app.post("/api/vro/monday-integration/workforms/setup", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const request = z.object({ adapterId: z.string().min(1).max(100) }).strict().parse(req.body);
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(candidate => candidate.id === request.adapterId && candidate.adapterType === "monday");
+      if (!adapter) {
+        res.status(404).json({ error: "The selected Monday API adapter was not found." });
+        return;
+      }
+      const client = new MondayClient({ apiKey: token });
+      const intakeBoards = (await client.getBoards()).filter(board =>
+        board.name.trim().toLowerCase() === "allianz project opportunity intake",
+      );
+      if (intakeBoards.length !== 1 || !intakeBoards[0].workspace?.id) {
+        res.status(409).json({ error: "The Allianz Project Opportunity Intake board must resolve to exactly one Monday workspace." });
+        return;
+      }
+      const mapping = await ensureMondayWorkFormForAdapter(adapter.id, {
+        idempotencyKey: `${configId}:project-opportunity-intake:workform-v1`,
+        workspaceId: intakeBoards[0].workspace.id,
+        destinationName: "Allianz VRO Project Opportunity WorkForm Responses",
+        questions: opportunityWorkFormQuestions,
+      });
+      resolveMondayVroReviewDecisionColumns(await client.getBoardColumns(mapping.boardId));
+      res.json({
+        state: mapping.state,
+        boardId: mapping.boardId,
+        mappedQuestionCount: Object.keys(mapping.questionIds).length,
+        formUrl: `https://forms.monday.com/forms/${encodeURIComponent(mapping.formToken)}`,
+        activation: "unverified",
+        decisionMirror: "verified",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to set up the Allianz VRO WorkForm.";
+      const status = error instanceof z.ZodError ? 400 :
+        typeof error === "object" && error !== null && "status" in error && typeof error.status === "number"
+          ? error.status : 502;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.get("/api/vro/monday-integration/boards/:boardId/columns", admin, async (req, res) => {
     try {
       const configId = await getExplicitRequestConfigId(req);
       if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
@@ -226,7 +529,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/monday-vro/preview", admin, async (req, res) => {
+  app.post("/api/vro/monday-integration/preview", admin, async (req, res) => {
     try {
       const configId = await getExplicitRequestConfigId(req);
       if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
@@ -286,7 +589,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/monday-vro/webhooks/register", admin, async (req, res) => {
+  app.post("/api/vro/monday-integration/webhooks/register", admin, async (req, res) => {
     let endpointId: string | undefined;
     let adapterIdForRollback: string | undefined;
     let originalAdapterConfiguration: string | null | undefined;
@@ -355,6 +658,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         configId,
         boardId: request.boardId,
         entityType: request.entityType,
+        reviewRequired: request.entityType === "opportunity",
         ...(request.methodology ? { methodology: request.methodology } : {}),
         columns: request.columns,
         itemLinks: request.itemLinks || {},
@@ -372,23 +676,37 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         endpointPath: "/api/monday-webhook/pending",
         secretToken: secretHash,
         isEnabled: "true",
-        eventTypes: JSON.stringify({ boardId: request.boardId, columns: requestedColumns }),
+        eventTypes: JSON.stringify({
+          boardId: request.boardId,
+          columns: requestedColumns,
+          includeItemCreated: request.includeItemCreated,
+        }),
       });
       endpointId = endpoint.id;
       const endpointPath = `/api/monday-webhook/${endpoint.id}`;
       await storage.updateWebhookEndpoint(endpoint.id, { endpointPath });
       const callbackUrl = `${baseUrl}${endpointPath}/${secret}`;
 
-      for (const columnId of requestedColumns) {
-        const registered = await registerMondayBoardWebhook(
+      if (request.includeItemCreated) {
+        const createdItemWebhook = await registerMondayBoardWebhook(
           (query, variables) => client.graphql(query, variables),
-          { boardId: request.boardId, url: callbackUrl, columnId },
+          { boardId: request.boardId, url: callbackUrl, event: "create_item" },
         );
-        remoteWebhookIds.push(registered.id);
+        remoteWebhookIds.push(createdItemWebhook.id);
       }
+      const changeWebhook = await registerMondayBoardWebhook(
+        (query, variables) => client.graphql(query, variables),
+        { boardId: request.boardId, url: callbackUrl, event: "change_column_value" },
+      );
+      remoteWebhookIds.push(changeWebhook.id);
 
       await storage.updateWebhookEndpoint(endpoint.id, {
-        eventTypes: JSON.stringify({ boardId: request.boardId, webhookIds: remoteWebhookIds, columns: requestedColumns }),
+        eventTypes: JSON.stringify({
+          boardId: request.boardId,
+          webhookIds: remoteWebhookIds,
+          columns: requestedColumns,
+          includeItemCreated: request.includeItemCreated,
+        }),
       });
       res.status(201).json({
         status: "registered",
@@ -397,6 +715,9 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
         endpointId: endpoint.id,
         mappedColumnIds: requestedColumns,
         webhookCount: remoteWebhookIds.length,
+        itemCreatedWebhookRegistered: request.includeItemCreated,
+        changeWebhookRegistered: true,
+        mappedColumnCount: requestedColumns.length,
       });
     } catch (error) {
       if (remoteWebhookIds.length) {
@@ -426,7 +747,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     }
   });
 
-  app.delete("/api/admin/monday-vro/webhooks/:endpointId", admin, async (req, res) => {
+  app.delete("/api/vro/monday-integration/webhooks/:endpointId", admin, async (req, res) => {
     try {
       const configId = await getExplicitRequestConfigId(req);
       if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { shouldInvalidateVroQuery } from '@/lib/vroQueryInvalidation';
 import { toast } from 'sonner';
 
 type WebSocketMessage = {
@@ -110,10 +111,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
         if ((message.type === 'vro-value-updated' || message.type === 'vro_refresh') && typeof message.data?.configId === 'string') {
           const configId = message.data.configId;
-          // Query keys must include the same tenant ID; do not refresh another
-          // tenant's cached portfolio from a Monday event.
           queryClient.invalidateQueries({
-            predicate: query => query.queryKey.includes(configId),
+            predicate: query => shouldInvalidateVroQuery(query.queryKey, {
+              configId,
+              ...(typeof message.data?.entityId === 'string' ? { entityId: message.data.entityId } : {}),
+              ...(typeof message.data?.entityType === 'string' ? { entityType: message.data.entityType } : {}),
+              ...(Array.isArray(message.data?.targetFields)
+                ? { targetFields: message.data.targetFields.filter((field: unknown): field is string => typeof field === 'string') }
+                : {}),
+            }),
           });
         }
       } catch (e) {

@@ -21,6 +21,7 @@ export interface MondayBoard {
   state: string;
   board_kind: string;
   owner: { id: string; name: string };
+  workspace?: { id: string; name: string } | null;
 }
 
 export interface MondayGroup {
@@ -53,6 +54,12 @@ export interface MondayColumnValue {
   title: string;
   text: string;
   value: string;
+  type: string;
+}
+
+export interface MondayBoardColumn {
+  id: string;
+  title: string;
   type: string;
 }
 
@@ -119,6 +126,10 @@ export class MondayClient {
           description
           state
           board_kind
+          workspace {
+            id
+            name
+          }
           owner {
             id
             name
@@ -139,6 +150,10 @@ export class MondayClient {
           description
           state
           board_kind
+          workspace {
+            id
+            name
+          }
           owner {
             id
             name
@@ -171,14 +186,23 @@ export class MondayClient {
   }
 
   async getBoardColumns(boardId: string): Promise<MondayBoardColumn[]> {
-    const data = await this.graphql<{ boards: { columns: MondayBoardColumn[] }[] }>(`
-      query($boardId: [ID!]) {
-        boards(ids: $boardId) {
-          columns { id title type }
+    const data = await this.graphql<{
+      boards: Array<{ id: string; columns?: MondayBoardColumn[] }>;
+    }>(`
+      query($boardId: ID!) {
+        boards(ids: [$boardId]) {
+          id
+          columns {
+            id
+            title
+            type
+          }
         }
       }
-    `, { boardId: [boardId] });
-    return data.boards[0]?.columns || [];
+    `, { boardId });
+    const board = data.boards?.find(candidate => String(candidate.id) === String(boardId));
+    if (!board) throw new Error("Monday board was not found for the configured VRO mapping.");
+    return board.columns || [];
   }
 
   async getItems(boardId: string): Promise<MondayItem[]> {
@@ -319,6 +343,34 @@ export class MondayClient {
       throw new Error("Monday item was not found on the configured VRO board.");
     }
     return item;
+  }
+
+  async changeItemColumnValues(
+    boardId: string,
+    itemId: string,
+    columnValues: Record<string, string>,
+  ): Promise<void> {
+    if (!Object.keys(columnValues).length) throw new Error("At least one Monday column value is required.");
+    const data = await this.graphql<{
+      change_multiple_column_values?: { id?: string } | null;
+    }>(`
+      mutation($boardId: ID!, $itemId: ID, $columnValues: JSON!) {
+        change_multiple_column_values(
+          board_id: $boardId,
+          item_id: $itemId,
+          column_values: $columnValues
+        ) {
+          id
+        }
+      }
+    `, {
+      boardId,
+      itemId,
+      columnValues: JSON.stringify(columnValues),
+    });
+    if (String(data.change_multiple_column_values?.id || "") !== String(itemId)) {
+      throw new Error("Monday did not confirm the requested item column update.");
+    }
   }
 
   private getColumnValue(item: MondayItem, columnTitle: string): string {

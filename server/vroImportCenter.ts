@@ -31,10 +31,7 @@ import { db } from "./db";
 import { appendVroSourceProjection } from "./vroTemporalGraph";
 import { getVroMappedTarget, resolveVroCanonicalReference, validateVroMappedMeasureContext } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
-import {
-  applySafeRelationalGraphProjection,
-  previewSafeRelationalGraphProjection,
-} from "./vroSafeRelationalProjection";
+import { previewSafeRelationalGraphProjection } from "./vroSafeRelationalProjection";
 
 const ENTITY_TYPES = VRO_IMPORTABLE_ENTITY_TYPES;
 type EntityType = VroImportableEntityType;
@@ -445,7 +442,7 @@ export function registerVroImportCenterRoutes(app: Express) {
   const submitter = accessPolicy.requireRoles("admin", "editor");
   const admin = accessPolicy.requireRoles("admin");
 
-  app.get("/api/admin/import-center/ontology", submitter, async (req, res) => {
+  app.get("/api/vro/import-center/ontology", submitter, async (req, res) => {
     const configId = await authorizeAllianz(req, res);
     if (!configId) return;
     res.json({
@@ -467,7 +464,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     });
   });
 
-  app.post("/api/admin/import-center/safe-relational/preview", submitter, async (req, res) => {
+  app.post("/api/vro/import-center/safe-relational/preview", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -478,28 +475,13 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/safe-relational/apply", admin, async (req, res) => {
-    try {
-      const configId = await authorizeAllianz(req, res);
-      if (!configId) return;
-      const body = z.object({
-        fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-        reviewed: z.literal(true),
-      }).strict().safeParse(req.body);
-      if (!body.success) {
-        return res.status(400).json({ error: "Review the preview and submit its fingerprint before applying." });
-      }
-      const result = await applySafeRelationalGraphProjection(configId, body.data.fingerprint, actor(req).id);
-      broadcastVroRefresh(configId);
-      res.json(result);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not apply the SAFe projection.";
-      const status = /changed after preview|identity conflicts/i.test(message) ? 409 : 500;
-      res.status(status).json({ error: message });
-    }
+  app.post("/api/vro/import-center/safe-relational/apply", admin, async (_req, res) => {
+    res.status(403).json({
+      error: "This existing-record projection is preview-only. Separate owner approval is required before applying graph records.",
+    });
   });
 
-  app.get("/api/admin/import-center", submitter, async (req, res) => {
+  app.get("/api/vro/import-center", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -517,7 +499,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/uploads/inspect", submitter, upload.single("file"), async (req, res) => {
+  app.post("/api/vro/import-center/uploads/inspect", submitter, upload.single("file"), async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -550,7 +532,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/uploads", submitter, upload.single("file"), async (req, res) => {
+  app.post("/api/vro/import-center/uploads", submitter, upload.single("file"), async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -597,7 +579,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/mappings", submitter, async (req, res) => {
+  app.post("/api/vro/import-center/mappings", submitter, async (req, res) => {
     try {
       const parsed = mappingSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Invalid mapping definition.", details: parsed.error.flatten() });
@@ -645,7 +627,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/mappings/:id/approve", admin, async (req, res) => {
+  app.post("/api/vro/import-center/mappings/:id/approve", admin, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -660,7 +642,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/import-center/batches/:id", submitter, async (req, res) => {
+  app.get("/api/vro/import-center/batches/:id", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -691,7 +673,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/batches/:id/preview", submitter, async (req, res) => {
+  app.post("/api/vro/import-center/batches/:id/preview", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;
@@ -919,7 +901,7 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/import-center/batches/:id/apply", submitter, async (req, res) => {
+  app.post("/api/vro/import-center/batches/:id/apply", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
       if (!configId) return;

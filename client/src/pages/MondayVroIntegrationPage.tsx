@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Loader2, Network, Plus, RefreshCw, Trash2, U
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { tenantFetch } from "@/lib/queryClient";
+import { tenantFetchForConfig } from "@/lib/queryClient";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,50 @@ import type { VroMappingPreviewSummary } from "@shared/vroMappingPreview";
 type SetupResponse = {
   tokenConfigured: boolean;
   callbackConfigured: boolean;
-  adapters: Array<{ id: string; name: string; status: string | null; mapping: unknown }>;
-  boards: Array<{ id: string; name: string; state: string; kind: string }>;
+  callbackMode: "development-test" | "published";
+  adapters: Array<{
+    id: string;
+    name: string;
+    status: string | null;
+    mapping: unknown;
+    workForm: { boardId: string; state: string; updatedAt: string; formUrl: string } | null;
+  }>;
+  boards: Array<{ id: string; name: string; state: string; kind: string; workspaceId: string | null; workspaceName: string | null }>;
   endpoints: Array<{ id: string; name: string; enabled: boolean; endpointPath: string; eventTypes: string | null; createdAt: string | null }>;
+};
+
+type WorkFormSetupResponse = {
+  state: string;
+  boardId: string;
+  mappedQuestionCount: number;
+  formUrl: string;
+  activation: "unverified";
+  decisionMirror: "verified";
+};
+
+type PendingOpportunityReview = {
+  id: string;
+  board_id: string;
+  item_id: string;
+  item_name: string;
+  source_revision: string;
+  mapping_version: string;
+  candidate_snapshot: {
+    values?: Array<{ targetField: string; value: unknown; factType?: string }>;
+  };
+  created_at: string;
+};
+
+type PendingDecisionSync = {
+  id: string;
+  item_name: string;
+  item_id: string;
+  status: "approved" | "rejected";
+  decision_sync_status: "pending" | "failed" | "synced";
+  decision_sync_error: string | null;
+  graph_projection_status: "pending" | "failed" | "succeeded" | "not_required";
+  graph_projection_error: string | null;
+  reviewed_at: string | null;
 };
 
 type BoardColumnsResponse = {
@@ -47,12 +88,17 @@ async function readJson<T>(response: Response): Promise<T> {
 const selectClass = "mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200";
 
 export default function MondayVroIntegrationPage() {
+  return <MondayVroIntegrationView />;
+}
+
+export function MondayVroIntegrationView({ embedded = false }: { embedded?: boolean } = {}) {
   const { id: configId } = useCompanyConfig();
   const queryClient = useQueryClient();
   const [adapterId, setAdapterId] = useState("");
   const [boardId, setBoardId] = useState("");
-  const [entityType, setEntityType] = useState("business_case");
+  const [entityType, setEntityType] = useState("opportunity");
   const [methodology, setMethodology] = useState<"waterfall" | "safe" | "">("");
+  const [includeItemCreated, setIncludeItemCreated] = useState(true);
   const [modeledColumnId, setModeledColumnId] = useState("");
   const [notesColumnId, setNotesColumnId] = useState("");
   const [extraFieldMappings, setExtraFieldMappings] = useState<ExtraFieldMapping[]>([]);
@@ -62,13 +108,29 @@ export default function MondayVroIntegrationPage() {
   const setupQuery = useQuery({
     queryKey: ["admin", "monday-vro-setup", configId],
     enabled: Boolean(configId),
-    queryFn: async () => readJson<SetupResponse>(await tenantFetch("/api/admin/monday-vro/setup")),
+    queryFn: async () => readJson<SetupResponse>(await tenantFetchForConfig(configId, "/api/vro/monday-integration/setup")),
+  });
+  const opportunityReviewsQuery = useQuery({
+    queryKey: ["admin", "monday-vro-opportunity-reviews", configId],
+    enabled: Boolean(configId),
+    queryFn: async () => readJson<{ reviews: PendingOpportunityReview[] }>(
+      await tenantFetchForConfig(configId, "/api/vro/monday-integration/opportunity-reviews"),
+    ),
+    refetchInterval: 15_000,
+  });
+  const decisionSyncsQuery = useQuery({
+    queryKey: ["admin", "monday-vro-decision-syncs", configId],
+    enabled: Boolean(configId),
+    queryFn: async () => readJson<{ decisions: PendingDecisionSync[] }>(
+      await tenantFetchForConfig(configId, "/api/vro/monday-integration/decision-syncs"),
+    ),
+    refetchInterval: 15_000,
   });
   const setup = setupQuery.data;
   const ontologyQuery = useQuery({
     queryKey: ["admin", "vro-import-center-ontology", configId],
     enabled: Boolean(configId),
-    queryFn: async () => readJson<ImportOntologyResponse>(await tenantFetch("/api/admin/import-center/ontology")),
+    queryFn: async () => readJson<ImportOntologyResponse>(await tenantFetchForConfig(configId, "/api/vro/import-center/ontology")),
   });
   const selectedOntologyEntity = ontologyQuery.data?.entityTypes.find(entity => entity.entityType === entityType);
   const waterfallFields = new Set(["waterfall_phase", "waterfall_milestone", "wbs_code"]);
@@ -95,12 +157,15 @@ export default function MondayVroIntegrationPage() {
   const graphQuery = useQuery({
     queryKey: ["admin", "vro-temporal-graph", configId],
     enabled: Boolean(configId),
-    queryFn: async () => readJson<GraphResponse>(await tenantFetch("/api/vro-portfolio/graph?limit=50")),
+    queryFn: async () => readJson<GraphResponse>(await tenantFetchForConfig(configId, "/api/vro-portfolio/graph?limit=50")),
     refetchOnWindowFocus: true,
   });
 
   const selectedAdapterId = adapterId || setup?.adapters[0]?.id || "";
-  const selectedBoardId = boardId || setup?.boards.find(board => board.name === "VRO Opportunities & Business Cases")?.id || setup?.boards[0]?.id || "";
+  const selectedBoardId = boardId ||
+    setup?.adapters.find(adapter => adapter.id === selectedAdapterId)?.workForm?.boardId ||
+    setup?.boards.find(board => board.name === "VRO Opportunities & Business Cases")?.id ||
+    setup?.boards[0]?.id || "";
   const mappingFingerprint = JSON.stringify({
     adapterId: selectedAdapterId,
     boardId: selectedBoardId,
@@ -115,7 +180,7 @@ export default function MondayVroIntegrationPage() {
     queryKey: ["admin", "monday-vro-board-columns", configId, selectedBoardId],
     enabled: Boolean(configId && selectedBoardId),
     queryFn: async () => readJson<BoardColumnsResponse>(
-      await tenantFetch(`/api/admin/monday-vro/boards/${encodeURIComponent(selectedBoardId)}/columns`),
+      await tenantFetchForConfig(configId, `/api/vro/monday-integration/boards/${encodeURIComponent(selectedBoardId)}/columns`),
     ),
   });
   const columns = columnsQuery.data?.columns || [];
@@ -167,13 +232,14 @@ export default function MondayVroIntegrationPage() {
       entityType,
       ...(methodologyRequired && methodology ? { methodology } : {}),
       columns,
+      includeItemCreated,
     };
   };
 
   const previewMutation = useMutation({
     mutationFn: async (input: { payload: ReturnType<typeof buildMappingPayload>; fingerprint: string }) => ({
       preview: await readJson<VroMappingPreviewSummary>(
-        await tenantFetch("/api/admin/monday-vro/preview", {
+        await tenantFetchForConfig(configId, "/api/vro/monday-integration/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input.payload),
@@ -200,8 +266,14 @@ export default function MondayVroIntegrationPage() {
   const registerMutation = useMutation({
     mutationFn: async () => {
       const payload = buildMappingPayload();
-      return readJson<{ boardName: string; webhookCount: number }>(
-        await tenantFetch("/api/admin/monday-vro/webhooks/register", {
+      return readJson<{
+        boardName: string;
+        webhookCount: number;
+        itemCreatedWebhookRegistered: boolean;
+        changeWebhookRegistered: boolean;
+        mappedColumnCount: number;
+      }>(
+        await tenantFetchForConfig(configId, "/api/vro/monday-integration/webhooks/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -209,15 +281,58 @@ export default function MondayVroIntegrationPage() {
       );
     },
     onSuccess: async result => {
-      toast.success(`Connected ${result.boardName}: ${result.webhookCount} column updates registered.`);
+      const coverage = [
+        result.changeWebhookRegistered ? `${result.mappedColumnCount} mapped fields` : null,
+        result.itemCreatedWebhookRegistered ? "new items and WorkForm submissions" : null,
+      ].filter(Boolean).join(" plus ");
+      toast.success(`Connected ${result.boardName}: ${coverage} (${result.webhookCount} secure webhooks).`);
       await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-setup", configId] });
     },
     onError: error => toast.error(error instanceof Error ? error.message : "Could not register Monday updates."),
   });
 
+  const workFormSetupMutation = useMutation({
+    mutationFn: async () => readJson<WorkFormSetupResponse>(
+      await tenantFetchForConfig(configId, "/api/vro/monday-integration/workforms/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adapterId: selectedAdapterId }),
+      }),
+    ),
+    onSuccess: async result => {
+      toast.success(`${result.mappedQuestionCount} WorkForm questions and human-decision mirror columns verified. Check activation before sharing the form.`);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-setup", configId] });
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not set up the Allianz VRO WorkForm."),
+  });
+
+  const retryDecisionSyncMutation = useMutation({
+    mutationFn: async (reviewId: string) => readJson<{
+      ok: boolean;
+      decisionSync: {
+        status: "synced" | "failed";
+        message: string;
+        decisionSyncStatus: "synced" | "failed" | "pending";
+        graphProjectionStatus: "pending" | "failed" | "succeeded" | "not_required";
+      };
+    }>(
+      await tenantFetchForConfig(configId, `/api/vro/monday-integration/opportunity-reviews/${encodeURIComponent(reviewId)}/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+    ),
+    onSuccess: async result => {
+      if (result.decisionSync.status === "synced") toast.success(result.decisionSync.message);
+      else toast.error(result.decisionSync.message);
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", configId] });
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not retry the Monday decision mirror."),
+  });
+
   const disconnectMutation = useMutation({
     mutationFn: async (endpointId: string) => readJson(
-      await tenantFetch(`/api/admin/monday-vro/webhooks/${encodeURIComponent(endpointId)}`, { method: "DELETE" }),
+      await tenantFetchForConfig(configId, `/api/vro/monday-integration/webhooks/${encodeURIComponent(endpointId)}`, { method: "DELETE" }),
     ),
     onSuccess: async () => {
       toast.success("Monday webhook disconnected.");
@@ -229,9 +344,9 @@ export default function MondayVroIntegrationPage() {
   const setupError = setupQuery.error instanceof Error ? setupQuery.error.message : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8" data-testid="monday-vro-integration-page">
-      <RouteBreadcrumb />
-      <header>
+    <div className={embedded ? "space-y-6" : "mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8"} data-testid="monday-vro-integration-page">
+      {!embedded && <RouteBreadcrumb />}
+      {!embedded && <header>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-blue-50 p-2 text-blue-700"><Network className="h-5 w-5" /></div>
@@ -244,7 +359,7 @@ export default function MondayVroIntegrationPage() {
             Open Import Center
           </Link>
         </div>
-      </header>
+      </header>}
 
       {setupQuery.isLoading ? (
         <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Reading Monday boards and connection status…</div>
@@ -265,12 +380,152 @@ export default function MondayVroIntegrationPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" /> Monday API connected
               </Badge>
               <Badge variant="outline" className={setup?.callbackConfigured
-                ? "gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-800"
+                ? setup.callbackMode === "development-test"
+                  ? "gap-1.5 border-amber-200 bg-amber-50 text-amber-800"
+                  : "gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "gap-1.5 border-amber-200 bg-amber-50 text-amber-800"}>
                 {setup?.callbackConfigured ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                {setup?.callbackConfigured ? "Published callback configured" : "Published callback URL missing"}
+                {setup?.callbackConfigured
+                  ? setup.callbackMode === "development-test" ? "Development test callback configured" : "Published callback configured"
+                  : "Published callback URL missing"}
               </Badge>
               <span className="self-center text-sm text-slate-500">{setup?.boards.length || 0} boards available to this Monday account</span>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="monday-vro-workform-setup">
+            <CardHeader>
+              <CardTitle className="text-base">Project Opportunity WorkForm</CardTitle>
+              <CardDescription>
+              Provision or verify the Monday-native intake form. Required fields are title, description, business segment and opportunity type; estimates and supporting material remain optional. Form activation is managed separately in Monday; verify its status before sharing the link.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 text-sm">
+                {setup?.adapters.find(adapter => adapter.id === selectedAdapterId)?.workForm ? (
+                  <>
+                    <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                      Mapped questions verified · activation not confirmed
+                    </Badge>
+                    <p className="text-xs text-slate-500">
+                      Response board {setup.adapters.find(adapter => adapter.id === selectedAdapterId)?.workForm?.boardId}
+                    </p>
+                    <a
+                      className="text-blue-700 underline"
+                      href={setup.adapters.find(adapter => adapter.id === selectedAdapterId)!.workForm!.formUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open WorkForm
+                    </a>
+                  </>
+                ) : (
+                  <p className="text-slate-600">No verified WorkForm is saved for this Monday connection.</p>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => workFormSetupMutation.mutate()}
+                disabled={!selectedAdapterId || workFormSetupMutation.isPending}
+              >
+                {workFormSetupMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                {workFormSetupMutation.isPending ? "Verifying…" : "Set up / verify WorkForm"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="monday-vro-pending-opportunities">
+            <CardHeader>
+              <CardTitle className="text-base">Staged opportunity submissions</CardTitle>
+              <CardDescription>
+                New WorkForm opportunities are held for human review and are not projected into the canonical graph while pending.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {opportunityReviewsQuery.isError ? (
+                <p role="alert" className="text-sm text-amber-800">
+                  {opportunityReviewsQuery.error instanceof Error ? opportunityReviewsQuery.error.message : "Could not load staged submissions."}
+                </p>
+              ) : opportunityReviewsQuery.isLoading ? (
+                <p className="text-sm text-slate-500">Loading staged submissions…</p>
+              ) : opportunityReviewsQuery.data?.reviews.length ? (
+                <div className="space-y-3">
+                  {opportunityReviewsQuery.data.reviews.map(review => (
+                    <article key={review.id} className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-medium text-slate-900">{review.item_name}</h3>
+                          <p className="mt-1 text-xs text-slate-600">Pending review · Monday item {review.item_id}</p>
+                        </div>
+                        <Badge variant="outline" className="border-amber-300 text-amber-800">Not projected</Badge>
+                      </div>
+                      <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {(review.candidate_snapshot.values || [])
+                          .filter(value => ["description", "businessSegment", "opportunityType", "agentFindings"].includes(value.targetField))
+                          .slice(0, 4)
+                          .map(value => (
+                            <div key={value.targetField} className="min-w-0">
+                              <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{value.targetField}</dt>
+                              <dd className="line-clamp-3 break-words text-xs text-slate-700">{String(value.value ?? "")}</dd>
+                            </div>
+                          ))}
+                      </dl>
+                      <p className="mt-2 text-[10px] text-slate-500">
+                        Mapping {review.mapping_version} · source revision {review.source_revision}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">No opportunity submissions are waiting for review.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card data-testid="monday-vro-decision-syncs">
+            <CardHeader>
+              <CardTitle className="text-base">Human decision mirrors</CardTitle>
+              <CardDescription>
+                VRO approval and rejection are recorded separately from AI pre-validation. Unmirrored decisions remain visible here and can be retried.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {decisionSyncsQuery.isError ? (
+                <p role="alert" className="text-sm text-amber-800">
+                  {decisionSyncsQuery.error instanceof Error ? decisionSyncsQuery.error.message : "Could not load decision mirrors."}
+                </p>
+              ) : decisionSyncsQuery.isLoading ? (
+                <p className="text-sm text-slate-500">Loading decision mirrors…</p>
+              ) : decisionSyncsQuery.data?.decisions.length ? (
+                <div className="space-y-3">
+                  {decisionSyncsQuery.data.decisions.map(decision => (
+                    <article key={decision.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50/50 p-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-medium text-slate-900">{decision.item_name}</h3>
+                          <Badge variant="outline" className="border-amber-300 text-amber-800">
+                            {decision.status} · Monday {decision.decision_sync_status} · graph {decision.graph_projection_status}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 break-words text-xs text-slate-600">
+                          {decision.graph_projection_error || decision.decision_sync_error ||
+                            `Monday item ${decision.item_id} is waiting for a retry.`}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => retryDecisionSyncMutation.mutate(decision.id)}
+                        disabled={retryDecisionSyncMutation.isPending}
+                      >
+                        {retryDecisionSyncMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                        Retry mirror
+                      </Button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">All recorded human decisions are mirrored to Monday.</p>
+              )}
             </CardContent>
           </Card>
 
@@ -398,6 +653,16 @@ export default function MondayVroIntegrationPage() {
                 })}
               </section>
               <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={includeItemCreated}
+                    onChange={event => setIncludeItemCreated(event.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    data-testid="checkbox-monday-item-created-webhook"
+                  />
+                  Capture new items and WorkForm submissions
+                </label>
                 <Button
                   type="button"
                   variant="outline"

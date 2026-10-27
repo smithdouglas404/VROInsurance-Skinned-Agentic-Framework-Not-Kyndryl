@@ -14,6 +14,19 @@ import {
   requiresVroFieldReview,
 } from "@shared/vroOntology";
 
+test("opportunity ontology preserves structured intake and advisory review fields", () => {
+  for (const field of [
+    "businessSegment", "opportunityType", "lineOfBusiness", "strategicOpportunity",
+    "regulatoryNature", "submitterName", "estimatedImplementationCost", "indicativeRoi",
+    "valueRealizationStatement", "agentFindings", "initialStrategicScore",
+  ]) {
+    assert.ok(VRO_ENTITIES.opportunity.fields[field], `missing opportunity field ${field}`);
+  }
+  assert.equal(getVroFieldKind("opportunity", "estimatedImplementationCost"), "number");
+  assert.equal(getVroFieldKind("opportunity", "indicativeRoi"), "number");
+  assert.equal(getVroFieldKind("opportunity", "initialStrategicScore"), "number");
+});
+
 test("canonical ontology includes core VRO entities with tenant-scoped source identity", () => {
   assert.deepEqual(VRO_ENTITY_TYPES, [
     "opportunity",

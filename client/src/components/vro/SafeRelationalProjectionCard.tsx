@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Download, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, Loader2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { tenantFetch } from "@/lib/queryClient";
+import { tenantFetchForConfig } from "@/lib/queryClient";
 
 type PlannedRecord = {
   sourceTable: string;
@@ -43,14 +43,6 @@ type ProjectionPreview = {
   sourceRowsWillBeUpdated: false;
 };
 
-type ApplyResult = {
-  fingerprint: string;
-  appliedEntities: number;
-  facts: number;
-  relationships: number;
-  sourceRowsUpdated: 0;
-};
-
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
@@ -72,19 +64,15 @@ export function SafeRelationalProjectionCard({
   canAdmin: boolean;
 }) {
   const [preview, setPreview] = useState<ProjectionPreview | null>(null);
-  const [applied, setApplied] = useState<ApplyResult | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<"preview" | "apply" | "">("");
-  const [reviewed, setReviewed] = useState(false);
+  const [busy, setBusy] = useState<"preview" | "">("");
 
   const createPreview = async () => {
     setBusy("preview");
     setError("");
-    setApplied(null);
-    setReviewed(false);
     try {
       const result = await readJson<ProjectionPreview>(
-        await tenantFetch("/api/admin/import-center/safe-relational/preview", {
+        await tenantFetchForConfig(configId, "/api/vro/import-center/safe-relational/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({}),
@@ -93,27 +81,6 @@ export function SafeRelationalProjectionCard({
       setPreview(result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The SAFe projection preview failed.");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const applyProjection = async () => {
-    if (!preview || !reviewed || !canAdmin || preview.conflictCount > 0) return;
-    setBusy("apply");
-    setError("");
-    try {
-      const result = await readJson<ApplyResult>(
-        await tenantFetch("/api/admin/import-center/safe-relational/apply", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fingerprint: preview.fingerprint, reviewed: true }),
-        }),
-      );
-      setApplied(result);
-      setReviewed(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The SAFe graph projection failed.");
     } finally {
       setBusy("");
     }
@@ -138,7 +105,7 @@ export function SafeRelationalProjectionCard({
       <CardHeader>
         <CardTitle className="text-base">Existing SAFe records → knowledge graph</CardTitle>
         <CardDescription>
-          Preview the tenant’s existing SAFe hierarchy and proposed typed links. Preview is read-only; applying adds graph projections only and never updates source rows.
+          Preview the tenant’s existing SAFe hierarchy and proposed typed links. This screen makes no graph or source-data changes; applying existing records needs separate owner approval.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -163,13 +130,6 @@ export function SafeRelationalProjectionCard({
           <div role="alert" className="flex gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
-          </div>
-        )}
-
-        {applied && (
-          <div role="status" className="flex gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Added {applied.appliedEntities} graph entities, {applied.facts} facts, and {applied.relationships} links. Source rows updated: 0.</span>
           </div>
         )}
 
@@ -272,32 +232,18 @@ export function SafeRelationalProjectionCard({
               )}
             </div>
 
-            {canAdmin && preview.totalEntities > 0 && (
-              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4">
-                <label className="flex items-start gap-2 text-sm text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={reviewed}
-                    onChange={event => setReviewed(event.target.checked)}
-                    disabled={!!busy || hasBlockers}
-                    className="mt-0.5"
-                  />
-                  <span>I reviewed the complete preview. Apply graph nodes and links only; leave all source records unchanged.</span>
-                </label>
-                <Button onClick={() => void applyProjection()} disabled={!reviewed || !!busy || hasBlockers}>
-                  {busy === "apply" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                  Apply reviewed projection
-                </Button>
+            {preview.totalEntities > 0 && (
+              <div role="note" className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                <strong>Preview only.</strong>{" "}
+                {canAdmin
+                  ? "No graph or source records have been written. Applying this existing-record projection requires separate owner approval."
+                  : "An administrator can inspect this preview; no graph or source records have been written."}
               </div>
-            )}
-
-            {!canAdmin && preview.totalEntities > 0 && (
-              <p className="text-xs text-slate-500">An administrator must review and apply the graph projection.</p>
             )}
 
             <p className="text-xs text-slate-500">
               Snapshot fingerprint: <code className="break-all">{preview.fingerprint}</code>
-              {" · "}Graph schema {preview.graphSchemaAvailable ? "available" : "will be initialized only when an administrator applies"}
+              {" · "}Graph schema {preview.graphSchemaAvailable ? "available" : "not changed by this preview"}
             </p>
           </div>
         )}

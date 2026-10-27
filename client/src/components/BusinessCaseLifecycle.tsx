@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { activeSkillPins, defaultValueSkillPins, suggestValueSkills, valueSkillProfile } from "@shared/valueSkillLibrary";
 import type { ValueSkill } from "@shared/valueOperations";
 import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery, projectOpportunityValidationIssues } from "@shared/businessCaseLifecycle";
@@ -7,6 +8,7 @@ import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { Link, useLocation, useSearch } from "wouter";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { projectOpportunityTypeSchema } from "@shared/businessCaseLifecycle";
 import type { BusinessCaseFinancials, BusinessCaseIntake, BusinessCaseLifecycle } from "@shared/businessCaseLifecycle";
 import { getValueProjectPlanTemplate, VALUE_PROJECT_PLAN_TEMPLATES } from "@shared/valueProjectPlanTemplates";
 import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
@@ -172,11 +174,26 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const key = ["/api/business-case-lifecycle", { configId: company.id }];
   const [, setLocation] = useLocation();
   const search = useSearch();
+  const mondayReviewId = new URLSearchParams(search).get("mondayReview");
   const data = useQuery<LifecycleReply>({
     queryKey: key,
     queryFn: () => requestJson("/api/business-case-lifecycle", undefined, company.id),
     enabled: configResolved && company.id === ALLIANZ_VRO_CONFIG_ID,
     staleTime: 10000,
+  });
+  const mondayReviewQuery = useQuery<{
+    reviews: Array<{
+      id: string;
+      item_name: string;
+      source_revision: string;
+      mapping_version: string;
+      candidate_snapshot?: { values?: Array<{ targetField: string; value: unknown }> };
+    }>;
+  }>({
+    queryKey: ["monday-opportunity-reviews", company.id],
+    queryFn: () => requestJson("/api/vro/monday-integration/opportunity-reviews", undefined, company.id),
+    enabled: Boolean(mondayReviewId) && view === "opportunities" && configResolved && company.id === ALLIANZ_VRO_CONFIG_ID,
+    staleTime: 0,
   });
   const opportunityChoices = useQuery<OpportunityChoicesReply>({
     queryKey: ["business-case-opportunities", company.id],
@@ -191,6 +208,13 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const [editing, setEditing] = useState(false);
   const [pendingAsanaSource, setPendingAsanaSource] = useState<{ taskGid: string; fingerprint: string } | null>(null);
   const [pendingAsanaReviewId, setPendingAsanaReviewId] = useState<string | null>(null);
+  const [pendingMondayReviewId, setPendingMondayReviewId] = useState<string | null>(null);
+  const [pendingMondayReview, setPendingMondayReview] = useState<{
+    item_name: string;
+    source_revision: string;
+    mapping_version: string;
+  } | null>(null);
+  const [mondayReviewError, setMondayReviewError] = useState("");
   const [createAsanaAfterSave, setCreateAsanaAfterSave] = useState(false);
   const [asanaReviewError, setAsanaReviewError] = useState("");
   const asanaReviewId = new URLSearchParams(window.location.search).get("asanaReview");
@@ -203,6 +227,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const [loadingSourceId, setLoadingSourceId] = useState<string | null>(null);
   const [downloadingSourceId, setDownloadingSourceId] = useState<string | null>(null);
   const [automaticDiscovery, setAutomaticDiscovery] = useState<{ caseId: string; status: "running" | "complete" | "failed"; message?: string } | null>(null);
+  const processedMondayReview = useRef<string | null>(null);
   useEffect(() => {
     const reply = data.data;
     if (!reply || initialPinsLoaded.current) return;
@@ -460,12 +485,19 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           sourceOpportunityId: selectedOpportunity.id,
           expectedOpportunityVersion: selectedOpportunity.version,
         } : {}),
-        ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}) };
+        ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}),
+        ...(pendingMondayReviewId ? { mondayReviewId: pendingMondayReviewId } : {}) };
     const result = await operation.mutateAsync({ url: method, body });
+    const decisionSync = (result as { decisionSync?: { status?: string; message?: string } }).decisionSync;
+    if (decisionSync?.status === "failed") {
+      toast.error(decisionSync.message || "The Opportunity draft was saved, but its Monday decision mirror needs a retry.");
+    }
     setEditing(false);
     setPendingSourceDocuments([]);
     setPendingAsanaSource(null);
     setPendingAsanaReviewId(null);
+    setPendingMondayReviewId(null);
+    setPendingMondayReview(null);
     const caseId = result.lifecycle?.caseId || result.caseId;
     setSelectedId(caseId);
     setSelectedOpportunityId("");
@@ -476,6 +508,8 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       catch (error) { setAsanaReviewError(`Opportunity saved. Asana linking needs attention: ${error instanceof Error ? error.message : "Unable to link."}`); }
     }
     await queryClient.invalidateQueries({ queryKey: key });
+    await queryClient.invalidateQueries({ queryKey: ["monday-opportunity-reviews", company.id] });
+    await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", company.id] });
     const shouldRunDiscovery = !lifecycle || JSON.stringify(intakeForSave) !== JSON.stringify(lifecycle.intake) || pendingSourceDocuments.length > 0;
     if (shouldRunDiscovery && !result.alreadyLinked && result.lifecycle?.version) void runAutomaticDiscovery(caseId, result.lifecycle.version);
     await queryClient.invalidateQueries({ queryKey: ["/api/vro/asana/intake", company.id] });
@@ -518,6 +552,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     setPendingAsanaReviewId(null);
     setAsanaReviewError("");
     setPendingAsanaSource(null);
+    setPendingMondayReviewId(null);
+    setPendingMondayReview(null);
+    setMondayReviewError("");
     setSelectedId(null);
     setSelectedOpportunityId("");
     const nextIntake = { ...emptyIntake(data.data?.currency || "EUR", data.data), entryPoint };
@@ -575,6 +612,68 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       "The first 20 document links are included in the form. Every source attachment remains in the saved Asana import evidence.");
   };
 
+  useEffect(() => {
+    if (!mondayReviewId || processedMondayReview.current === mondayReviewId || !data.data) return;
+    if (mondayReviewQuery.isError) {
+      processedMondayReview.current = mondayReviewId;
+      setMondayReviewError(mondayReviewQuery.error instanceof Error
+        ? mondayReviewQuery.error.message : "The Monday submission could not be loaded.");
+      return;
+    }
+    if (!mondayReviewQuery.isSuccess) return;
+    const review = mondayReviewQuery.data.reviews.find(item => item.id === mondayReviewId);
+    processedMondayReview.current = mondayReviewId;
+    if (!review) {
+      setMondayReviewError("This Monday submission is no longer pending review. Refresh the Action Inbox.");
+      return;
+    }
+    const values = review.candidate_snapshot?.values ?? [];
+    const sourceValue = (targetField: string) => values.find(item => item.targetField === targetField)?.value;
+    const sourceText = (targetField: string) => {
+      const value = sourceValue(targetField);
+      return typeof value === "string" || typeof value === "number" ? String(value) : "";
+    };
+    const segmentName = sourceText("businessSegment").trim();
+    const matchingSegments = data.data.divisions.filter(segment =>
+      segment.name.trim().toLowerCase() === segmentName.toLowerCase());
+    const opportunityTypeResult = projectOpportunityTypeSchema.safeParse(sourceValue("opportunityType"));
+    const description = sourceText("description") || sourceText("problem");
+    const regulatoryValue = sourceValue("regulatoryNature");
+    const isRegulatory = typeof regulatoryValue === "boolean"
+      ? regulatoryValue
+      : typeof regulatoryValue === "string" && /^(true|yes|regulatory)$/i.test(regulatoryValue.trim());
+    const base = emptyIntake(data.data.currency || "EUR", data.data);
+    startNew("opportunity");
+    setForm({
+      ...base,
+      entryPoint: "opportunity",
+      name: review.item_name,
+      problem: description,
+      divisionId: matchingSegments.length === 1 ? matchingSegments[0].id : "",
+      opportunityType: opportunityTypeResult.success ? opportunityTypeResult.data : null,
+      isRegulatory,
+      indicativeReturnEstimate: sourceText("indicativeRoi"),
+      valueRealizationStatement: sourceText("valueRealizationStatement"),
+    });
+    setPendingMondayReviewId(review.id);
+    setPendingMondayReview({
+      item_name: review.item_name,
+      source_revision: review.source_revision,
+      mapping_version: review.mapping_version,
+    });
+    const issues: string[] = [];
+    if (matchingSegments.length !== 1) issues.push("Select the exact current business segment; the source value did not match uniquely.");
+    if (!opportunityTypeResult.success) issues.push("Choose an Opportunity type; the source value was missing or unsupported.");
+    if (description.trim().length < 10) issues.push("Complete a description of at least 10 characters.");
+    setMondayReviewError(issues.join(" "));
+    setClassificationConfirmed(false);
+    setSkillBundleConfirmed(false);
+    const nextSearch = new URLSearchParams(search);
+    nextSearch.delete("create");
+    nextSearch.delete("mondayReview");
+    setLocation(`${window.location.pathname}${nextSearch.toString() ? `?${nextSearch}` : ""}`);
+  }, [mondayReviewId, mondayReviewQuery.data, mondayReviewQuery.isError, mondayReviewQuery.isSuccess, data.data, search, setLocation]);
+
   if (company.id !== ALLIANZ_VRO_CONFIG_ID) {
     return <Card><CardContent className="p-6 text-sm text-muted-foreground">
       Strategic value-tracking intake is currently enabled in the Allianz workspace. Other companies and their project inventories are unchanged.
@@ -586,7 +685,21 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     <Button className="mt-3" variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button>
   </CardContent></Card>;
 
+  if (mondayReviewError && !editing) return <Card><CardContent className="space-y-3 p-6">
+    <p role="alert" className="text-sm text-destructive">{mondayReviewError}</p>
+    <Button variant="outline" onClick={() => setLocation("/value-office?tab=inbox")}>Back to Action Inbox</Button>
+  </CardContent></Card>;
+
   if (editing) return <div className="space-y-5" data-testid="strategic-opportunity-intake">
+     {pendingMondayReview && <Card className="border-amber-200 bg-amber-50">
+       <CardContent className="space-y-2 p-4">
+         <p className="text-sm font-semibold text-amber-950">Reviewing Monday submission: {pendingMondayReview.item_name}</p>
+         <p className="text-xs leading-5 text-amber-900">Review and complete these values before saving. This creates an Opportunity draft only; it does not make a GO/no-go decision, create a Business Case, or apply the source row to the graph.</p>
+         <p className="text-[10px] text-amber-800">Source revision {pendingMondayReview.source_revision} · mapping {pendingMondayReview.mapping_version}</p>
+         {mondayReviewError && <p role="alert" className="text-xs font-medium text-red-800">{mondayReviewError}</p>}
+       </CardContent>
+     </Card>}
+     {mondayReviewError && !pendingMondayReview && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{mondayReviewError}</p>}
      <div className="flex flex-wrap items-center justify-between gap-3">
        <div><h2 className="text-xl font-semibold">{earlyOpportunity ? lifecycle ? "Update Project Opportunity" : "Project Opportunity" : lifecycle ? "Revise assessment inputs" : form.entryPoint === "business-case" ? "New Business Case" : "Business Case planning"}</h2>
          <p className="mt-1 text-sm text-muted-foreground">{earlyOpportunity

@@ -5,13 +5,14 @@ import {
   RefreshCw, Save, Upload, XCircle,
 } from "lucide-react";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { MondayVroIntegrationView } from "./MondayVroIntegrationPage";
 import { SafeRelationalProjectionCard } from "@/components/vro/SafeRelationalProjectionCard";
 import { Badge } from "@/components/ui/badge";
 import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { tenantFetch } from "@/lib/queryClient";
+import { tenantFetchForConfig } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
 
@@ -155,6 +156,7 @@ export default function VroImportCenterPage() {
   const [selectedMappingId, setSelectedMappingId] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [applyResult, setApplyResult] = useState<ApplyResponse | null>(null);
+  const [sourceTab, setSourceTab] = useState<"workbook" | "monday">("workbook");
 
   const loadData = useCallback(async () => {
     if (!configId) {
@@ -167,8 +169,8 @@ export default function VroImportCenterPage() {
     setPageError("");
     try {
       const [centerData, ontologyData] = await Promise.all([
-        tenantFetch("/api/admin/import-center").then(readJson<ImportCenterResponse>),
-        tenantFetch("/api/admin/import-center/ontology").then(readJson<OntologyResponse>),
+        tenantFetchForConfig(configId, "/api/vro/import-center").then(readJson<ImportCenterResponse>),
+        tenantFetchForConfig(configId, "/api/vro/import-center/ontology").then(readJson<OntologyResponse>),
       ]);
       setCenter(centerData);
       setOntology(ontologyData);
@@ -222,7 +224,7 @@ export default function VroImportCenterPage() {
       const data = new FormData();
       data.append("file", file);
       const result = await readJson<InspectResponse>(
-        await tenantFetch("/api/admin/import-center/uploads/inspect", { method: "POST", body: data }),
+        await tenantFetchForConfig(configId, "/api/vro/import-center/uploads/inspect", { method: "POST", body: data }),
       );
       setPendingFile(file);
       setWorkbookSheets(result.sheets);
@@ -254,7 +256,7 @@ export default function VroImportCenterPage() {
       data.append("dataStartRow", String(dataStartRow));
       data.append("dataEndRow", String(dataEndRow));
       const result = await readJson<UploadResponse>(
-        await tenantFetch("/api/admin/import-center/uploads", { method: "POST", body: data }),
+        await tenantFetchForConfig(configId, "/api/vro/import-center/uploads", { method: "POST", body: data }),
       );
       setUploaded(result.batch);
       setHeaders(result.headers);
@@ -290,7 +292,7 @@ export default function VroImportCenterPage() {
     setBusy("load-batch");
     try {
       const result = await readJson<UploadResponse>(
-        await tenantFetch(`/api/admin/import-center/batches/${encodeURIComponent(batchId)}`),
+        await tenantFetchForConfig(configId, `/api/vro/import-center/batches/${encodeURIComponent(batchId)}`),
       );
       setUploaded(result.batch);
       setHeaders(result.headers || []);
@@ -315,7 +317,7 @@ export default function VroImportCenterPage() {
     setBusy("save");
     try {
       const result = await readJson<{ mapping: ImportMapping }>(
-        await tenantFetch("/api/admin/import-center/mappings", {
+        await tenantFetchForConfig(configId, "/api/vro/import-center/mappings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -348,7 +350,7 @@ export default function VroImportCenterPage() {
     setApplyResult(null);
     try {
       const result = await readJson<PreviewResponse>(
-        await tenantFetch(`/api/admin/import-center/batches/${encodeURIComponent(selectedBatchId)}/preview`, {
+        await tenantFetchForConfig(configId, `/api/vro/import-center/batches/${encodeURIComponent(selectedBatchId)}/preview`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mappingId: selectedMappingId }),
@@ -369,7 +371,7 @@ export default function VroImportCenterPage() {
     setBusy("apply");
     try {
       const result = await readJson<ApplyResponse>(
-        await tenantFetch(`/api/admin/import-center/batches/${encodeURIComponent(selectedBatchId)}/apply`, {
+        await tenantFetchForConfig(configId, `/api/vro/import-center/batches/${encodeURIComponent(selectedBatchId)}/apply`, {
           method: "POST",
         }),
       );
@@ -388,7 +390,7 @@ export default function VroImportCenterPage() {
     setBusy(`approve:${mappingId}`);
     try {
       await readJson<{ mapping: ImportMapping }>(
-        await tenantFetch(`/api/admin/import-center/mappings/${encodeURIComponent(mappingId)}/approve`, { method: "POST" }),
+        await tenantFetchForConfig(configId, `/api/vro/import-center/mappings/${encodeURIComponent(mappingId)}/approve`, { method: "POST" }),
       );
       await loadData();
     } catch (error) {
@@ -436,7 +438,7 @@ export default function VroImportCenterPage() {
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Import Center</h1>
               <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Stage workbook rows, map values and relationships to the VRO ontology, review the preview, then apply approved source evidence to the temporal graph.
+              Stage Monday or workbook data, map it to the VRO ontology, review source evidence and preserve the same tenant and approval boundaries.
             </p>
           </div>
         </div>
@@ -444,13 +446,38 @@ export default function VroImportCenterPage() {
           <Link href="/admin/monday-vro" className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
             Monday / MCP source mapping
           </Link>
-          <Button variant="outline" onClick={() => void loadData()} disabled={loading || !configId} aria-label="Refresh import center">
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-            Refresh
-          </Button>
+          {sourceTab === "workbook" && (
+            <Button variant="outline" onClick={() => void loadData()} disabled={loading || !configId} aria-label="Refresh import center">
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+              Refresh
+            </Button>
+          )}
         </div>
       </header>
 
+      <div role="group" aria-label="Import source" className="flex gap-2 border-b border-slate-200">
+        <button
+          type="button"
+          aria-pressed={sourceTab === "workbook"}
+          aria-controls="import-source-panel"
+          className={`border-b-2 px-4 py-2 text-sm font-medium ${sourceTab === "workbook" ? "border-blue-700 text-blue-800" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+          onClick={() => setSourceTab("workbook")}
+        >
+          Excel / workbook
+        </button>
+        <button
+          type="button"
+          aria-pressed={sourceTab === "monday"}
+          aria-controls="import-source-panel"
+          className={`border-b-2 px-4 py-2 text-sm font-medium ${sourceTab === "monday" ? "border-blue-700 text-blue-800" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+          onClick={() => setSourceTab("monday")}
+        >
+          Monday / MCP
+        </button>
+      </div>
+
+      <section id="import-source-panel" aria-label={sourceTab === "monday" ? "Monday import" : "Workbook import"} className="space-y-6">
+      {sourceTab === "monday" ? <MondayVroIntegrationView embedded /> : <>
       <SafeRelationalProjectionCard configId={configId} canAdmin={canAdmin} />
 
       {!configId && (
@@ -883,6 +910,8 @@ export default function VroImportCenterPage() {
           </Card>
         </>
       )}
+      </>}
+      </section>
     </main>
   );
 }

@@ -110,6 +110,8 @@ timeoutMs = 120000
 [userenv.development]
 AI_PROVIDER = "replit"
 WHITELABEL_AI_PROVIDER = "replit"
+MONDAY_WEBHOOK_ALLOW_DEV_BASE_URL = "true"
+MONDAY_WEBHOOK_DEV_BASE_URL = "https://59015c2c-2299-4885-8cfc-986b8a613e99-00-315h2nz2a3d3v.picard.replit.dev"
 
 [userenv.production]
 PLATFORM_ADMIN_RECOVERY_USER_ID = "42899166"

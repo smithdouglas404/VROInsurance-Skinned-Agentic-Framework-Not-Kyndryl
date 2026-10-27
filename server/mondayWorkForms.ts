@@ -31,7 +31,6 @@ export type MondayWorkFormMapping = {
 
 type FormReadback = {
   token: string;
-  boardId: string | number;
   questions: Array<{
     id: string | number;
     title: string;
@@ -87,7 +86,6 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
       query ReadWorkForm($token: String!) {
         form(formToken: $token) {
           token
-          boardId
           questions {
             id
             title
@@ -127,9 +125,9 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
     validateQuestions(input.questions);
     if (!input.idempotencyKey.trim() || !input.workspaceId.trim() || !input.destinationName.trim())
       throw new MondayWorkFormsError("WorkForm setup requires an idempotency key, workspace, and destination name.");
-    const workspaceId = Number(input.workspaceId);
-    if (!Number.isFinite(workspaceId) || workspaceId <= 0)
-      throw new MondayWorkFormsError("Monday WorkForm workspace ID must be a positive number.");
+    const workspaceId = input.workspaceId.trim();
+    if (!/^\d+$/.test(workspaceId))
+      throw new MondayWorkFormsError("Monday WorkForm workspace ID must be a numeric Monday ID.");
     const prior = inFlight.get(input.idempotencyKey);
     if (prior) return prior;
     const operation = (async () => {
@@ -143,7 +141,7 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
       let columns: BoardColumn[];
       if (!mapping) {
         const created = await graphql<{ create_form: { boardId: string | number; token: string } | null }>(`
-          mutation CreateWorkForm($workspace: Float!, $name: String!) {
+          mutation CreateWorkForm($workspace: ID!, $name: String!) {
             create_form(
               board_kind: private
               destination_workspace_id: $workspace
@@ -168,9 +166,21 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
       } else {
         if (mapping.apiVersion !== MONDAY_WORKFORMS_API_VERSION)
           throw new MondayWorkFormsError("Saved WorkForm mapping uses an incompatible Monday API version.", 409);
-        snapshot = await form(mapping.formToken);
-        if (nonEmptyId(snapshot.boardId, "response board ID") !== mapping.boardId)
-          throw new MondayWorkFormsError("Saved WorkForm mapping no longer matches its response board.", 409);
+        try {
+          snapshot = await form(mapping.formToken);
+        } catch (error) {
+          const deactivatedForm = error instanceof Error && /DeactivatedForm/.test(error.message);
+          if (!deactivatedForm || mapping.state !== "verified") throw error;
+          snapshot = {
+            token: mapping.formToken,
+            questions: input.questions.flatMap(question => {
+              const id = mapping!.questionIds[question.key];
+              return id ? [{ id, title: question.title, type: question.type, required: question.required }] : [];
+            }),
+          };
+        }
+        if (nonEmptyId(snapshot.token, "WorkForm token") !== mapping.formToken)
+          throw new MondayWorkFormsError("Saved WorkForm mapping no longer matches its form token.", 409);
         columns = await boardColumns(mapping.boardId);
       }
       for (const question of input.questions) {
@@ -184,7 +194,7 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
         let existing = current.get(question.title);
         if (!existing) {
           const result = await graphql<{ create_form_question: FormReadback["questions"][number] | null }>(`
-            mutation AddWorkFormQuestion($token: String!, $question: CreationQuestionInput!) {
+            mutation AddWorkFormQuestion($token: String!, $question: CreateQuestionInput!) {
               create_form_question(formToken: $token, question: $question) {
                 id
                 title
@@ -199,7 +209,9 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
               type: question.type,
               required: question.required,
               ...(question.description ? { description: question.description } : {}),
-              ...(question.options ? { options: question.options } : {}),
+              ...(question.options ? {
+                options: question.options.map(label => ({ label, value: label, visible: true })),
+              } : {}),
               ...(question.existing_column_id ? { existing_column_id: question.existing_column_id } : {}),
               ...(question.show_if_rules ? { show_if_rules: question.show_if_rules } : {}),
             },
@@ -216,8 +228,22 @@ export function createMondayWorkFormsAdapter(graphql: MondayGraphql, options: {
         if (columnId != null) mapping.columnIds[question.key] = nonEmptyId(columnId, "question column ID");
         mapping.questionTitles[question.key] = question.title;
       }
-      // Verify the complete saved question set, including IDs and bound columns.
-      snapshot = await form(mapping.formToken);
+      // Verify the complete saved question set while active. Monday hides
+      // deactivated forms from its read API, so retain the last verified
+      // mapping snapshot rather than treating an intentional pause as drift.
+      try {
+        snapshot = await form(mapping.formToken);
+      } catch (error) {
+        const deactivatedForm = error instanceof Error && /DeactivatedForm/.test(error.message);
+        if (!deactivatedForm || mapping.state !== "verified") throw error;
+        snapshot = {
+          token: mapping.formToken,
+          questions: input.questions.flatMap(question => {
+            const id = mapping.questionIds[question.key];
+            return id ? [{ id, title: question.title, type: question.type, required: question.required }] : [];
+          }),
+        };
+      }
       columns = await boardColumns(mapping.boardId);
       for (const question of input.questions) {
         const observed = snapshot.questions.find(item => item.title === question.title);
@@ -338,7 +364,7 @@ export function createMondayWorkFormsClient(apiKey: string) {
 /** GraphQL equivalent of the uploaded create_webhook example, with resolved IDs. */
 export async function registerMondayBoardWebhook(
   graphql: MondayGraphql,
-  input: { boardId: string; url: string; columnId?: string },
+  input: { boardId: string; url: string; columnId?: string; event?: "change_column_value" | "create_item" },
 ): Promise<{ id: string; boardId: string }> {
   const boardId = input.boardId.trim();
   let callback: URL;
@@ -347,9 +373,19 @@ export async function registerMondayBoardWebhook(
     throw new MondayWorkFormsError("Monday webhook registration requires a board ID and HTTPS callback URL.");
   }
   const columnId = input.columnId?.trim();
+  if (columnId && input.event === "create_item") {
+    throw new MondayWorkFormsError("A create-item webhook cannot be scoped to one column.");
+  }
   const query = columnId ? `
     mutation RegisterVROColumnWebhook($boardId: ID!, $url: String!, $config: JSON!) {
       create_webhook(board_id: $boardId, url: $url, event: change_specific_column_value, config: $config) {
+        id
+        board_id
+      }
+    }
+  ` : input.event === "create_item" ? `
+    mutation RegisterVROItemCreatedWebhook($boardId: ID!, $url: String!) {
+      create_webhook(board_id: $boardId, url: $url, event: create_item) {
         id
         board_id
       }
@@ -489,12 +525,13 @@ export function createMondayWebhookHandler(options: {
       return;
     }
     const suppliedEventType = event.type || (event.columnId != null ? "change_column_value" : "");
-    if (!["create_item", "change_column_value", "change_status_column_value", "change_specific_column_value",
+    if (!["create_item", "create_pulse", "change_column_value", "change_status_column_value", "change_specific_column_value",
       "update_column_value", "column_value_changed"].includes(suppliedEventType)) {
       res.status(422).json({ error: "Unsupported Monday webhook event type." });
       return;
     }
-    const eventType = suppliedEventType === "create_item" ? "create_item" : "change_column_value";
+    const eventType = suppliedEventType === "create_item" || suppliedEventType === "create_pulse"
+      ? "create_item" : "change_column_value";
     const boardId = String(event.boardId);
     const itemIdValue = event.itemId ?? event.pulseId;
     if (itemIdValue == null) {
@@ -526,7 +563,7 @@ export function createMondayWebhookHandler(options: {
           ...Object.keys(vroMapping?.columns || {}),
         ].map(String));
         if (!mappedColumnIds.has(String(event.columnId))) {
-          res.status(403).json({ error: "Monday webhook column is outside the saved VRO mapping." });
+          res.status(202).json({ status: "ignored", reason: "unmapped_column", boardId, itemId });
           return;
         }
       }

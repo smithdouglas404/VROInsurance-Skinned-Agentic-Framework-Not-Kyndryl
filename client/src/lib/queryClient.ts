@@ -73,6 +73,18 @@ export function tenantFetch(url: RequestInfo | URL, init: RequestInit = {}): Pro
   return fetch(url, { ...init, headers: existing, credentials: init.credentials ?? "include" });
 }
 
+/** Bind an API request to the tenant already resolved by its calling screen. */
+export function tenantFetchForConfig(
+  configId: string | null | undefined,
+  url: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  if (!configId) return Promise.reject(new Error("Select a workspace before making this request."));
+  const headers = new Headers(init.headers);
+  headers.set("x-config-id", configId);
+  return tenantFetch(url, { ...init, headers });
+}
+
 /**
  * Transport options for AI SDK hooks. Supplying the resolved config id
  * explicitly prevents an in-flight tenant switch from re-scoping a streamed

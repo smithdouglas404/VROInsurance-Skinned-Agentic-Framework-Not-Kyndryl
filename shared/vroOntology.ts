@@ -6,7 +6,7 @@
  * another; profiles preserve those constructs in their native context.
  */
 
-export const VRO_ONTOLOGY_VERSION = "2.6.0";
+export const VRO_ONTOLOGY_VERSION = "2.7.0";
 
 /** Entity types currently accepted by the legacy field-mapping/import helpers. */
 export const VRO_ENTITY_TYPES = [
@@ -214,6 +214,17 @@ export const VRO_ENTITIES: Readonly<Record<VroOntologyEntityType, VroEntityDefin
       baseline: sourceOwned(),
       unit: sourceOwned(),
       reportingPeriod: sourceOwned(),
+      businessSegment: sourceOwned(),
+      opportunityType: sourceOwned(),
+      lineOfBusiness: sourceOwned(),
+      strategicOpportunity: sourceOwned(),
+      regulatoryNature: sourceOwned(),
+      submitterName: sourceOwned(),
+      estimatedImplementationCost: sharedReview(true),
+      indicativeRoi: sharedReview(),
+      valueRealizationStatement: sharedReview(),
+      agentFindings: sharedReview(),
+      initialStrategicScore: sharedReview(),
     },
   },
   business_case: {
@@ -1350,7 +1361,8 @@ export function getVroFieldMetadata(entity: VroOntologyEntityType, field: string
 }
 
 const numericFields = new Set([
-  "requestedInvestment", "indicativeAnnualValue", "targetFinancialValue", "npv", "irr",
+  "requestedInvestment", "indicativeAnnualValue", "estimatedImplementationCost", "indicativeRoi",
+  "initialStrategicScore", "targetFinancialValue", "npv", "irr",
   "paybackPeriodMonths", "progressPercent", "targetValue", "currentValue", "baseline",
   "value", "observedValue", "allocatedValue", "allocationPercent", "probability", "impact",
   "percentComplete", "estimate", "lag", "rowCount", "sequence", "level", "effort", "duration",

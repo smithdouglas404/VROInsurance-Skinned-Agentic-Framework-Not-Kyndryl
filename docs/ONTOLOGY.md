@@ -163,12 +163,26 @@ The accepted field names and mapping kinds (`text`, `number`, `date`,
 not backfilled into the temporal graph by a schema change; source mappings
 must still be reviewed and applied through the governed import flow.
 
+The complete, versioned field/type/relationship dictionary is defined in
+`shared/vroOntology.ts`: `VRO_ONTOLOGY_ENTITY_TYPES` lists canonical types,
+`VRO_ENTITIES` records identity, required fields, ownership and protected-field
+rules, `VRO_RELATIONSHIPS` defines typed endpoints and directional cardinality,
+and `VRO_METHODOLOGY_PROFILES` contains the Waterfall/SAFe crosswalks. Monday
+and Excel keep source-specific column/header IDs, but validate destinations
+and canonical references through the shared `server/vroMappingService.ts`.
+`shared/schema.ts` and its documented relational bindings remain the approved
+SAFe storage baseline; methodology-specific graph entities do not create a
+parallel SAFe database.
+
 Standards references:
 
 - [Scaled Agile: Features and Capabilities](https://framework.scaledagile.com/features-and-capabilities)
 - [Scaled Agile: Portfolio Backlog](https://framework.scaledagile.com/portfolio-backlog)
 - [Scaled Agile: PI Objectives](https://framework.scaledagile.com/pi-objectives)
+- [Scaled Agile: Glossary](https://framework.scaledagile.com/glossary/)
 - [PMI: Project management processes, WBS, and project artifacts](https://www.pmi.org/learning/library/eight-project-management-processes-9362)
+- [PMI: Developing and elaborating effective work breakdown structures](https://www.pmi.org/learning/library/developing-elaborating-work-breakdown-structures-7241)
+- [PeopleCert: PRINCE2 7 — A Process of Evolution](https://www.peoplecert.org/news-and-announcements/2023/PRINCE2%207%20-%20A%20Process%20of%20Evolution)
 - [PeopleCert: PRINCE2 7 quality practice and product descriptions](https://www.peoplecert.org/news-and-announcements/2023/prince2-7-the-quality-practice-ready-fire-aim)
 
 ---

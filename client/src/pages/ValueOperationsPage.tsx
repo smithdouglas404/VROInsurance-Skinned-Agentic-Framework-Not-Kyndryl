@@ -22,6 +22,17 @@ import "@/components/value/allianz-value-workspace.css";
 import "@/components/value/value-workflows.css";
 
 type Tab = "monitoring" | "inbox" | "notifications" | "skills";
+type MondayOpportunityReview = {
+  id: string;
+  item_name: string;
+  source_revision: string;
+  mapping_version: string;
+  created_at: string;
+  candidate_snapshot?: {
+    values?: Array<{ targetField: string; value: unknown; factType?: string }>;
+    evidence?: { boardId?: string; sourceUpdatedAt?: string | null };
+  };
+};
 const tabs: { id: Tab; label: string; icon: typeof Activity }[] = [
   { id: "monitoring", label: "Monitoring", icon: Activity },
   { id: "inbox", label: "Action Inbox", icon: ClipboardList },
@@ -85,6 +96,7 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
   const [correction, setCorrection] = useState({ value: "", observedAt: localDateTime(), evidence: "", note: "" });
   const [amendment, setAmendment] = useState({ investment: "", financials: "", measures: "", note: "" });
   const [ask, setAsk] = useState({ question: "", answer: "", eventId: "" });
+  const [mondayRejectNotes, setMondayRejectNotes] = useState<Record<string, string>>({});
 
   const key = ["value-operations", company.id];
   const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && !!company.id);
@@ -96,6 +108,13 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
     staleTime: 0,
   });
   const reply = query.data;
+  const mondayReviewQuery = useQuery<{ reviews: MondayOpportunityReview[] }>({
+    queryKey: ["monday-opportunity-reviews", company.id],
+    queryFn: () => jsonRequest("/api/vro/monday-integration/opportunity-reviews", company.id),
+    enabled: company.id === ALLIANZ_VRO_CONFIG_ID && tab === "inbox" && reply?.canEdit === true,
+    refetchInterval: 15000,
+    staleTime: 0,
+  });
   const cases = reply?.cases ?? [];
   const monitoredCases = cases.filter(item => item.stage === "approved" || item.stage === "converted");
   const caseFromProject = projectQuery ? cases.find(item => item.projectId === projectQuery) : undefined;
@@ -160,6 +179,18 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
         expectedVersion: record.version, action: decision, notes, reviewId: review.id,
       }),
     onSuccess: invalidateAll,
+    onError: error => setLocalError(error.message),
+  });
+  const mondayRejectMutation = useMutation({
+    mutationFn: ({ reviewId, note }: { reviewId: string; note: string }) =>
+      jsonRequest<{ ok: boolean; reviewId: string; decisionSync?: { status: "synced" | "failed"; message: string } }>(
+        `/api/vro/monday-integration/opportunity-reviews/${encodeURIComponent(reviewId)}/reject`, company.id, { note },
+      ),
+    onSuccess: async result => {
+      setLocalError(result.decisionSync?.status === "failed" ? result.decisionSync.message : "");
+      await queryClient.invalidateQueries({ queryKey: ["monday-opportunity-reviews", company.id] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", company.id] });
+    },
     onError: error => setLocalError(error.message),
   });
   const askMutation = useMutation({
@@ -295,6 +326,75 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
       </div>}
         {tab === "inbox" && <>
            {contextualAsk}
+          {(mondayReviewQuery.data?.reviews.length || 0) > 0 && <Panel className="mb-4 p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div><Label>Monday WorkForm · human review</Label><h3 className="text-sm font-semibold text-[#354c41]">New opportunity submissions</h3></div>
+              <Tag tone="amber">{mondayReviewQuery.data?.reviews.length} pending</Tag>
+            </div>
+            <p className="mb-4 text-xs leading-5 text-[#718078]">These submissions have not been added to the canonical graph. Review and complete the Opportunity intake before creating a draft; agent findings are advisory only.</p>
+            <div className="space-y-3">
+              {mondayReviewQuery.data?.reviews.map(review => {
+                const values = review.candidate_snapshot?.values ?? [];
+                const valueText = (targetField: string) => {
+                  const value = values.find(item => item.targetField === targetField)?.value;
+                  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+                };
+                const findings = valueText("agentFindings");
+                const submittedCost = valueText("estimatedImplementationCost");
+                const submittedRoi = valueText("indicativeRoi");
+                const realization = valueText("valueRealizationStatement");
+                const submitter = valueText("submitterName");
+                const regulatoryNature = valueText("regulatoryNature");
+                const agentScore = valueText("initialStrategicScore");
+                return <article key={review.id} className="rounded-lg border border-[#e2e9e2] bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-[#354c41]">{review.item_name}</h4>
+                      <p className="mt-1 text-xs text-[#718078]">{valueText("businessSegment") || "Business segment needs review"} · {valueText("opportunityType") || "Opportunity type needs review"}</p>
+                    </div>
+                    <button
+                      className={secondaryClass}
+                      type="button"
+                      onClick={() => setLocation(`/value-office?tab=opportunities&create=opportunity&mondayReview=${encodeURIComponent(review.id)}`)}
+                    >
+                      Review in Opportunity intake <ArrowRight size={14} />
+                    </button>
+                  </div>
+                  {valueText("description") && <p className="mt-3 line-clamp-3 text-xs leading-5 text-[#5e6f65]">{valueText("description")}</p>}
+                  {(submitter || submittedCost || submittedRoi || realization || regulatoryNature) && <div className="mt-3 grid gap-2 rounded-md bg-[#f5f7f3] p-3 text-xs text-[#5e6f65] sm:grid-cols-2">
+                    {submitter && <p><b>Submitted by:</b> {submitter}</p>}
+                    {submittedCost && <p><b>Submitted cost estimate · unit unverified:</b> {submittedCost}</p>}
+                    {submittedRoi && <p><b>Indicative ROI · source estimate:</b> {submittedRoi}</p>}
+                    {regulatoryNature && <p><b>Regulatory nature · confirm:</b> {regulatoryNature}</p>}
+                    {realization && <p className="sm:col-span-2"><b>Value realization statement:</b> {realization}</p>}
+                  </div>}
+                  {(findings || agentScore) && <p className="mt-3 rounded-md bg-[#f7f1df] p-3 text-xs leading-5 text-[#725b2d]"><b>Agent prequalification · advisory only:</b> {findings || "No narrative returned."}{agentScore && <> · Initial score: {agentScore}</>}</p>}
+                  <p className="mt-3 text-[10px] text-[#839087]">Source revision {review.source_revision} · mapping {review.mapping_version} · received {dateText(review.created_at)}</p>
+                  <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[#e7ece5] pt-3">
+                    <label className="min-w-[220px] flex-1 text-[10px] font-semibold text-[#718078]">
+                      Rejection reason
+                      <input
+                        className={`${inputClass} mt-1`}
+                        value={mondayRejectNotes[review.id] || ""}
+                        maxLength={1000}
+                        onChange={event => setMondayRejectNotes(current => ({ ...current, [review.id]: event.target.value }))}
+                        placeholder="Required to reject this submission"
+                      />
+                    </label>
+                    <button
+                      className={secondaryClass}
+                      type="button"
+                      disabled={mondayRejectMutation.isPending || (mondayRejectNotes[review.id] || "").trim().length < 5}
+                      onClick={() => mondayRejectMutation.mutate({ reviewId: review.id, note: mondayRejectNotes[review.id]?.trim() || "" })}
+                    >
+                      {mondayRejectMutation.isPending ? "Recording…" : "Reject with reason"}
+                    </button>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </Panel>}
+          {mondayReviewQuery.isError && <Panel className="mb-4 p-4 text-xs text-[#855c52]">Monday opportunity reviews could not be loaded: {mondayReviewQuery.error.message}</Panel>}
           <ValueReviewInbox reply={reply} asanaPendingCount={asanaSync.data?.reviews.filter(item => item.status === "pending").length || 0}
             asanaReviews={<AsanaPlanningReviews companyId={company.id} canEdit={["admin", "editor"].includes(reply.role)} />}
             busy={commandMutation.isPending || gateMutation.isPending || projectApprovalMutation.isPending} onCommand={submitCommand} selectedReviewId={selectedReviewId} selectedCaseId={initialCase} onSelect={review => { setSelectedCase(review.caseId); setLocation(valueReviewHref(review.caseId, review.id)); }} onDecision={(review, decision, notes) => {

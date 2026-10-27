@@ -23,6 +23,7 @@ interface MondayVroMapping {
   boardId: string;
   version?: string;
   entityType: EntityType;
+  reviewRequired?: boolean;
   methodology?: MondayVroMethodology;
   columns: Record<string, { targetField: TargetField }>;
   itemLinks?: Record<string, { entityType: EntityType; entityId: string }>;
@@ -97,6 +98,8 @@ function parseMapping(configuration: string | null): MondayVroMapping | null {
     if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID ||
         typeof mapping.boardId !== "string" || !mapping.boardId.trim() ||
          !VRO_IMPORTABLE_ENTITY_TYPES.includes(mapping.entityType as EntityType) ||
+        (mapping.reviewRequired !== undefined && typeof mapping.reviewRequired !== "boolean") ||
+        (mapping.reviewRequired === true && mapping.entityType !== "opportunity") ||
         !mapping.columns || typeof mapping.columns !== "object" || Array.isArray(mapping.columns) ||
         !projectProfileIsValid(mapping)) return null;
     if (mapping.itemLinks !== undefined) {
@@ -134,13 +137,23 @@ function parseMapping(configuration: string | null): MondayVroMapping | null {
   }
 }
 
-function parseEvent(payload: string): { boardId: string; itemId: string } | null {
+function parseEvent(payload: string): {
+  boardId: string;
+  itemId: string;
+  columnId?: string;
+  type?: string;
+} | null {
   try {
     const event = (JSON.parse(payload) as MondayEventBody).event;
     const boardId = event?.boardId == null ? "" : String(event.boardId);
     const itemId = event?.itemId ?? event?.pulseId;
     if (!boardId || itemId == null) return null;
-    return { boardId, itemId: String(itemId) };
+    return {
+      boardId,
+      itemId: String(itemId),
+      ...(event?.columnId == null ? {} : { columnId: String(event.columnId) }),
+      ...(event?.type ? { type: event.type } : {}),
+    };
   } catch {
     return null;
   }
@@ -188,6 +201,7 @@ export function mapMondayValue(
   const kind = targetField === "modeledValue" ? "number" : target?.kind;
   if (!kind) throw new Error(`Monday target "${targetField}" is not a supported ontology field.`);
   if (kind === "text") {
+    if ((column.type === "status" || column.type === "dropdown") && !column.value) return null;
     const value = (column.text || "").trim();
     return value ? value.slice(0, 6000) : null;
   }
@@ -227,7 +241,9 @@ export function mapMondayValue(
   }
   const candidate = raw && typeof raw === "object" && "number" in raw
     ? (raw as { number?: unknown }).number
-    : raw;
+    : raw && typeof raw === "object" && "rating" in raw
+      ? (raw as { rating?: unknown }).rating
+      : raw;
   if (candidate === null || candidate === undefined || candidate === "") return null;
   const numeric = typeof candidate === "number" ? candidate :
     typeof candidate === "string" && /^-?\d+(?:\.\d+)?$/.test(candidate.trim()) ? Number(candidate) : NaN;
@@ -256,6 +272,90 @@ export async function ensureMondayVroTemporalFactSchema() {
     ON monday_vro_temporal_facts(source_event_id, source_column_id)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS monday_vro_temporal_facts_entity_history_idx
     ON monday_vro_temporal_facts(config_id, entity_type, entity_id, recorded_at)`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS monday_vro_opportunity_reviews (
+    id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+    config_id text NOT NULL,
+    board_id text NOT NULL,
+    item_id text NOT NULL,
+    item_name text NOT NULL,
+    source_event_id varchar NOT NULL UNIQUE REFERENCES webhook_events(id) ON DELETE CASCADE,
+    source_revision text NOT NULL,
+    mapping_version text NOT NULL,
+    ontology_version text NOT NULL,
+    candidate_snapshot jsonb NOT NULL,
+    status text NOT NULL DEFAULT 'pending_review'
+      CHECK (status IN ('pending_review', 'approved', 'rejected', 'superseded')),
+    decision_note text,
+    reviewed_by text,
+    reviewed_at timestamp,
+    decision_sync_status text NOT NULL DEFAULT 'not_attempted',
+    decision_sync_error text,
+    decision_synced_at timestamp,
+    graph_projection_status text NOT NULL DEFAULT 'not_required',
+    graph_projection_error text,
+    graph_projected_at timestamp,
+    approved_entity_id text,
+    created_at timestamp NOT NULL DEFAULT now(),
+    updated_at timestamp NOT NULL DEFAULT now(),
+    UNIQUE (config_id, board_id, item_id, source_revision, mapping_version)
+  )`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS decision_sync_status text NOT NULL DEFAULT 'not_attempted'`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS decision_sync_error text`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS decision_synced_at timestamp`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS graph_projection_status text NOT NULL DEFAULT 'not_required'`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS graph_projection_error text`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS graph_projected_at timestamp`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS approved_entity_id text`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS monday_vro_opportunity_reviews_pending_idx
+    ON monday_vro_opportunity_reviews(config_id, status, created_at DESC)`);
+}
+
+export async function persistMondayOpportunityReview(
+  facts: typeof mondayVroTemporalFacts.$inferInsert[],
+  projection: MondayGraphProjection,
+) {
+  await ensureMondayVroTemporalFactSchema();
+  const candidateSnapshot = {
+    entityType: projection.mappedEntityType,
+    values: projection.values,
+    relationships: projection.relationships || [],
+    evidence: {
+      system: projection.sourceSystem || "monday",
+      boardId: projection.boardId,
+      itemId: projection.itemId,
+      sourceEventId: projection.sourceEventId,
+      sourceRevision: projection.sourceRevision,
+      sourceUpdatedAt: projection.sourceUpdatedAt?.toISOString() || null,
+      mappingVersion: projection.mappingVersion,
+      ontologyVersion: projection.ontologyVersion || VRO_ONTOLOGY_VERSION,
+      factCount: facts.length,
+    },
+  };
+  await db.execute(sql`
+    UPDATE monday_vro_opportunity_reviews
+    SET status='superseded', decision_note='A newer source revision or mapping was received.',
+      updated_at=now()
+    WHERE config_id=${projection.configId} AND board_id=${projection.boardId}
+      AND item_id=${projection.itemId} AND status='pending_review'
+      AND (source_revision<>${projection.sourceRevision} OR mapping_version<>${projection.mappingVersion})
+  `);
+  await db.execute(sql`
+    INSERT INTO monday_vro_opportunity_reviews
+      (config_id, board_id, item_id, item_name, source_event_id, source_revision,
+       mapping_version, ontology_version, candidate_snapshot)
+    VALUES
+      (${projection.configId}, ${projection.boardId}, ${projection.itemId}, ${projection.itemName},
+       ${projection.sourceEventId}, ${projection.sourceRevision}, ${projection.mappingVersion},
+       ${projection.ontologyVersion || VRO_ONTOLOGY_VERSION}, ${JSON.stringify(candidateSnapshot)}::jsonb)
+    ON CONFLICT DO NOTHING
+  `);
 }
 
 export async function processMondayWebhookEvent(
@@ -265,9 +365,16 @@ export async function processMondayWebhookEvent(
     rereadItem: (boardId: string, itemId: string) => Promise<MondayItem>;
     persist?: (facts: typeof mondayVroTemporalFacts.$inferInsert[]) => Promise<void>;
     projectGraph?: (projection: MondayGraphProjection) => Promise<void>;
-    publishRefresh?: (configId: string, details?: { entityId?: string; targetFields?: string[] }) => void;
+    stageOpportunityReview?: (
+      facts: typeof mondayVroTemporalFacts.$inferInsert[],
+      projection: MondayGraphProjection,
+    ) => Promise<void>;
+    publishRefresh?: (
+      configId: string,
+      details?: { entityId?: string; entityType?: string; targetFields?: string[] },
+    ) => void;
   },
-): Promise<{ status: "processed" | "ignored"; factCount: number }> {
+): Promise<{ status: "processed" | "staged" | "ignored"; factCount: number }> {
   const parsed = parseEvent(event.payload);
   if (!parsed) throw new Error("Stored Monday event is missing its board or item ID.");
   const linkedAdapterId = event.webhookEndpointId
@@ -283,6 +390,11 @@ export async function processMondayWebhookEvent(
     throw new Error("No unique, saved Allianz VRO field mapping exists for this Monday board.");
   }
   const { mapping } = candidates[0];
+  const eventType = `${event.eventType || ""} ${parsed.type || ""}`;
+  const isColumnChange = /change.*column|column.*change/i.test(eventType);
+  if (isColumnChange && parsed.columnId && !Object.hasOwn(mapping.columns, parsed.columnId)) {
+    return { status: "ignored", factCount: 0 };
+  }
   const item = await dependencies.rereadItem(parsed.boardId, parsed.itemId);
   const link = mapping.itemLinks?.[item.id];
   const entityType = link?.entityType || mapping.entityType;
@@ -350,8 +462,23 @@ export async function processMondayWebhookEvent(
         sourceColumnId: fact.sourceColumnId,
         sourceColumnTitle: item.column_values?.find(column => column.id === fact.sourceColumnId)?.title,
         value: fact.value,
+        factType: ["agentFindings", "initialStrategicScore"].includes(fact.targetField)
+          ? "agent_output"
+          : fact.targetField === "modeledValue" ? "modeled_forecast" : "source_annotation",
       })),
     };
+    if (mapping.reviewRequired && entityType === "opportunity" && !link) {
+      if (!dependencies.stageOpportunityReview) {
+        throw new Error("The configured opportunity mapping requires human review, but no review queue is available.");
+      }
+      await dependencies.stageOpportunityReview(facts, projection);
+      dependencies.publishRefresh?.(mapping.configId, {
+        entityId,
+        entityType,
+        targetFields: ["mondayOpportunityReview"],
+      });
+      return { status: "staged", factCount: facts.length };
+    }
     if (dependencies.persist) {
       await dependencies.persist(facts);
       await dependencies.projectGraph?.(projection);
@@ -360,6 +487,7 @@ export async function processMondayWebhookEvent(
     }
     dependencies.publishRefresh?.(mapping.configId, {
       entityId,
+      entityType,
       targetFields: [...new Set(facts.map(fact => fact.targetField))],
     });
     return { status: "processed", factCount: facts.length };
@@ -398,6 +526,7 @@ export function startMondayWebhookWorker(options: {
             const result = await processMondayWebhookEvent(event, {
               store,
               rereadItem: (boardId, itemId) => client.getItem(boardId, itemId),
+              stageOpportunityReview: persistMondayOpportunityReview,
               publishRefresh: options.onRefresh || broadcastVroRefresh,
             });
             await store.updateWebhookEventStatus(event.id, result.status);

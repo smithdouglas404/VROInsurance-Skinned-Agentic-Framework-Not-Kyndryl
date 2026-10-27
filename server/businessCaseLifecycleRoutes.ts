@@ -1,6 +1,9 @@
 import type { Express, Request, RequestHandler } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { ensureMondayVroTemporalFactSchema } from "./mondayWebhookProcessor";
+import { syncSavedMondayVroReviewDecision } from "./mondayVroReviewDecision";
+import { getMondayApiToken, MondayClient } from "./mondayClient";
 import { z, ZodError } from "zod";
 import { generateObject } from "ai";
 import { discoveryModelSchema, discoveryOutputSchema } from "@shared/businessCaseDiscovery";
@@ -15,6 +18,7 @@ import {
 } from "./vroTemporalGraph";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
+import { broadcastVroRefresh } from "./websocket";
 import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, calculateVroValue, getVroArea, VroConflictError, VroInputError } from "@shared/vroAgent";
 import {
   businessCases, businessCaseLifecycles, businessCaseDocuments, businessCaseDocumentUploads, divisions, portfolios, projects, valueStreams, okrs, keyResults, kpis, projectMetrics,
@@ -53,6 +57,7 @@ const createIntakeEnvelopeSchema = z.object({
   sourceOpportunityId: z.string().trim().min(1).max(120).optional(),
   expectedOpportunityVersion: z.number().int().positive().optional(),
   asanaSource: asanaIntakeSourceSchema.optional(),
+  mondayReviewId: z.string().uuid().optional(),
 }).strict();
 const updateSchemaWithDocuments = envelopeSchema.extend({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
@@ -508,9 +513,34 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     try {
       const who = await actor(req);
       const envelope = createIntakeEnvelopeSchema.parse(req.body);
+      if (envelope.mondayReviewId) {
+        await ensureMondayVroTemporalFactSchema();
+        const stagedResult = await db.execute(sql`
+          SELECT board_id, item_id, candidate_snapshot
+          FROM monday_vro_opportunity_reviews
+          WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId} AND status='pending_review'
+        `);
+        const staged = stagedResult.rows[0] as {
+          board_id: string; item_id: string;
+          candidate_snapshot: { evidence?: { sourceUpdatedAt?: string | null } };
+        } | undefined;
+        if (!staged) throw new VroConflictError("This Monday submission is no longer pending review. Refresh the Action Inbox.");
+        const stagedUpdatedAt = staged.candidate_snapshot?.evidence?.sourceUpdatedAt;
+        const token = getMondayApiToken();
+        if (!token) throw new LifecycleHttpError(503, "The Monday source could not be re-verified. No Opportunity draft was saved.");
+        const latestItem = await new MondayClient({ apiKey: token }).getItem(staged.board_id, staged.item_id);
+        const currentUpdatedAt = latestItem.updated_at;
+        if (!stagedUpdatedAt || !Number.isFinite(Date.parse(stagedUpdatedAt)) ||
+            !currentUpdatedAt || !Number.isFinite(Date.parse(currentUpdatedAt)) ||
+            Date.parse(stagedUpdatedAt) !== Date.parse(currentUpdatedAt)) {
+          throw new VroConflictError("The Monday submission changed after it was staged. Wait for the refreshed review, then try again.");
+        }
+      }
       let intake = envelope.intake;
       const entryPoint = intake.entryPoint || "opportunity";
       intake = { ...intake, entryPoint };
+      if (envelope.mondayReviewId && (entryPoint !== "opportunity" || envelope.asanaSource))
+        throw new VroInputError("A Monday submission can only create a reviewed Project Opportunity.");
       if (entryPoint === "business-case" && (!envelope.sourceOpportunityId || !envelope.expectedOpportunityVersion))
         throw new VroInputError("Choose a saved, eligible Project Opportunity before creating a Business Case.");
       if (entryPoint !== "business-case" && (envelope.sourceOpportunityId || envelope.expectedOpportunityVersion))
@@ -534,6 +564,27 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         if (asanaSource) {
           const existing = await existingAsanaOpportunityTx(tx, who, asanaSource);
           if (existing) { alreadyLinked = true; return validateState(existing.lifecycle, existing.businessCase.id, who.configId); }
+        }
+        type MondayReviewRow = {
+          id: string;
+          board_id: string;
+          item_id: string;
+          item_name: string;
+          source_revision: string;
+          mapping_version: string;
+          ontology_version: string;
+          candidate_snapshot: Record<string, unknown>;
+        };
+        let mondayReview: MondayReviewRow | null = null;
+        if (envelope.mondayReviewId) {
+          const result = await tx.execute(sql`
+            SELECT id, board_id, item_id, item_name, source_revision, mapping_version, ontology_version, candidate_snapshot
+            FROM monday_vro_opportunity_reviews
+            WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId} AND status='pending_review'
+            FOR UPDATE
+          `);
+          mondayReview = (result.rows[0] as unknown as MondayReviewRow | undefined) ?? null;
+          if (!mondayReview) throw new VroConflictError("This Monday submission is no longer pending review. Refresh the Action Inbox.");
         }
         let sourceOpportunity: BusinessCaseLifecycle | null = null;
         if (entryPoint === "business-case") {
@@ -610,6 +661,23 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         }
         const sourceDocuments = await persistSourceDocuments(tx, who, businessCase.id, sourceDocumentUploads);
         const state = newBusinessCaseLifecycle({ caseId: businessCase.id, configId: who.configId, actorId: who.userId, intake });
+        if (mondayReview) state.events.unshift({
+          id: crypto.randomUUID(),
+          type: "monday_workform_opportunity_reviewed",
+          actorId: who.userId,
+          at: new Date().toISOString(),
+          revision: state.revision,
+          summary: `Monday WorkForm submission "${mondayReview.item_name}" was reviewed and created as an Opportunity draft. The Monday source row was not changed.`,
+          snapshot: {
+            reviewId: mondayReview.id,
+            boardId: mondayReview.board_id,
+            itemId: mondayReview.item_id,
+            sourceRevision: mondayReview.source_revision,
+            mappingVersion: mondayReview.mapping_version,
+            ontologyVersion: mondayReview.ontology_version,
+            sourceReview: mondayReview.candidate_snapshot,
+          },
+        });
         if (sourceOpportunity) {
           state.sourceOpportunityId = sourceOpportunity.caseId;
           state.events.unshift({
@@ -642,9 +710,45 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         }
         await tx.insert(businessCaseLifecycles).values({ configId: who.configId, businessCaseId: businessCase.id, state });
         await synchronizeValueCaseTx(tx, state);
+        if (mondayReview) {
+          const decision = await tx.execute(sql`
+            UPDATE monday_vro_opportunity_reviews
+            SET status='approved', reviewed_by=${who.userId}, reviewed_at=now(),
+              decision_note=${`Opportunity draft ${businessCase.id} created after human review.`},
+              decision_sync_status='pending', decision_sync_error=NULL,
+              decision_synced_at=NULL, graph_projection_status='pending',
+              graph_projection_error=NULL, graph_projected_at=NULL,
+              approved_entity_id=${businessCase.id}, updated_at=now()
+            WHERE id=${mondayReview.id} AND config_id=${who.configId} AND status='pending_review'
+            RETURNING id
+          `);
+          if (!decision.rows.length) throw new VroConflictError("The Monday review changed during submission; no Opportunity draft was saved.");
+        }
         return state;
       });
-      res.status(alreadyLinked ? 200 : 201).json({ caseId: created.caseId, lifecycle: created, alreadyLinked });
+      let decisionSync: Awaited<ReturnType<typeof syncSavedMondayVroReviewDecision>> | undefined;
+      if (envelope.mondayReviewId) {
+        try {
+          decisionSync = await syncSavedMondayVroReviewDecision(who.configId, envelope.mondayReviewId);
+        } catch {
+          // The lifecycle transaction has committed. Keep the saved approval
+          // visible and let the durable pending status drive an explicit retry.
+          decisionSync = {
+            status: "failed",
+            message: "The Opportunity was saved, but its graph projection or Monday mirror needs a retry.",
+            decisionSyncStatus: "pending",
+            graphProjectionStatus: "pending",
+          };
+        }
+        broadcastVroRefresh(who.configId, {
+          entityId: created.caseId,
+          entityType: "opportunity",
+          targetFields: ["mondayOpportunityReview", "graphProjection"],
+        });
+      }
+      res.status(alreadyLinked ? 200 : 201).json({
+        caseId: created.caseId, lifecycle: created, alreadyLinked, ...(decisionSync ? { decisionSync } : {}),
+      });
     } catch (error) {
       if (error instanceof AsanaIntakeError) { res.status(error.status).json({ error: error.message }); return; }
       respondError(res, error);
