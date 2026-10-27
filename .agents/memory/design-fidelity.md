@@ -18,3 +18,8 @@ The approved V2 source is `allianz-value-v2/UniversalValueWorkspaceV2` in the mo
 The owner chose a 10px smallest size and 13px body text over the task's original 12/14 floor because it looks less busy. The owner also chose a bottom accordion menu over a left rail or top-bar menu to give the middle section more width. This is now the approved V2 reference.
 **Why:** The original V2 used 7–11px text, which the owner found too small. Larger type made the screen look busy until the left column was removed.
 **How to apply:** Do not raise the floor back to 12/14 or bring the left rail back without asking. The scale and menu are produced by the type-scale and layout-variant scripts in `scripts/`. Parity states drive navigation through the bottom menu.
+
+## Approved route separation (owner-confirmed 2026-10-27)
+The approved V2 Unified Workbench lives at `/value-office`; `/dashboard` remains the legacy dashboard. For Allianz, the Home page's primary entry goes to `/value-office`; other tenants keep `/dashboard`. V2 exits stay in `/value-office`, while legacy pages retain their existing routes.
+**Why:** The owner corrected a route change that had placed the approved workbench at `/dashboard`, making the preview appear to be the wrong screen.
+**How to apply:** Keep the V2 shell, its internal navigation, and its primary Allianz entry on `/value-office`. Do not replace `/dashboard` or migrate additional legacy pages without owner direction.

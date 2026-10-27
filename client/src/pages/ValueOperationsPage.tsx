@@ -28,6 +28,9 @@ type MondayOpportunityReview = {
   source_revision: string;
   mapping_version: string;
   created_at: string;
+  status?: "pending_review" | "approved";
+  approved_entity_id?: string | null;
+  graph_projection_status?: string;
   candidate_snapshot?: {
     values?: Array<{ targetField: string; value: unknown; factType?: string }>;
     evidence?: { boardId?: string; sourceUpdatedAt?: string | null };
@@ -97,6 +100,7 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
   const [amendment, setAmendment] = useState({ investment: "", financials: "", measures: "", note: "" });
   const [ask, setAsk] = useState({ question: "", answer: "", eventId: "" });
   const [mondayRejectNotes, setMondayRejectNotes] = useState<Record<string, string>>({});
+  const [mondayApprovalNotes, setMondayApprovalNotes] = useState<Record<string, string>>({});
 
   const key = ["value-operations", company.id];
   const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && !!company.id);
@@ -190,6 +194,19 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
       setLocalError(result.decisionSync?.status === "failed" ? result.decisionSync.message : "");
       await queryClient.invalidateQueries({ queryKey: ["monday-opportunity-reviews", company.id] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", company.id] });
+    },
+    onError: error => setLocalError(error.message),
+  });
+  const mondayApproveMutation = useMutation({
+    mutationFn: ({ reviewId, note }: { reviewId: string; note: string }) =>
+      jsonRequest<{ ok: boolean; reviewId: string; decisionSync?: { status: "synced" | "failed"; message: string } }>(
+        `/api/vro/monday-integration/opportunity-reviews/${encodeURIComponent(reviewId)}/approve`, company.id, { note },
+      ),
+    onSuccess: async result => {
+      setLocalError(result.decisionSync?.status === "failed" ? result.decisionSync.message : "");
+      await queryClient.invalidateQueries({ queryKey: ["monday-opportunity-reviews", company.id] });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", company.id] });
+      await queryClient.invalidateQueries({ queryKey: ["vro-portfolio", company.id] });
     },
     onError: error => setLocalError(error.message),
   });
@@ -329,9 +346,13 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
           {(mondayReviewQuery.data?.reviews.length || 0) > 0 && <Panel className="mb-4 p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div><Label>Monday WorkForm · human review</Label><h3 className="text-sm font-semibold text-[#354c41]">New opportunity submissions</h3></div>
-              <Tag tone="amber">{mondayReviewQuery.data?.reviews.length} pending</Tag>
+              <div className="flex flex-wrap gap-2">
+                <Tag tone="amber">{mondayReviewQuery.data?.reviews.filter(review => review.status !== "approved").length || 0} pending</Tag>
+                {(mondayReviewQuery.data?.reviews.filter(review => review.status === "approved").length || 0) > 0 &&
+                  <Tag tone="green">{mondayReviewQuery.data?.reviews.filter(review => review.status === "approved").length} in graph · intake incomplete</Tag>}
+              </div>
             </div>
-            <p className="mb-4 text-xs leading-5 text-[#718078]">These submissions have not been added to the canonical graph. Review and complete the Opportunity intake before creating a draft; agent findings are advisory only.</p>
+            <p className="mb-4 text-xs leading-5 text-[#718078]">Approval projects the reviewed Opportunity only; it does not approve funding or delivery. Graph-approved items stay here until the required VRO Opportunity intake is completed. Agent findings and duplicate matches remain advisory for your human decision.</p>
             <div className="space-y-3">
               {mondayReviewQuery.data?.reviews.map(review => {
                 const values = review.candidate_snapshot?.values ?? [];
@@ -346,10 +367,12 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                 const submitter = valueText("submitterName");
                 const regulatoryNature = valueText("regulatoryNature");
                 const agentScore = valueText("initialStrategicScore");
+                const approvalNote = mondayApprovalNotes[review.id] || "";
+                const graphApproved = review.status === "approved";
                 return <article key={review.id} className="rounded-lg border border-[#e2e9e2] bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h4 className="text-sm font-semibold text-[#354c41]">{review.item_name}</h4>
+                      <h4 className="text-sm font-semibold text-[#354c41]">{valueText("title") || review.item_name}</h4>
                       <p className="mt-1 text-xs text-[#718078]">{valueText("businessSegment") || "Business segment needs review"} · {valueText("opportunityType") || "Opportunity type needs review"}</p>
                     </div>
                     <button
@@ -357,9 +380,10 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                       type="button"
                       onClick={() => setLocation(`/value-office?tab=opportunities&create=opportunity&mondayReview=${encodeURIComponent(review.id)}`)}
                     >
-                      Review in Opportunity intake <ArrowRight size={14} />
+                      {graphApproved ? "Continue Opportunity intake" : "Review in Opportunity intake"} <ArrowRight size={14} />
                     </button>
                   </div>
+                  {graphApproved && <p className="mt-2 text-xs text-[#527b62]">Already in the graph as {review.approved_entity_id}. Confirm the VRO business segment and required skill bundle before creating its Opportunity lifecycle record.</p>}
                   {valueText("description") && <p className="mt-3 line-clamp-3 text-xs leading-5 text-[#5e6f65]">{valueText("description")}</p>}
                   {(submitter || submittedCost || submittedRoi || realization || regulatoryNature) && <div className="mt-3 grid gap-2 rounded-md bg-[#f5f7f3] p-3 text-xs text-[#5e6f65] sm:grid-cols-2">
                     {submitter && <p><b>Submitted by:</b> {submitter}</p>}
@@ -370,8 +394,18 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                   </div>}
                   {(findings || agentScore) && <p className="mt-3 rounded-md bg-[#f7f1df] p-3 text-xs leading-5 text-[#725b2d]"><b>Agent prequalification · advisory only:</b> {findings || "No narrative returned."}{agentScore && <> · Initial score: {agentScore}</>}</p>}
                   <p className="mt-3 text-[10px] text-[#839087]">Source revision {review.source_revision} · mapping {review.mapping_version} · received {dateText(review.created_at)}</p>
-                  <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[#e7ece5] pt-3">
-                    <label className="min-w-[220px] flex-1 text-[10px] font-semibold text-[#718078]">
+                  {!graphApproved && <div className="mt-3 grid gap-3 border-t border-[#e7ece5] pt-3 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end">
+                    <label className="text-[10px] font-semibold text-[#718078]">
+                      Approval note
+                      <input
+                        className={`${inputClass} mt-1`}
+                        value={approvalNote}
+                        maxLength={1000}
+                        onChange={event => setMondayApprovalNotes(current => ({ ...current, [review.id]: event.target.value }))}
+                        placeholder="Required; graph only, not funding approval"
+                      />
+                    </label>
+                    <label className="text-[10px] font-semibold text-[#718078]">
                       Rejection reason
                       <input
                         className={`${inputClass} mt-1`}
@@ -382,6 +416,14 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                       />
                     </label>
                     <button
+                      className={buttonClass}
+                      type="button"
+                      disabled={mondayApproveMutation.isPending || approvalNote.trim().length < 5}
+                      onClick={() => mondayApproveMutation.mutate({ reviewId: review.id, note: approvalNote.trim() })}
+                    >
+                      {mondayApproveMutation.isPending ? "Projecting…" : "Approve to graph"}
+                    </button>
+                    <button
                       className={secondaryClass}
                       type="button"
                       disabled={mondayRejectMutation.isPending || (mondayRejectNotes[review.id] || "").trim().length < 5}
@@ -389,7 +431,7 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                     >
                       {mondayRejectMutation.isPending ? "Recording…" : "Reject with reason"}
                     </button>
-                  </div>
+                  </div>}
                 </article>;
               })}
             </div>

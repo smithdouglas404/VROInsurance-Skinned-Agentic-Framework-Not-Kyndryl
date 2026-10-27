@@ -50,6 +50,7 @@ test("Monday integration preview access is limited to exact tenant-scoped connec
     "/api/vro/monday-integration/webhooks/register",
     "/api/vro/monday-integration/boards/board-123/columns",
     `/api/vro/monday-integration/webhooks/${reviewId}`,
+    `/api/vro/monday-integration/opportunity-reviews/${reviewId}/approve`,
     `/api/vro/monday-integration/opportunity-reviews/${reviewId}/reject`,
   ];
   for (const path of allowedPaths) {
@@ -63,7 +64,6 @@ test("Monday integration preview access is limited to exact tenant-scoped connec
   for (const path of [
     "/api/admin/monday-vro/setup",
     "/api/admin/import-center",
-    `/api/vro/monday-integration/opportunity-reviews/${reviewId}/approve`,
     "/api/vro/monday-integration/webhooks/register/anything",
     "/api/vro/monday-integration/boards/../columns",
     "/api/vro/import-center/batches/import-batch-123/delete",

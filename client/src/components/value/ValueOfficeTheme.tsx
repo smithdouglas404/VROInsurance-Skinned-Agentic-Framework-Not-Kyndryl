@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation, useSearch } from "wouter";
+import { useLocation } from "wouter";
 import { isUnifiedWorkbenchV2Screen } from "@/lib/dashboardLanding";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
@@ -9,9 +9,8 @@ import "./value-office-theme.css";
 export function ValueOfficeTheme() {
   const company = useCompanyConfig();
   const [pathname] = useLocation();
-  const search = useSearch();
   const enabled = company.id === ALLIANZ_VRO_CONFIG_ID &&
-    !isUnifiedWorkbenchV2Screen(company.id, pathname, search) &&
+    !isUnifiedWorkbenchV2Screen(pathname) &&
     !["/", "/home", "/vro-framework"].includes(pathname) &&
     !pathname.startsWith("/white-label") && !pathname.startsWith("/select");
   useEffect(() => {

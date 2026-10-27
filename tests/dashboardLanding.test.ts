@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isUnifiedWorkbenchDashboardLanding } from "../client/src/lib/dashboardLanding";
+import { dashboardEntryPath, isUnifiedWorkbenchV2Screen } from "../client/src/lib/dashboardLanding";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 
-test("Allianz dashboard opens Unified Workbench by default while retaining the existing dashboard tabs", () => {
-  assert.equal(isUnifiedWorkbenchDashboardLanding(ALLIANZ_VRO_CONFIG_ID, ""), true);
-  assert.equal(isUnifiedWorkbenchDashboardLanding(ALLIANZ_VRO_CONFIG_ID, "?tab=overview"), true);
-  assert.equal(isUnifiedWorkbenchDashboardLanding(ALLIANZ_VRO_CONFIG_ID, "tab=portfolios"), false);
-  assert.equal(isUnifiedWorkbenchDashboardLanding("another-company", ""), false);
+test("Allianz enters the agreed workbench route while other companies keep their dashboard", () => {
+  assert.equal(dashboardEntryPath(ALLIANZ_VRO_CONFIG_ID), "/value-office");
+  assert.equal(dashboardEntryPath("another-company"), "/dashboard");
+});
+
+test("the workbench owns only /value-office; /dashboard remains the legacy dashboard", () => {
+  assert.equal(isUnifiedWorkbenchV2Screen("/value-office"), true);
+  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard"), false);
+  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard/pmo"), false);
 });

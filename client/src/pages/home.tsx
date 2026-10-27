@@ -4,6 +4,7 @@ import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap, Bot } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { dashboardEntryPath } from "@/lib/dashboardLanding";
 import defaultHeroImage from "@assets/generated_images/default_hero_background.png";
 
 export default function Home() {
@@ -70,7 +71,7 @@ export default function Home() {
                   size="lg"
                   className="h-14 px-8 text-lg bg-white hover:bg-blue-50 border-0"
                   style={{ color: primaryColor }}
-                  onClick={() => navigate('/dashboard')}
+                  onClick={() => navigate(dashboardEntryPath(config.id))}
                   data-testid="button-explore-dashboard"
                 >
                   Come Explore <ArrowRight className="ml-2 h-5 w-5" />

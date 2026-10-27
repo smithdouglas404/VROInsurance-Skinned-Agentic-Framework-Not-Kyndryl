@@ -23,8 +23,10 @@ import { getVroMappedTarget, resolveVroCanonicalReferenceReadOnly } from "./vroM
 import { buildMondayMappingPreview } from "./mondayMappingPreview";
 import { ensureMondayVroTemporalFactSchema } from "./mondayWebhookProcessor";
 import {
+  mondayReviewSourceRevisionMatches,
   resolveMondayVroReviewDecisionColumns,
   syncSavedMondayVroReviewDecision,
+  validateMondayOpportunityReviewSnapshot,
 } from "./mondayVroReviewDecision";
 import {
   previewVroTemporalGraphReset,
@@ -260,17 +262,102 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
       }
       await ensureMondayVroTemporalFactSchema();
       const result = await db.execute(sql`
-        SELECT id, board_id, item_id, item_name, source_revision, mapping_version,
-          ontology_version, candidate_snapshot, status, created_at
-        FROM monday_vro_opportunity_reviews
-        WHERE config_id=${configId} AND status='pending_review'
-        ORDER BY created_at DESC
+        SELECT review.id, review.board_id, review.item_id, review.item_name,
+          review.source_revision, review.mapping_version, review.ontology_version,
+          review.candidate_snapshot, review.status, review.approved_entity_id,
+          review.graph_projection_status, review.created_at
+        FROM monday_vro_opportunity_reviews review
+        WHERE review.config_id=${configId}
+          AND (
+            review.status='pending_review'
+            OR (
+              review.status='approved'
+              AND review.graph_projection_status='succeeded'
+              AND review.approved_entity_id IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM business_case_lifecycles lifecycle
+                WHERE lifecycle.config_id=review.config_id
+                  AND lifecycle.business_case_id=review.approved_entity_id
+              )
+            )
+          )
+        ORDER BY review.created_at DESC
         LIMIT 100
       `);
       res.setHeader("Cache-Control", "private, no-store");
       res.json({ reviews: result.rows });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : "Could not load Monday opportunity reviews." });
+    }
+  });
+  app.post("/api/vro/monday-integration/opportunity-reviews/:id/approve", reviewer, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      const reviewId = z.string().uuid().parse(req.params.id);
+      const { note } = z.object({ note: z.string().trim().min(5).max(1000) }).strict().parse(req.body);
+      const reviewerId = authenticatedUserId(req);
+      if (!reviewerId) {
+        res.status(401).json({ error: "Sign in to record a review decision." });
+        return;
+      }
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      await ensureMondayVroTemporalFactSchema();
+      const stagedResult = await db.execute(sql`
+        SELECT board_id, item_id, candidate_snapshot,
+          candidate_snapshot #>> '{evidence,sourceUpdatedAt}' AS source_updated_at
+        FROM monday_vro_opportunity_reviews
+        WHERE id=${reviewId} AND config_id=${configId} AND status='pending_review'
+      `);
+      const staged = stagedResult.rows[0] as {
+        board_id: string;
+        item_id: string;
+        candidate_snapshot: unknown;
+        source_updated_at: string | null;
+      } | undefined;
+      if (!staged) {
+        res.status(409).json({ error: "This submission is no longer pending review." });
+        return;
+      }
+      const validationErrors = validateMondayOpportunityReviewSnapshot(staged.candidate_snapshot);
+      if (validationErrors.length) {
+        res.status(400).json({ error: "The Opportunity intake is incomplete.", details: validationErrors });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday source could not be re-verified. No review decision was recorded." });
+        return;
+      }
+      const latestItem = await new MondayClient({ apiKey: token }).getItem(staged.board_id, staged.item_id);
+      if (!mondayReviewSourceRevisionMatches(staged.source_updated_at, latestItem.updated_at, false)) {
+        res.status(409).json({ error: "The Monday submission changed after it was staged. Wait for the refreshed review, then try again." });
+        return;
+      }
+      const result = await db.execute(sql`
+        UPDATE monday_vro_opportunity_reviews
+        SET status='approved', decision_note=${note}, reviewed_by=${reviewerId},
+          reviewed_at=now(), decision_sync_status='pending', decision_sync_error=NULL,
+          decision_synced_at=NULL, graph_projection_status='pending', graph_projection_error=NULL,
+          graph_projected_at=NULL, approved_entity_id=COALESCE(approved_entity_id, gen_random_uuid()::text),
+          updated_at=now()
+        WHERE id=${reviewId} AND config_id=${configId} AND status='pending_review'
+        RETURNING id, approved_entity_id
+      `);
+      const approved = result.rows[0] as { id: string; approved_entity_id: string } | undefined;
+      if (!approved) {
+        res.status(409).json({ error: "This submission is no longer pending review." });
+        return;
+      }
+      const decisionSync = await syncSavedMondayVroReviewDecision(configId, reviewId);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ ok: true, reviewId, approvedEntityId: approved.approved_entity_id, decisionSync });
+    } catch (error) {
+      res.status(error instanceof z.ZodError ? 400 : 500).json({
+        error: error instanceof Error ? error.message : "Could not approve the Opportunity submission.",
+      });
     }
   });
   app.post("/api/vro/monday-integration/opportunity-reviews/:id/reject", reviewer, async (req, res) => {

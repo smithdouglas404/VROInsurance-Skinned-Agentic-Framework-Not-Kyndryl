@@ -37,6 +37,7 @@ function isAllowedWorkspacePath(path: string): boolean {
     /^\/api\/projects\/[^/]+\/(?:full|status)$/.test(path) ||
     /^\/api\/vro\/monday-integration\/boards\/[^/]+\/columns$/.test(path) ||
     /^\/api\/vro\/monday-integration\/webhooks\/[a-f0-9-]{36}$/.test(path) ||
+      /^\/api\/vro\/monday-integration\/opportunity-reviews\/[a-f0-9-]{36}\/approve$/.test(path) ||
     /^\/api\/vro\/monday-integration\/opportunity-reviews\/[a-f0-9-]{36}\/reject$/.test(path) ||
     /^\/api\/vro\/import-center\/mappings\/[^/]+\/approve$/.test(path) ||
     /^\/api\/vro\/import-center\/batches\/[^/]+(?:\/preview|\/apply)?$/.test(path) ||

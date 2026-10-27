@@ -78,6 +78,39 @@ function asDate(value: unknown, label: string): Date | null | undefined {
   return date;
 }
 
+export function validateMondayOpportunityReviewSnapshot(candidateSnapshot: unknown): string[] {
+  const errors: string[] = [];
+  if (!candidateSnapshot || typeof candidateSnapshot !== "object" || Array.isArray(candidateSnapshot)) {
+    return ["The staged Monday submission is malformed."];
+  }
+  const snapshot = candidateSnapshot as Record<string, unknown>;
+  if (snapshot.entityType !== "opportunity") {
+    errors.push("Only a mapped Opportunity submission can be approved into the graph.");
+  }
+  if (!Array.isArray(snapshot.values)) {
+    return [...errors, "The staged Monday submission has no mapped field values."];
+  }
+
+  const values = new Map<string, unknown>();
+  for (const raw of snapshot.values) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const field = (raw as Record<string, unknown>).targetField;
+    if (typeof field === "string") values.set(field, (raw as Record<string, unknown>).value);
+  }
+  for (const [field, label] of [
+    ["title", "Opportunity title"],
+    ["description", "Basic description"],
+    ["businessSegment", "Business Segment"],
+    ["opportunityType", "Opportunity Type"],
+  ] as const) {
+    const value = values.get(field);
+    if (typeof value !== "string" || !value.trim()) {
+      errors.push(`${label} is required before this submission can be approved.`);
+    }
+  }
+  return errors;
+}
+
 export function buildApprovedMondayOpportunityProjection(input: {
   configId: string;
   reviewId: string;

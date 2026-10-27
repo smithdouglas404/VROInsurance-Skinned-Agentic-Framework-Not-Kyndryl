@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../server/db";
+import { buildExcelVroGraphProjection } from "../server/vroImportCenter";
 import {
   appendVroSourceProjection,
   appendVroSourceProjections,
@@ -80,6 +81,92 @@ test("native skill runs, findings and recommendations map to versioned graph ent
   assert.equal(projections[2].relationships?.[0].direction, "incoming");
   assert.ok(projections.every(item => item.factType === "agent_output"));
   assert.equal("input" in (projections[0].sourceEvidence || {}), false);
+});
+
+test("Excel workbook projection preserves row evidence in the shared temporal graph", {
+  skip: !dbAvailable,
+}, async () => {
+  const tag = randomUUID();
+  const configId = `excel-graph-${tag}`;
+  const sourceKey = `PRJ-${tag}`;
+  const mapping = {
+    displayNameColumn: "Project Name",
+    fields: [
+      { sourceColumn: "Project Name", sourceColumnId: "project-name", targetField: "title" },
+      { sourceColumn: "Methodology", sourceColumnId: "methodology", targetField: "methodology" },
+      { sourceColumn: "Phase", sourceColumnId: "phase", targetField: "waterfall_phase" },
+    ],
+  } as Parameters<typeof buildExcelVroGraphProjection>[0]["mapping"];
+  const raw = {
+    "Project ID": sourceKey,
+    "Project Name": "Test Waterfall project",
+    Methodology: "waterfall",
+    Phase: "Execution",
+  };
+  const projection = buildExcelVroGraphProjection({
+    configId,
+    batchId: `batch-${tag}`,
+    entityType: "project",
+    mappingIdentity: `test-mapping-${tag}`,
+    mappingVersion: "v1",
+    sourceKey,
+    raw,
+    mapped: {
+      title: "Test Waterfall project",
+      methodology: "waterfall",
+      waterfall_phase: "Execution",
+      __resolvedRelationships: [{
+        predicate: "belongs_to_segment",
+        entityType: "segment",
+        entityId: `segment-${tag}`,
+        displayName: "Test segment",
+        referenceOnly: true,
+      }],
+    },
+    mapping,
+    headers: ["Project ID", "Project Name", "Methodology", "Phase"],
+    rowNumber: 2,
+    sourceFileName: "test-project-plan.xlsx",
+    sourceFileSha256: "a".repeat(64),
+    sheetName: "Projects",
+  });
+
+  try {
+    assert.equal(projection.sourceSystem, "excel");
+    assert.equal(projection.sourceRecordKey, `excel:${configId}:project:test-mapping-${tag}:${sourceKey}`);
+    assert.equal(projection.mappingVersion, "v1");
+    assert.equal(projection.ontologyVersion, VRO_ONTOLOGY_VERSION);
+    assert.deepEqual(projection.sourceEvidence?.cells, [
+      { sourceColumn: "Project Name", sourceColumnId: "project-name", cellAddress: "B2", value: "Test Waterfall project" },
+      { sourceColumn: "Methodology", sourceColumnId: "methodology", cellAddress: "C2", value: "waterfall" },
+      { sourceColumn: "Phase", sourceColumnId: "phase", cellAddress: "D2", value: "Execution" },
+    ]);
+
+    await appendVroSourceProjection(projection);
+    const graph = await readVroTemporalGraph(configId);
+    const project = graph.entities.find(entity =>
+      entity.entity_type === "project" && entity.source_record_key === projection.sourceRecordKey,
+    );
+    assert.ok(project, "the workbook row should create a canonical project graph entity");
+    assert.equal(project.source_system, "excel");
+    assert.equal(project.source_record_key, projection.sourceRecordKey);
+    assert.ok(graph.facts.some(fact =>
+      fact.source_record_key === projection.sourceRecordKey &&
+      fact.property_key === "waterfall_phase" && fact.value === "Execution",
+    ), "Waterfall profile data should persist as a graph fact");
+    const segment = graph.entities.find(entity =>
+      entity.entity_type === "segment" && entity.canonical_key === `vro:segment:segment-${tag}`,
+    );
+    assert.ok(segment, "the mapped segment should resolve to a canonical graph node");
+    assert.ok(graph.relationships.some(edge =>
+      edge.source_record_key === projection.sourceRecordKey &&
+      edge.predicate === "belongs_to_segment" && edge.object_entity_id === segment.id,
+    ), "the typed project-to-segment relationship should persist");
+  } finally {
+    await db.execute(sql`DELETE FROM vro_graph_facts WHERE config_id = ${configId}`);
+    await db.execute(sql`DELETE FROM vro_graph_relationships WHERE config_id = ${configId}`);
+    await db.execute(sql`DELETE FROM vro_graph_entities WHERE config_id = ${configId}`);
+  }
 });
 
 test("reference-only graph links do not steal a canonical node's source provenance", {

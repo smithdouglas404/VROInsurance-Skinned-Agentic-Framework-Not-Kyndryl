@@ -516,13 +516,20 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
       if (envelope.mondayReviewId) {
         await ensureMondayVroTemporalFactSchema();
         const stagedResult = await db.execute(sql`
-          SELECT board_id, item_id, candidate_snapshot
+          SELECT board_id, item_id, candidate_snapshot, status, approved_entity_id, graph_projection_status
           FROM monday_vro_opportunity_reviews
-          WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId} AND status='pending_review'
+          WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId}
+            AND (
+              status='pending_review'
+              OR (status='approved' AND graph_projection_status='succeeded' AND approved_entity_id IS NOT NULL)
+            )
         `);
         const staged = stagedResult.rows[0] as {
           board_id: string; item_id: string;
           candidate_snapshot: { evidence?: { sourceUpdatedAt?: string | null } };
+          status: "pending_review" | "approved";
+          approved_entity_id: string | null;
+          graph_projection_status: string;
         } | undefined;
         if (!staged) throw new VroConflictError("This Monday submission is no longer pending review. Refresh the Action Inbox.");
         const stagedUpdatedAt = staged.candidate_snapshot?.evidence?.sourceUpdatedAt;
@@ -574,17 +581,37 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           mapping_version: string;
           ontology_version: string;
           candidate_snapshot: Record<string, unknown>;
+          status: "pending_review" | "approved";
+          approved_entity_id: string | null;
+          graph_projection_status: string;
         };
         let mondayReview: MondayReviewRow | null = null;
         if (envelope.mondayReviewId) {
           const result = await tx.execute(sql`
-            SELECT id, board_id, item_id, item_name, source_revision, mapping_version, ontology_version, candidate_snapshot
+            SELECT id, board_id, item_id, item_name, source_revision, mapping_version,
+              ontology_version, candidate_snapshot, status, approved_entity_id, graph_projection_status
             FROM monday_vro_opportunity_reviews
-            WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId} AND status='pending_review'
+            WHERE id=${envelope.mondayReviewId} AND config_id=${who.configId}
+              AND (
+                status='pending_review'
+                OR (status='approved' AND graph_projection_status='succeeded' AND approved_entity_id IS NOT NULL)
+              )
             FOR UPDATE
           `);
           mondayReview = (result.rows[0] as unknown as MondayReviewRow | undefined) ?? null;
           if (!mondayReview) throw new VroConflictError("This Monday submission is no longer pending review. Refresh the Action Inbox.");
+          if (mondayReview.status === "approved") {
+            const existingOpportunity = await tx.select({ businessCaseId: businessCaseLifecycles.businessCaseId })
+              .from(businessCaseLifecycles)
+              .where(and(
+                eq(businessCaseLifecycles.configId, who.configId),
+                eq(businessCaseLifecycles.businessCaseId, mondayReview.approved_entity_id!),
+              ))
+              .limit(1);
+            if (existingOpportunity.length) {
+              throw new VroConflictError("This graph-approved submission already has an Opportunity lifecycle record.");
+            }
+          }
         }
         let sourceOpportunity: BusinessCaseLifecycle | null = null;
         if (entryPoint === "business-case") {
@@ -633,6 +660,9 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
             throw new VroInputError("Choose an adopted VRO benefit linked to the selected project.");
         }
         const [businessCase] = await tx.insert(businessCases).values({
+          ...(mondayReview?.status === "approved" && mondayReview.approved_entity_id
+            ? { id: mondayReview.approved_entity_id }
+            : {}),
           configId: who.configId, name: intake.name, description: intake.problem,
           divisionId: intake.divisionId, divisionName: (await tx.select({ name: divisions.name }).from(divisions)
             .where(eq(divisions.id, intake.divisionId)).limit(1))[0]?.name || "",
@@ -667,7 +697,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           actorId: who.userId,
           at: new Date().toISOString(),
           revision: state.revision,
-          summary: `Monday WorkForm submission "${mondayReview.item_name}" was reviewed and created as an Opportunity draft. The Monday source row was not changed.`,
+          summary: `Monday WorkForm submission "${mondayReview.item_name}" was reviewed and created as an Opportunity draft. Submitted source fields remain preserved; the separate human decision is mirrored to Monday.`,
           snapshot: {
             reviewId: mondayReview.id,
             boardId: mondayReview.board_id,
@@ -713,13 +743,26 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         if (mondayReview) {
           const decision = await tx.execute(sql`
             UPDATE monday_vro_opportunity_reviews
-            SET status='approved', reviewed_by=${who.userId}, reviewed_at=now(),
-              decision_note=${`Opportunity draft ${businessCase.id} created after human review.`},
+            SET status='approved',
+              reviewed_by=COALESCE(reviewed_by, ${who.userId}),
+              reviewed_at=COALESCE(reviewed_at, now()),
+              decision_note=CASE
+                WHEN status='pending_review' THEN ${`Opportunity draft ${businessCase.id} created after human review.`}
+                ELSE decision_note
+              END,
               decision_sync_status='pending', decision_sync_error=NULL,
               decision_synced_at=NULL, graph_projection_status='pending',
               graph_projection_error=NULL, graph_projected_at=NULL,
               approved_entity_id=${businessCase.id}, updated_at=now()
-            WHERE id=${mondayReview.id} AND config_id=${who.configId} AND status='pending_review'
+            WHERE id=${mondayReview.id} AND config_id=${who.configId}
+              AND (
+                status='pending_review'
+                OR (
+                  status='approved'
+                  AND approved_entity_id=${businessCase.id}
+                  AND graph_projection_status='succeeded'
+                )
+              )
             RETURNING id
           `);
           if (!decision.rows.length) throw new VroConflictError("The Monday review changed during submission; no Opportunity draft was saved.");

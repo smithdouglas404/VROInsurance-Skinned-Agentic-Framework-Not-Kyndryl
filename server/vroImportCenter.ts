@@ -28,7 +28,7 @@ import { accessPolicy } from "./roleMiddleware";
 import { getExplicitRequestConfigId } from "./storage";
 import { isAllianzVroCompany } from "./vroAgentStore";
 import { db } from "./db";
-import { appendVroSourceProjection } from "./vroTemporalGraph";
+import { appendVroSourceProjection, type MondayGraphProjection } from "./vroTemporalGraph";
 import { getVroMappedTarget, resolveVroCanonicalReference, validateVroMappedMeasureContext } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
 import { previewSafeRelationalGraphProjection } from "./vroSafeRelationalProjection";
@@ -434,6 +434,73 @@ export function sourceCellEvidence(
           : null,
         value: safeCellValue(raw[sourceColumn]),
       };
+    }),
+  };
+}
+
+type WorkbookProjectionMapping = Pick<z.infer<typeof mappingSchema>, "displayNameColumn" | "fields">;
+
+export function buildExcelVroGraphProjection(input: {
+  configId: string;
+  batchId: string;
+  entityType: string;
+  mappingIdentity: string;
+  mappingVersion: string;
+  sourceKey: string;
+  raw: Record<string, unknown>;
+  mapped: Record<string, unknown>;
+  mapping: WorkbookProjectionMapping;
+  headers: string[];
+  rowNumber: number;
+  sourceFileName: string;
+  sourceFileSha256: string;
+  sheetName: string;
+  startColumn?: number;
+}): MondayGraphProjection {
+  const {
+    configId, batchId, entityType, mappingIdentity, mappingVersion, sourceKey,
+    raw, mapped, mapping, headers, rowNumber, sourceFileName, sourceFileSha256,
+    sheetName, startColumn = 0,
+  } = input;
+  const relationships = Array.isArray(mapped.__resolvedRelationships)
+    ? mapped.__resolvedRelationships as NonNullable<MondayGraphProjection["relationships"]>
+    : [];
+
+  return {
+    configId,
+    boardId: `import:${mappingIdentity}`,
+    itemId: sourceKey,
+    itemName: String(mapped.title || raw[mapping.displayNameColumn] || sourceKey),
+    mappedEntityType: entityType,
+    sourceSystem: "excel",
+    sourceRecordKey: `excel:${configId}:${entityType}:${mappingIdentity}:${sourceKey}`,
+    sourceEventId: batchId,
+    sourceRevision: sourceRevisionFor(raw, mapped),
+    mappingVersion,
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    sourceEvidence: sourceCellEvidence(
+      headers,
+      mapping,
+      raw,
+      rowNumber,
+      sourceFileName,
+      sourceFileSha256,
+      sheetName,
+      startColumn,
+    ),
+    relationships,
+    values: mapping.fields.flatMap(field => {
+      if (RELATION_FIELDS[field.targetField]) return [];
+      const value = mapped[field.targetField];
+      return value === undefined ? [] : [{
+        targetField: field.targetField,
+        sourceColumnId: field.sourceColumnId || field.sourceColumn,
+        sourceColumnTitle: field.sourceColumn,
+        value,
+        unit: typeof mapped.unit === "string" ? mapped.unit : null,
+        currency: typeof mapped.currency === "string" ? mapped.currency : null,
+        periodLabel: typeof mapped.reporting_period === "string" ? mapped.reporting_period : null,
+      }];
     }),
   };
 }
@@ -935,51 +1002,27 @@ export function registerVroImportCenterRoutes(app: Express) {
           unchanged++;
           continue;
         }
-        const sourceRecordKey = `excel:${configId}:${batch.entity_type}:${mappingIdentity}:${row.source_key}`;
-        const values = mapping.fields.flatMap(field => {
-          if (RELATION_FIELDS[field.targetField]) return [];
-          const value = mapped[field.targetField];
-          return value === undefined ? [] : [{
-            targetField: field.targetField,
-            sourceColumnId: field.sourceColumnId || field.sourceColumn,
-            sourceColumnTitle: field.sourceColumn,
-            value,
-            unit: typeof mapped.unit === "string" ? mapped.unit : null,
-            currency: typeof mapped.currency === "string" ? mapped.currency : null,
-            periodLabel: typeof mapped.reporting_period === "string" ? mapped.reporting_period : null,
-          }];
-        });
-        const relations = Array.isArray(mapped.__resolvedRelationships) ? mapped.__resolvedRelationships : [];
-        const sourceRevision = sourceRevisionFor(raw, mapped);
-        const sourceEvidence = sourceCellEvidence(
-          batch.headers as string[],
-          mapping,
+        const projection = buildExcelVroGraphProjection({
+          configId,
+          batchId: String(batch.id),
+          entityType: String(batch.entity_type),
+          mappingIdentity,
+          mappingVersion: `v${batch.mapping_version}`,
+          sourceKey: String(row.source_key),
           raw,
-          Number(row.row_number),
-          String(batch.source_file_name),
-          String(batch.source_file_sha256),
-          String(batch.sheet_name),
-          Number(batch.start_column || 0),
-        );
+          mapped,
+          mapping,
+          headers: batch.headers as string[],
+          rowNumber: Number(row.row_number),
+          sourceFileName: String(batch.source_file_name),
+          sourceFileSha256: String(batch.source_file_sha256),
+          sheetName: String(batch.sheet_name),
+          startColumn: Number(batch.start_column || 0),
+        });
         await db.execute(sql`UPDATE vro_import_rows SET projection_status='pending', projection_error=NULL
           WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
         try {
-          await appendVroSourceProjection({
-            configId,
-            boardId: `import:${mappingIdentity}`,
-            itemId: String(row.source_key),
-            itemName: String(mapped.title || raw[mapping.displayNameColumn] || row.source_key),
-            mappedEntityType: batch.entity_type,
-            sourceSystem: "excel",
-            sourceRecordKey,
-            sourceEventId: batch.id,
-            sourceRevision,
-            mappingVersion: `v${batch.mapping_version}`,
-            ontologyVersion: VRO_ONTOLOGY_VERSION,
-            sourceEvidence,
-            relationships: relations,
-            values,
-          });
+          await appendVroSourceProjection(projection);
           await db.execute(sql`UPDATE vro_import_rows SET status='applied', projection_status='succeeded',
             projection_error=NULL, applied_at=now()
             WHERE id=${row.id} AND config_id=${configId} AND batch_id=${batch.id}`);
