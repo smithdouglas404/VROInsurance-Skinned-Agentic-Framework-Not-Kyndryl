@@ -1505,7 +1505,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
                   <button
                     className={`uv2-stage-button ${activeStage === stage.id ? "is-active" : ""}`}
                     title={stage.skill}
-                    onClick={() => { setActiveStage(stage.id); setWorkTab(stage.id === "measure" ? "kpis" : "overview"); }}
+                    onClick={() => getStageForCommand(stage.id)}
                     role="tab"
                     aria-selected={activeStage === stage.id}
                     type="button"
