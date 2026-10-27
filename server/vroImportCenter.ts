@@ -31,6 +31,10 @@ import { db } from "./db";
 import { appendVroSourceProjection } from "./vroTemporalGraph";
 import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
+import {
+  applySafeRelationalGraphProjection,
+  previewSafeRelationalGraphProjection,
+} from "./vroSafeRelationalProjection";
 
 const ENTITY_TYPES = VRO_IMPORTABLE_ENTITY_TYPES;
 type EntityType = VroImportableEntityType;
@@ -482,6 +486,38 @@ export function registerVroImportCenterRoutes(app: Express) {
         ],
       })),
     });
+  });
+
+  app.post("/api/admin/import-center/safe-relational/preview", submitter, async (req, res) => {
+    try {
+      const configId = await authorizeAllianz(req, res);
+      if (!configId) return;
+      const preview = await previewSafeRelationalGraphProjection(configId);
+      res.json(preview);
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : "Could not preview the existing SAFe records." });
+    }
+  });
+
+  app.post("/api/admin/import-center/safe-relational/apply", admin, async (req, res) => {
+    try {
+      const configId = await authorizeAllianz(req, res);
+      if (!configId) return;
+      const body = z.object({
+        fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+        reviewed: z.literal(true),
+      }).strict().safeParse(req.body);
+      if (!body.success) {
+        return res.status(400).json({ error: "Review the preview and submit its fingerprint before applying." });
+      }
+      const result = await applySafeRelationalGraphProjection(configId, body.data.fingerprint, actor(req).id);
+      broadcastVroRefresh(configId);
+      res.json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not apply the SAFe projection.";
+      const status = /changed after preview|identity conflicts/i.test(message) ? 409 : 500;
+      res.status(status).json({ error: message });
+    }
   });
 
   app.get("/api/admin/import-center", submitter, async (req, res) => {

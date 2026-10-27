@@ -5,6 +5,7 @@ import {
   RefreshCw, Save, Upload, XCircle,
 } from "lucide-react";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { SafeRelationalProjectionCard } from "@/components/vro/SafeRelationalProjectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -448,6 +449,8 @@ export default function VroImportCenterPage() {
           </Button>
         </div>
       </header>
+
+      <SafeRelationalProjectionCard configId={configId} canAdmin={canAdmin} />
 
       {!configId && (
         <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

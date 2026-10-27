@@ -14,6 +14,8 @@ export interface MondayGraphProjection {
   mappedEntityId?: string;
   sourceSystem?: string;
   sourceRecordKey?: string;
+  /** Source row is authoritative for canonical-node provenance after conflict checks. */
+  promoteSourceIdentity?: boolean;
   sourceEventId: string;
   sourceRevision: string;
   sourceUpdatedAt?: Date | null;
@@ -32,6 +34,8 @@ export interface MondayGraphProjection {
     direction?: "outgoing" | "incoming";
     validFrom?: Date | null;
     validTo?: Date | null;
+    /** This edge only references the target; it does not assert target metadata. */
+    referenceOnly?: boolean;
   }>;
   values: Array<{
     targetField: string;
@@ -194,9 +198,10 @@ async function upsertEntity(
     entityType: string;
     canonicalKey: string;
     displayName: string;
-    sourceSystem: string;
-    sourceRecordKey: string;
+    sourceSystem: string | null;
+    sourceRecordKey: string | null;
     sourceIdentity: Record<string, unknown>;
+    promoteSourceIdentity?: boolean;
   },
 ): Promise<string> {
   const result = await tx.execute(sql`
@@ -208,6 +213,14 @@ async function upsertEntity(
     ON CONFLICT (config_id, entity_type, canonical_key)
     DO UPDATE SET
       display_name = EXCLUDED.display_name,
+      source_system = CASE WHEN ${input.promoteSourceIdentity === true}
+        THEN EXCLUDED.source_system
+        ELSE COALESCE(vro_graph_entities.source_system, EXCLUDED.source_system)
+      END,
+      source_record_key = CASE WHEN ${input.promoteSourceIdentity === true}
+        THEN EXCLUDED.source_record_key
+        ELSE COALESCE(vro_graph_entities.source_record_key, EXCLUDED.source_record_key)
+      END,
       source_identity = vro_graph_entities.source_identity || EXCLUDED.source_identity,
       updated_at = now()
     RETURNING id
@@ -276,6 +289,7 @@ async function persistProjection(
     sourceSystem,
     sourceRecordKey,
     sourceIdentity,
+    promoteSourceIdentity: true,
   });
   await recordEntityVersion(tx, { entityId: sourceEntityId, displayName: projection.itemName, sourceIdentity }, projection);
 
@@ -319,6 +333,7 @@ async function persistProjection(
     sourceSystem,
     sourceRecordKey,
     sourceIdentity: targetIdentity,
+    promoteSourceIdentity: projection.promoteSourceIdentity === true,
   });
   await recordEntityVersion(tx, { entityId: targetEntityId, displayName: projection.itemName, sourceIdentity: targetIdentity }, projection);
 
@@ -373,11 +388,13 @@ async function persistProjection(
       entityType: relationship.entityType,
       canonicalKey: `vro:${relationship.entityType}:${relationship.entityId}`,
       displayName: targetName,
-      sourceSystem,
-      sourceRecordKey,
+      sourceSystem: relationship.referenceOnly ? null : sourceSystem,
+      sourceRecordKey: relationship.referenceOnly ? null : sourceRecordKey,
       sourceIdentity: targetIdentity,
     });
-    await recordEntityVersion(tx, { entityId: targetId, displayName: targetName, sourceIdentity: targetIdentity }, projection);
+    if (!relationship.referenceOnly) {
+      await recordEntityVersion(tx, { entityId: targetId, displayName: targetName, sourceIdentity: targetIdentity }, projection);
+    }
     const incoming = relationship.direction === "incoming";
     await writeRelationship(
       incoming ? targetId : targetEntityId,

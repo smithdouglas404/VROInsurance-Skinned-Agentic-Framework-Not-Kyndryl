@@ -106,3 +106,9 @@ Temporal graph projections for native AI runs should retain tenant-scoped run, s
 **Why:** Agent inputs can contain sensitive business details; immutable fingerprints and generated outputs provide traceability without copying the full input into another data store.
 
 **How to apply:** Project only the minimum evidence needed to reproduce the decision context. Keep raw inputs in their existing protected store and never broaden tenant scope to simplify graph queries.
+
+Graph references do not establish the target node's source ownership or metadata. A canonical node's provenance must come from its own source row, not the first record that links to it.
+
+**Why:** A bulk SAFe projection can encounter a project or portfolio as a relationship target before it processes that entity's own row, which otherwise leaves misleading source pointers and metadata history.
+
+**How to apply:** Mark reference-only edges, avoid recording target metadata from them, and promote canonical source identity only from a reviewed direct projection. Verify the post-apply graph has no source-identity conflicts.

@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../server/db";
 import {
   appendVroSourceProjection,
+  appendVroSourceProjections,
   buildVroBusinessCaseDiscoveryGraphProjections,
   buildVroBusinessCaseQuestionUpdateProjection,
   buildVroMnaAgentRunGraphProjections,
@@ -74,6 +75,77 @@ test("native skill runs, findings and recommendations map to versioned graph ent
   assert.equal(projections[2].relationships?.[0].direction, "incoming");
   assert.ok(projections.every(item => item.factType === "agent_output"));
   assert.equal("input" in (projections[0].sourceEvidence || {}), false);
+});
+
+test("reference-only graph links do not steal a canonical node's source provenance", {
+  skip: !dbAvailable,
+}, async () => {
+  const tag = randomUUID();
+  const configId = `provenance-${tag}`;
+  const childId = `child-${tag}`;
+  const parentId = `parent-${tag}`;
+  const parentSourceKey = `projects:${parentId}`;
+
+  try {
+    await appendVroSourceProjections([
+      {
+        configId,
+        boardId: "features",
+        itemId: childId,
+        itemName: "Child feature",
+        mappedEntityType: "safe_feature",
+        mappedEntityId: childId,
+        sourceSystem: "vro-relational",
+        sourceRecordKey: `features:${childId}`,
+        sourceEventId: "feature-revision-1",
+        sourceRevision: "feature-revision-1",
+        mappingVersion: "test-reference-provenance-v1",
+        promoteSourceIdentity: true,
+        relationships: [{
+          predicate: "belongs_to_project",
+          entityType: "project",
+          entityId: parentId,
+          displayName: "Parent project",
+          referenceOnly: true,
+        }],
+        values: [],
+      },
+      {
+        configId,
+        boardId: "projects",
+        itemId: parentId,
+        itemName: "Parent project",
+        mappedEntityType: "project",
+        mappedEntityId: parentId,
+        sourceSystem: "vro-relational",
+        sourceRecordKey: parentSourceKey,
+        sourceEventId: "project-revision-1",
+        sourceRevision: "project-revision-1",
+        mappingVersion: "test-reference-provenance-v1",
+        promoteSourceIdentity: true,
+        values: [],
+      },
+    ]);
+
+    const graph = await readVroTemporalGraph(configId);
+    const parent = graph.entities.find(entity =>
+      entity.entity_type === "project" && entity.canonical_key === `vro:project:${parentId}`,
+    );
+    assert.ok(parent);
+    assert.equal(parent.source_system, "vro-relational");
+    assert.equal(parent.source_record_key, parentSourceKey);
+
+    const versions = await db.execute<{ source_record_key: string }>(sql`
+      SELECT source_record_key
+      FROM vro_graph_entity_versions
+      WHERE config_id = ${configId} AND entity_id = ${parent.id}
+    `);
+    assert.deepEqual(versions.rows.map(row => row.source_record_key), [parentSourceKey]);
+  } finally {
+    await db.execute(sql`DELETE FROM vro_graph_facts WHERE config_id = ${configId}`);
+    await db.execute(sql`DELETE FROM vro_graph_relationships WHERE config_id = ${configId}`);
+    await db.execute(sql`DELETE FROM vro_graph_entities WHERE config_id = ${configId}`);
+  }
 });
 
 test("Business Case discovery history maps questions and unapproved proposals without copying its intake", () => {
