@@ -637,6 +637,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     const matchingSegments = data.data.divisions.filter(segment =>
       segment.name.trim().toLowerCase() === segmentName.toLowerCase());
     const opportunityTypeResult = projectOpportunityTypeSchema.safeParse(sourceValue("opportunityType"));
+    const opportunityTitle = sourceText("title").trim() || review.item_name;
     const description = sourceText("description") || sourceText("problem");
     const regulatoryValue = sourceValue("regulatoryNature");
     const isRegulatory = typeof regulatoryValue === "boolean"
@@ -647,7 +648,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     setForm({
       ...base,
       entryPoint: "opportunity",
-      name: review.item_name,
+      name: opportunityTitle,
       problem: description,
       divisionId: matchingSegments.length === 1 ? matchingSegments[0].id : "",
       opportunityType: opportunityTypeResult.success ? opportunityTypeResult.data : null,
@@ -657,7 +658,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     });
     setPendingMondayReviewId(review.id);
     setPendingMondayReview({
-      item_name: review.item_name,
+      item_name: opportunityTitle,
       source_revision: review.source_revision,
       mapping_version: review.mapping_version,
     });

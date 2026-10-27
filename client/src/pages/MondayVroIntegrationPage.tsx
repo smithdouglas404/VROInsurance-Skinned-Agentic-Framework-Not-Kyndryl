@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Loader2, Network, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Network, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -84,6 +84,29 @@ type GraphResponse = {
   scope: string;
 };
 
+type GraphResetCounts = {
+  entities: number;
+  entityVersions: number;
+  facts: number;
+  relationships: number;
+};
+
+type GraphResetPreview = {
+  counts: GraphResetCounts;
+  approvedReviewsToRequeue: number;
+  confirmationPhrase: string;
+  scope: string;
+  reversible: false;
+  preservedData: string[];
+};
+
+type GraphResetResponse = {
+  ok: boolean;
+  deleted: GraphResetCounts;
+  approvedReviewsQueuedForReprojection: number;
+  message: string;
+};
+
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
@@ -109,6 +132,8 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
   const [extraFieldMappings, setExtraFieldMappings] = useState<ExtraFieldMapping[]>([]);
   const [mappingPreview, setMappingPreview] = useState<VroMappingPreviewSummary | null>(null);
   const [mappingPreviewFingerprint, setMappingPreviewFingerprint] = useState("");
+  const [graphResetPreview, setGraphResetPreview] = useState<GraphResetPreview | null>(null);
+  const [graphResetConfirmation, setGraphResetConfirmation] = useState("");
 
   const setupQuery = useQuery({
     queryKey: ["admin", "monday-vro-setup", configId],
@@ -335,6 +360,50 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
     onError: error => toast.error(error instanceof Error ? error.message : "Could not retry the Monday decision mirror."),
   });
 
+  const previewGraphResetMutation = useMutation({
+    mutationFn: async () => readJson<GraphResetPreview>(
+      await tenantFetchForConfig(configId, "/api/vro/monday-integration/graph-reset-preview"),
+    ),
+    onSuccess: preview => {
+      setGraphResetPreview(preview);
+      setGraphResetConfirmation("");
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not preview the graph reset."),
+  });
+
+  const resetGraphMutation = useMutation({
+    mutationFn: async () => {
+      if (!graphResetPreview) throw new Error("Preview the current graph before resetting it.");
+      return readJson<GraphResetResponse>(
+        await tenantFetchForConfig(configId, "/api/vro/monday-integration/graph-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            confirmationPhrase: graphResetPreview.confirmationPhrase,
+            expectedPreview: {
+              counts: graphResetPreview.counts,
+              approvedReviewsToRequeue: graphResetPreview.approvedReviewsToRequeue,
+            },
+          }),
+        }),
+      );
+    },
+    onSuccess: async result => {
+      toast.success(`${result.message} ${result.approvedReviewsQueuedForReprojection} approved review(s) can be explicitly reprojected.`);
+      setGraphResetPreview(null);
+      setGraphResetConfirmation("");
+      await Promise.all([
+        graphQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["admin", "monday-vro-decision-syncs", configId] }),
+      ]);
+    },
+    onError: error => {
+      setGraphResetPreview(null);
+      setGraphResetConfirmation("");
+      toast.error(error instanceof Error ? error.message : "The graph was not reset. Preview it again before retrying.");
+    },
+  });
+
   const disconnectMutation = useMutation({
     mutationFn: async (endpointId: string) => readJson(
       await tenantFetchForConfig(configId, `/api/vro/monday-integration/webhooks/${encodeURIComponent(endpointId)}`, { method: "DELETE" }),
@@ -478,6 +547,12 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                       <p className="mt-2 text-[10px] text-slate-500">
                         Mapping {review.mapping_version} · source revision {review.source_revision}
                       </p>
+                      <Link
+                        href={`/value-office?tab=opportunities&create=opportunity&mondayReview=${encodeURIComponent(review.id)}`}
+                        className="mt-3 inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                      >
+                        Complete human review in Opportunity intake <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
                     </article>
                   ))}
                 </div>
@@ -828,6 +903,83 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                     </div>
                   ) : null}
                 </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card data-testid="vro-temporal-graph-reset">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base text-red-800">
+                <AlertCircle className="h-4 w-4" /> Reset projected graph
+              </CardTitle>
+              <CardDescription>
+                This is a tenant-scoped, irreversible deletion of graph entities, versions, facts, and relationships. It preserves Monday submissions, source items, mappings, and human decisions. Approved Monday reviews will be queued for explicit reprojection, not replayed automatically.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!graphResetPreview ? (
+                <>
+                  <p className="text-xs text-slate-600">
+                    Scope: the selected Allianz development workspace only. Graph deletion is disabled in production.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => previewGraphResetMutation.mutate()}
+                    disabled={!configId || previewGraphResetMutation.isPending}
+                  >
+                    {previewGraphResetMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                    Preview graph reset
+                  </Button>
+                </>
+              ) : (
+                <div className="space-y-3 rounded-md border border-red-200 bg-red-50 p-3">
+                  <div className="flex flex-wrap gap-2 text-xs text-slate-700">
+                    <Badge variant="outline">{graphResetPreview.counts.entities} entities</Badge>
+                    <Badge variant="outline">{graphResetPreview.counts.entityVersions} entity versions</Badge>
+                    <Badge variant="outline">{graphResetPreview.counts.facts} facts</Badge>
+                    <Badge variant="outline">{graphResetPreview.counts.relationships} relationships</Badge>
+                    <Badge variant="outline">{graphResetPreview.approvedReviewsToRequeue} approved reviews to requeue</Badge>
+                  </div>
+                  <p className="text-xs font-medium text-red-900">
+                    Scope: {graphResetPreview.scope}. This cannot be undone. Source submissions and mappings remain; approved review records will be marked for explicit reprojection.
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600">
+                    {graphResetPreview.preservedData.map(value => <li key={value}>{value}</li>)}
+                  </ul>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Type {graphResetPreview.confirmationPhrase} to confirm
+                    <input
+                      className={selectClass}
+                      value={graphResetConfirmation}
+                      onChange={event => setGraphResetConfirmation(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => resetGraphMutation.mutate()}
+                      disabled={graphResetConfirmation !== graphResetPreview.confirmationPhrase || resetGraphMutation.isPending}
+                    >
+                      {resetGraphMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                      Delete projected graph
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setGraphResetPreview(null);
+                        setGraphResetConfirmation("");
+                      }}
+                      disabled={resetGraphMutation.isPending}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
               )}
             </CardContent>
           </Card>

@@ -26,6 +26,12 @@ import {
   resolveMondayVroReviewDecisionColumns,
   syncSavedMondayVroReviewDecision,
 } from "./mondayVroReviewDecision";
+import {
+  previewVroTemporalGraphReset,
+  resetVroTemporalGraphForConfig,
+  VRO_GRAPH_RESET_CONFIRMATION,
+  VroTemporalGraphPreviewChangedError,
+} from "./vroTemporalGraphAdmin";
 
 export type MondayVroMethodology = "waterfall" | "safe";
 
@@ -372,6 +378,78 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     } catch (error) {
       res.status(error instanceof z.ZodError ? 400 : 500).json({
         error: error instanceof Error ? error.message : "Could not retry the Monday decision mirror.",
+      });
+    }
+  });
+  app.get("/api/vro/monday-integration/graph-reset-preview", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      if (process.env.NODE_ENV === "production") {
+        res.status(403).json({ error: "Graph deletion is disabled in production." });
+        return;
+      }
+      const preview = await previewVroTemporalGraphReset(configId);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({
+        ...preview,
+        confirmationPhrase: VRO_GRAPH_RESET_CONFIRMATION,
+        scope: "Allianz development workspace",
+        reversible: false,
+        preservedData: ["Monday submissions and source items", "saved mappings", "review decisions and source snapshots"],
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : "Could not preview the VRO graph reset.",
+      });
+    }
+  });
+  app.post("/api/vro/monday-integration/graph-reset", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      if (process.env.NODE_ENV === "production") {
+        res.status(403).json({ error: "Graph deletion is disabled in production." });
+        return;
+      }
+      const actorId = authenticatedUserId(req);
+      if (!actorId) {
+        res.status(401).json({ error: "Sign in as a tenant admin to reset the graph." });
+        return;
+      }
+      const body = z.object({
+        confirmationPhrase: z.literal(VRO_GRAPH_RESET_CONFIRMATION),
+        expectedPreview: z.object({
+          counts: z.object({
+            entities: z.number().int().nonnegative(),
+            entityVersions: z.number().int().nonnegative(),
+            facts: z.number().int().nonnegative(),
+            relationships: z.number().int().nonnegative(),
+          }).strict(),
+          approvedReviewsToRequeue: z.number().int().nonnegative(),
+        }).strict(),
+      }).strict().parse(req.body);
+      const result = await resetVroTemporalGraphForConfig(configId, body.expectedPreview, actorId);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({
+        ok: true,
+        deleted: result.counts,
+        approvedReviewsQueuedForReprojection: result.approvedReviewsToRequeue,
+        message: "The tenant graph projection was cleared. Source records and saved decisions were preserved.",
+      });
+    } catch (error) {
+      if (error instanceof VroTemporalGraphPreviewChangedError) {
+        res.status(409).json({ error: error.message, currentPreview: error.currentPreview });
+        return;
+      }
+      res.status(error instanceof z.ZodError ? 400 : 500).json({
+        error: error instanceof Error ? error.message : "Could not reset the VRO graph.",
       });
     }
   });
