@@ -18,3 +18,8 @@ export function unifiedWorkbenchRecordPath(kind: UnifiedWorkbenchRecordKind, rec
   if (!id) throw new Error("A record ID is required.");
   return `/value-office?tab=${recordTabs[kind]}&${recordParams[kind]}=${encodeURIComponent(id)}`;
 }
+
+export function unifiedWorkbenchRecordId(search: string): string | null {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return params.get("opportunity") || params.get("case") || params.get("project");
+}

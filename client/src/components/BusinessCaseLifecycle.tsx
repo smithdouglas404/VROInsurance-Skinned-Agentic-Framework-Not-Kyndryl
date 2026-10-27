@@ -21,6 +21,7 @@ import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Downl
 import { LiveProjectKpis } from "@/components/value/LiveProjectKpis";
 import { VroPlanningWorkbook } from "@/components/value/VroPlanningWorkbook";
 import type { WorkbookCaseReview } from "@/lib/vroPlanningWorkbook";
+import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
   "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
@@ -1125,7 +1126,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       {lifecycle ? <div className="space-y-4">
         <Card><CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
           <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p>
-            {lifecycle.sourceOpportunityId && <Link className="mt-2 inline-flex text-sm text-primary underline" href={workbench ? `/value-office?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}` : `/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}`}>
+            {lifecycle.sourceOpportunityId && <Link className="mt-2 inline-flex text-sm text-primary underline" href={workbench ? unifiedWorkbenchRecordPath("opportunity", lifecycle.sourceOpportunityId) : `/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}`}>
               From Project Opportunity: {sourceOpportunityName(lifecycle.sourceOpportunityId)}
             </Link>}
           </div>
@@ -1224,7 +1225,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
                <div className="rounded border p-3 text-sm"><strong>2. Executive review</strong><p className="my-1 text-xs text-muted-foreground">The executive records a version-bound decision and comments after assessment. Approval advances to funding review; it does not authorize funding.</p>
                  {lifecycle.stage === "executive-review"
                    ? <div className="space-y-2"><p className="text-xs text-muted-foreground">The executive decision is waiting in the Action Inbox.</p>
-                     <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>
+                     <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={workbench ? `/value-office?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}` : `/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>
                    : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "executive")?.decision || "After discovery"}</Badge>}</div>
                <div className="rounded border p-3 text-sm"><strong>3. CFO / Finance funding review</strong><p className="my-1 text-xs text-muted-foreground">An assigned company Admin or CFO reviews the version-bound funding packet. An Admin may approve the same case they sponsored.</p>
                 {(lifecycle.stage === "draft" || lifecycle.stage === "assessment-approved") && !discoveryComplete && <Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => void runAutomaticDiscovery(lifecycle.caseId, lifecycle.version)}><Sparkles className="mr-1 h-4 w-4" />Run planning review</Button>}
@@ -1358,8 +1359,8 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
             </div>;
           })}</div>}
           {linkedProject && <div className="flex flex-wrap gap-2 rounded-md bg-primary/5 p-3">
-            <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/project/${encodeURIComponent(linkedProject.id)}`}>Open linked project <ArrowUpRight className="h-4 w-4" /></a>
-            <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/segment/${encodeURIComponent(lifecycle.intake.divisionId)}`}>Open business segment <ArrowUpRight className="h-4 w-4" /></a>
+            <Link className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? unifiedWorkbenchRecordPath("project", linkedProject.id) : `/project/${encodeURIComponent(linkedProject.id)}`}>Open linked project <ArrowUpRight className="h-4 w-4" /></Link>
+            <Link className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? "/value-office?tab=program" : `/segment/${encodeURIComponent(lifecycle.intake.divisionId)}`}>Open business segment <ArrowUpRight className="h-4 w-4" /></Link>
             {lifecycle.vroBenefitId && <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? `/value-office?tab=program&benefit=${encodeURIComponent(lifecycle.vroBenefitId)}` : `/dashboard/vro?benefit=${encodeURIComponent(lifecycle.vroBenefitId)}`}>Open VRO value case <ArrowUpRight className="h-4 w-4" /></a>}
           </div>}
            {lifecycle.intake.documents.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Supporting links</h3>{lifecycle.intake.documents.map(document => <a key={document.url} target="_blank" rel="noreferrer" className="block text-sm underline" href={document.url}>{document.title} {document.note && `· ${document.note}`}</a>)}</div>}

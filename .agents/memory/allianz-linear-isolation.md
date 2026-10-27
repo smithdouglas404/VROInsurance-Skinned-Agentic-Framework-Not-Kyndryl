@@ -9,4 +9,4 @@ Only work on the issue range the owner explicitly assigns. Do not expand into ad
 
 **Why:** The same Linear workspace contains multiple distinct applications, and the owner requires both Allianz work and the current work batch to stay clearly scoped.
 
-**How to apply:** Before any Linear write, confirm the target project and current issue/document inventory, show the owner a preview when requested, and read back only the saved Allianz-project changes. For implementation, use only the assigned issue range; finish coding and acceptance checks before documentation or Linear status changes, then report completion and ask for the next range.
+**How to apply:** Before any Linear write, confirm the target project and current issue/document inventory, show the owner a preview when requested, and read back only the saved Allianz-project changes. Work only the assigned range; fix scoped defects rather than reporting findings alone, finish coding and acceptance checks before documentation or Linear status changes, then report completion and ask for the next range.

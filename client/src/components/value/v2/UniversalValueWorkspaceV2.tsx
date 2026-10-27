@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useSearch } from "wouter";
-import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
+import { unifiedWorkbenchRecordId, unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 import ValueOperationsPage from "@/pages/ValueOperationsPage";
 import {
   Activity,
@@ -435,7 +435,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
   useEffect(() => {
     const params = new URLSearchParams(currentSearch);
     const requestedTab = params.get("tab");
-    const recordId = params.get("case") || params.get("project");
+    const recordId = unifiedWorkbenchRecordId(currentSearch);
     if (recordId) {
       const journey = journeys.find((item) => item.opportunity?.id === recordId
         || item.businessCase?.id === recordId || item.project?.id === recordId);
@@ -466,8 +466,9 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
   const clearEmbeddedValueOpsRoute = () => {
     if (isDesignSample || !currentLocation.startsWith("/value-office") || !currentSearch) return;
     const params = new URLSearchParams(currentSearch);
-    if (!params.has("tab") && !params.has("case") && !params.has("project")) return;
+    if (!params.has("tab") && !params.has("opportunity") && !params.has("case") && !params.has("project")) return;
     params.delete("tab");
+    params.delete("opportunity");
     params.delete("case");
     params.delete("project");
     const remaining = params.toString();
@@ -1290,7 +1291,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
       }
       if (activeStage === "discover") return <BusinessCaseLifecycle view="opportunities" />;
       if (activeStage === "plan") return <BusinessCaseLifecycle view="business-cases" />;
-      if (activeStage === "measure") return <KPIAttributionPanel />;
+      if (activeStage === "measure") return <KPIAttributionPanel workbench />;
       if (activeStage === "optimize") {
         return <div className="uv2-gate-panel">
           <div className="uv2-gate-icon"><Inbox size={19} /></div>
@@ -1533,7 +1534,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
             : <BusinessCaseLifecycle view="business-cases" workbench />)}
           {activeNav === "kpis" && (isDesignSample
             ? renderKpis()
-            : <KPIAttributionPanel />)}
+            : <KPIAttributionPanel workbench />)}
           {activeNav === "skills" && (isDesignSample ? renderSkills() : <ValueOperationsPage embedded />)}
           {activeNav === "inbox" && (isDesignSample ? renderInboxScreen() : <ValueOperationsPage embedded />)}
           {activeNav === "program" && <div className="uv2-screen-view">{isDesignSample

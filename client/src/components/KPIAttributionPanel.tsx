@@ -45,6 +45,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useCapabilities } from "@/hooks/use-capabilities";
 import { createKpiWorkbookTemplate } from "@/lib/kpiSpreadsheet";
 import { KpiSpreadsheetImport } from "@/components/KpiSpreadsheetImport";
+import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 
 interface DbKpi {
   id: string;
@@ -246,12 +247,15 @@ function displayKpiOrigin(kpi: DbKpi): string {
   return "Source-fed · read-only; corrections require source review";
 }
 
-export function KPIAttributionPanel() {
+export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean } = {}) {
   const config = useCompanyConfig();
   const capabilities = useCapabilities();
   const isConfigResolved = useCompanyConfigResolved();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
+  const projectPath = (id: string) => workbench
+    ? unifiedWorkbenchRecordPath("project", id)
+    : `/project/${encodeURIComponent(id)}`;
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window === "undefined") return "metrics";
     const requested = new URLSearchParams(window.location.search).get("kpiView");
@@ -716,7 +720,7 @@ export function KPIAttributionPanel() {
                         {kpi.improvementDirection && <p className="mt-2 text-xs text-muted-foreground">Improvement direction: {kpi.improvementDirection} is better</p>}
                         {kpi.dataSourceUrl && /^https?:\/\//i.test(kpi.dataSourceUrl) && <a href={kpi.dataSourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-[var(--color-brand-primary)] underline">View evidence source</a>}
                         {canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}><Pencil size={13} className="mr-2" />Edit KPI</Button>}
-                        <div className="mt-3"><MetricLinks coverage={annotation} onNavigate={(id) => navigate(`/project/${id}`)} /></div>
+                        <div className="mt-3"><MetricLinks coverage={annotation} onNavigate={(id) => navigate(projectPath(id))} /></div>
                         <button type="button" className="mt-3 flex w-full justify-center text-muted-foreground" onClick={() => setExpandedKpi(expanded ? null : kpi.id)} aria-expanded={expanded}>
                           {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                         </button>
@@ -753,7 +757,7 @@ export function KPIAttributionPanel() {
               <Card key={project.projectId} className="border-l-4 border-l-slate-300" data-testid={`project-mapping-row-${project.projectId}`}>
                 <CardContent className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <button type="button" className="text-left" onClick={() => navigate(`/project/${project.projectId}`)}>
+                    <button type="button" className="text-left" onClick={() => navigate(projectPath(project.projectId))}>
                       <h3 className="font-semibold text-[var(--color-brand-primary)] hover:underline">{project.projectName}</h3>
                       <p className="text-xs text-muted-foreground">{project.divisionName}</p>
                     </button>
@@ -803,7 +807,7 @@ export function KPIAttributionPanel() {
           {visibleProjects.filter((project) => project.gaps.length > 0).map((project) => (
             <Card key={project.projectId}>
               <CardContent className="p-4">
-                <button className="font-medium text-[var(--color-brand-primary)] hover:underline" onClick={() => navigate(`/project/${project.projectId}`)}>{project.projectName}</button>
+                <button className="font-medium text-[var(--color-brand-primary)] hover:underline" onClick={() => navigate(projectPath(project.projectId))}>{project.projectName}</button>
                 {project.gaps.map((gap) => <div key={gap} className="mt-1 text-sm text-muted-foreground">{gap}</div>)}
                 {canEdit && <Button className="mt-3" size="sm" variant="outline" onClick={() => openCreate(project.projectId)}>Add project KPI</Button>}
               </CardContent>

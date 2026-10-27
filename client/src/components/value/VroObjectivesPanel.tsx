@@ -12,6 +12,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import { buildVroServiceCatalog, type VroServiceCatalogEntry } from "@shared/vroServiceCatalog";
 import { buildVroOeStrategyBridge } from "@shared/vroOeStrategyBridge";
+import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 import { VroFocusBillingImport } from "./VroFocusBillingImport";
 import "./vro-objectives-panel.css";
 
@@ -643,9 +644,13 @@ function ObjectiveDetail({
         const result = calculateVroObjectiveProject(project);
         return <article className="vro-project" key={project.projectId}>
           <header className="vro-project__header">
-            <div><Link href={`/project/${encodeURIComponent(project.projectId)}`} className="vro-project__link">{project.name}<ArrowUpRight size={14} /></Link>
+            <div><Link href={workbench
+              ? unifiedWorkbenchRecordPath("project", project.projectId)
+              : `/project/${encodeURIComponent(project.projectId)}`} className="vro-project__link">{project.name}<ArrowUpRight size={14} /></Link>
               <p>{project.divisionId
-                ? <Link href={`/division/${encodeURIComponent(project.divisionId)}`}>{project.divisionName || "View business segment"}</Link>
+                ? <Link href={workbench
+                  ? "/value-office?tab=program"
+                  : `/division/${encodeURIComponent(project.divisionId)}`}>{project.divisionName || "View business segment"}</Link>
                 : "Enterprise"}{project.valueStreamId ? " · Value stream linked" : ""}</p>
             </div>
             <span>{project.cases.length} linked {project.cases.length === 1 ? "case" : "cases"}</span>
@@ -701,7 +706,7 @@ function ObjectiveDetail({
         </article>;
       })}
     </div>
-    <p className="vro-objective-detail__finance-note">Review operating inputs above. <Link href="/value-operations">Open Value monitoring for benefit adoption and Finance reviews.</Link></p>
+    <p className="vro-objective-detail__finance-note">Review operating inputs above. <Link href={workbench ? "/value-office?tab=value" : "/value-operations"}>Open Value monitoring for benefit adoption and Finance reviews.</Link></p>
   </section>;
 }
 
