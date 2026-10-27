@@ -1,6 +1,7 @@
 import { generateObject } from "ai";
 import { and, asc, desc, eq, isNull, gt, inArray } from "drizzle-orm";
 import { MNA_INTERRUPTED_MESSAGE, MNA_RUN_TIMEOUT_MS, startMnaRunRecovery } from "./mnaRunRecovery";
+import { appendVroSourceProjections, buildVroMnaAgentRunGraphProjections } from "./vroTemporalGraph";
 import { z } from "zod";
 import {
   mnaAgentInbox,
@@ -21,6 +22,7 @@ import {
   notifications,
 } from "@shared/schema";
 import { canAutoExecuteMnaAction, isHumanOnlyMnaAction, MNA_AGENT_ACTION_TYPES } from "@shared/mnaAgentPolicy";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { eligibleMnaOwners, prepareMnaOperationalAction, applyMnaOperationalAction, MnaOperationalProposalError } from "./mnaOperationalActions";
 import { unsupportedMnaNumbers, unsupportedMnaTemporalClaims } from "@shared/mnaAgentGrounding";
 import { calculateMnaDealMetrics } from "@shared/mnaMetrics";
@@ -578,6 +580,37 @@ ${JSON.stringify(snapshot.context)}`,
       completedAt: new Date(),
     }).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId)));
     });
+    if (configId === ALLIANZ_VRO_CONFIG_ID) {
+      try {
+        const [completedRun, persistedInsights] = await Promise.all([
+          db.select().from(mnaAgentRuns).where(and(eq(mnaAgentRuns.configId, configId), eq(mnaAgentRuns.id, runId))).limit(1),
+          db.select().from(mnaAgentInsights).where(and(eq(mnaAgentInsights.configId, configId), eq(mnaAgentInsights.runId, runId))),
+        ]);
+        if (completedRun[0]?.status === "completed") {
+          const ruleSnapshot = Array.isArray(completedRun[0].ruleSnapshot)
+            ? completedRun[0].ruleSnapshot as Array<{ id?: string; ruleKey?: string; version?: number; name?: string; autonomyMode?: string }>
+            : [];
+          await appendVroSourceProjections(buildVroMnaAgentRunGraphProjections({
+            configId,
+            deal: {
+              id: snapshot.context.deal.id,
+              name: snapshot.context.deal.name,
+              acquirer: snapshot.context.deal.acquirer,
+              target: snapshot.context.deal.target,
+              transactionSide: snapshot.context.deal.transactionSide,
+              stage: snapshot.context.deal.stage,
+              status: snapshot.context.deal.status,
+            },
+            run: completedRun[0],
+            inputSnapshot: snapshot.context,
+            ruleSnapshot,
+            insights: persistedInsights,
+          }));
+        }
+      } catch (error) {
+        console.error("[M&A Agent] Run saved; temporal graph projection failed:", error);
+      }
+    }
   } catch (error) {
     if (!claimed) {
       console.error("[M&A Agent] Could not claim run:", error);

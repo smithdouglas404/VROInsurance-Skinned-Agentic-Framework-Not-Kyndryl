@@ -8,6 +8,11 @@ import multer from "multer";
 import { PDFParse } from "pdf-parse";
 import { extractSourceDocument, MAX_SOURCE_DOCUMENT_BYTES, SourceDocumentError, validateSourceDocumentContent } from "./sourceDocumentExtract";
 import { db } from "./db";
+import {
+  appendVroSourceProjections,
+  buildVroBusinessCaseDiscoveryGraphProjections,
+  buildVroBusinessCaseQuestionUpdateProjection,
+} from "./vroTemporalGraph";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
 import { ALLIANZ_VRO_CONFIG_ID, businessCaseVroInputs, calculateVroValue, getVroArea, VroConflictError, VroInputError } from "@shared/vroAgent";
@@ -784,12 +789,16 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         });
         throw new LifecycleHttpError(502, "The configured Claude provider could not complete discovery. Your case is saved; no questions were fabricated.");
       }
+      let savedDiscoveryRunId = "";
+      let savedQuestionIds: string[] = [];
       const { state } = await lockedCase(who.configId, req.params.id, async (state) => {
         if (state.version !== body.expectedVersion || state.revision !== discoveryRevision) throw new VroConflictError("The case changed while discovery was running; refresh and retry.");
         const next = structuredClone(state), now = new Date().toISOString();
         const questions = uniqueDiscoveryQuestions(generated.questions, next.questions).map(q => ({ id: crypto.randomUUID(), question: q.question, required: q.required,
           suggestedBy: `opportunity-discovery; ${governedSkills.map(s => s.id).join(", ")}`, answered: "", answeredBy: "", answeredAt: "", evidence: "", sourceDetails: "" }));
         const runId = crypto.randomUUID(), questionIds = questions.map(q => q.id);
+        savedDiscoveryRunId = runId;
+        savedQuestionIds = questionIds;
         next.questions = [...next.questions, ...questions];
         next.skillRuns.unshift(businessCaseSkillRunSchema.parse({
           id: runId, skillId: "assessment-orchestration", skillVersion: "application", inputRevision: discoveryRevision,
@@ -813,7 +822,39 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         next.events.unshift({ id: runId, type: "discovery_completed", actorId: who.userId, at: now, revision: discoveryRevision, summary: generated.summary });
         return { state: next };
       });
-      res.json({ lifecycle: state });
+      let graphProjection: { status: "projected" | "failed"; message?: string } = { status: "projected" };
+      try {
+        const questions = state.questions.filter(question => savedQuestionIds.includes(question.id)).map(question => ({
+          id: question.id,
+          question: question.question,
+          required: question.required,
+          answered: question.answered,
+          answeredAt: question.answeredAt,
+        }));
+        await appendVroSourceProjections(buildVroBusinessCaseDiscoveryGraphProjections({
+          configId: who.configId,
+          caseId: current.caseId,
+          caseEntityType: current.intake.entryPoint === "business-case" ? "business_case" : "opportunity",
+          runId: savedDiscoveryRunId,
+          actorId: who.userId,
+          at: state.skillRuns.find(run => run.id === savedDiscoveryRunId)?.at || new Date().toISOString(),
+          revision: discoveryRevision,
+          inputSnapshot,
+          skillVersionIds: governedSkills.map(skill => skill.id),
+          summary: generated.summary,
+          findings: generated.findings,
+          recommendations: generated.recommendations,
+          proposedChanges: generated.proposedChanges,
+          questions,
+        }));
+      } catch (error) {
+        console.error("[Business Case] Discovery graph projection failed:", error);
+        graphProjection = {
+          status: "failed",
+          message: "Discovery was saved, but its temporal graph projection did not complete.",
+        };
+      }
+      res.json({ lifecycle: state, graphProjection });
     } catch (error) { respondError(res, error); }
   });
 
@@ -829,7 +870,25 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         const updated = saveDiscoveryAnswer(current, body, who.userId, new Date().toISOString());
         return { state: updated.state };
       });
-      res.json({ lifecycle: state });
+      let graphProjection: { status: "projected" | "failed"; message?: string } = { status: "projected" };
+      try {
+        const question = state.questions.find(item => item.id === body.questionId);
+        if (!question?.answeredAt) throw new Error("The saved question answer is missing its recorded timestamp.");
+        const discoveryRun = state.skillRuns.find(run => run.questionIds.includes(question.id));
+        await appendVroSourceProjections([buildVroBusinessCaseQuestionUpdateProjection({
+          configId: who.configId,
+          caseId: state.caseId,
+          caseEntityType: state.intake.entryPoint === "business-case" ? "business_case" : "opportunity",
+          question: { ...question, askedAt: discoveryRun?.at },
+          actorId: who.userId,
+          revision: state.revision,
+          runId: discoveryRun?.id,
+        })]);
+      } catch (error) {
+        console.error("[Business Case] Answer graph projection failed:", error);
+        graphProjection = { status: "failed", message: "The answer was saved, but graph history did not update." };
+      }
+      res.json({ lifecycle: state, graphProjection });
     } catch (error) { respondError(res, error); }
   });
 

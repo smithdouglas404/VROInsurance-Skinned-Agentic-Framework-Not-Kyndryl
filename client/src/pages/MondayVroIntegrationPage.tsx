@@ -23,8 +23,8 @@ type BoardColumnsResponse = {
   columns: Array<{ id: string; title: string; type: string }>;
 };
 
-type OntologyField = { key: string; label: string; kind: "text" | "number" | "date"; metadata?: { protected: boolean } | null };
-type OntologyRelationship = { field: string; label: string; multiple?: boolean };
+type OntologyField = { key: string; label: string; kind: "text" | "number" | "date" | "boolean" | "json"; metadata?: { protected: boolean } | null };
+type OntologyRelationship = { field: string; entityType: string; label: string; multiple?: boolean };
 type ImportOntologyResponse = { entityTypes: Array<{ entityType: string; fields: OntologyField[]; relationships: OntologyRelationship[] }> };
 type ExtraFieldMapping = { columnId: string; targetField: string };
 
@@ -49,7 +49,7 @@ export default function MondayVroIntegrationPage() {
   const queryClient = useQueryClient();
   const [adapterId, setAdapterId] = useState("");
   const [boardId, setBoardId] = useState("");
-  const [entityType, setEntityType] = useState<"opportunity" | "business_case" | "project">("business_case");
+  const [entityType, setEntityType] = useState("business_case");
   const [methodology, setMethodology] = useState<"waterfall" | "safe">("waterfall");
   const [modeledColumnId, setModeledColumnId] = useState("");
   const [notesColumnId, setNotesColumnId] = useState("");
@@ -67,12 +67,10 @@ export default function MondayVroIntegrationPage() {
     queryFn: async () => readJson<ImportOntologyResponse>(await tenantFetch("/api/admin/import-center/ontology")),
   });
   const selectedOntologyEntity = ontologyQuery.data?.entityTypes.find(entity => entity.entityType === entityType);
-  const profileSpecificFields = methodology === "waterfall"
-    ? new Set(["waterfallPhase", "waterfallMilestone", "wbsCode"])
-    : new Set(["artId", "piId", "featureId", "storyId"]);
-  const excludedProfileFields = methodology === "waterfall"
-    ? new Set(["artId", "piId", "featureId", "storyId"])
-    : new Set(["waterfallPhase", "waterfallMilestone", "wbsCode"]);
+  const waterfallFields = new Set(["waterfall_phase", "waterfall_milestone", "wbs_code"]);
+  const safeFields = new Set(["art_id", "pi_id", "feature_id", "story_id"]);
+  const excludedProfileFields = methodology === "waterfall" ? safeFields : waterfallFields;
+  const methodologyRequired = entityType === "project" || entityType.startsWith("waterfall_") || entityType.startsWith("safe_");
   const entityTargets = [
     ...(selectedOntologyEntity?.fields.map(field => ({
       key: field.key, label: field.label, kind: field.kind, protected: Boolean(field.metadata?.protected),
@@ -80,9 +78,13 @@ export default function MondayVroIntegrationPage() {
     ...(selectedOntologyEntity?.relationships.map(relation => ({
       key: relation.field,
       label: relation.label,
-      kind: relation.multiple ? "relationship · multiple canonical IDs" : "relationship · canonical ID",
+      kind: relation.multiple ? "relationship · multiple source IDs" : "relationship · source ID",
+      entityType: relation.entityType,
       protected: false,
-    })) || []),
+    })).filter(relation => entityType !== "project" || !(
+      (methodology === "waterfall" && relation.entityType.startsWith("safe_")) ||
+      (methodology === "safe" && relation.entityType.startsWith("waterfall_"))
+    )) || []),
   ];
   const graphQuery = useQuery({
     queryKey: ["admin", "vro-temporal-graph", configId],
@@ -189,7 +191,7 @@ export default function MondayVroIntegrationPage() {
             </div>
           </div>
           <Link href="/admin/import-center" className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
-            Open Excel Import Center
+            Open Import Center
           </Link>
         </div>
       </header>
@@ -234,18 +236,18 @@ export default function MondayVroIntegrationPage() {
                   {setup?.adapters.map(adapter => <option key={adapter.id} value={adapter.id}>{adapter.name}</option>)}
                 </select>
               </label>
-              {entityType === "project" ? (
+              {methodologyRequired ? (
                 <label className="text-sm font-medium text-slate-700">
-                  Project delivery methodology
+                  {entityType === "project" ? "Project delivery methodology" : "Native plan methodology"}
                   <select className={selectClass} value={methodology} onChange={event => {
                     const next = event.target.value as typeof methodology;
                     setMethodology(next);
                     setExtraFieldMappings(current => current.filter(mapping =>
-                      !profileSpecificFields.has(mapping.targetField),
+                      !(next === "waterfall" ? safeFields : waterfallFields).has(mapping.targetField),
                     ));
                   }} data-testid="select-monday-project-methodology">
-                    <option value="waterfall">Waterfall</option>
-                    <option value="safe">SAFe</option>
+                    {!entityType.startsWith("safe_") && <option value="waterfall">Waterfall</option>}
+                    {!entityType.startsWith("waterfall_") && <option value="safe">SAFe</option>}
                   </select>
                 </label>
               ) : null}
@@ -263,12 +265,15 @@ export default function MondayVroIntegrationPage() {
               <label className="text-sm font-medium text-slate-700">
                 Monday records represent
                 <select className={selectClass} value={entityType} onChange={event => {
-                  setEntityType(event.target.value as typeof entityType);
+                  const next = event.target.value;
+                  setEntityType(next);
+                  if (next.startsWith("waterfall_")) setMethodology("waterfall");
+                  else if (next.startsWith("safe_")) setMethodology("safe");
                   setExtraFieldMappings([]);
                 }} data-testid="select-monday-entity-type">
-                  <option value="opportunity">Opportunities</option>
-                  <option value="business_case">Business cases</option>
-                  <option value="project">Projects</option>
+                  {ontologyQuery.data?.entityTypes.map(entity => (
+                    <option key={entity.entityType} value={entity.entityType}>{entity.entityType.replaceAll("_", " ")}</option>
+                  ))}
                 </select>
               </label>
               <div className="text-sm text-slate-600 md:pt-6">
@@ -294,8 +299,8 @@ export default function MondayVroIntegrationPage() {
                   <div>
                     <h3 className="text-sm font-semibold text-slate-800">Additional ontology fields</h3>
                     <p className="text-xs text-slate-500">
-                      Use the shared ontology catalog. Relationship values must resolve to canonical VRO IDs.
-                      {entityType === "project" ? " Waterfall phase/WBS and SAFe ART/PI/feature/story fields remain profile-specific; Monday currently maps project fields and typed links, not complete native plan trees." : ""}
+                      Use the shared ontology catalog. Relationship values must resolve to one exact canonical ID or stable source locator in this tenant.
+                      {entityType === "project" ? " Waterfall and SAFe fields and typed links remain profile-specific." : ""}
                     </p>
                   </div>
                   <Button

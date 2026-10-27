@@ -75,6 +75,42 @@ test("mapping validation requires a title and a valid methodology-specific relat
     ...base,
     fields: [{ sourceColumn: "Source ID", targetField: "description" }],
   }, ["Source ID", "Project", "Business case ID", "ART"]).some(error => /Map a source column to Title/i.test(error)));
+
+  const safeFeatureMapping = {
+    batchId: "345e563e-344b-49d7-8544-9d827d4be8fe",
+    name: "SAFe feature export",
+    entityType: "safe_feature" as const,
+    methodology: "safe" as const,
+    sourceKeyColumn: "Feature ID",
+    displayNameColumn: "Feature",
+    fields: [
+      { sourceColumn: "Feature", targetField: "title" },
+      { sourceColumn: "Story IDs", targetField: "rel_safe_feature_decomposes_into_safe_story" },
+    ],
+  };
+  assert.deepEqual(
+    validateFieldMapping(safeFeatureMapping, ["Feature ID", "Feature", "Story IDs"]),
+    [],
+    "Native SAFe entities and their typed hierarchy links can be mapped from a workbook.",
+  );
+
+  const portfolioMapping = {
+    ...safeFeatureMapping,
+    name: "Portfolio export",
+    entityType: "portfolio" as const,
+    methodology: undefined,
+    sourceKeyColumn: "Portfolio ID",
+    displayNameColumn: "Portfolio",
+    fields: [
+      { sourceColumn: "Portfolio", targetField: "title" },
+      { sourceColumn: "Value Streams", targetField: "rel_portfolio_contains_value_stream_value_stream" },
+    ],
+  };
+  assert.deepEqual(
+    validateFieldMapping(portfolioMapping, ["Portfolio ID", "Portfolio", "Value Streams"]),
+    [],
+    "The VRO portfolio destination remains distinct from a SAFe portfolio and links to value streams.",
+  );
 });
 
 test("financial mapping never assumes a currency, and measures retain unit and period requirements", () => {

@@ -95,48 +95,17 @@ Portfolio → Epics → Capabilities → Features → Stories → Tasks
 ART → Program Increments → Sprints
 `;
 
-const CUSTOM_ONTOLOGY_MAPPING = `
-If source data does NOT use SAFe terminology, map using these equivalencies:
-
-Traditional PMO → SAFe:
-- Program/Initiative → Portfolio or Epic
-- Project → Feature or Capability
-- Workstream → Value Stream
-- Department/Division → ART or Team
-- Phase/Gate → Program Increment or Sprint
-- Deliverable → Story or Feature
-- Action Item/Task → Task
-- Risk/Issue → Risk
-- Objective/Goal → Strategic Theme or OKR
-- Metric/Measure → KPI
-
-PRINCE2 → SAFe:
-- Programme → Portfolio
-- Project → Epic or Feature
-- Stage → Program Increment
-- Work Package → Story
-- Product → Capability
-
-Waterfall → SAFe:
-- Phase → Program Increment
-- Milestone → Milestone
-- Task → Task
-- Requirement → Story
-- Module/Component → Feature
-
-Kanban/Generic → SAFe:
-- Board → Team
-- Column/Status → Sprint Status
-- Card/Item → Story or Task
-- Epic/Initiative → Epic
-- Theme → Strategic Theme
-
-Custom/Unknown:
-- If terminology is unfamiliar, analyze the data structure and semantics
-- Map based on hierarchy level (top=Portfolio, bottom=Task)
-- Map based on scope (large=Epic, small=Story)
-- Ask clarifying questions when mapping confidence is below 70%
+export const METHODOLOGY_MAPPING_POLICY = `
+Cross-methodology mapping safeguards:
+- Treat every mapping as a proposal requiring authorized human review; never apply it automatically.
+- Preserve the source methodology and native entity types when semantic equivalence is not established.
+- Never map a Waterfall phase or gate to a SAFe Program Increment, PI, or iteration.
+- Never map a department or division to a SAFe ART or team.
+- Do not infer equivalence from similar labels, hierarchy, or schedule position alone.
+- When no validated target exists, mark the source type as unmapped and explain what evidence a reviewer needs.
 `;
+
+const CUSTOM_ONTOLOGY_MAPPING = METHODOLOGY_MAPPING_POLICY;
 
 export type OntologyType = 'safe' | 'pmo' | 'prince2' | 'waterfall' | 'kanban' | 'custom';
 
@@ -175,7 +144,9 @@ Provide:
 - detectedOntology: one of safe|pmo|prince2|waterfall|kanban|custom
 - confidence: 0-100
 - indicators: list of field names or values that indicate this ontology
-- suggestedMappingStrategy: description of how to map this data to SAFe`;
+- suggestedMappingStrategy: describe a conservative, human-reviewed mapping strategy. Preserve native types when equivalence is unverified.
+
+${METHODOLOGY_MAPPING_POLICY}`;
 
   try {
     const { object } = await generateObject({
@@ -237,7 +208,7 @@ Analyze this sample data from ${sourceSystem} (entity type: ${sourceEntityType})
 2. **POV (Point of View)**: Your professional assessment of the data quality, completeness, and readiness for import
 3. **Data Quality Score**: 0-100 score based on completeness, consistency, and accuracy
 4. **Field Analysis**: For each field, identify type, coverage %, and any issues
-5. **SAFe Mapping**: How each source entity/field maps to our SAFe ontology. IMPORTANT: If the source data does NOT use SAFe terminology, use these mapping equivalencies to translate:
+5. **Candidate Mapping**: How each source entity/field could map to the target ontology. Preserve native methodology-specific types when equivalence is unverified; mark uncertain items as unmapped and require human review. Do not translate labels into SAFe constructs based on name or hierarchy alone:
 ${CUSTOM_ONTOLOGY_MAPPING}
 
 Target SAFe Ontology:

@@ -25,6 +25,8 @@ import { ensureMnaImoTemplates, listMnaImoItems, summarizeMnaChecklist } from ".
 import { calculateMnaDealMetrics, normalizeMnaVendorName } from "@shared/mnaMetrics";
 import { isValidMnaRuleKey } from "@shared/mnaAgentPolicy";
 import { db } from "./db";
+import { appendVroSourceProjections, buildVroMnaValuationScenarioProjections } from "./vroTemporalGraph";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { registerMnaCandidateRoutes } from "./mnaCandidateRoutes";
 import { registerMnaReconciliationRoutes } from "./mnaReconciliationRoutes";
 import { registerMnaFinanceApprovalRoutes } from "./mnaFinanceApprovalRoutes";
@@ -1274,7 +1276,30 @@ router.post("/api/mna/deals/:dealId/valuation", requireRole("admin", "editor"), 
       return saved;
     });
     await recordAudit(req, configId, deal.id, "valuation", model.id, "version_created", { version: model.version, name: model.name });
-    res.status(201).json(model);
+    let graphProjection: { status: "projected" | "failed" | "not_applicable"; message?: string } = { status: "not_applicable" };
+    if (configId === ALLIANZ_VRO_CONFIG_ID) {
+      try {
+        await appendVroSourceProjections(buildVroMnaValuationScenarioProjections({
+          configId,
+          deal: {
+            id: deal.id,
+            name: deal.name,
+            acquirer: deal.acquirer,
+            target: deal.target,
+            transactionSide: deal.transactionSide,
+            stage: deal.stage,
+            status: deal.status,
+            dataClassification: deal.dataClassification,
+          },
+          model,
+        }));
+        graphProjection = { status: "projected" };
+      } catch (error) {
+        console.error("[M&A valuation] Scenario saved; temporal graph projection failed:", error);
+        graphProjection = { status: "failed", message: "Valuation scenario was saved, but graph history did not update." };
+      }
+    }
+    res.status(201).json({ ...model, graphProjection });
   } catch (error) {
     console.error("[M&A valuation] Save failed:", error);
     res.status(500).json({ error: "Could not save the valuation model." });

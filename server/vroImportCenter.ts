@@ -6,13 +6,23 @@ import { z } from "zod";
 import { sql } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import {
+  VRO_ENTITIES,
   getVroFieldMetadata,
+  getVroFieldKind,
   VRO_ENTITY_TYPES,
+  VRO_IMPORTABLE_ENTITY_TYPES,
   VRO_METHODOLOGY_PROFILES,
   VRO_ONTOLOGY_VERSION,
   VRO_RELATIONSHIPS,
   VRO_RELATIONSHIP_FIELDS,
+  listVroOntologyRelationshipFields,
+  VRO_SAFE_ENTITY_TYPES,
+  VRO_WATERFALL_ENTITY_TYPES,
   type VroEntityType,
+  type VroImportableEntityType,
+  type VroOntologyEntityType,
+  type VroRelationshipField,
+  type VroOntologyRelationshipField,
 } from "@shared/vroOntology";
 import { accessPolicy } from "./roleMiddleware";
 import { getExplicitRequestConfigId } from "./storage";
@@ -22,10 +32,10 @@ import { appendVroSourceProjection } from "./vroTemporalGraph";
 import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
 
-const ENTITY_TYPES = VRO_ENTITY_TYPES;
-type EntityType = VroEntityType;
+const ENTITY_TYPES = VRO_IMPORTABLE_ENTITY_TYPES;
+type EntityType = VroImportableEntityType;
 
-const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text" | "number" | "date" }>> = {
+const FIELDS: Record<VroEntityType, Array<{ key: string; label: string; kind: "text" | "number" | "date" | "boolean" | "json" }>> = {
   opportunity: [
     { key: "title", label: "Title", kind: "text" },
     { key: "description", label: "Description", kind: "text" },
@@ -115,8 +125,21 @@ const FIELDS: Record<EntityType, Array<{ key: string; label: string; kind: "text
 };
 
 const RELATION_FIELDS = Object.fromEntries(
-  VRO_RELATIONSHIP_FIELDS.map(relation => [relation.field, relation]),
-) as Record<string, (typeof VRO_RELATIONSHIP_FIELDS)[number]>;
+  [
+    ...VRO_RELATIONSHIP_FIELDS,
+    ...VRO_IMPORTABLE_ENTITY_TYPES.flatMap(entityType => listVroOntologyRelationshipFields(entityType)),
+  ].map(relation => [relation.field, relation]),
+) as Record<string, VroRelationshipField | VroOntologyRelationshipField>;
+
+function fieldsFor(entityType: EntityType) {
+  if (VRO_ENTITY_TYPES.includes(entityType as VroEntityType)) return FIELDS[entityType as VroEntityType];
+  return Object.keys(VRO_ENTITIES[entityType].fields).map(key => ({
+    key,
+    label: key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll("_", " ")
+      .replace(/^./, character => character.toUpperCase()),
+    kind: getVroFieldKind(entityType, key) || "text" as const,
+  }));
+}
 
 const mappingSchema = z.object({
   batchId: z.string().uuid(),
@@ -328,7 +351,7 @@ export function validateFieldMapping(
   const available = new Set(headers);
   if (!available.has(mapping.sourceKeyColumn)) errors.push("The selected source key column is missing from this worksheet.");
   if (!available.has(mapping.displayNameColumn)) errors.push("The selected title column is missing from this worksheet.");
-  const entityFields = new Set(FIELDS[mapping.entityType].map(field => field.key));
+  const entityFields = new Set(fieldsFor(mapping.entityType).map(field => field.key));
   const targetFields = new Set<string>();
   for (const field of mapping.fields) {
     if (!available.has(field.sourceColumn)) errors.push(`Source column "${field.sourceColumn}" does not exist in the uploaded worksheet.`);
@@ -337,7 +360,7 @@ export function validateFieldMapping(
     if (!entityFields.has(field.targetField) && !sharedTarget) {
       errors.push(`"${field.targetField}" is not a supported ${mapping.entityType.replaceAll("_", " ")} field or relationship.`);
     }
-    if (relation && !relation.sourceTypes.includes(mapping.entityType)) {
+    if (relation && !(relation.sourceTypes as readonly VroOntologyEntityType[]).includes(mapping.entityType)) {
       errors.push(`"${field.targetField}" is not a valid relationship for a ${mapping.entityType.replaceAll("_", " ")}.`);
     } else if (relation && sharedTarget?.kind !== "relationship") {
       errors.push(`"${field.targetField}" does not match a typed relationship in ontology version ${VRO_ONTOLOGY_VERSION}.`);
@@ -348,8 +371,23 @@ export function validateFieldMapping(
   if (!mapping.fields.some(field => field.targetField === "title")) {
     errors.push("Map a source column to Title before saving this mapping.");
   }
+  const waterfallNative = VRO_WATERFALL_ENTITY_TYPES.includes(mapping.entityType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number]);
+  const safeNative = VRO_SAFE_ENTITY_TYPES.includes(mapping.entityType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+  const nativePlanType = waterfallNative || safeNative;
   if (mapping.entityType === "project" && !mapping.methodology) {
     errors.push("Choose the project methodology explicitly: Waterfall or SAFe.");
+  }
+  if (nativePlanType && !mapping.methodology) {
+    errors.push(`Choose the ${waterfallNative ? "Waterfall" : "SAFe"} methodology profile for this native plan entity.`);
+  }
+  if (waterfallNative && mapping.methodology !== "waterfall") {
+    errors.push("Waterfall plan entities require the Waterfall profile.");
+  }
+  if (safeNative && mapping.methodology !== "safe") {
+    errors.push("SAFe plan entities require the SAFe profile.");
+  }
+  if (mapping.methodology && mapping.entityType !== "project" && !nativePlanType) {
+    errors.push("A methodology profile is only valid for a project or native plan entity.");
   }
   if (mapping.methodology === "waterfall" && ["art_id", "pi_id", "feature_id", "story_id"].some(key => targetFields.has(key))) {
     errors.push("SAFe ART/PI/feature/story fields cannot be mapped into a Waterfall project profile.");
@@ -434,13 +472,14 @@ export function registerVroImportCenterRoutes(app: Express) {
       relationships: VRO_RELATIONSHIPS,
       entityTypes: ENTITY_TYPES.map(entityType => ({
         entityType,
-        fields: FIELDS[entityType].map(field => ({
+        fields: fieldsFor(entityType).map(field => ({
           ...field,
           metadata: getVroFieldMetadata(entityType, field.key) || null,
         })),
-        relationships: Object.entries(RELATION_FIELDS)
-          .filter(([, relation]) => relation.sourceTypes.includes(entityType))
-          .map(([, relation]) => relation),
+        relationships: [
+          ...VRO_RELATIONSHIP_FIELDS.filter(relation => relation.sourceTypes.includes(entityType as VroEntityType)),
+          ...listVroOntologyRelationshipFields(entityType),
+        ],
       })),
     });
   });
@@ -606,6 +645,37 @@ export function registerVroImportCenterRoutes(app: Express) {
     }
   });
 
+  app.get("/api/admin/import-center/batches/:id", submitter, async (req, res) => {
+    try {
+      const configId = await authorizeAllianz(req, res);
+      if (!configId) return;
+      await ensureSchema();
+      const [batch] = (await db.execute(sql`SELECT id, source_file_name, sheet_name, header_row, data_start_row,
+        data_end_row, headers, raw_rows, status, total_rows
+        FROM vro_import_batches WHERE id=${req.params.id} AND config_id=${configId}`)).rows as any[];
+      if (!batch) return res.status(404).json({ error: "Import batch not found." });
+      const rows = Array.isArray(batch.raw_rows) ? batch.raw_rows : [];
+      res.json({
+        batch: {
+          id: batch.id,
+          sourceFileName: batch.source_file_name,
+          sheetName: batch.sheet_name,
+          totalRows: batch.total_rows,
+          status: batch.status,
+        },
+        headers: batch.headers,
+        sampleRows: rows.slice(0, 8),
+        range: {
+          headerRow: batch.header_row,
+          dataStartRow: batch.data_start_row,
+          dataEndRow: batch.data_end_row,
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : "Could not load the import batch." });
+    }
+  });
+
   app.post("/api/admin/import-center/batches/:id/preview", submitter, async (req, res) => {
     try {
       const configId = await authorizeAllianz(req, res);
@@ -679,7 +749,7 @@ export function registerVroImportCenterRoutes(app: Express) {
         const title = String(raw[mapping.displayNameColumn] ?? "").trim();
         const mapped: Record<string, unknown> = { title };
         const errors: string[] = [];
-        const resolvedRelationships: Array<{ predicate: string; entityType: EntityType; entityId: string; displayName: string }> = [];
+        const resolvedRelationships: Array<{ predicate: string; entityType: VroOntologyEntityType; entityId: string; displayName: string }> = [];
         if (!sourceKey) errors.push(`Missing stable source key in "${mapping.sourceKeyColumn}".`);
         else if (sourceKey.length > 200) errors.push("Stable source keys must be no longer than 200 characters.");
         else if ((sourceKeyCounts.get(sourceKey) || 0) > 1) errors.push(`Source key "${sourceKey}" appears more than once in this worksheet.`);
@@ -720,7 +790,11 @@ export function registerVroImportCenterRoutes(app: Express) {
             }
             continue;
           }
-          const descriptor = FIELDS[mappingRow.entity_type as EntityType].find(item => item.key === field.targetField);
+          const descriptor = fieldsFor(mappingRow.entity_type as EntityType).find(item => item.key === field.targetField);
+          if (value === null || value === undefined || value === "") {
+            mapped[field.targetField] = null;
+            continue;
+          }
           if (descriptor?.kind === "number") {
             const numeric = typeof value === "number" ? value : Number(String(value).replace(/,/g, ""));
             if (!Number.isFinite(numeric)) errors.push(`"${field.sourceColumn}" must be numeric for ${descriptor.label}.`);
@@ -729,6 +803,21 @@ export function registerVroImportCenterRoutes(app: Express) {
             const date = value instanceof Date ? value : new Date(String(value));
             if (Number.isNaN(date.getTime())) errors.push(`"${field.sourceColumn}" must contain a valid date.`);
             else mapped[field.targetField] = date.toISOString();
+          } else if (descriptor?.kind === "boolean") {
+            const normalized = String(value).trim().toLowerCase();
+            if (["true", "yes", "1", "checked"].includes(normalized)) mapped[field.targetField] = true;
+            else if (["false", "no", "0", "unchecked"].includes(normalized)) mapped[field.targetField] = false;
+            else errors.push(`"${field.sourceColumn}" must contain a boolean value for ${descriptor.label}.`);
+          } else if (descriptor?.kind === "json") {
+            if (typeof value === "object" && value !== null) {
+              mapped[field.targetField] = value;
+            } else {
+              try {
+                mapped[field.targetField] = JSON.parse(String(value));
+              } catch {
+                errors.push(`"${field.sourceColumn}" must contain valid JSON for ${descriptor.label}.`);
+              }
+            }
           } else if (field.targetField === "currency") {
             const currency = String(value).trim().toUpperCase();
             if (!/^[A-Z]{3}$/.test(currency)) errors.push(`"${field.sourceColumn}" must contain a three-letter currency code.`);

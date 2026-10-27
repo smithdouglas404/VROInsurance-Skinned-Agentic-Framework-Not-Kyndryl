@@ -2,7 +2,12 @@ import type { Express } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import type { VroEntityType } from "@shared/vroOntology";
+import {
+  VRO_IMPORTABLE_ENTITY_TYPES,
+  VRO_SAFE_ENTITY_TYPES,
+  VRO_WATERFALL_ENTITY_TYPES,
+  type VroImportableEntityType,
+} from "@shared/vroOntology";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy } from "./roleMiddleware";
 import { isAllianzVroCompany } from "./vroAgentStore";
@@ -17,10 +22,30 @@ const SAFE_PROJECT_FIELDS = new Set(["artid", "piid", "featureid", "storyid"]);
 
 /** Reject flat project fields that belong to the other explicit methodology profile. */
 export function validateMondayProjectProfileField(
-  entityType: VroEntityType,
+  entityType: VroImportableEntityType,
   targetField: string,
   methodology?: MondayVroMethodology,
 ): string | null {
+  const isWaterfallEntity = VRO_WATERFALL_ENTITY_TYPES.includes(entityType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number]);
+  const isSafeEntity = VRO_SAFE_ENTITY_TYPES.includes(entityType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+  if (isWaterfallEntity && methodology !== "waterfall") return "Waterfall plan items require the Waterfall profile.";
+  if (isSafeEntity && methodology !== "safe") return "SAFe plan items require the SAFe profile.";
+  const mappedTarget = getVroMappedTarget(entityType, targetField);
+  if (mappedTarget?.kind === "relationship") {
+    const relationshipTarget = mappedTarget.relationship.entityType;
+    const relationshipIsWaterfall = VRO_WATERFALL_ENTITY_TYPES.includes(
+      relationshipTarget as (typeof VRO_WATERFALL_ENTITY_TYPES)[number],
+    );
+    const relationshipIsSafe = VRO_SAFE_ENTITY_TYPES.includes(
+      relationshipTarget as (typeof VRO_SAFE_ENTITY_TYPES)[number],
+    );
+    if (relationshipIsWaterfall && methodology !== "waterfall") {
+      return `Waterfall relationship "${targetField}" cannot be mapped outside the Waterfall profile.`;
+    }
+    if (relationshipIsSafe && methodology !== "safe") {
+      return `SAFe relationship "${targetField}" cannot be mapped outside the SAFe profile.`;
+    }
+  }
   if (!methodology || entityType !== "project") return null;
   const normalized = targetField.replaceAll("_", "").toLowerCase();
   if (methodology === "waterfall" && SAFE_PROJECT_FIELDS.has(normalized)) {
@@ -35,13 +60,13 @@ export function validateMondayProjectProfileField(
 const registrationSchema = z.object({
   adapterId: z.string().min(1).max(100),
   boardId: z.string().min(1).max(100),
-  entityType: z.enum(["opportunity", "business_case", "project"]),
+  entityType: z.enum(VRO_IMPORTABLE_ENTITY_TYPES),
   methodology: z.enum(["waterfall", "safe"]).optional(),
   columns: z.record(z.object({
     targetField: z.string().trim().min(1).max(100),
   }).strict()).refine(columns => Object.keys(columns).length > 0 && Object.keys(columns).length <= 20),
   itemLinks: z.record(z.object({
-    entityType: z.enum(["opportunity", "business_case", "project"]),
+    entityType: z.enum(VRO_IMPORTABLE_ENTITY_TYPES),
     entityId: z.string().min(1).max(200),
   }).strict()).optional(),
 }).strict();
@@ -54,17 +79,22 @@ export function isFinanceActualMondayColumn(title: string): boolean {
 export function validateMappedColumns(
   columns: Record<string, { targetField: string }>,
   availableColumns: Array<{ id: string; title: string; type: string }>,
-  entityType: VroEntityType = "business_case",
+  entityType: VroImportableEntityType = "business_case",
   methodology?: MondayVroMethodology,
 ): string | null {
-  if (!["opportunity", "business_case", "project"].includes(entityType)) {
+  if (!VRO_IMPORTABLE_ENTITY_TYPES.includes(entityType)) {
     return `Unsupported Monday VRO entity type "${String(entityType)}".`;
   }
   if (methodology !== undefined && methodology !== "waterfall" && methodology !== "safe") {
     return `Unsupported Monday VRO methodology "${String(methodology)}".`;
   }
-  if (methodology && entityType !== "project") {
-    return "A Waterfall or SAFe methodology profile can only be selected for project mappings.";
+  const isNativePlan = VRO_WATERFALL_ENTITY_TYPES.includes(entityType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number]) ||
+    VRO_SAFE_ENTITY_TYPES.includes(entityType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+  if (methodology && entityType !== "project" && !isNativePlan) {
+    return "A Waterfall or SAFe methodology profile can only be selected for projects or native plan items.";
+  }
+  if (isNativePlan && !methodology) {
+    return "Choose the methodology profile required by this native plan item.";
   }
   const byId = new Map(availableColumns.map(column => [column.id, column]));
   const seenTargets = new Set<string>();
@@ -93,7 +123,11 @@ export function validateMappedColumns(
       ? ["numbers", "numeric", "formula", "rating"].includes(columnType)
       : kind === "date"
         ? ["date", "timeline"].includes(columnType)
-        : ["text", "long_text", "rich_text", "status", "dropdown", "color", "people", "email", "phone", "link"].includes(columnType);
+        : kind === "boolean"
+          ? ["checkbox", "boolean", "status", "dropdown"].includes(columnType)
+          : kind === "json"
+            ? ["text", "long_text", "rich_text"].includes(columnType)
+            : ["text", "long_text", "rich_text", "status", "dropdown", "color", "people", "email", "phone", "link"].includes(columnType);
     if (!isCompatible) {
       return `The ${kind} mapping for "${mapping.targetField}" cannot use Monday column "${column.title}" (${column.type}).`;
     }

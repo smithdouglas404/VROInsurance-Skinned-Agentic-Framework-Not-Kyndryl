@@ -378,6 +378,7 @@ function Recommendation({ item, benefitName, project, stream, openBenefit, accep
   const [created, setCreated] = useState(false);
   return <article data-testid="vro-recommendation" className="rounded-lg border border-[var(--line)] bg-[var(--wash)] p-3.5">
     <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${item.priority==="high"?"bg-[var(--red)]":"bg-[var(--amber)]"}`} /><span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">{item.priority} priority</span></div>{accepted && <StatusPill tone="green">Accepted</StatusPill>}</div>
+    {item.stale && <p className="mt-2 rounded-md border border-[var(--amber)]/30 bg-[var(--amberWash)] px-2.5 py-2 text-xs font-semibold text-[var(--amberInk)]">Stale evidence · rerun the skill before acting{item.staleReasons?.length ? ` (${item.staleReasons.join(", ")})` : ""}.</p>}
     <h3 className="mt-2 text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{item.reason}</p><p className="mt-2 flex gap-2 text-xs leading-5"><ArrowDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--teal)]" />{item.action}</p>
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-2 text-xs">
       <span>Related value record: <b>{benefitName}</b></span>
@@ -386,6 +387,6 @@ function Recommendation({ item, benefitName, project, stream, openBenefit, accep
       <Button tone="ghost" className="ml-auto" onClick={openBenefit}>Open value record</Button>
     </div>
     {form && <div className="mt-3 grid gap-2 rounded-md border border-[var(--line)] bg-[var(--panel)] p-3"><Field label="Follow-up" value={title} onChange={setTitle} /><div className="grid grid-cols-2 gap-2"><Field label="Owner" value={followOwner} onChange={setFollowOwner} /><Field label="Due date" type="date" value={due} onChange={setDue} /></div><Button disabled={pending||created||!title.trim()||!followOwner.trim()||!due} onClick={()=>void onFollowup(title,followOwner,due).then(ok=>{if(ok){setCreated(true);setForm(false);}})}>Create assigned action</Button></div>}
-    <div className="mt-3 flex flex-wrap gap-2"><Button tone="outline" disabled={pending} onClick={onAccept}>{accepted?"Accepted":"Accept"}</Button><Button tone="ghost" disabled={pending} onClick={onDismiss}>Dismiss</Button><Button tone="ghost" disabled={pending||created} onClick={()=>setForm(v=>!v)}>{created?"Follow-up created":form?"Cancel":"Create follow-up"}</Button></div>
+    <div className="mt-3 flex flex-wrap gap-2"><Button tone="outline" disabled={pending||item.stale} onClick={onAccept}>{item.stale?"Revalidate first":accepted?"Accepted":"Accept"}</Button><Button tone="ghost" disabled={pending} onClick={onDismiss}>Dismiss</Button><Button tone="ghost" disabled={pending||created||item.stale} onClick={()=>setForm(v=>!v)}>{created?"Follow-up created":form?"Cancel":item.stale?"Revalidate first":"Create follow-up"}</Button></div>
   </article>;
 }

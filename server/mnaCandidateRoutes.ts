@@ -1,11 +1,14 @@
 import type { Request, Router } from "express";
 import { and, asc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "./db";
+import { appendVroSourceProjections, buildVroMnaDuplicateCandidateProjections } from "./vroTemporalGraph";
 import { getRequestConfigId } from "./storage";
 import { authenticatedUserId, requireRole } from "./roleMiddleware";
 import { mnaDeals, mnaEvidenceSources, mnaVendorRows, mnaSynergyCandidates, mnaOpportunities, mnaAuditEvents } from "@shared/schema";
 import { extractMnaCandidates, mapMnaCsvRecords } from "@shared/mnaCandidateExtraction";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 type Audit = (req: Request, configId: string, dealId: string, entityType: string, entityId: string, action: string, details?: Record<string, unknown>) => Promise<unknown>;
 const reviewSchema = z.object({
@@ -62,12 +65,41 @@ export function registerMnaCandidateRoutes(router: Router, audit: Audit, parseCs
       ]);
       const result = extractMnaCandidates(sources, vendors);
       let created = 0;
+      const scanRunId = randomUUID();
       if (result.candidates.length) {
         const rows = await db.insert(mnaSynergyCandidates).values(result.candidates.map(c => ({ ...c, configId, dealId, currency: deal.currency }))).onConflictDoNothing().returning({ id: mnaSynergyCandidates.id });
         created = rows.length;
       }
       await audit(req, configId, dealId, "candidate", dealId, "evidence_scanned", { created, warnings: result.warnings, method: "deterministic_source_text_and_fuzzy_names", savingsInferred: false });
-      res.json({ created, warnings: result.warnings });
+      let graphProjection: { status: "projected" | "failed" | "not_applicable" | "no_duplicate_candidates"; message?: string } = { status: "not_applicable" };
+      if (configId === ALLIANZ_VRO_CONFIG_ID) {
+        const projections = buildVroMnaDuplicateCandidateProjections({
+          configId,
+          dealId,
+          deal: {
+            id: deal.id,
+            name: deal.name,
+            acquirer: deal.acquirer,
+            target: deal.target,
+            transactionSide: deal.transactionSide,
+            stage: deal.stage,
+            status: deal.status,
+            dataClassification: deal.dataClassification,
+          },
+          sourceEventId: scanRunId,
+          updatedAt: new Date(),
+          candidates: result.candidates,
+        });
+        const hasDuplicateCandidates = result.candidates.some(candidate => ["vendor_overlap", "duplicate_service"].includes(candidate.kind));
+        try {
+          await appendVroSourceProjections(projections);
+          graphProjection = { status: hasDuplicateCandidates ? "projected" : "no_duplicate_candidates" };
+        } catch (error) {
+          console.error("[M&A] Candidate scan saved; graph projection failed:", error);
+          graphProjection = { status: "failed", message: "Candidate scan was saved, but graph projection did not complete." };
+        }
+      }
+      res.json({ created, warnings: result.warnings, graphProjection });
     } catch (error) { console.error("[M&A] Candidate scan failed", error); res.status(500).json({ error: "Could not scan the source files." }); }
   });
   router.post("/api/mna/deals/:dealId/candidates/:candidateId/review", requireRole("admin", "editor"), async (req, res) => {
@@ -122,6 +154,36 @@ export function registerMnaCandidateRoutes(router: Router, audit: Audit, parseCs
         return { status: 200, candidate: updated };
       });
       if ("error" in result) return res.status(result.status).json({ error: result.error });
+      let graphProjection: { status: "projected" | "failed" | "not_applicable"; message?: string } = { status: "not_applicable" };
+      if (configId === ALLIANZ_VRO_CONFIG_ID && result.candidate
+        && ["vendor_overlap", "duplicate_service"].includes(result.candidate.kind)) {
+        const projections = buildVroMnaDuplicateCandidateProjections({
+          configId,
+          dealId,
+          deal: {
+            id: deal.id,
+            name: deal.name,
+            acquirer: deal.acquirer,
+            target: deal.target,
+            transactionSide: deal.transactionSide,
+            stage: deal.stage,
+            status: deal.status,
+            dataClassification: deal.dataClassification,
+          },
+          sourceEventId: `candidate-review:${result.candidate.id}:${new Date(result.candidate.updatedAt).toISOString()}`,
+          updatedAt: result.candidate.updatedAt,
+          candidates: [result.candidate],
+        });
+        if (projections.length) {
+          try {
+            await appendVroSourceProjections(projections);
+            graphProjection = { status: "projected" };
+          } catch (error) {
+            console.error("[M&A] Candidate review saved; graph projection failed:", error);
+            graphProjection = { status: "failed", message: "Candidate review was saved, but graph history did not update." };
+          }
+        }
+      }
       if (result.candidate?.opportunityId && refreshInsights) {
         // Insight refresh is asynchronous and cannot change the committed result.
         void Promise.resolve().then(() => refreshInsights({
@@ -130,7 +192,7 @@ export function registerMnaCandidateRoutes(router: Router, audit: Audit, parseCs
           triggeredBy: authenticatedUserId(req),
         })).catch(error => console.error("[M&A] Review saved; insight refresh could not be queued:", error instanceof Error ? error.message : error));
       }
-      res.status(200).json(result.candidate);
+      res.status(200).json({ ...result.candidate, graphProjection });
     } catch (error) { console.error("[M&A] Candidate review failed", error); res.status(500).json({ error: "Could not save the candidate review." }); }
   });
 }

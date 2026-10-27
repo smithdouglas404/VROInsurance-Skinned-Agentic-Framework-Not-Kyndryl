@@ -3,9 +3,280 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "../server/db";
-import { appendVroSourceProjection, readVroTemporalGraph } from "../server/vroTemporalGraph";
+import {
+  appendVroSourceProjection,
+  buildVroBusinessCaseDiscoveryGraphProjections,
+  buildVroBusinessCaseQuestionUpdateProjection,
+  buildVroMnaAgentRunGraphProjections,
+  buildVroMnaDuplicateCandidateProjections,
+  buildVroMnaValuationScenarioProjections,
+  buildVroSkillRunGraphProjections,
+  readVroTemporalGraph,
+} from "../server/vroTemporalGraph";
+import type { VroSkillRun } from "../shared/vroPortfolio";
+import { VRO_ONTOLOGY_VERSION } from "../shared/vroOntology";
 
 const dbAvailable = Boolean(process.env.DATABASE_URL);
+
+test("native skill runs, findings and recommendations map to versioned graph entities", () => {
+  const run = {
+    id: "run-123",
+    skillVersionId: "skill-v4",
+    benefitId: "benefit-7",
+    at: "2026-10-26T12:00:00.000Z",
+    status: "completed",
+    runtime: "claude-native",
+    input: { fingerprint: "a".repeat(64), confidential: "must not be copied to graph evidence" },
+    findings: [{ controlId: "baseline-check", requirement: "Confirm source period", passed: false, message: "No baseline period is cited." }],
+    output: "One finding.",
+    snapshot: {
+      configId: "tenant-1",
+      actorId: "actor-1",
+      agentId: "allianz-vro-agent",
+      skillVersionId: "skill-v4",
+      skillFingerprint: "b".repeat(64),
+      inputFingerprint: "a".repeat(64),
+      dependenciesFingerprint: "c".repeat(64),
+      sourceRevision: { portfolioVersion: 3, benefitVersion: 2, graphFingerprint: "d".repeat(64), mappingVersions: ["mapping-v2"] },
+      effectiveAsOf: "2026-10-25T00:00:00.000Z",
+      recordedAsOf: "2026-10-26T11:59:00.000Z",
+      recordedAt: "2026-10-26T12:00:00.000Z",
+      ontologyVersion: "2.2.0",
+      mappingVersion: "mapping-v2",
+      skill: {} as NonNullable<VroSkillRun["snapshot"]>["skill"],
+      input: {},
+      result: {
+        authority: "advisory-only",
+        status: "completed",
+        runtime: "claude-native",
+        findings: [{ controlId: "baseline-check", requirement: "Confirm source period", passed: false, message: "No baseline period is cited." }],
+        recommendations: [{
+          id: "benefit-7:baseline",
+          benefitId: "benefit-7",
+          projectId: "project-2",
+          title: "Review the baseline",
+          reason: "The evidence does not identify a period.",
+          action: "Confirm the period with Finance.",
+          priority: "high",
+        }],
+        output: "One finding.",
+      },
+    },
+  } as VroSkillRun;
+
+  const projections = buildVroSkillRunGraphProjections("tenant-1", run);
+  assert.deepEqual(projections.map(item => item.mappedEntityType), ["agent_run", "insight", "recommendation"]);
+  assert.equal(projections[0].sourceRevision, "c".repeat(64));
+  assert.equal(projections[0].ontologyVersion, "2.2.0");
+  assert.equal(projections[1].relationships?.[0].predicate, "generated_insight");
+  assert.equal(projections[1].relationships?.[0].direction, "incoming");
+  assert.equal(projections[2].relationships?.[0].predicate, "generated_recommendation");
+  assert.equal(projections[2].relationships?.[0].direction, "incoming");
+  assert.ok(projections.every(item => item.factType === "agent_output"));
+  assert.equal("input" in (projections[0].sourceEvidence || {}), false);
+});
+
+test("Business Case discovery history maps questions and unapproved proposals without copying its intake", () => {
+  const projections = buildVroBusinessCaseDiscoveryGraphProjections({
+    configId: "tenant-1",
+    caseId: "case-9",
+    caseEntityType: "business_case",
+    runId: "discovery-run-4",
+    actorId: "actor-1",
+    at: "2026-10-26T12:00:00.000Z",
+    revision: 5,
+    inputSnapshot: {
+      intake: { confidential: "not projected" },
+      sourceDocuments: [{ id: "doc-2", sha256: "e".repeat(64) }],
+      modelRoute: "managed-model",
+    },
+    skillVersionIds: ["skill-2"],
+    summary: "Review missing operating baseline evidence.",
+    findings: ["The saved intake does not establish a baseline period."],
+    recommendations: ["Confirm the baseline period before approval."],
+    proposedChanges: [{
+      field: "problem",
+      value: "Set a verified operating baseline.",
+      rationale: "The source intake does not specify the measured period.",
+      sourceReferences: ["Plan.xlsx · Business Case Data · row 4"],
+    }],
+    questions: [{
+      id: "question-5",
+      question: "Which reporting period should be used?",
+      required: true,
+      answered: "",
+      answeredAt: "",
+    }],
+  });
+
+  assert.deepEqual(
+    projections.map(item => item.mappedEntityType),
+    ["agent_run", "insight", "recommendation", "question", "proposed_change"],
+  );
+  assert.equal(projections[0].ontologyVersion, VRO_ONTOLOGY_VERSION);
+  assert.equal(projections[3].relationships?.[0].predicate, "asks_question");
+  assert.equal(projections[3].relationships?.[1].predicate, "has_question");
+  assert.ok(projections[4].values.some(item => item.targetField === "approvalState" && item.value === "pending"));
+  assert.equal("intake" in (projections[0].sourceEvidence || {}), false);
+
+  const answerProjection = buildVroBusinessCaseQuestionUpdateProjection({
+    configId: "tenant-1",
+    caseId: "case-9",
+    caseEntityType: "business_case",
+    question: {
+      id: "question-5",
+      question: "Which reporting period should be used?",
+      required: true,
+      answered: "A confidential answer retained in the lifecycle record.",
+      answeredAt: "2026-10-27T12:00:00.000Z",
+      askedAt: "2026-10-26T12:00:00.000Z",
+    },
+    actorId: "actor-2",
+    revision: 6,
+    runId: "discovery-run-4",
+  });
+  assert.equal(answerProjection.sourceRecordKey, projections[3].sourceRecordKey);
+  assert.notEqual(answerProjection.sourceRevision, projections[3].sourceRevision);
+  assert.equal(JSON.stringify(answerProjection).includes("confidential answer"), false);
+  assert.ok(answerProjection.values.some(item => item.targetField === "status" && item.value === "answered"));
+});
+
+test("M&A duplicate candidates retain source locators and human review as temporal records", () => {
+  const references = [{
+    sourceId: "evidence-1",
+    filename: "contracts.pdf",
+    page: 3,
+    quote: "Sensitive source text that must remain in the evidence store.",
+  }];
+  const initial = buildVroMnaDuplicateCandidateProjections({
+    configId: "allianz-config",
+    dealId: "deal-4",
+    sourceEventId: "scan-1",
+    updatedAt: "2026-10-26T12:00:00.000Z",
+    candidates: [
+      {
+        candidateKey: "vendor-row-a:vendor-row-b:vendor_overlap",
+        kind: "vendor_overlap",
+        title: "Possible vendor overlap",
+        description: "Review identity; no savings are inferred.",
+        vendorNames: ["North Star"],
+        references,
+      },
+      {
+        candidateKey: "source-1:p3:1:renewal",
+        kind: "renewal",
+        title: "Renewal clause",
+        description: "Review notice terms.",
+        vendorNames: [],
+        references,
+      },
+    ],
+  });
+  assert.equal(initial.length, 1);
+  assert.equal(initial[0].mappedEntityType, "duplicate_candidate");
+  assert.deepEqual(initial[0].sourceEvidence?.sourceReferences, [{ sourceId: "evidence-1", page: 3 }]);
+  assert.equal(JSON.stringify(initial[0]).includes("Sensitive source text"), false);
+
+  const reviewed = buildVroMnaDuplicateCandidateProjections({
+    configId: "allianz-config",
+    dealId: "deal-4",
+    sourceEventId: "review-1",
+    updatedAt: "2026-10-27T12:00:00.000Z",
+    candidates: [{
+      candidateKey: "vendor-row-a:vendor-row-b:vendor_overlap",
+      kind: "vendor_overlap",
+      title: "Possible vendor overlap",
+      description: "Review identity; no savings are inferred.",
+      vendorNames: ["North Star"],
+      references,
+      status: "rejected",
+      reviewedBy: "reviewer-2",
+      reviewedAt: "2026-10-27T12:00:00.000Z",
+    }],
+  });
+  assert.equal(reviewed[0].sourceRecordKey, initial[0].sourceRecordKey);
+  assert.notEqual(reviewed[0].sourceRevision, initial[0].sourceRevision);
+  assert.ok(reviewed[0].values.some(item => item.targetField === "status" && item.value === "rejected"));
+});
+
+test("M&A agent runs and saved valuation models retain rule versions and scenario provenance", () => {
+  const deal = {
+    id: "deal-4",
+    name: "Northwind / Contoso",
+    acquirer: "Northwind",
+    target: "Contoso",
+    transactionSide: "acquirer",
+    stage: "integration",
+    status: "active",
+    dataClassification: "public_source",
+  };
+  const runProjections = buildVroMnaAgentRunGraphProjections({
+    configId: "allianz-config",
+    deal,
+    run: {
+      id: "mna-run-7",
+      triggerType: "risk:updated",
+      triggerEntityType: "risk",
+      triggerEntityId: "risk-1",
+      triggeredBy: "actor-3",
+      status: "completed",
+      summary: "One open risk needs an owner review.",
+      createdAt: "2026-10-26T12:00:00.000Z",
+      startedAt: "2026-10-26T12:00:01.000Z",
+      completedAt: "2026-10-26T12:00:10.000Z",
+      ruleSnapshot: [{ id: "rule-1", ruleKey: "risk-follow-up", version: 4 }],
+    },
+    inputSnapshot: { sourceText: "must not be copied into graph evidence" },
+    ruleSnapshot: [{ id: "rule-1", ruleKey: "risk-follow-up", version: 4, name: "Risk follow-up", autonomyMode: "hitl" }],
+    insights: [
+      {
+        id: "insight-1",
+        kind: "alert",
+        severity: "high",
+        title: "Risk owner missing",
+        body: "Assign an owner before the due date.",
+        evidence: [{ recordId: "risk-1" }],
+        ruleId: null,
+        status: "open",
+        createdAt: "2026-10-26T12:00:08.000Z",
+      },
+      {
+        id: "recommendation-1",
+        kind: "recommendation",
+        severity: "medium",
+        title: "Review the integration risk",
+        body: "Confirm a mitigation owner.",
+        evidence: [{ recordId: "risk-1" }],
+        ruleId: "rule-1",
+        status: "open",
+        createdAt: "2026-10-26T12:00:09.000Z",
+      },
+    ],
+  });
+  assert.deepEqual(runProjections.map(item => item.mappedEntityType), ["mna_deal", "agent_run", "insight", "recommendation"]);
+  assert.equal(runProjections[1].relationships?.[0].predicate, "has_agent_run");
+  assert.ok(JSON.stringify(runProjections).includes("risk-follow-up"));
+  assert.equal(JSON.stringify(runProjections).includes("must not be copied"), false);
+
+  const scenarioProjections = buildVroMnaValuationScenarioProjections({
+    configId: "allianz-config",
+    deal,
+    model: {
+      id: "valuation-3",
+      version: 3,
+      name: "Base case",
+      assumptions: { synergyRampMonths: 18 },
+      calculation: { currency: "USD", modeledAnnualValue: "1250000" },
+      createdAt: "2026-10-26T12:05:00.000Z",
+      createdBy: "actor-3",
+    },
+  });
+  assert.deepEqual(scenarioProjections.map(item => item.mappedEntityType), ["mna_deal", "scenario"]);
+  assert.equal(scenarioProjections[1].factType, "modeled_forecast");
+  assert.equal(scenarioProjections[1].relationships?.[0].predicate, "has_scenario");
+  assert.ok(scenarioProjections[1].values.some(item => item.targetField === "dataClassification" && item.value === "modeled_scenario"));
+  assert.ok(scenarioProjections[1].values.some(item => item.targetField === "description" && String(item.value).includes("not reported or realized")));
+});
 
 test("VRO temporal graph separates effective and recorded time and preserves tenant-scoped correction history", {
   skip: !dbAvailable,

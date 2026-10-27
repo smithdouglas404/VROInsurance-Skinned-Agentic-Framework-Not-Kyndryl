@@ -1,6 +1,12 @@
 import { sql } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
-import { VRO_ONTOLOGY_VERSION, type VroEntityType } from "@shared/vroOntology";
+import {
+  VRO_IMPORTABLE_ENTITY_TYPES,
+  VRO_ONTOLOGY_VERSION,
+  VRO_SAFE_ENTITY_TYPES,
+  VRO_WATERFALL_ENTITY_TYPES,
+  type VroImportableEntityType,
+} from "@shared/vroOntology";
 import { mondayVroTemporalFacts, type WebhookEvent } from "@shared/schema";
 import { db } from "./db";
 import { MondayClient, getMondayApiToken, type MondayItem } from "./mondayClient";
@@ -10,7 +16,7 @@ import { persistMondayWebhookProjection, type MondayGraphProjection } from "./vr
 import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
 
 type TargetField = string;
-type EntityType = Extract<VroEntityType, "opportunity" | "business_case" | "project">;
+type EntityType = VroImportableEntityType;
 type MondayVroMethodology = "waterfall" | "safe";
 interface MondayVroMapping {
   configId: string;
@@ -32,9 +38,17 @@ export function mondaySourceRecordKey(boardId: string, itemId: string): string {
 
 function projectProfileIsValid(mapping: Partial<MondayVroMapping>): boolean {
   if (mapping.methodology !== undefined &&
-      (mapping.methodology !== "waterfall" && mapping.methodology !== "safe" || mapping.entityType !== "project")) {
+      (mapping.methodology !== "waterfall" && mapping.methodology !== "safe")) {
     return false;
   }
+  const entityType = mapping.entityType;
+  const waterfallNative = entityType !== undefined &&
+    VRO_WATERFALL_ENTITY_TYPES.includes(entityType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number]);
+  const safeNative = entityType !== undefined &&
+    VRO_SAFE_ENTITY_TYPES.includes(entityType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+  if ((waterfallNative && mapping.methodology !== "waterfall") ||
+      (safeNative && mapping.methodology !== "safe") ||
+      (mapping.methodology && entityType !== "project" && !waterfallNative && !safeNative)) return false;
   const nativeFields: string[] = Object.values(mapping.columns || {}).map(target =>
     String((target as { targetField?: unknown } | null)?.targetField || "").replaceAll("_", "").toLowerCase(),
   );
@@ -42,6 +56,19 @@ function projectProfileIsValid(mapping: Partial<MondayVroMapping>): boolean {
   const hasSafe = nativeFields.some(field => SAFE_PROJECT_FIELDS.has(field));
   if (mapping.methodology === "waterfall" && hasSafe) return false;
   if (mapping.methodology === "safe" && hasWaterfall) return false;
+  for (const target of Object.values(mapping.columns || {})) {
+    const targetField = String((target as { targetField?: unknown } | null)?.targetField || "");
+    if (targetField === "modeledValue" || targetField === "evaluationNotes") continue;
+    const mappedTarget = entityType ? getVroMappedTarget(entityType, targetField) : undefined;
+    if (mappedTarget?.kind !== "relationship") continue;
+    const relationType = mappedTarget.relationship.entityType;
+    const relationIsWaterfall = VRO_WATERFALL_ENTITY_TYPES.includes(
+      relationType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number],
+    );
+    const relationIsSafe = VRO_SAFE_ENTITY_TYPES.includes(relationType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+    if ((relationIsWaterfall && mapping.methodology !== "waterfall") ||
+        (relationIsSafe && mapping.methodology !== "safe")) return false;
+  }
   // Keep prior single-profile mappings readable, but fail closed when a legacy
   // profile mixes native Waterfall and SAFe identifiers without declaring one.
   if (!mapping.methodology && hasWaterfall && hasSafe) return false;
@@ -69,19 +96,25 @@ function parseMapping(configuration: string | null): MondayVroMapping | null {
     const mapping = parsed.mondayVroMapping as Partial<MondayVroMapping> | undefined;
     if (!mapping || mapping.configId !== ALLIANZ_VRO_CONFIG_ID ||
         typeof mapping.boardId !== "string" || !mapping.boardId.trim() ||
-        !["opportunity", "business_case", "project"].includes(String(mapping.entityType)) ||
+         !VRO_IMPORTABLE_ENTITY_TYPES.includes(mapping.entityType as EntityType) ||
         !mapping.columns || typeof mapping.columns !== "object" || Array.isArray(mapping.columns) ||
         !projectProfileIsValid(mapping)) return null;
     if (mapping.itemLinks !== undefined) {
       if (!mapping.itemLinks || typeof mapping.itemLinks !== "object" || Array.isArray(mapping.itemLinks)) return null;
-      const allowedEntityTypes = new Set(["opportunity", "business_case", "project"]);
+        const allowedEntityTypes = new Set<string>(VRO_IMPORTABLE_ENTITY_TYPES);
       for (const link of Object.values(mapping.itemLinks)) {
         if (!link || typeof link !== "object" ||
             !allowedEntityTypes.has(String((link as { entityType?: unknown }).entityType)) ||
             typeof (link as { entityId?: unknown }).entityId !== "string" ||
             !(link as { entityId: string }).entityId.trim()) return null;
         const linkedType = (link as { entityType: EntityType }).entityType;
-        if (mapping.methodology && linkedType !== "project") return null;
+        const linkedIsWaterfall = VRO_WATERFALL_ENTITY_TYPES.includes(
+          linkedType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number],
+        );
+        const linkedIsSafe = VRO_SAFE_ENTITY_TYPES.includes(linkedType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
+        if (mapping.methodology && linkedType !== "project" && !linkedIsWaterfall && !linkedIsSafe) return null;
+        if (linkedIsWaterfall && mapping.methodology !== "waterfall") return null;
+        if (linkedIsSafe && mapping.methodology !== "safe") return null;
         for (const target of Object.values(mapping.columns)) {
           const field = String((target as { targetField?: unknown } | null)?.targetField || "");
           if (field !== "modeledValue" && field !== "evaluationNotes" &&
@@ -113,7 +146,35 @@ function parseEvent(payload: string): { boardId: string; itemId: string } | null
   }
 }
 
-function mappedValue(item: MondayItem, columnId: string, targetField: TargetField, entityType: EntityType): string | number | null {
+/** Monday Connect Boards columns expose linked item IDs in value JSON; display text contains names only. */
+export function mondayConnectedItemReferences(value: string | null | undefined, text: string | null | undefined): string | null {
+  if (value) {
+    try {
+      const raw = JSON.parse(value) as unknown;
+      if (raw && typeof raw === "object" && "linkedPulseIds" in raw) {
+        const links = (raw as { linkedPulseIds?: unknown }).linkedPulseIds;
+        if (!Array.isArray(links)) return null;
+        const ids = links.map(link => {
+          if (!link || typeof link !== "object" || !("linkedPulseId" in link)) return "";
+          const id = (link as { linkedPulseId?: unknown }).linkedPulseId;
+          return id === null || id === undefined ? "" : String(id).trim();
+        }).filter(Boolean);
+        return ids.length ? [...new Set(ids)].join(",") : null;
+      }
+    } catch {
+      // Plain-text relationship columns remain supported when the source explicitly contains IDs.
+    }
+  }
+  const direct = (text || "").trim();
+  return direct || null;
+}
+
+function mappedValue(
+  item: MondayItem,
+  columnId: string,
+  targetField: TargetField,
+  entityType: EntityType,
+): string | number | boolean | Record<string, unknown> | unknown[] | null {
   const column = item.column_values?.find(value => value.id === columnId);
   if (!column) return null;
   if (targetField === "evaluationNotes") {
@@ -121,7 +182,10 @@ function mappedValue(item: MondayItem, columnId: string, targetField: TargetFiel
     return value ? value.slice(0, 6000) : null;
   }
   const target = getVroMappedTarget(entityType, targetField);
-  const kind = targetField === "modeledValue" ? "number" : target?.kind === "relationship" ? "text" : target?.kind;
+  if (target?.kind === "relationship") {
+    return mondayConnectedItemReferences(column.value, column.text);
+  }
+  const kind = targetField === "modeledValue" ? "number" : target?.kind;
   if (!kind) throw new Error(`Monday target "${targetField}" is not a supported ontology field.`);
   if (kind === "text") {
     const value = (column.text || "").trim();
@@ -138,6 +202,27 @@ function mappedValue(item: MondayItem, columnId: string, targetField: TargetFiel
       throw new Error(`Mapped Monday column ${columnId} must contain an ISO date.`);
     }
     return candidate;
+  }
+  if (kind === "boolean") {
+    const candidate = raw && typeof raw === "object" && "checked" in raw
+      ? (raw as { checked?: unknown }).checked
+      : raw ?? column.text;
+    if (candidate === null || candidate === undefined || candidate === "") return null;
+    if (typeof candidate === "boolean") return candidate;
+    const normalized = String(candidate).trim().toLowerCase();
+    if (["true", "yes", "1", "checked"].includes(normalized)) return true;
+    if (["false", "no", "0", "unchecked"].includes(normalized)) return false;
+    throw new Error(`Mapped Monday column ${columnId} must contain a boolean value.`);
+  }
+  if (kind === "json") {
+    const candidate = raw ?? String(column.text || "").trim();
+    if (candidate === null || candidate === "") return null;
+    if (typeof candidate !== "string") return candidate as Record<string, unknown> | unknown[];
+    try {
+      return JSON.parse(candidate) as Record<string, unknown> | unknown[];
+    } catch {
+      throw new Error(`Mapped Monday column ${columnId} must contain valid JSON.`);
+    }
   }
   const candidate = raw && typeof raw === "object" && "number" in raw
     ? (raw as { number?: unknown }).number
@@ -215,10 +300,10 @@ export async function processMondayWebhookEvent(
       for (const reference of references) {
         const resolved = await resolveVroCanonicalReference(mapping.configId, target.relationship.entityType, reference);
         if (resolved.status === "missing") {
-          throw new Error(`Monday ${target.relationship.label} ID "${reference}" does not resolve to a canonical VRO record.`);
+          throw new Error(`Monday ${target.relationship.label} reference "${reference}" does not resolve to a canonical VRO record or stable source locator.`);
         }
         if (resolved.status === "ambiguous") {
-          throw new Error(`Monday ${target.relationship.label} ID "${reference}" resolves to multiple canonical VRO records.`);
+          throw new Error(`Monday ${target.relationship.label} reference "${reference}" resolves to multiple VRO records or source locators.`);
         }
         relationships.push({
           predicate: target.relationship.predicate,

@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { WebhookEvent } from "@shared/schema";
 import { validateMappedColumns } from "../server/mondayWebhookAdmin";
-import { mondaySourceRecordKey, processMondayWebhookEvent } from "../server/mondayWebhookProcessor";
+import {
+  mondayConnectedItemReferences,
+  mondaySourceRecordKey,
+  processMondayWebhookEvent,
+} from "../server/mondayWebhookProcessor";
 import { getVroMappedTarget } from "../server/vroMappingService";
 
 test("Monday mapping shares ontology target validation with the Import Center", () => {
@@ -39,6 +43,30 @@ test("Monday mapping shares ontology target validation with the Import Center", 
     ) || "",
     /Finance actual column/,
   );
+
+  const nativeSafeTreeField = "rel_safe_feature_decomposes_into_safe_story";
+  assert.equal(getVroMappedTarget("safe_feature", nativeSafeTreeField)?.kind, "relationship");
+  assert.equal(validateMappedColumns(
+    {
+      title: { targetField: "title" },
+      story: { targetField: nativeSafeTreeField },
+    },
+    [
+      { id: "title", title: "Feature", type: "text" },
+      { id: "story", title: "Story item", type: "text" },
+    ],
+    "safe_feature",
+    "safe",
+  ), null, "A typed SAFe feature-to-story relation is supported.");
+  assert.match(validateMappedColumns(
+    { title: { targetField: "title" }, story: { targetField: nativeSafeTreeField } },
+    [
+      { id: "title", title: "Feature", type: "text" },
+      { id: "story", title: "Story item", type: "text" },
+    ],
+    "safe_feature",
+    "waterfall",
+  ) || "", /SAFe plan items require the SAFe profile/);
 });
 
 test("Monday project fields require an explicit, profile-specific Waterfall or SAFe mapping", () => {
@@ -148,11 +176,17 @@ test("Monday mapping validates relationship target types and stable source ident
     ) || "",
     /not a supported project ontology field/,
   );
+  assert.equal(validateMappedColumns(
+    { title: { targetField: "title" } },
+    [{ id: "title", title: "Name", type: "text" }],
+    "safe_feature",
+    "safe",
+  ), null, "Native SAFe work items can be mapped using their explicit profile.");
   assert.match(
     validateMappedColumns(
       { title: { targetField: "title" } },
       [{ id: "title", title: "Name", type: "text" }],
-      "safe_feature" as never,
+      "source_record" as never,
     ) || "",
     /Unsupported Monday VRO entity type/,
   );
@@ -245,4 +279,16 @@ test("Monday processor records the stable source key and rejects cross-profile s
     /No unique, saved Allianz VRO field mapping/,
   );
   assert.equal(reread, false);
+});
+
+test("Monday Connect Boards relations use linked item IDs instead of display names", () => {
+  assert.equal(
+    mondayConnectedItemReferences(
+      JSON.stringify({ linkedPulseIds: [{ linkedPulseId: 781 }, { linkedPulseId: "782" }] }),
+      "Parent phase, next phase",
+    ),
+    "781,782",
+  );
+  assert.equal(mondayConnectedItemReferences(JSON.stringify({ linkedPulseIds: [] }), ""), null);
+  assert.equal(mondayConnectedItemReferences(null, "781,782"), "781,782");
 });

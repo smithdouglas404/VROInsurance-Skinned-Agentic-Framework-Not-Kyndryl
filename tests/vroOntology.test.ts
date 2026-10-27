@@ -7,6 +7,8 @@ import {
   VRO_ONTOLOGY_ENTITY_TYPES,
   VRO_ONTOLOGY_VERSION,
   VRO_RELATIONSHIPS,
+  VRO_SAFE_ENTITY_TYPES,
+  VRO_WATERFALL_ENTITY_TYPES,
   findVroRelationship,
   getVroFieldKind,
   requiresVroFieldReview,
@@ -39,6 +41,9 @@ test("expanded ontology covers governance, value, provenance, plans, and decisio
     "project_plan_version", "work_item", "milestone", "dependency", "risk", "issue",
     "deliverable", "review_request", "agent_run", "insight", "recommendation",
     "proposed_change", "scenario", "finance_input",
+    "waterfall_project_charter", "waterfall_project_plan", "waterfall_management_product",
+    "waterfall_product", "waterfall_requirement", "waterfall_baseline", "waterfall_change_request",
+    "safe_solution", "safe_solution_train", "safe_enabler", "safe_nonfunctional_requirement", "safe_risk",
   ];
   for (const entityType of requiredFamilies) {
     assert.ok((VRO_ONTOLOGY_ENTITY_TYPES as readonly string[]).includes(entityType), `${entityType} is present`);
@@ -55,6 +60,12 @@ test("expanded ontology covers governance, value, provenance, plans, and decisio
   assert.notEqual(VRO_ENTITIES.source_record.identity.canonicalKey, "sourceRecordKey");
   assert.equal(getVroFieldKind("finance_input", "value"), "number");
   assert.equal(getVroFieldKind("waterfall_task", "startDate"), "date");
+  assert.equal(getVroFieldKind("waterfall_project_charter", "authorizedBudget"), "number");
+  assert.equal(getVroFieldKind("waterfall_product", "acceptanceCriteria"), "json");
+  assert.equal(getVroFieldKind("safe_feature", "enabler"), "boolean");
+  assert.equal(getVroFieldKind("safe_feature", "weightedShortestJobFirst"), "number");
+  assert.equal(getVroFieldKind("safe_story", "definitionOfDone"), "json");
+  assert.equal(getVroFieldKind("value_stream", "flowSteps"), "json");
   for (const entityType of VRO_ONTOLOGY_ENTITY_TYPES) {
     assert.ok(VRO_ENTITIES[entityType]);
   }
@@ -132,8 +143,17 @@ test("Waterfall and SAFe retain separate native constructs without universal equ
   assert.equal(safe.nativeRelationships.some((relationship) =>
     relationship.subject === "department" || relationship.object === "department"), false);
   assert.ok(findVroRelationship("has_phase", "project", "waterfall_phase"));
+  assert.ok(findVroRelationship("has_charter", "project", "waterfall_project_charter"));
+  assert.ok(findVroRelationship("has_baseline", "project", "waterfall_baseline"));
+  assert.ok(findVroRelationship("satisfies", "waterfall_product", "waterfall_requirement"));
   assert.ok(findVroRelationship("decomposes_into", "safe_portfolio_epic", "safe_capability"));
   assert.ok(findVroRelationship("decomposes_into", "safe_feature", "safe_story"));
+  assert.ok(findVroRelationship("constrained_by", "safe_feature", "safe_nonfunctional_requirement"));
+  assert.ok(findVroRelationship("has_risk", "safe_program_increment", "safe_risk"));
+  assert.ok(VRO_WATERFALL_ENTITY_TYPES.includes("waterfall_project_charter"));
+  assert.ok(VRO_SAFE_ENTITY_TYPES.includes("safe_solution_train"));
+  assert.ok(VRO_METHODOLOGY_PROFILES.waterfall.referenceUrls.some(url => url.includes("pmi.org")));
+  assert.ok(VRO_METHODOLOGY_PROFILES.safe.referenceUrls.some(url => url.includes("scaledagile.com")));
 });
 
 test("field metadata records ownership and protects sensitive updates", () => {

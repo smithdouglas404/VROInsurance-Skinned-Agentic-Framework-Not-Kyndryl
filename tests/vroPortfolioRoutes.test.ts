@@ -7,10 +7,12 @@ import { createAccessPolicy } from "../server/accessPolicy";
 import { registerVroPortfolioRoutes } from "../server/vroPortfolioRoutes";
 import { appendVroSkillRun } from "../server/vroPortfolioStore";
 import { ALLIANZ_VRO_CONFIG_ID as tenant } from "../shared/vroAgent";
+import { VRO_ONTOLOGY_VERSION } from "../shared/vroOntology";
 import { applyVroPortfolio, createVroPortfolio, vroRecommendations } from "../shared/vroPortfolio";
 
 test("VRO portfolio API protects shared state, validates links, scopes AI and records versioned executions", async t => {
   let state = createVroPortfolio(), reads = 0, writes = 0, calls = 0, context = "", failAsk = false, failNative = false;
+  let currentGraphFingerprint = "a".repeat(64);
   const resolveTenant = async (req: express.Request) => {
     const id = req.get("x-config-id");
     if (!id) throw new Error("A valid x-config-id tenant header is required");
@@ -34,6 +36,12 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
       recordRun: async (_id, version, run, actor) => { writes++; state = appendVroSkillRun(state, version, run, actor); return structuredClone(state); },
     },
     nativeSkill: async () => { calls++; if (failNative) throw new Error("HTTP 405: native Skills execution is not supported"); return { output: "Skill read and validator invoked.", providerSkillId: "skill-test", providerVersionId: "pinned-v1" }; },
+    skillGraphSnapshot: async () => ({
+      fingerprint: currentGraphFingerprint,
+      sourceGraph: { rootEntityId: "project-graph-root", entities: [], facts: [], relationships: [], truncated: false },
+      ontologyVersions: ["2.0.0"],
+      mappingVersions: ["monday-map-v4"],
+    }),
     ask: async (input, question) => { if (failAsk) throw new Error("provider unavailable"); context = input; return `Answer for: ${question}`; },
   });
   const server = createServer(app);
@@ -82,9 +90,13 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     assert.equal(savedRun.snapshot.input.fingerprint, savedRun.snapshot.inputFingerprint);
     assert.deepEqual(savedRun.snapshot.result.findings, savedRun.findings);
     assert.equal(savedRun.snapshot.result.recommendations[0].benefitId, savedRun.benefitId);
-    assert.equal(savedRun.snapshot.ontologyVersion, null, "Unavailable ontology history is recorded as unavailable, not invented.");
-    assert.equal(savedRun.snapshot.mappingVersion, null);
-    assert.equal(savedRun.snapshot.effectiveAsOf, null, "The workspace has no effective-dated source revision; only recorded time is claimed.");
+    assert.equal(savedRun.snapshot.ontologyVersion, VRO_ONTOLOGY_VERSION);
+    assert.equal(savedRun.snapshot.mappingVersion, "monday-map-v4");
+    assert.ok(savedRun.snapshot.effectiveAsOf);
+    assert.ok(savedRun.snapshot.recordedAsOf);
+    assert.equal(savedRun.snapshot.sourceRevision.graphFingerprint, currentGraphFingerprint);
+    assert.deepEqual(savedRun.snapshot.sourceRevision.mappingVersions, ["monday-map-v4"]);
+    assert.equal(savedRun.snapshot.input.sourceGraphSnapshot.sourceGraph.rootEntityId, "project-graph-root");
     assert.equal(savedRun.snapshot.result.authority, "advisory-only");
     assert.equal((await getRuns("?recordedAsOf=2000-01-01T00%3A00%3A00Z")).status, 200);
     assert.equal((await (await getRuns("?recordedAsOf=2000-01-01T00%3A00%3A00Z")).json()).runs.length, 0);
@@ -126,6 +138,16 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     const correctedRun = afterCorrection.runs.find((run: any) => run.id === savedRun.id);
     assert.equal(correctedRun.freshness.status, "stale");
     assert.ok(correctedRun.freshness.reasons.includes("source-input-changed"));
+    currentGraphFingerprint = "b".repeat(64);
+    const graphCorrected = await (await getRuns()).json();
+    const graphStaleRun = graphCorrected.runs.find((run: any) => run.id === savedRun.id);
+    assert.equal(graphStaleRun.freshness.status, "stale");
+    assert.ok(graphStaleRun.freshness.reasons.includes("source-graph-changed"));
+    const dashboardStateResponse = await fetch(base, { headers: headers("editor") });
+    const dashboardState = await dashboardStateResponse.json();
+    const staleGraphRecommendation = vroRecommendations(dashboardState.state).find(item =>
+      item.stale && item.staleReasons?.includes("source-graph-changed"));
+    assert.ok(staleGraphRecommendation, "Dashboard state marks graph-dependent skill results stale before they can be accepted.");
     assert.ok(vroRecommendations(state).some(recommendation => recommendation.stale === true &&
       recommendation.id.includes(savedRun.id)), "Changed inputs surface prior findings as explicitly stale recommendations.");
     assert.deepEqual(state.skillRuns.find(run => run.id === savedRun.id)!.snapshot, immutableSnapshot,

@@ -11,3 +11,9 @@ Contract and spend findings must retain actual PDF page boundaries or parsed CSV
 Human review does not change evidence provenance: an accepted opportunity backed by modeled evidence must remain modeled, even when a real owner supplies its estimate.
 
 **Why:** Conflating owner review with source classification can relabel demonstration forecasts as ordinary owner-entered business data.
+
+Temporal graph projections keep M&A candidate provenance as tenant-scoped source IDs and exact page/row locators; source excerpts remain in the evidence store. Versioned valuation outputs remain modeled scenarios, never reported or realized values.
+
+**Why:** Graph history makes evidence easier to query and reuse. Copying quoted source text increases exposure without improving traceability, and scenario calculations must not be mistaken for deal outcomes.
+
+**How to apply:** For M&A graph projections, store only scoped source locators and explicit review state. Classify valuation models as modeled forecasts and keep their assumptions and calculations separate from actuals.

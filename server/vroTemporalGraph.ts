@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { mondayVroTemporalFacts } from "@shared/schema";
+import { VRO_ONTOLOGY_VERSION } from "@shared/vroOntology";
+import type { VroSkillRun } from "@shared/vroPortfolio";
 import { db } from "./db";
 
 export interface MondayGraphProjection {
@@ -21,11 +23,13 @@ export interface MondayGraphProjection {
   ontologyVersion?: string;
   /** Source locator and reviewed import context kept beside graph assertions. */
   sourceEvidence?: Record<string, unknown>;
+  factType?: "source_annotation" | "modeled_forecast" | "agent_output";
   relationships?: Array<{
     predicate: string;
     entityType: string;
     entityId: string;
     displayName?: string;
+    direction?: "outgoing" | "incoming";
     validFrom?: Date | null;
     validTo?: Date | null;
   }>;
@@ -374,11 +378,12 @@ async function persistProjection(
       sourceIdentity: targetIdentity,
     });
     await recordEntityVersion(tx, { entityId: targetId, displayName: targetName, sourceIdentity: targetIdentity }, projection);
+    const incoming = relationship.direction === "incoming";
     await writeRelationship(
-      targetEntityId,
+      incoming ? targetId : targetEntityId,
       relationship.predicate,
-      targetId,
-      `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}`,
+      incoming ? targetEntityId : targetId,
+      `${sourceRecordKey}:${relationship.predicate}:${relationship.entityType}:${relationship.entityId}:${relationship.direction || "outgoing"}`,
       {
         boardId: projection.boardId,
         itemId: projection.itemId,
@@ -391,7 +396,7 @@ async function persistProjection(
   }
 
   for (const fact of projection.values) {
-    const factType = fact.targetField === "modeledValue" ? "modeled_forecast" : "source_annotation";
+    const factType = projection.factType || (fact.targetField === "modeledValue" ? "modeled_forecast" : "source_annotation");
     const logicalKey = `${sourceRecordKey}:${fact.targetField}`;
     const valueHash = hash(JSON.stringify(fact.value));
     const idempotencyKey = hash(`${projection.configId}:${logicalKey}:${projection.sourceRevision}:${fact.sourceColumnId}:${projection.mappingVersion}:${targetEntityId}:${valueHash}`);
@@ -445,8 +450,760 @@ export async function appendMondayGraphProjection(projection: MondayGraphProject
 }
 
 export async function appendVroSourceProjection(projection: MondayGraphProjection) {
+  return appendVroSourceProjections([projection]);
+}
+
+export async function appendVroSourceProjections(projections: MondayGraphProjection[]) {
   await ensureVroTemporalGraphSchema();
-  await db.transaction(tx => persistProjection(tx, projection));
+  await db.transaction(async tx => {
+    for (const projection of projections) await persistProjection(tx, projection);
+  });
+}
+
+function projectionValue(targetField: string, value: unknown): MondayGraphProjection["values"][number] {
+  return {
+    targetField,
+    sourceColumnId: `vro-skill-run:${targetField}`,
+    sourceColumnTitle: targetField,
+    value,
+  };
+}
+
+export function buildVroSkillRunGraphProjections(configId: string, run: VroSkillRun): MondayGraphProjection[] {
+  const snapshot = run.snapshot;
+  const inputFingerprint = snapshot?.inputFingerprint || hash(JSON.stringify(run.input));
+  const sourceRevision = snapshot?.dependenciesFingerprint || inputFingerprint;
+  const mappingVersion = snapshot?.mappingVersion || snapshot?.skillVersionId || run.skillVersionId;
+  const ontologyVersion = snapshot?.ontologyVersion || VRO_ONTOLOGY_VERSION;
+  const recordedAt = snapshot?.recordedAt || run.at;
+  const sourceUpdatedAt = recordedAt ? new Date(recordedAt) : null;
+  const validFrom = snapshot?.effectiveAsOf ? new Date(snapshot.effectiveAsOf) : null;
+  const base = {
+    configId,
+    boardId: "vro-portfolio-agent",
+    sourceSystem: "vro-portfolio-agent",
+    sourceEventId: run.id,
+    sourceRevision,
+    sourceUpdatedAt,
+    validFrom,
+    mappingVersion,
+    ontologyVersion,
+    factType: "agent_output" as const,
+    sourceEvidence: {
+      agentId: snapshot?.agentId || "allianz-vro-agent",
+      actorId: snapshot?.actorId || null,
+      skillVersionId: run.skillVersionId,
+      skillFingerprint: snapshot?.skillFingerprint || null,
+      inputFingerprint,
+      dependenciesFingerprint: snapshot?.dependenciesFingerprint || inputFingerprint,
+      effectiveAsOf: snapshot?.effectiveAsOf || null,
+      recordedAsOf: snapshot?.recordedAsOf || null,
+      recordedAt,
+      runtime: run.runtime,
+      authority: snapshot?.result.authority || "advisory-only",
+    },
+  };
+  const runProjection: MondayGraphProjection = {
+    ...base,
+    itemId: run.id,
+    itemName: `VRO skill run ${run.skillVersionId}`,
+    sourceRecordKey: `vro-skill-run:${run.id}`,
+    mappedEntityType: "agent_run",
+    mappedEntityId: run.id,
+    values: [
+      projectionValue("status", run.status),
+      projectionValue("startedAt", recordedAt),
+      projectionValue("completedAt", recordedAt),
+      projectionValue("agent", snapshot?.agentId || "allianz-vro-agent"),
+      projectionValue("inputReference", inputFingerprint),
+      projectionValue("runtime", run.runtime),
+      projectionValue("skillVersionId", run.skillVersionId),
+    ],
+  };
+  const findingProjections = run.findings.map(finding => {
+    const findingKey = hash(finding.controlId);
+    const findingId = `${run.id}:${findingKey}`;
+    return {
+      ...base,
+      itemId: findingId,
+      itemName: finding.controlId,
+      sourceRecordKey: `vro-skill-finding:${run.id}:${findingKey}`,
+      mappedEntityType: "insight",
+      mappedEntityId: findingId,
+      relationships: [{
+        predicate: "generated_insight",
+        entityType: "agent_run",
+        entityId: run.id,
+        displayName: `VRO skill run ${run.skillVersionId}`,
+        direction: "incoming" as const,
+      }],
+      values: [
+        projectionValue("title", finding.controlId),
+        projectionValue("description", `${finding.requirement}\n${finding.message}`),
+        projectionValue("status", finding.passed ? "passed" : "failed"),
+        projectionValue("generatedAt", recordedAt),
+      ],
+    };
+  });
+  const recommendationProjections = (snapshot?.result.recommendations || []).map(recommendation => {
+    const recommendationKey = hash(recommendation.id);
+    const recommendationId = `${run.id}:${recommendationKey}`;
+    return {
+      ...base,
+      itemId: recommendationId,
+      itemName: recommendation.title,
+      sourceRecordKey: `vro-skill-recommendation:${run.id}:${recommendationKey}`,
+      mappedEntityType: "recommendation",
+      mappedEntityId: recommendationId,
+      relationships: [{
+        predicate: "generated_recommendation",
+        entityType: "agent_run",
+        entityId: run.id,
+        displayName: `VRO skill run ${run.skillVersionId}`,
+        direction: "incoming" as const,
+      }],
+      values: [
+        projectionValue("title", recommendation.title),
+        projectionValue("description", recommendation.reason),
+        projectionValue("rationale", recommendation.reason),
+        projectionValue("action", recommendation.action),
+        projectionValue("priority", recommendation.priority),
+        projectionValue("status", recommendation.stale ? "stale" : "proposed"),
+      ],
+    };
+  });
+  return [runProjection, ...findingProjections, ...recommendationProjections];
+}
+
+export interface VroBusinessCaseDiscoveryProjectionInput {
+  configId: string;
+  caseId: string;
+  caseEntityType: "opportunity" | "business_case";
+  runId: string;
+  actorId: string;
+  at: string;
+  revision: number;
+  inputSnapshot: Record<string, unknown>;
+  skillVersionIds: string[];
+  summary: string;
+  findings: string[];
+  recommendations: string[];
+  proposedChanges: Array<{ field: string; value: string; rationale: string; sourceReferences: string[] }>;
+  questions: Array<{ id: string; question: string; required: boolean; answered?: string; answeredAt?: string }>;
+}
+
+export function buildVroBusinessCaseDiscoveryGraphProjections(
+  input: VroBusinessCaseDiscoveryProjectionInput,
+): MondayGraphProjection[] {
+  const inputFingerprint = hash(JSON.stringify(input.inputSnapshot));
+  const sourceRevision = hash(`${input.revision}:${inputFingerprint}`);
+  const mappingVersion = `skill-bundle:${hash(input.skillVersionIds.slice().sort().join("|"))}`;
+  const base = {
+    configId: input.configId,
+    boardId: "business-case-lifecycle",
+    sourceSystem: "business-case-discovery",
+    sourceEventId: input.runId,
+    sourceRevision,
+    sourceUpdatedAt: new Date(input.at),
+    mappingVersion,
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    factType: "agent_output" as const,
+    sourceEvidence: {
+      actorId: input.actorId,
+      caseId: input.caseId,
+      caseEntityType: input.caseEntityType,
+      revision: input.revision,
+      inputFingerprint,
+      skillVersionIds: input.skillVersionIds,
+      modelRoute: input.inputSnapshot.modelRoute || null,
+    },
+  };
+  const runProjection: MondayGraphProjection = {
+    ...base,
+    itemId: input.runId,
+    itemName: `Discovery run for ${input.caseEntityType}`,
+    sourceRecordKey: `business-case-discovery:${input.caseId}:${input.runId}`,
+    mappedEntityType: "agent_run",
+    mappedEntityId: input.runId,
+    relationships: [{
+      predicate: "has_agent_run",
+      entityType: input.caseEntityType,
+      entityId: input.caseId,
+      direction: "incoming",
+    }],
+    values: [
+      projectionValue("status", "completed"),
+      projectionValue("startedAt", input.at),
+      projectionValue("completedAt", input.at),
+      projectionValue("agent", "opportunity-discovery"),
+      projectionValue("inputReference", inputFingerprint),
+      projectionValue("summary", input.summary),
+    ],
+  };
+  const insightProjections = input.findings.map((finding, index) => {
+    const findingId = `${input.runId}:finding:${index + 1}`;
+    return {
+      ...base,
+      itemId: findingId,
+      itemName: `Discovery finding ${index + 1}`,
+      sourceRecordKey: `business-case-discovery-finding:${input.runId}:${index + 1}`,
+      mappedEntityType: "insight",
+      mappedEntityId: findingId,
+      relationships: [{
+        predicate: "generated_insight",
+        entityType: "agent_run",
+        entityId: input.runId,
+        direction: "incoming" as const,
+      }],
+      values: [
+        projectionValue("title", `Discovery finding ${index + 1}`),
+        projectionValue("description", finding),
+        projectionValue("status", "identified"),
+        projectionValue("generatedAt", input.at),
+      ],
+    };
+  });
+  const recommendationProjections = input.recommendations.map((recommendation, index) => {
+    const recommendationId = `${input.runId}:recommendation:${index + 1}`;
+    return {
+      ...base,
+      itemId: recommendationId,
+      itemName: `Discovery recommendation ${index + 1}`,
+      sourceRecordKey: `business-case-discovery-recommendation:${input.runId}:${index + 1}`,
+      mappedEntityType: "recommendation",
+      mappedEntityId: recommendationId,
+      relationships: [{
+        predicate: "generated_recommendation",
+        entityType: "agent_run",
+        entityId: input.runId,
+        direction: "incoming" as const,
+      }],
+      values: [
+        projectionValue("title", `Discovery recommendation ${index + 1}`),
+        projectionValue("description", recommendation),
+        projectionValue("rationale", recommendation),
+        projectionValue("status", "proposed"),
+      ],
+    };
+  });
+  const questionProjections = input.questions.map(question => {
+    const answerFingerprint = question.answered?.trim()
+      ? hash(question.answered.trim())
+      : null;
+    return {
+      ...base,
+      itemId: question.id,
+      itemName: question.question,
+      sourceRecordKey: `business-case-question:${input.caseId}:${question.id}`,
+      sourceRevision: answerFingerprint
+        ? hash(`${sourceRevision}:${question.answeredAt || ""}:${answerFingerprint}`)
+        : sourceRevision,
+      mappedEntityType: "question",
+      mappedEntityId: question.id,
+      relationships: [
+        {
+          predicate: "asks_question",
+          entityType: "agent_run",
+          entityId: input.runId,
+          direction: "incoming" as const,
+        },
+        {
+          predicate: "has_question",
+          entityType: input.caseEntityType,
+          entityId: input.caseId,
+          direction: "incoming" as const,
+        },
+      ],
+      values: [
+        projectionValue("text", question.question),
+        projectionValue("required", question.required),
+        projectionValue("status", answerFingerprint ? "answered" : "open"),
+        projectionValue("askedAt", input.at),
+        projectionValue("answeredAt", question.answeredAt || null),
+        projectionValue("answerFingerprint", answerFingerprint),
+        projectionValue("sourceReferences", []),
+      ],
+    };
+  });
+  const proposedChangeProjections = input.proposedChanges.map((change, index) => {
+    const changeId = `${input.runId}:change:${hash(`${change.field}:${index}`)}`;
+    return {
+      ...base,
+      itemId: changeId,
+      itemName: change.field,
+      sourceRecordKey: `business-case-proposed-change:${input.caseId}:${changeId}`,
+      mappedEntityType: "proposed_change",
+      mappedEntityId: changeId,
+      relationships: [{
+        predicate: "generated_change",
+        entityType: "agent_run",
+        entityId: input.runId,
+        direction: "incoming" as const,
+      }],
+      values: [
+        projectionValue("title", change.field),
+        projectionValue("description", change.value),
+        projectionValue("status", "proposed"),
+        projectionValue("proposedAt", input.at),
+        projectionValue("approvalState", "pending"),
+        projectionValue("sourceReferences", change.sourceReferences),
+      ],
+    };
+  });
+  return [
+    runProjection,
+    ...insightProjections,
+    ...recommendationProjections,
+    ...questionProjections,
+    ...proposedChangeProjections,
+  ];
+}
+
+export interface VroMnaDealGraphRecord {
+  id: string;
+  name: string;
+  acquirer?: string | null;
+  target?: string | null;
+  transactionSide?: string | null;
+  stage?: string | null;
+  status?: string | null;
+  dataClassification?: string | null;
+}
+
+export function buildVroMnaDealProjection(
+  configId: string,
+  deal: VroMnaDealGraphRecord,
+  sourceEventId: string,
+  sourceUpdatedAt: Date | string,
+  sourceEvidence: Record<string, unknown> = {},
+): MondayGraphProjection {
+  const dealValues = {
+    name: deal.name,
+    acquirer: deal.acquirer ?? null,
+    target: deal.target ?? null,
+    transactionSide: deal.transactionSide ?? null,
+    stage: deal.stage ?? null,
+    status: deal.status ?? null,
+    dataClassification: deal.dataClassification ?? null,
+  };
+  return {
+    configId,
+    boardId: "mna-deals",
+    sourceSystem: "mna-deals",
+    sourceRecordKey: `mna-deal:${deal.id}`,
+    sourceEventId,
+    itemId: deal.id,
+    itemName: deal.name,
+    mappedEntityType: "mna_deal",
+    mappedEntityId: deal.id,
+    sourceRevision: hash(JSON.stringify(dealValues)),
+    sourceUpdatedAt: new Date(sourceUpdatedAt),
+    mappingVersion: "mna-deal-v1",
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    factType: "source_annotation",
+    sourceEvidence: { dealId: deal.id, ...sourceEvidence },
+    values: Object.entries(dealValues)
+      .filter(([, value]) => value !== null)
+      .map(([field, value]) => projectionValue(field, value)),
+  };
+}
+
+export interface VroMnaDuplicateCandidateProjectionInput {
+  configId: string;
+  dealId: string;
+  deal?: VroMnaDealGraphRecord;
+  sourceEventId: string;
+  updatedAt: string | Date;
+  candidates: Array<{
+    candidateKey: string;
+    kind: string;
+    title: string;
+    description: string;
+    vendorNames: string[];
+    references: Array<{ sourceId: string; page?: number; row?: number }>;
+    status?: string;
+    reviewedBy?: string | null;
+    reviewedAt?: string | Date | null;
+  }>;
+}
+
+export function buildVroMnaDuplicateCandidateProjections(
+  input: VroMnaDuplicateCandidateProjectionInput,
+): MondayGraphProjection[] {
+  const updatedAt = new Date(input.updatedAt);
+  const candidateProjections = input.candidates
+    .filter(candidate => ["vendor_overlap", "duplicate_service"].includes(candidate.kind))
+    .map((candidate): MondayGraphProjection => {
+      const targetId = `${input.dealId}:${candidate.candidateKey}`;
+      const sourceReferences = candidate.references.map(reference => ({
+        sourceId: reference.sourceId,
+        ...(reference.page ? { page: reference.page } : {}),
+        ...(reference.row ? { row: reference.row } : {}),
+      }));
+      const status = candidate.status || "pending";
+      const sourceRevision = hash(JSON.stringify({
+        candidateKey: candidate.candidateKey,
+        kind: candidate.kind,
+        title: candidate.title,
+        description: candidate.description,
+        vendorNames: candidate.vendorNames,
+        sourceReferences,
+        status,
+        reviewedBy: candidate.reviewedBy || null,
+        reviewedAt: candidate.reviewedAt ? new Date(candidate.reviewedAt).toISOString() : null,
+      }));
+      return {
+        configId: input.configId,
+        boardId: "mna-candidate-scan",
+        sourceSystem: "mna-candidate-extraction",
+        sourceEventId: input.sourceEventId,
+        sourceRecordKey: `mna-duplicate-candidate:${input.dealId}:${candidate.candidateKey}`,
+        itemId: targetId,
+        itemName: candidate.title,
+        mappedEntityType: "duplicate_candidate",
+        mappedEntityId: targetId,
+        sourceRevision,
+        sourceUpdatedAt: updatedAt,
+        mappingVersion: "mna-candidate-extraction-v1",
+        ontologyVersion: VRO_ONTOLOGY_VERSION,
+        factType: "agent_output",
+        sourceEvidence: {
+          dealId: input.dealId,
+          candidateKey: candidate.candidateKey,
+          humanReviewRequired: true,
+          sourceReferences,
+        },
+        relationships: [{
+          predicate: "has_duplicate_candidate",
+          entityType: "mna_deal",
+          entityId: input.dealId,
+          direction: "incoming",
+        }],
+        values: [
+          projectionValue("candidateKey", candidate.candidateKey),
+          projectionValue("kind", candidate.kind),
+          projectionValue("title", candidate.title),
+          projectionValue("description", candidate.description),
+          projectionValue("status", status),
+          projectionValue("reviewState", status),
+          projectionValue("vendorNames", candidate.vendorNames),
+          projectionValue("sourceReferences", sourceReferences),
+          projectionValue("reviewedBy", candidate.reviewedBy || null),
+          projectionValue("reviewedAt", candidate.reviewedAt ? new Date(candidate.reviewedAt).toISOString() : null),
+        ],
+      };
+    });
+  return [
+    ...(input.deal ? [buildVroMnaDealProjection(
+      input.configId,
+      input.deal,
+      input.sourceEventId,
+      updatedAt,
+      { purpose: "candidate-scan" },
+    )] : []),
+    ...candidateProjections,
+  ];
+}
+
+export interface VroMnaAgentInsightRecord {
+  id: string;
+  kind: string;
+  severity: string;
+  title: string;
+  body: string;
+  evidence: unknown;
+  ruleId?: string | null;
+  status: string;
+  createdAt: Date | string;
+}
+
+export interface VroMnaAgentRunGraphInput {
+  configId: string;
+  deal: VroMnaDealGraphRecord;
+  run: {
+    id: string;
+    triggerType: string;
+    triggerEntityType?: string | null;
+    triggerEntityId?: string | null;
+    triggeredBy?: string | null;
+    status: string;
+    summary?: string | null;
+    createdAt: Date | string;
+    startedAt?: Date | string | null;
+    completedAt?: Date | string | null;
+    ruleSnapshot: unknown;
+  };
+  inputSnapshot: unknown;
+  ruleSnapshot: Array<{ id?: string; ruleKey?: string; version?: number; name?: string; autonomyMode?: string }>;
+  insights: VroMnaAgentInsightRecord[];
+}
+
+export function buildVroMnaAgentRunGraphProjections(input: VroMnaAgentRunGraphInput): MondayGraphProjection[] {
+  const inputFingerprint = hash(JSON.stringify(input.inputSnapshot));
+  const ruleSnapshot = input.ruleSnapshot.map(rule => ({
+    id: rule.id || null,
+    ruleKey: rule.ruleKey || null,
+    version: rule.version ?? null,
+    name: rule.name || null,
+    autonomyMode: rule.autonomyMode || null,
+  }));
+  const ruleFingerprint = hash(JSON.stringify(ruleSnapshot));
+  const mappingVersion = `mna-agent-rules:${ruleFingerprint}`;
+  const sourceRevision = hash(`${inputFingerprint}:${ruleFingerprint}`);
+  const at = input.run.completedAt || input.run.startedAt || input.run.createdAt;
+  const dealProjection = buildVroMnaDealProjection(
+    input.configId,
+    input.deal,
+    input.run.id,
+    at,
+    { purpose: "mna-agent-run", agentRunId: input.run.id },
+  );
+  const runProjection: MondayGraphProjection = {
+    configId: input.configId,
+    boardId: "mna-agent",
+    sourceSystem: "mna-agent",
+    sourceRecordKey: `mna-agent-run:${input.run.id}`,
+    sourceEventId: input.run.id,
+    itemId: input.run.id,
+    itemName: `M&A review: ${input.deal.name}`,
+    mappedEntityType: "agent_run",
+    mappedEntityId: input.run.id,
+    sourceRevision,
+    sourceUpdatedAt: new Date(at),
+    mappingVersion,
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    factType: "agent_output",
+    sourceEvidence: {
+      dealId: input.deal.id,
+      inputFingerprint,
+      ruleSnapshot,
+      triggerType: input.run.triggerType,
+      triggerEntityType: input.run.triggerEntityType || null,
+      triggerEntityId: input.run.triggerEntityId || null,
+      triggeredBy: input.run.triggeredBy || null,
+    },
+    relationships: [{
+      predicate: "has_agent_run",
+      entityType: "mna_deal",
+      entityId: input.deal.id,
+      direction: "incoming",
+    }],
+    values: [
+      projectionValue("status", input.run.status),
+      projectionValue("startedAt", input.run.startedAt ? new Date(input.run.startedAt).toISOString() : null),
+      projectionValue("completedAt", input.run.completedAt ? new Date(input.run.completedAt).toISOString() : null),
+      projectionValue("agent", "mna-integration-agent"),
+      projectionValue("inputReference", inputFingerprint),
+      projectionValue("summary", input.run.summary || ""),
+    ],
+  };
+  const insightProjections = input.insights.map(insight => {
+    const isRecommendation = insight.kind === "recommendation";
+    const entityType = isRecommendation ? "recommendation" : "insight";
+    const evidenceReferences = Array.isArray(insight.evidence)
+      ? insight.evidence.flatMap(reference => reference && typeof reference === "object" && "recordId" in reference
+        ? [{ recordId: String(reference.recordId) }]
+        : [])
+      : [];
+    const matchedRule = input.ruleSnapshot.find(rule => rule.id && rule.id === insight.ruleId);
+    const rowRevision = hash(JSON.stringify({
+      id: insight.id,
+      kind: insight.kind,
+      severity: insight.severity,
+      title: insight.title,
+      body: insight.body,
+      evidenceReferences,
+      ruleId: insight.ruleId || null,
+      status: insight.status,
+    }));
+    return {
+      configId: input.configId,
+      boardId: "mna-agent",
+      sourceSystem: "mna-agent",
+      sourceRecordKey: `mna-agent-insight:${insight.id}`,
+      sourceEventId: input.run.id,
+      itemId: insight.id,
+      itemName: insight.title,
+      mappedEntityType: entityType,
+      mappedEntityId: insight.id,
+      sourceRevision: rowRevision,
+      sourceUpdatedAt: new Date(insight.createdAt),
+      mappingVersion,
+      ontologyVersion: VRO_ONTOLOGY_VERSION,
+      factType: "agent_output" as const,
+      sourceEvidence: {
+        dealId: input.deal.id,
+        runId: input.run.id,
+        ruleId: insight.ruleId || null,
+        evidenceReferences,
+      },
+      relationships: [{
+        predicate: isRecommendation ? "generated_recommendation" : "generated_insight",
+        entityType: "agent_run",
+        entityId: input.run.id,
+        direction: "incoming" as const,
+      }],
+      values: isRecommendation
+        ? [
+          projectionValue("title", insight.title),
+          projectionValue("description", insight.body),
+          projectionValue("status", insight.status),
+          projectionValue("rationale", insight.body),
+          projectionValue("priority", insight.severity),
+          projectionValue("ruleKey", matchedRule?.ruleKey || null),
+          projectionValue("evidenceReferences", evidenceReferences),
+        ]
+        : [
+          projectionValue("title", insight.title),
+          projectionValue("description", insight.body),
+          projectionValue("status", insight.status),
+          projectionValue("kind", insight.kind),
+          projectionValue("severity", insight.severity),
+          projectionValue("evidenceReferences", evidenceReferences),
+          projectionValue("generatedAt", new Date(insight.createdAt).toISOString()),
+        ],
+    };
+  });
+  return [dealProjection, runProjection, ...insightProjections];
+}
+
+export interface VroMnaValuationScenarioGraphInput {
+  configId: string;
+  deal: VroMnaDealGraphRecord;
+  model: {
+    id: string;
+    version: number;
+    name: string;
+    assumptions: unknown;
+    calculation: unknown;
+    createdAt: Date | string;
+    createdBy?: string | null;
+  };
+}
+
+export function buildVroMnaValuationScenarioProjections(
+  input: VroMnaValuationScenarioGraphInput,
+): MondayGraphProjection[] {
+  const at = new Date(input.model.createdAt);
+  const sourceRevision = hash(JSON.stringify({
+    modelId: input.model.id,
+    version: input.model.version,
+    name: input.model.name,
+    assumptions: input.model.assumptions,
+    calculation: input.model.calculation,
+  }));
+  const eventId = `mna-valuation:${input.model.id}`;
+  return [
+    buildVroMnaDealProjection(input.configId, input.deal, eventId, at, {
+      purpose: "mna-valuation-scenario",
+      modelId: input.model.id,
+    }),
+    {
+      configId: input.configId,
+      boardId: "mna-valuation",
+      sourceSystem: "mna-valuation-model",
+      sourceRecordKey: `mna-valuation-scenario:${input.deal.id}:${input.model.id}`,
+      sourceEventId: eventId,
+      itemId: input.model.id,
+      itemName: input.model.name,
+      mappedEntityType: "scenario",
+      mappedEntityId: input.model.id,
+      sourceRevision,
+      sourceUpdatedAt: at,
+      mappingVersion: "mna-valuation-model-v1",
+      ontologyVersion: VRO_ONTOLOGY_VERSION,
+      factType: "modeled_forecast",
+      sourceEvidence: {
+        dealId: input.deal.id,
+        modelId: input.model.id,
+        version: input.model.version,
+        createdBy: input.model.createdBy || null,
+        notReportedOrRealized: true,
+      },
+      relationships: [{
+        predicate: "has_scenario",
+        entityType: "mna_deal",
+        entityId: input.deal.id,
+        direction: "incoming",
+      }],
+      values: [
+        projectionValue("title", input.model.name),
+        projectionValue("description", "Versioned M&A valuation scenario; assumptions and calculations are not reported or realized deal outcomes."),
+        projectionValue("status", "saved"),
+        projectionValue("assumptions", input.model.assumptions),
+        projectionValue("calculation", input.model.calculation),
+        projectionValue("dataClassification", "modeled_scenario"),
+        projectionValue("createdAt", at.toISOString()),
+        projectionValue("version", input.model.version),
+      ],
+    },
+  ];
+}
+
+export function buildVroBusinessCaseQuestionUpdateProjection(input: {
+  configId: string;
+  caseId: string;
+  caseEntityType: "opportunity" | "business_case";
+  question: { id: string; question: string; required: boolean; answered: string; answeredAt: string; askedAt?: string };
+  actorId: string;
+  revision: number;
+  runId?: string;
+}): MondayGraphProjection {
+  const answerFingerprint = input.question.answered.trim()
+    ? hash(input.question.answered.trim())
+    : null;
+  const sourceRevision = hash(JSON.stringify({
+    questionId: input.question.id,
+    revision: input.revision,
+    answeredAt: input.question.answeredAt,
+    answerFingerprint,
+  }));
+  return {
+    configId: input.configId,
+    boardId: "business-case-lifecycle",
+    sourceSystem: "business-case-discovery",
+    sourceRecordKey: `business-case-question:${input.caseId}:${input.question.id}`,
+    sourceEventId: `answer:${input.question.id}:${input.question.answeredAt}`,
+    itemId: input.question.id,
+    itemName: input.question.question,
+    mappedEntityType: "question",
+    mappedEntityId: input.question.id,
+    sourceRevision,
+    sourceUpdatedAt: new Date(input.question.answeredAt),
+    mappingVersion: "business-case-question-v1",
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    factType: "source_annotation",
+    sourceEvidence: {
+      caseId: input.caseId,
+      actorId: input.actorId,
+      revision: input.revision,
+      answerFingerprint,
+      answerTextRetainedInLifecycleOnly: true,
+    },
+    relationships: [
+      ...(input.runId ? [{
+        predicate: "asks_question",
+        entityType: "agent_run",
+        entityId: input.runId,
+        direction: "incoming" as const,
+      }] : []),
+      {
+        predicate: "has_question",
+        entityType: input.caseEntityType,
+        entityId: input.caseId,
+        direction: "incoming",
+      },
+    ],
+    values: [
+      projectionValue("text", input.question.question),
+      projectionValue("required", input.question.required),
+      projectionValue("status", "answered"),
+      projectionValue("askedAt", input.question.askedAt || null),
+      projectionValue("answeredAt", input.question.answeredAt),
+      projectionValue("answerFingerprint", answerFingerprint),
+      projectionValue("sourceReferences", []),
+    ],
+  };
 }
 
 export async function readVroTemporalGraph(configId: string, options: VroGraphReadOptions = {}) {

@@ -22,6 +22,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   const [threshold, setThreshold] = useState("0");
   const version = state.skills.find(s => s.id === selected) ?? state.skills[0];
   const runs = useMemo(() => state.skillRuns.filter(r => r.skillVersionId === version?.id).slice(0,8), [state.skillRuns, version?.id]);
+  const staleRunReasons = [...new Set(runs.flatMap(run => run.freshness?.status === "stale" ? run.freshness.reasons : []))];
   const priorVersions = version ? state.skills.filter(s=>s.skill===version.skill).sort((a,b)=>a.version-b.version) : [];
   const newestRun = runs[0];
   const businessSnapshot = (input: Record<string, unknown>) => JSON.stringify({ benefit: input.benefit, sample: input.sample, actions: input.actions, reviews: input.reviews });
@@ -78,6 +79,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
       <div className="grid gap-3 sm:grid-cols-2"><Field label="Policy" value={sample.policy} onChange={v=>updateSample("policy",v)} /><Field label="Insured location" value={sample.location} onChange={v=>updateSample("location",v)} /><Field label="Requested cover" value={sample.requestedCover} onChange={v=>updateSample("requestedCover",v)} /><Field label="Effective date" type="date" value={sample.effectiveDate} onChange={v=>updateSample("effectiveDate",v)} /><Field label="Current sum insured" type="number" value={String(sample.currentSumInsured)} onChange={v=>updateSample("currentSumInsured",v)} suffix="EUR" /><Field label="Requested sum insured" type="number" value={String(sample.requestedSumInsured)} onChange={v=>updateSample("requestedSumInsured",v)} suffix="EUR" /><div className="sm:col-span-2"><Field label="Business reason / supporting context" value={sample.reason} onChange={v=>updateSample("reason",v)} /></div></div>
     </div>}
     {version?.skill==="benefit-assurance" && <div className="mt-4 rounded-md border border-[var(--line)] bg-[var(--wash)] p-3 text-xs leading-5 text-[var(--muted)]">Run uses the selected benefit's current saved financial inputs, review snapshot, named owner, route and linked action evidence.</div>}
+    {staleRunReasons.length > 0 && <div className="mt-3 rounded-md border border-[var(--amber)]/30 bg-[var(--amberWash)] p-3 text-xs leading-5 text-[var(--amberInk)]" role="status"><b>Saved results need revalidation.</b> Source evidence changed ({staleRunReasons.join(", ")}). Rerun the skill before acting on old findings.</div>}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button disabled={pending||busy||!version||!benefitId} onClick={()=>void run("validate")}><FlaskConical className="h-3.5 w-3.5" /> Run deterministic validation</Button>
       <Button tone="outline" disabled={pending||busy||!version||!benefitId||nativeRuntimeAvailable!==true} onClick={()=>void run("claude")}><Sparkles className="h-3.5 w-3.5" /> {nativeRuntimeAvailable === true ? "Run native Claude Skill" : nativeRuntimeAvailable === null ? "Checking native Skills…" : "Native Skills unavailable"}</Button>

@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
+import { Link } from "wouter";
 
 type ImportMapping = {
   id: string;
@@ -41,7 +42,7 @@ type ImportBatch = {
 type EntityField = {
   key: string;
   label: string;
-  kind: "text" | "number" | "date";
+  kind: "text" | "number" | "date" | "boolean" | "json";
   metadata?: { ownership: string; protected: boolean } | null;
 };
 type EntityRelationship = { field: string; entityType: string; label: string; multiple?: boolean };
@@ -135,6 +136,7 @@ export default function VroImportCenterPage() {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [workbookSheets, setWorkbookSheets] = useState<WorkbookSheet[]>([]);
   const [selectedSheetName, setSelectedSheetName] = useState("");
+  const [stagedSheetNames, setStagedSheetNames] = useState<string[]>([]);
   const [headerRow, setHeaderRow] = useState(1);
   const [dataStartRow, setDataStartRow] = useState(2);
   const [dataEndRow, setDataEndRow] = useState(2);
@@ -179,7 +181,11 @@ export default function VroImportCenterPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const selectedEntity = ontology?.entityTypes.find(entity => entity.entityType === entityType);
+  const waterfallPlanEntity = entityType.startsWith("waterfall_");
+  const safePlanEntity = entityType.startsWith("safe_");
+  const requiresMethodologyProfile = entityType === "project" || waterfallPlanEntity || safePlanEntity;
   const selectedWorkbookSheet = workbookSheets.find(sheet => sheet.sheetName === selectedSheetName);
+  const selectedSheetStaged = stagedSheetNames.includes(selectedSheetName);
   const targetOptions = selectedEntity ? [
     ...selectedEntity.fields.map(field => ({
       key: field.key,
@@ -218,6 +224,7 @@ export default function VroImportCenterPage() {
       );
       setPendingFile(file);
       setWorkbookSheets(result.sheets);
+      setStagedSheetNames([]);
       const firstSheet = result.sheets[0];
       setSelectedSheetName(firstSheet?.sheetName || "");
       const initialHeader = firstSheet?.startRow || 1;
@@ -232,7 +239,7 @@ export default function VroImportCenterPage() {
   };
 
   const stageWorkbook = async () => {
-    if (!pendingFile || !selectedSheetName) return;
+    if (!pendingFile || !selectedSheetName || selectedSheetStaged) return;
     setActionError("");
     setPreview(null);
     setApplyResult(null);
@@ -250,6 +257,7 @@ export default function VroImportCenterPage() {
       setUploaded(result.batch);
       setHeaders(result.headers);
       setSampleRows(result.sampleRows || []);
+      setStagedSheetNames(current => [...new Set([...current, result.batch.sheetName])]);
       setSelectedBatchId(result.batch.id);
       setMappingName(`${result.batch.sourceFileName} mapping`.slice(0, 120));
       setSourceKeyColumn("");
@@ -258,11 +266,42 @@ export default function VroImportCenterPage() {
       setSelectedMappingId("");
       setEntityType(ontology?.entityTypes[0]?.entityType || "");
       setMethodology("waterfall");
-      setPendingFile(null);
-      setWorkbookSheets([]);
       await loadData();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "The workbook could not be uploaded.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const selectBatch = async (batchId: string) => {
+    setSelectedBatchId(batchId);
+    setPreview(null);
+    setApplyResult(null);
+    if (!batchId) {
+      setUploaded(null);
+      setHeaders([]);
+      setSampleRows([]);
+      return;
+    }
+    setActionError("");
+    setBusy("load-batch");
+    try {
+      const result = await readJson<UploadResponse>(
+        await tenantFetch(`/api/admin/import-center/batches/${encodeURIComponent(batchId)}`),
+      );
+      setUploaded(result.batch);
+      setHeaders(result.headers || []);
+      setSampleRows(result.sampleRows || []);
+      setMappingName(`${result.batch.sourceFileName} mapping`.slice(0, 120));
+      setSourceKeyColumn("");
+      setDisplayNameColumn("");
+      setFieldMaps([]);
+      setSelectedMappingId("");
+      setEntityType(ontology?.entityTypes[0]?.entityType || "");
+      setMethodology("waterfall");
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "The staged worksheet could not be loaded.");
     } finally {
       setBusy("");
     }
@@ -283,7 +322,7 @@ export default function VroImportCenterPage() {
             entityType,
             sourceKeyColumn,
             displayNameColumn,
-            ...(entityType === "project" ? { methodology } : {}),
+            ...(requiresMethodologyProfile ? { methodology } : {}),
             fields: fieldMaps.filter(field => field.sourceColumn && field.targetField),
           }),
         }),
@@ -377,7 +416,7 @@ export default function VroImportCenterPage() {
       ["Source identity", "Keep the source system's stable record ID in source_record_id. Do not invent a VRO ID or use a source ID as a canonical ID."],
       ["Currency", "Provide an explicit three-letter currency code for monetary values. No currency or exchange rate is assumed."],
       ["Measures", "Provide unit and reporting_period for measured values. Keep blank distinct from zero."],
-      ["Relationships", "Relationship columns must contain exact existing canonical IDs. Unknown or ambiguous references are quarantined for review."],
+      ["Relationships", "Use an exact canonical ID or a stable source locator. Unknown or ambiguous references are quarantined for review."],
       ["Methodology", "Map project type separately from methodology. Waterfall and SAFe constructs cannot be cross-mapped."],
       ["Business Case", "Use the Business Case lifecycle to complete its required sections, preserve evidence/attachments, and obtain approvals. Import Center apply only adds reviewed source evidence to the temporal graph."],
       ["Data sheet", dataSheetName],
@@ -399,10 +438,15 @@ export default function VroImportCenterPage() {
             </p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => void loadData()} disabled={loading || !configId} aria-label="Refresh import center">
-          {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/monday-vro" className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+            Monday / MCP source mapping
+          </Link>
+          <Button variant="outline" onClick={() => void loadData()} disabled={loading || !configId} aria-label="Refresh import center">
+            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Refresh
+          </Button>
+        </div>
       </header>
 
       {!configId && (
@@ -432,7 +476,7 @@ export default function VroImportCenterPage() {
             <CardHeader>
               <CardTitle className="text-base">1. Stage a workbook</CardTitle>
               <CardDescription>
-                Inspect a workbook first, choose its worksheet and record range, then stage it. Staging does not write records to the VRO graph.
+                Inspect a workbook, stage worksheets with separate row ranges, then map each one. Staging does not write records to the VRO graph.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -456,10 +500,11 @@ export default function VroImportCenterPage() {
                   event.currentTarget.value = "";
                 }}
               />
-              {busy === "upload" && <p className="flex items-center gap-2 text-sm text-slate-600" role="status"><Loader2 className="h-4 w-4 animate-spin" />{pendingFile ? "Staging selected worksheet…" : "Inspecting workbook…"}</p>}
+              {busy !== "" && <p className="flex items-center gap-2 text-sm text-slate-600" role="status"><Loader2 className="h-4 w-4 animate-spin" />{busy === "load-batch" ? "Loading staged worksheet…" : pendingFile ? "Staging selected worksheet…" : "Inspecting workbook…"}</p>}
               {pendingFile && workbookSheets.length > 0 && (
                 <section className="space-y-4 rounded-md border border-slate-200 p-4" aria-label="Workbook sheet and range selection">
                   <p className="text-sm font-medium text-slate-900">{pendingFile.name}</p>
+                  <p className="text-sm text-slate-600">Stage each worksheet separately so it can have its own row range and mapping. You can select a staged worksheet below to review or map it later.</p>
                   <div className="grid gap-4 md:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">
                       Worksheet
@@ -508,11 +553,23 @@ export default function VroImportCenterPage() {
                   </div>
                   <Button
                     onClick={() => void stageWorkbook()}
-                    disabled={busy !== "" || !selectedSheetName || headerRow < (selectedWorkbookSheet?.startRow || 1) || dataStartRow <= headerRow || dataEndRow < dataStartRow || dataEndRow > (selectedWorkbookSheet?.endRow || dataEndRow)}
+                    disabled={busy !== "" || !selectedSheetName || selectedSheetStaged || headerRow < (selectedWorkbookSheet?.startRow || 1) || dataStartRow <= headerRow || dataEndRow < dataStartRow || dataEndRow > (selectedWorkbookSheet?.endRow || dataEndRow)}
                   >
                     {busy === "upload" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                    Stage selected worksheet
+                    {selectedSheetStaged ? "Worksheet already staged" : "Stage selected worksheet"}
                   </Button>
+                  {stagedSheetNames.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 p-3 text-sm text-slate-700" role="status">
+                      <span>{stagedSheetNames.length} worksheet{stagedSheetNames.length === 1 ? "" : "s"} staged: {stagedSheetNames.join(", ")}</span>
+                      <Button variant="outline" size="sm" onClick={() => {
+                        setPendingFile(null);
+                        setWorkbookSheets([]);
+                        setSelectedSheetName("");
+                      }}>
+                        Finish workbook
+                      </Button>
+                    </div>
+                  )}
                 </section>
               )}
               {uploaded && selectedBatchId === uploaded.id && (
@@ -552,17 +609,13 @@ export default function VroImportCenterPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="text-sm font-medium text-slate-700">
                   Batch to map or preview
-                  <select className={inputClass} value={selectedBatchId} onChange={event => {
-                    setSelectedBatchId(event.target.value);
-                    setPreview(null);
-                    setApplyResult(null);
-                  }} aria-label="Select import batch">
+                    <select className={inputClass} value={selectedBatchId} onChange={event => void selectBatch(event.target.value)} aria-label="Select import batch">
                     <option value="">Choose an uploaded batch</option>
                     {uploaded && !center?.batches.some(batch => batch.id === uploaded.id) && (
                       <option value={uploaded.id}>{uploaded.sourceFileName} · {uploaded.totalRows} rows · staged</option>
                     )}
                     {center?.batches.map(batch => (
-                      <option key={batch.id} value={batch.id}>{batch.source_file_name} · {batch.total_rows} rows · {humanize(batch.status)}</option>
+                      <option key={batch.id} value={batch.id}>{batch.source_file_name} · {batch.sheet_name} · {batch.total_rows} rows · {humanize(batch.status)}</option>
                     ))}
                   </select>
                 </label>
@@ -595,7 +648,12 @@ export default function VroImportCenterPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <label className="text-sm font-medium text-slate-700">
                       Destination entity
-                      <select className={inputClass} value={entityType} onChange={event => setEntityType(event.target.value)}>
+                      <select className={inputClass} value={entityType} onChange={event => {
+                        const next = event.target.value;
+                        setEntityType(next);
+                        if (next.startsWith("waterfall_")) setMethodology("waterfall");
+                        else if (next.startsWith("safe_")) setMethodology("safe");
+                      }}>
                         <option value="">Choose an entity</option>
                         {ontology?.entityTypes.map(entity => <option key={entity.entityType} value={entity.entityType}>{entityLabels[entity.entityType] || humanize(entity.entityType)}</option>)}
                       </select>
@@ -604,14 +662,14 @@ export default function VroImportCenterPage() {
                       Mapping name
                       <input className={inputClass} value={mappingName} maxLength={120} onChange={event => setMappingName(event.target.value)} placeholder="e.g. Quarterly project export" />
                     </label>
-                    {entityType === "project" && (
+                    {requiresMethodologyProfile && (
                       <label className="text-sm font-medium text-slate-700">
-                        Project methodology profile
+                        {entityType === "project" ? "Project methodology profile" : "Native plan methodology profile"}
                         <select className={inputClass} value={methodology} onChange={event => setMethodology(event.target.value as "waterfall" | "safe")}>
-                          <option value="waterfall">Waterfall</option>
-                          <option value="safe">SAFe</option>
+                          {!safePlanEntity && <option value="waterfall">Waterfall</option>}
+                          {!waterfallPlanEntity && <option value="safe">SAFe</option>}
                         </select>
-                        <span className="mt-1 block text-xs text-slate-500">Waterfall phases are not converted into SAFe Program Increments.</span>
+                        <span className="mt-1 block text-xs text-slate-500">Native plan nodes remain in their own hierarchy; Waterfall phases are not converted into SAFe Program Increments.</span>
                       </label>
                     )}
                     <label className="text-sm font-medium text-slate-700">

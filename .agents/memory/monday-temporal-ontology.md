@@ -59,6 +59,12 @@ An unlinked import must not use its external source key as the canonical key of 
 
 **How to apply:** Reuse the internally assigned identity for revisions from the same source record, resolve exact canonical links explicitly, and preserve source evidence without changing lifecycle records through the generic import path.
 
+Ontology entity, field, relationship, or import-alias changes require a new ontology version. Saved skill runs must bind that version and the graph snapshot so a later ontology or source change marks old findings stale before they are acted on.
+
+**Why:** A saved result can remain internally consistent while its field meanings or typed relationships have changed; versioning makes that change visible instead of silently reusing old advice.
+
+**How to apply:** Bump `VRO_ONTOLOGY_VERSION` when the shared mapping contract changes, and keep current-version plus source-graph freshness checks on every skill-run response.
+
 For the current Allianz workspace, use Monday's direct GraphQL API and webhooks for application runtime integration, not Monday MCP. The direct API accepts a Monday personal API token; keep it in Replit Secrets, not adapter/database configuration. A Replit OAuth Client ID flow is not required for this single-workspace token setup.
 
 **Why:** The owner explicitly chose the Monday API over MCP and corrected the mistaken OAuth setup; the app requires durable backend sync, while MCP is an agent-tool connection rather than the app's runtime sync path.
@@ -88,3 +94,9 @@ Monday Agent configuration calls may unexpectedly surface an agent as ACTIVE aft
 **Why:** Assuming the initial inactive state and identity persist through later configuration could start unattended processing or leave jobs without the intended cross-lifecycle guardrails.
 
 **How to apply:** Configure knowledge, skills and jobs first, set the global identity last, then read back identity, agent state, board permissions and every Job/trigger enabled flag. Explicitly deactivate and verify if configuration shows ACTIVE; keep it inactive until owner-approved review, permissions and runtime checks pass.
+
+Temporal graph projections for native AI runs should retain tenant-scoped run, skill, mapping and ontology identifiers, effective/recorded timestamps, fingerprints and deliberate outputs, but not duplicate raw run inputs.
+
+**Why:** Agent inputs can contain sensitive business details; immutable fingerprints and generated outputs provide traceability without copying the full input into another data store.
+
+**How to apply:** Project only the minimum evidence needed to reproduce the decision context. Keep raw inputs in their existing protected store and never broaden tenant scope to simplify graph queries.

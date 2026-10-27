@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, vroInputsSchema, VroConflictError, VroInputError, type VroInputs } from "./vroAgent";
+import { VRO_ONTOLOGY_VERSION } from "./vroOntology";
 
 export const vroPhases = ["Define", "Baseline", "Plan", "Track", "Realize and validate"] as const;
 export const skillIds = ["policy-review", "benefit-assurance"] as const;
@@ -67,12 +68,14 @@ export interface VroSkillRun {
   runtime: "application-validation" | "claude-native"; input: Record<string, unknown>;
   findings: { controlId: string; requirement: string; passed: boolean; message: string }[];
   output: string; error?: string; providerSkillId?: string; providerVersionId?: string; modelId?: string;
+  freshness?: { status: "fresh" | "stale" | "unknown"; reasons: string[] };
   /** Immutable execution evidence; absent on legacy runs whose history cannot be reconstructed. */
   snapshot?: {
     configId: string; actorId: string; agentId: string; skillVersionId: string;
     skillFingerprint: string; inputFingerprint: string; dependenciesFingerprint: string;
-    sourceRevision: { portfolioVersion: number; benefitVersion: number };
-    effectiveAsOf: string | null; recordedAt: string; ontologyVersion: string | null; mappingVersion: string | null;
+    sourceRevision: { portfolioVersion: number; benefitVersion: number; graphFingerprint?: string; mappingVersions?: string[] };
+    effectiveAsOf: string | null; recordedAsOf?: string | null; recordedAt: string;
+    ontologyVersion: string | null; mappingVersion: string | null;
     skill: VroSkillVersion; input: Record<string, unknown>;
     result: { authority: "advisory-only"; status: "completed" | "failed"; runtime: "application-validation" | "claude-native";
       findings: VroSkillRun["findings"]; recommendations: VroRecommendation[]; output: string; error?: string;
@@ -153,11 +156,15 @@ const stateSchema = z.object({
     input: z.record(z.unknown()), findings: z.array(findingSchema), output: z.string().max(50000),
     error: z.string().optional(), providerSkillId: z.string().optional(), providerVersionId: z.string().optional(),
     modelId: z.string().optional(),
+    freshness: z.object({ status: z.enum(["fresh", "stale", "unknown"]), reasons: z.array(text).max(20) }).strict().optional(),
     snapshot: z.object({ configId: text, actorId: text, agentId: text, skillVersionId: text,
       skillFingerprint: z.string().regex(/^[a-f0-9]{64}$/), inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
       dependenciesFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-      sourceRevision: z.object({ portfolioVersion: z.number().int().positive(), benefitVersion: z.number().int().positive() }).strict(),
+       sourceRevision: z.object({ portfolioVersion: z.number().int().positive(), benefitVersion: z.number().int().positive(),
+         graphFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+         mappingVersions: z.array(z.string().max(200)).max(100).optional() }).strict(),
       effectiveAsOf: z.string().datetime({ offset: true }).nullable(), recordedAt: text,
+       recordedAsOf: z.string().datetime({ offset: true }).nullable().optional(),
       ontologyVersion: z.string().nullable(), mappingVersion: z.string().nullable(),
       skill: z.object({ id: text, skill: z.enum(skillIds), version: z.number().int().positive(), instructions: z.string().min(20).max(12000),
         requirement: text, controlId: text, threshold: z.number().finite().min(0).max(1e9), active: z.boolean(), createdAt: text, actor: text }).strict(),
@@ -332,10 +339,16 @@ export function vroSkillRuleFingerprint(skill: VroSkillVersion): string {
   return canonicalJson({ id: skill.id, skill: skill.skill, version: skill.version, instructions: skill.instructions,
     requirement: skill.requirement, controlId: skill.controlId, threshold: skill.threshold });
 }
-export function vroSkillRunFreshness(state: VroPortfolioState, run: VroSkillRun): { status: "fresh" | "stale" | "unknown"; reasons: string[] } {
+export function vroSkillRunFreshness(
+  state: VroPortfolioState,
+  run: VroSkillRun,
+  currentGraphFingerprint?: string,
+): { status: "fresh" | "stale" | "unknown"; reasons: string[] } {
   const snapshot = run.snapshot;
   if (!snapshot) return { status: "unknown", reasons: [] };
   const reasons: string[] = [];
+  if (snapshot.ontologyVersion && snapshot.ontologyVersion !== VRO_ONTOLOGY_VERSION)
+    reasons.push("ontology-version-changed");
   const currentSkill = state.skills.find(skill => skill.id === snapshot.skillVersionId);
   if (!currentSkill || vroSkillRuleFingerprint(currentSkill) !== vroSkillRuleFingerprint(snapshot.skill))
     reasons.push("skill-rule-changed");
@@ -349,7 +362,12 @@ export function vroSkillRunFreshness(state: VroPortfolioState, run: VroSkillRun)
       snapshot.input.sample as VroPolicySample | undefined);
     const savedInput = { ...snapshot.input };
     delete (savedInput as Record<string, unknown>).fingerprint;
+    delete (savedInput as Record<string, unknown>).sourceGraphSnapshot;
     if (canonicalJson(currentInput) !== canonicalJson(savedInput)) reasons.push("source-input-changed");
+  }
+  if (currentGraphFingerprint && snapshot.sourceRevision.graphFingerprint &&
+      currentGraphFingerprint !== snapshot.sourceRevision.graphFingerprint) {
+    reasons.push("source-graph-changed");
   }
   return { status: reasons.length ? "stale" : "fresh", reasons };
 }
@@ -382,7 +400,7 @@ export function vroRecommendations(state: VroPortfolioState, now = new Date().to
       recommendations.push(...vroSkillRunRecommendations(b, skill, run.findings));
     }
     for (const run of state.skillRuns.filter(item => item.benefitId === b.id && item.status === "completed")) {
-      const freshness = vroSkillRunFreshness(state, run);
+      const freshness = run.freshness || vroSkillRunFreshness(state, run);
       if (freshness.status !== "stale") continue;
       for (const finding of run.findings.filter(item => !item.passed)) {
         const id = `${b.id}:stale-run:${run.id}:${finding.controlId}`;
