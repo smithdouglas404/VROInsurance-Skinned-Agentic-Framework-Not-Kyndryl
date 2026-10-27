@@ -10,7 +10,7 @@ export function ValueOfficeTheme() {
   const company = useCompanyConfig();
   const [pathname] = useLocation();
   const enabled = company.id === ALLIANZ_VRO_CONFIG_ID &&
-    !isUnifiedWorkbenchV2Screen(pathname) &&
+    !isUnifiedWorkbenchV2Screen(pathname, company.id) &&
     !["/", "/home", "/vro-framework"].includes(pathname) &&
     !pathname.startsWith("/white-label") && !pathname.startsWith("/select");
   useEffect(() => {

@@ -20,6 +20,6 @@ The owner chose a 10px smallest size and 13px body text over the task's original
 **How to apply:** Do not raise the floor back to 12/14 or bring the left rail back without asking. The scale and menu are produced by the type-scale and layout-variant scripts in `scripts/`. Parity states drive navigation through the bottom menu.
 
 ## Approved route separation (owner-confirmed 2026-10-27)
-The approved V2 Unified Workbench lives at `/value-office`; `/dashboard` remains the legacy dashboard. For Allianz, the Home page's primary entry goes to `/value-office`; other tenants keep `/dashboard`. V2 exits stay in `/value-office`, while legacy pages retain their existing routes.
-**Why:** The owner corrected a route change that had placed the approved workbench at `/dashboard`, making the preview appear to be the wrong screen.
-**How to apply:** Keep the V2 shell, its internal navigation, and its primary Allianz entry on `/value-office`. Do not replace `/dashboard` or migrate additional legacy pages without owner direction.
+The approved V2 Unified Workbench is available at `/value-office` and as Allianz's `/dashboard` landing screen. Other tenants keep the legacy `/dashboard`. The Allianz Home CTA and V2 internal exits use `/value-office`; nested legacy dashboard routes remain unchanged.
+**Why:** The owner asked for the old Allianz dashboard/menu to be replaced by the approved V2 screen with its bottom navigation, while preserving other tenants' legacy dashboards.
+**How to apply:** Keep both Allianz entry URLs rendering V2, maintain the bottom V2 navigation, and do not migrate nested legacy routes without owner direction.

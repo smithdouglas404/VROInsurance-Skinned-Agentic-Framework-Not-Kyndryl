@@ -21,7 +21,7 @@ import { SideNotificationPanel } from "@/components/SideNotificationPanel";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { CurrencyProvider } from "@/lib/currency-context";
-import { CompanyConfigProvider } from "@/lib/company-config-context";
+import { CompanyConfigProvider, useCompanyConfig } from "@/lib/company-config-context";
 import { SidebarProvider } from "@/hooks/useSidebar";
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from "framer-motion";
 import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
@@ -62,6 +62,7 @@ import MnaWorkspacePage from "@/pages/MnaWorkspacePage";
 import ValueOperationsPage from "@/pages/ValueOperationsPage";
 import ProductManagementPage from "@/pages/ProductManagementPage";
 import { legacyProjectRedirectPath } from "@/lib/projectNavigation";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 function Router() {
   return (
@@ -126,6 +127,8 @@ function Router() {
 }
 
 function DashboardLanding() {
+  const company = useCompanyConfig();
+  if (company.id === ALLIANZ_VRO_CONFIG_ID) return <UnifiedWorkbenchV2Page />;
   return <Dashboard />;
 }
 
@@ -308,7 +311,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 /** App-wide floating overlays, suppressed where the V2 Unified Workbench owns the whole viewport. */
 function GlobalOverlays() {
   const [location] = useLocation();
-  if (isUnifiedWorkbenchV2Screen(location)) return null;
+  const company = useCompanyConfig();
+  if (isUnifiedWorkbenchV2Screen(location, company.id)) return null;
   return <>
     <SideNotificationPanel />
     <LiveEventDrawer />

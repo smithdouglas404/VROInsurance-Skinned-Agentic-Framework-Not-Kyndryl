@@ -8,8 +8,9 @@ test("Allianz enters the agreed workbench route while other companies keep their
   assert.equal(dashboardEntryPath("another-company"), "/dashboard");
 });
 
-test("the workbench owns only /value-office; /dashboard remains the legacy dashboard", () => {
+test("Allianz dashboard alias and /value-office suppress legacy overlays", () => {
   assert.equal(isUnifiedWorkbenchV2Screen("/value-office"), true);
-  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard"), false);
-  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard/pmo"), false);
+  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard", ALLIANZ_VRO_CONFIG_ID), true);
+  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard", "another-company"), false);
+  assert.equal(isUnifiedWorkbenchV2Screen("/dashboard/pmo", ALLIANZ_VRO_CONFIG_ID), false);
 });

@@ -63,6 +63,6 @@
 - [ECC open-source skills](ecc-open-source-skills.md) — use ECC OSS only, not hosted ECC or GitHub; keep Allianz-owned skill revisions in the app database.
 - [Single VRO Agent](single-vro-agent.md) — one lifecycle agent owns opportunity, case, project, KPI and mapping skills; do not split into domain agents.
 - [Value lifecycle rail](value-lifecycle-rail.md) — keep the Allianz-light connected rail and stage-specific skills; route Optimize through HITL. “Unified Workbench” is the approved VRO shell name.
-- [Approved design fidelity](design-fidelity.md) — exact V2 parity at `/value-office`; `/dashboard` remains legacy, with one item verified at a time.
+- [Approved design fidelity](design-fidelity.md) — V2 is available at `/value-office` and Allianz `/dashboard`; other tenants keep their legacy dashboards.
 - [Monday temporal ontology](monday-temporal-ontology.md) — preserve the approved SAFe relational model as storage baseline; extend it through shared graph mappings and separate methodology profiles.
 - [Allianz Linear isolation](allianz-linear-isolation.md) — keep Allianz in its dedicated VRO project and work only the explicitly assigned issue range.
