@@ -124,7 +124,7 @@ export function validateMappedColumns(
       : kind === "date"
         ? ["date", "timeline"].includes(columnType)
         : kind === "boolean"
-          ? ["checkbox", "boolean", "status", "dropdown"].includes(columnType)
+          ? ["checkbox", "boolean", "status", "dropdown", "text", "long_text"].includes(columnType)
           : kind === "json"
             ? ["text", "long_text", "rich_text"].includes(columnType)
             : ["text", "long_text", "rich_text", "status", "dropdown", "color", "people", "email", "phone", "link"].includes(columnType);

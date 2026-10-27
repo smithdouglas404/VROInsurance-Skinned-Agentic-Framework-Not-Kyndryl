@@ -43,7 +43,8 @@ test("expanded ontology covers governance, value, provenance, plans, and decisio
     "proposed_change", "scenario", "finance_input",
     "waterfall_project_charter", "waterfall_project_plan", "waterfall_management_product",
     "waterfall_product", "waterfall_requirement", "waterfall_baseline", "waterfall_change_request",
-    "safe_solution", "safe_solution_train", "safe_enabler", "safe_nonfunctional_requirement", "safe_risk",
+    "safe_strategic_theme", "safe_solution", "safe_solution_train", "safe_enabler",
+    "safe_nonfunctional_requirement", "safe_risk",
   ];
   for (const entityType of requiredFamilies) {
     assert.ok((VRO_ONTOLOGY_ENTITY_TYPES as readonly string[]).includes(entityType), `${entityType} is present`);
@@ -61,10 +62,14 @@ test("expanded ontology covers governance, value, provenance, plans, and decisio
   assert.equal(getVroFieldKind("finance_input", "value"), "number");
   assert.equal(getVroFieldKind("waterfall_task", "startDate"), "date");
   assert.equal(getVroFieldKind("waterfall_project_charter", "authorizedBudget"), "number");
-  assert.equal(getVroFieldKind("waterfall_product", "acceptanceCriteria"), "json");
-  assert.equal(getVroFieldKind("safe_feature", "enabler"), "boolean");
-  assert.equal(getVroFieldKind("safe_feature", "weightedShortestJobFirst"), "number");
+  assert.equal(getVroFieldKind("waterfall_product", "acceptanceCriteria"), "text");
+  assert.equal(getVroFieldKind("safe_dependency", "blocking"), "boolean");
+  assert.equal(getVroFieldKind("safe_feature", "wsjfScore"), "number");
   assert.equal(getVroFieldKind("safe_story", "definitionOfDone"), "json");
+  assert.equal(getVroFieldKind("safe_strategic_theme", "linkedOkrIds"), "json");
+  assert.equal(getVroFieldKind("safe_portfolio_epic", "wsjfScore"), "number");
+  assert.equal(getVroFieldKind("safe_program_increment", "objectives"), "json");
+  assert.equal(getVroFieldKind("safe_team", "memberCount"), "number");
   assert.equal(getVroFieldKind("value_stream", "flowSteps"), "json");
   for (const entityType of VRO_ONTOLOGY_ENTITY_TYPES) {
     assert.ok(VRO_ENTITIES[entityType]);
@@ -151,7 +156,19 @@ test("Waterfall and SAFe retain separate native constructs without universal equ
   assert.ok(findVroRelationship("constrained_by", "safe_feature", "safe_nonfunctional_requirement"));
   assert.ok(findVroRelationship("has_risk", "safe_program_increment", "safe_risk"));
   assert.ok(VRO_WATERFALL_ENTITY_TYPES.includes("waterfall_project_charter"));
+  assert.ok(VRO_SAFE_ENTITY_TYPES.includes("safe_strategic_theme"));
   assert.ok(VRO_SAFE_ENTITY_TYPES.includes("safe_solution_train"));
+  assert.ok(VRO_WATERFALL_ENTITY_TYPES.every(entity => waterfall.nativeEntityTypes.includes(entity)));
+  assert.ok(VRO_SAFE_ENTITY_TYPES.every(entity => safe.nativeEntityTypes.includes(entity)));
+  assert.equal(VRO_METHODOLOGY_PROFILES.safe.storageBindings.safe_strategic_theme, "strategic_themes");
+  assert.equal(VRO_METHODOLOGY_PROFILES.safe.storageBindings.safe_portfolio, "portfolios");
+  assert.equal(VRO_METHODOLOGY_PROFILES.safe.storageBindings.safe_feature, "features");
+  assert.ok(VRO_ENTITIES.safe_portfolio_epic.fields.estimatedCost);
+  assert.ok(VRO_ENTITIES.safe_portfolio_epic.fields.expectedOutcome);
+  assert.ok(VRO_ENTITIES.safe_program_increment.fields.ipIterationStart);
+  assert.ok(VRO_ENTITIES.safe_program_increment.fields.committedPoints);
+  assert.ok(VRO_ENTITIES.safe_team.fields.techLead);
+  assert.ok(VRO_ENTITIES.safe_story.fields.assignedTeam);
   assert.ok(VRO_METHODOLOGY_PROFILES.waterfall.referenceUrls.some(url => url.includes("pmi.org")));
   assert.ok(VRO_METHODOLOGY_PROFILES.safe.referenceUrls.some(url => url.includes("scaledagile.com")));
 });

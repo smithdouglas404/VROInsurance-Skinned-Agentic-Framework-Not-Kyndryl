@@ -64,5 +64,5 @@
 - [Single VRO Agent](single-vro-agent.md) — one lifecycle agent owns opportunity, case, project, KPI and mapping skills; do not split into domain agents.
 - [Value lifecycle rail](value-lifecycle-rail.md) — keep the Allianz-light connected rail and stage-specific skills; route Optimize through HITL. “Unified Workbench” is the approved VRO shell name.
 - [Approved design fidelity](design-fidelity.md) — exact V2 parity, one item at a time; owner-approved 10/13 type + bottom accordion menu is the current reference.
-- [Monday temporal ontology](monday-temporal-ontology.md) — Monday replaces Asana; shared ontology mapping, distinct profiles, and stable relationship keys preserve corrected-link history.
+- [Monday temporal ontology](monday-temporal-ontology.md) — preserve the approved SAFe relational model as storage baseline; extend it through shared graph mappings and separate methodology profiles.
 - [Allianz Linear isolation](allianz-linear-isolation.md) — sync Allianz work only inside its dedicated VRO project; never touch other product projects in the shared workspace.

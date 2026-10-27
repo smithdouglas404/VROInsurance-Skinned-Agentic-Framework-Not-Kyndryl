@@ -130,6 +130,47 @@ Strategic Themes        (3–5 year direction; tied to enterprise OKRs)
 > tracks `funnel | analyzing | backlog | implementing | done` flow at
 > the project level too.
 
+### Methodology-aware temporal graph
+
+The existing SAFe relational model above remains the storage baseline. The
+versioned graph contract in `shared/vroOntology.ts` projects that model into
+tenant-scoped, typed entities and relationships; it does not replace those
+tables or migrate their records. `VRO_METHODOLOGY_PROFILES.safe.storageBindings`
+documents the SAFe table crosswalk, including portfolios, value streams, ARTs,
+teams, PIs, epics, capabilities, features, stories, tasks, and sprints.
+
+The graph contract also preserves SAFe fields already in the relational model:
+strategic-theme horizon/budget/OKR links; portfolio vision/budget/fiscal year;
+value-stream type/customer/value proposition/lead time/throughput; ART roles,
+cadence, velocity and predictability; team role/capacity/skills; PI dates,
+objectives and committed/delivered measures; epic hypothesis, outcome, MVP,
+WSJF and lean-business-case values; and capability/feature/story/task
+acceptance, estimates, points, owners and parent links. Solution, Solution
+Train, explicit enabler, NFR and PI-objective nodes are graph extensions; they
+do not imply new relational tables.
+
+The Waterfall profile adds typed project charters and plans, optional PMI or
+PRINCE2 management products, requirements and product descriptions, scope /
+schedule / cost baselines, lifecycle phases, WBS elements, work packages,
+activities, milestones, dependencies, calendars, resources, costs, gates,
+risks, issues and change requests. It retains project-specific phase names:
+PMI process groups and PRINCE2 processes are not silently treated as phases,
+nor are Waterfall phases mapped to SAFe Program Increments. Optional
+management products are not fabricated when a project does not use them.
+
+The accepted field names and mapping kinds (`text`, `number`, `date`,
+`boolean`, `json`) are served from the ontology catalog. Existing records are
+not backfilled into the temporal graph by a schema change; source mappings
+must still be reviewed and applied through the governed import flow.
+
+Standards references:
+
+- [Scaled Agile: Features and Capabilities](https://framework.scaledagile.com/features-and-capabilities)
+- [Scaled Agile: Portfolio Backlog](https://framework.scaledagile.com/portfolio-backlog)
+- [Scaled Agile: PI Objectives](https://framework.scaledagile.com/pi-objectives)
+- [PMI: Project management processes, WBS, and project artifacts](https://www.pmi.org/learning/library/eight-project-management-processes-9362)
+- [PeopleCert: PRINCE2 7 quality practice and product descriptions](https://www.peoplecert.org/news-and-announcements/2023/prince2-7-the-quality-practice-ready-fire-aim)
+
 ---
 
 ## 2. Full data ontology (every table in `shared/schema.ts`)

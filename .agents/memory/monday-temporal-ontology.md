@@ -11,6 +11,12 @@ Monday/MCP-derived records and uploaded data, including Excel, must map through 
 
 **How to apply:** Retain existing lifecycle/approval functionality while defining source ownership and mappings. Do not assume a chat MCP connection creates runtime sync, a connected-board link is a temporal graph, or earlier Asana permissions transfer automatically. Do not invent historical facts or silently force Waterfall structures into SAFe.
 
+The SAFe relational hierarchy documented in `shared/schema.ts` and `docs/ONTOLOGY.md` is the existing product baseline. The temporal VRO graph should map to those tables and fields rather than replace them or create parallel SAFe storage. Methodology-specific entities without an existing table are graph extensions, not a database migration.
+
+**Why:** The owner said the existing SAFe ontology was approved, and the master requirements identify the missing work as the method-neutral temporal graph and correct Waterfall/SAFe mapping.
+
+**How to apply:** Crosswalk existing SAFe tables and fields before adding graph entities. Keep Waterfall in a distinct profile based on PMI/PRINCE2 artifacts; do not infer that optional management products exist or migrate/backfill records without a reviewed mapping and explicit apply step.
+
 The owner confirmed that formal approvals stay in the VRO Action Inbox and are mirrored to Monday; each project gets one methodology-specific plan board; and selected existing Asana links migrate only after a preview.
 
 **Why:** The owner explicitly chose all three of these operating rules when presented with alternatives.

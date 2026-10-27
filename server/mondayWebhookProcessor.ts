@@ -215,7 +215,8 @@ function mappedValue(
     throw new Error(`Mapped Monday column ${columnId} must contain a boolean value.`);
   }
   if (kind === "json") {
-    const candidate = raw ?? String(column.text || "").trim();
+    const textValue = String(column.text || "").trim();
+    const candidate = textValue || raw;
     if (candidate === null || candidate === "") return null;
     if (typeof candidate !== "string") return candidate as Record<string, unknown> | unknown[];
     try {
