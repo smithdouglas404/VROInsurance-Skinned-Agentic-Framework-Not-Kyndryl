@@ -33,6 +33,8 @@ export function useSectionLayout(section: DashboardSection) {
     section: DashboardSection;
     tenantIdentity: string;
     queryKey: typeof queryKey;
+    featuredProjectIds?: string[];
+    selectedMeasureIds?: string[];
   };
 
   const query = useQuery<SectionLayoutResponse>({
@@ -54,6 +56,8 @@ export function useSectionLayout(section: DashboardSection) {
       section: requestSection,
       tenantIdentity: requestTenant,
       queryKey: requestKey,
+      featuredProjectIds,
+      selectedMeasureIds,
     }: ScopedMutation & { widgets: string[] }) => {
       const response = await fetch(`/api/layouts/sections/${requestSection}`, {
         method: 'PUT',
@@ -62,7 +66,7 @@ export function useSectionLayout(section: DashboardSection) {
           'Content-Type': 'application/json',
           'x-config-id': requestTenant,
         },
-        body: JSON.stringify({ widgets }),
+        body: JSON.stringify({ widgets, featuredProjectIds, selectedMeasureIds }),
       });
       if (!response.ok) throw await readError(response, 'Failed to save section layout');
       return {
@@ -106,11 +110,15 @@ export function useSectionLayout(section: DashboardSection) {
     isLoading: !companyResolved || query.isLoading,
     isError: query.isError,
     error: query.error,
-    save: (widgets: string[]) => saveMutation.mutateAsync({
+    save: (
+      widgets: string[],
+      preferences: { featuredProjectIds?: string[]; selectedMeasureIds?: string[] } = {},
+    ) => saveMutation.mutateAsync({
       widgets,
       section,
       tenantIdentity,
       queryKey,
+      ...preferences,
     }).then(({ response }) => response),
     reset: () => resetMutation.mutateAsync({
       section,

@@ -65,7 +65,7 @@ function progressOf(measure: BusinessCaseLifecycle["intake"]["measures"][number]
   return Math.max(0, Math.min(100, (value - measure.baseline) / span * 100));
 }
 
-export default function ValueOperationsPage() {
+export default function ValueOperationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const company = useCompanyConfig();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
@@ -179,7 +179,7 @@ export default function ValueOperationsPage() {
     const params = new URLSearchParams({ tab: nextTab });
     if (caseId) params.set("case", caseId);
     if (projectId) params.set("project", projectId);
-    setLocation(`/value-operations?${params.toString()}`);
+    setLocation(`${embedded ? "/value-office" : "/value-operations"}?${params.toString()}`);
   };
   const setTab = (next: Tab) => navigate(next);
   const newestActual = useMemo(() => latestValueObservations(state?.observations ?? [], selectedId),
@@ -190,7 +190,7 @@ export default function ValueOperationsPage() {
     commandMutation.mutate(command);
   };
 
-  if (company.id !== ALLIANZ_VRO_CONFIG_ID) return <Shell><main className="mx-auto max-w-3xl px-5 py-16"><Panel className="p-7"><Tag>Tenant scope</Tag><h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#263d35]">Value operations are scoped to Allianz</h1><p className="mt-3 max-w-xl text-sm leading-6 text-[#718078]">This shared operational workspace is disabled for the selected company. No Allianz cases, reviews, actuals or skill metadata are exposed here.</p><Link className={`${secondaryClass} mt-5`} href="/dashboard">Return to your dashboard <ArrowRight size={15} /></Link></Panel></main></Shell>;
+  if (company.id !== ALLIANZ_VRO_CONFIG_ID) return <Shell embedded={embedded}><main className="mx-auto max-w-3xl px-5 py-16"><Panel className="p-7"><Tag>Tenant scope</Tag><h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#263d35]">Value operations are scoped to Allianz</h1><p className="mt-3 max-w-xl text-sm leading-6 text-[#718078]">This shared operational workspace is disabled for the selected company. No Allianz cases, reviews, actuals or skill metadata are exposed here.</p><Link className={`${secondaryClass} mt-5`} href={embedded ? "/value-office" : "/dashboard"}>Return to your dashboard <ArrowRight size={15} /></Link></Panel></main></Shell>;
 
   const pendingReviews = [...(state?.reviews ?? []).filter(item => item.status === "pending"),
     ...(asanaSync.data?.reviews ?? []).filter(item => item.status === "pending")];
@@ -211,7 +211,7 @@ export default function ValueOperationsPage() {
     </Panel>
   </details>;
 
-  return <div className="allianz-value-operations"><Shell><main className="mx-auto max-w-[1540px] px-4 pb-16 pt-6 sm:px-6 lg:px-9">
+  return <div className="allianz-value-operations"><Shell embedded={embedded}><main className="mx-auto max-w-[1540px] px-4 pb-16 pt-6 sm:px-6 lg:px-9">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#537a6d]"><span className="h-1.5 w-1.5 rounded-full bg-[#537a6d]" /> Allianz Group · Value office</div><h1 className={`${tab === "inbox" || tab === "notifications" ? "text-[clamp(23px,2.4vw,30px)]" : "text-[clamp(30px,4vw,46px)]"} font-semibold leading-none tracking-[-.04em] text-[#263d35]`}>{tab === "skills" ? "Skills Library" : tab === "inbox" ? "Action Inbox" : tab === "notifications" ? "Notifications" : "Value operations"}</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#718078]">{tab === "skills" ? "ECC open-source catalog." : tab === "inbox" ? "Human review across business-case, project and planning decisions." : tab === "notifications" ? "Traceable correspondence linked to live value reviews." : "A shared control room for committed outcomes and human decisions."}</p></div>
       <div className="flex items-center gap-2"><Tag tone="green">Shared · v{state?.version ?? "—"}</Tag><button className={secondaryClass} onClick={() => void query.refetch()}><RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} /> Refresh</button></div>
@@ -250,7 +250,7 @@ export default function ValueOperationsPage() {
       <nav className="mb-5 flex w-full gap-1 overflow-x-auto rounded-xl border border-[#dbe4dc] bg-[#f1f4ef] p-1" aria-label="Value operations sections">{tabs.map(item => <button key={item.id} onClick={() => setTab(item.id)} aria-current={tab === item.id ? "page" : undefined} className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition ${tab === item.id ? "bg-[#fbfcf8] text-[#294f43] shadow-sm" : "text-[#718078] hover:bg-white/60"}`}><item.icon className="h-3.5 w-3.5" />{item.label}{item.id === "inbox" && pendingReviews.length > 0 && <span className="rounded-full bg-[#e8eedf] px-1.5 py-0.5 text-[9px]">{pendingReviews.length}</span>}</button>)}</nav>
       {tab === "monitoring" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(280px,.78fr)_minmax(0,1.7fr)]">
          <Panel className="overflow-hidden"><header className="border-b border-[#e4eae3] px-4 py-4"><div className="flex items-center justify-between"><div><Label>Approved / converted</Label><h2 className="text-base font-semibold text-[#294238]">Outcome register</h2></div><Tag>{monitoredCases.length} tracked</Tag></div></header>
-           {monitoredCases.length ? <div className="divide-y divide-[#e8ede7]">{monitoredCases.map(record => <button key={record.caseId} onClick={() => { setSelectedCase(record.caseId); navigate("monitoring", record.caseId); }} className={`w-full px-4 py-3 text-left transition hover:bg-[#f3f6f1] ${selectedId === record.caseId ? "bg-[#edf3ec]" : ""}`}><div className="flex items-start justify-between gap-2"><span className="text-sm font-semibold text-[#344c42]">{record.intake.name}</span><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[#8b9a90]" /></div><div className="mt-1 text-[11px] text-[#849189]">{record.intake.businessOwner} · {record.projectId ? reply.projects.find(project => project.id === record.projectId)?.name || "Linked project" : "No project link"}</div><div className="mt-2 flex gap-1.5"><Tag tone={statusTone(record.stage)}>{record.stage.replaceAll("-", " ")}</Tag><Tag>v{record.version}</Tag></div></button>)}</div> : <div className="px-5 py-7"><p className="text-sm font-semibold text-[#40564b]">No approved value cases are available yet.</p><p className="mt-1 text-xs leading-5 text-[#818e85]">Approved cases appear here for actuals monitoring. Draft and in-assessment cases remain available in the skill workspace.</p><Link className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#37685c] hover:underline" href="/dashboard?tab=business-cases">Go to case intake <ArrowRight size={13} /></Link></div>}
+           {monitoredCases.length ? <div className="divide-y divide-[#e8ede7]">{monitoredCases.map(record => <button key={record.caseId} onClick={() => { setSelectedCase(record.caseId); navigate("monitoring", record.caseId); }} className={`w-full px-4 py-3 text-left transition hover:bg-[#f3f6f1] ${selectedId === record.caseId ? "bg-[#edf3ec]" : ""}`}><div className="flex items-start justify-between gap-2"><span className="text-sm font-semibold text-[#344c42]">{record.intake.name}</span><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[#8b9a90]" /></div><div className="mt-1 text-[11px] text-[#849189]">{record.intake.businessOwner} · {record.projectId ? reply.projects.find(project => project.id === record.projectId)?.name || "Linked project" : "No project link"}</div><div className="mt-2 flex gap-1.5"><Tag tone={statusTone(record.stage)}>{record.stage.replaceAll("-", " ")}</Tag><Tag>v{record.version}</Tag></div></button>)}</div> : <div className="px-5 py-7"><p className="text-sm font-semibold text-[#40564b]">No approved value cases are available yet.</p><p className="mt-1 text-xs leading-5 text-[#818e85]">Approved cases appear here for actuals monitoring. Draft and in-assessment cases remain available in the skill workspace.</p><Link className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#37685c] hover:underline" href={embedded ? "/value-office?tab=business-cases" : "/dashboard?tab=business-cases"}>Go to case intake <ArrowRight size={13} /></Link></div>}
         </Panel>
         {selected ? <div className="space-y-4">
           <Panel className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><Label>Case / {selected.caseId}</Label><h2 className="text-xl font-semibold tracking-tight text-[#2a4238]">{selected.intake.name}</h2><p className="mt-1 text-xs text-[#79877f]">{selected.intake.intendedOutcome}</p></div><div className="flex gap-2"><Tag tone={statusTone(selected.stage)}>{selected.stage.replaceAll("-", " ")}</Tag><Tag>Revision {selected.revision}</Tag></div></div>
@@ -320,7 +320,8 @@ export default function ValueOperationsPage() {
   </main></Shell></div>;
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
+  if (embedded) return <div className="min-h-full bg-transparent text-[#293e34]">{children}</div>;
   return <div className="min-h-[100dvh] bg-[#edf1eb] text-[#293e34]"><header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[#dbe3db] bg-[#f8faf6]/95 px-4 backdrop-blur"><MobileMenuButton /><Link href="/dashboard" className="shrink-0"><CompanyLogo size="md" /></Link><div className="hidden border-l border-[#dbe3db] pl-4 sm:block"><div className="text-[9px] font-bold uppercase tracking-[.15em] text-[#7b8c81]">Allianz Group</div><div className="text-xs font-semibold text-[#3c5649]">Value Realization Office</div></div><span className="ml-auto flex items-center gap-1.5 text-[10px] text-[#7b8c81]"><CircleDot size={11} className="text-[#6d9680]" /> Shared workspace</span></header><div className="flex min-h-[calc(100dvh-56px)]"><AgentSidebar activeTab="vro-agent" /><div className="min-w-0 flex-1">{children}</div></div></div>;
 }
 

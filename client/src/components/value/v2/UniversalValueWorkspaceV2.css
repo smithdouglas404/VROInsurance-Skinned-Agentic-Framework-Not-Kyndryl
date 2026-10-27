@@ -3731,3 +3731,10 @@
   .uv2-bottom-spacer { display: none; }
   .uv2-bottom-panel { position: fixed; bottom: 62px; left: 8px; right: 8px; width: auto; }
 }
+
+.uv2-connected-view { display: grid; gap: 12px; }
+.uv2-home-selection { margin-top: 12px; }
+.uv2-project-order-controls { display: flex; flex: 0 0 auto; gap: 4px; margin-left: auto; }
+.uv2-project-order-controls button { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid #dce6eb; border-radius: 5px; color: #436377; background: #fff; }
+.uv2-project-order-controls button:disabled { opacity: .4; cursor: not-allowed; }
+.uv2-inline-button { padding: 0; border: 0; color: #1e688f; background: transparent; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

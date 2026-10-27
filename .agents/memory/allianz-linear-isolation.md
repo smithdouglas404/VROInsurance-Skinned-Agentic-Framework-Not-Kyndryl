@@ -5,6 +5,8 @@ description: Scope boundary for syncing Allianz VRO requirements in a shared mul
 
 All Allianz VRO issues, requirements, and source documents belong in the dedicated **Allianz VRO — Unified Workbench** project. Do not move, edit, or reclassify work in other Linear projects unless the owner explicitly changes that scope.
 
-**Why:** The same Linear workspace contains multiple distinct applications, and the owner requires Allianz work to remain clearly separated from the rest.
+Only work on the issue range the owner explicitly assigns. Do not expand into adjacent issues or other projects; finish that set and ask before starting another.
 
-**How to apply:** Before any Linear write, confirm the target project and current issue/document inventory, show the owner a preview when requested, and read back only the saved Allianz-project changes.
+**Why:** The same Linear workspace contains multiple distinct applications, and the owner requires both Allianz work and the current work batch to stay clearly scoped.
+
+**How to apply:** Before any Linear write, confirm the target project and current issue/document inventory, show the owner a preview when requested, and read back only the saved Allianz-project changes. For implementation, use only the assigned issue range and request the next range after finishing.

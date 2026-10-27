@@ -46,13 +46,14 @@ export type SectionWidgetDefinition = {
 };
 
 /**
- * Widgets managed by the Delivery and Value Streams section policies. These
- * intentionally do not participate in widgetDefinitions, legacy tabs, or the
- * legacy default dashboard configuration.
+ * Widgets managed by section-specific layout policies. These intentionally do
+ * not participate in widgetDefinitions, legacy tabs, or the legacy dashboard
+ * configuration.
  */
 export const sectionWidgetDefinitions: Record<DashboardSection, SectionWidgetDefinition[]> = {
   delivery: SECTION_WIDGETS.delivery.map((widget) => ({ ...widget })),
   'value-streams': SECTION_WIDGETS['value-streams'].map((widget) => ({ ...widget })),
+  'unified-workbench': SECTION_WIDGETS['unified-workbench'].map((widget) => ({ ...widget })),
 };
 
 export function getSectionWidgets(section: DashboardSection): SectionWidgetDefinition[] {

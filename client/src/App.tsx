@@ -83,7 +83,7 @@ function Router() {
       <Route path="/dashboard/planning" component={PlanningDashboard} />
       <Route path="/dashboard/ocm" component={OCMDashboard} />
       <Route path="/dashboard/vro" component={VROAgentDashboard} />
-      <Route path="/value-operations" component={ValueOperationsPage} />
+      <Route path="/value-operations" component={() => <ValueOperationsPage />} />
       <Route path="/product-management" component={ProductManagementPage} />
       <Route path="/dashboard/vro/policy-amendment" component={VROPolicyAmendment} />
       <Route path="/dashboard/risk" component={RiskDashboard} />

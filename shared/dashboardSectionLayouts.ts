@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DASHBOARD_SECTIONS = ["delivery", "value-streams"] as const;
+export const DASHBOARD_SECTIONS = ["delivery", "value-streams", "unified-workbench"] as const;
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number];
 
 export interface SectionWidgetDefinition {
@@ -26,11 +26,21 @@ export const SECTION_WIDGETS: Record<DashboardSection, SectionWidgetDefinition[]
     { id: "stream-summary", name: "Value Stream Summary", description: "Headline value-stream health and performance." },
     { id: "stream-drivers", name: "Value Stream Drivers", description: "Key drivers influencing value-stream outcomes." },
   ],
+  "unified-workbench": [
+    { id: "stream-health", name: "Named value streams", description: "Source-linked streams and project counts." },
+    { id: "financial-benefit", name: "Finance-validated actual", description: "Available stream-level realized value." },
+    { id: "project-count", name: "Linked projects", description: "Projects assigned to named source streams." },
+    { id: "projects-to-start", name: "Projects to start next", description: "Up to three created Draft or Pending Approval projects." },
+    { id: "selected-measures", name: "Selected measures", description: "User-selected VRO KPIs with source and period details." },
+    { id: "operational-quality", name: "Stream benefit targets", description: "Targets present in source records." },
+    { id: "ai-unit", name: "Objective allocation", description: "Portfolio objective allocation by stream." },
+  ],
 };
 
 export const DEFAULT_SECTION_WIDGETS: Record<DashboardSection, string[]> = {
   delivery: ["delivery-risk", "delivery-budget", "business-benefits", "business-return", "business-goals", "business-customer-impact"],
   "value-streams": ["stream-summary", "stream-drivers"],
+  "unified-workbench": ["stream-health", "financial-benefit", "project-count"],
 };
 
 export const dashboardSectionSchema = z.enum(DASHBOARD_SECTIONS);
@@ -39,7 +49,20 @@ export const sectionWidgetIds = (section: DashboardSection): string[] =>
 
 export const personalSectionLayoutBodySchema = z.object({
   widgets: z.array(z.string()),
-}).strict();
+  featuredProjectIds: z.array(z.string().min(1)).max(3).optional(),
+  selectedMeasureIds: z.array(z.string().min(1)).max(100).optional(),
+}).strict().superRefine((body, context) => {
+  for (const field of ["widgets", "featuredProjectIds", "selectedMeasureIds"] as const) {
+    const values = body[field];
+    if (values && new Set(values).size !== values.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [field],
+        message: `${field} cannot contain duplicate ids`,
+      });
+    }
+  }
+});
 
 export const companySectionLayoutBodySchema = z.object({
   availableWidgets: z.array(z.string()),
@@ -62,6 +85,8 @@ export const reservedSectionLayoutSpecSchema = z.discriminatedUnion("scope", [
     scope: z.literal("user"),
     mode: z.enum(["custom", "company"]),
     widgets: z.array(z.string()).optional(),
+    featuredProjectIds: z.array(z.string().min(1)).max(3).optional(),
+    selectedMeasureIds: z.array(z.string().min(1)).max(100).optional(),
   }).strict(),
 ]);
 export type ReservedSectionLayoutSpec = z.infer<typeof reservedSectionLayoutSpecSchema>;
@@ -72,6 +97,8 @@ export interface SectionLayoutResponse {
   defaultWidgets: string[];
   effectiveWidgets: string[] | null;
   customized: boolean;
+  featuredProjectIds: string[];
+  selectedMeasureIds: string[];
 }
 
 export function validateUniqueKnownWidgets(
@@ -105,10 +132,16 @@ export function resolveSectionLayout(
   const defaultWidgets = (company?.defaultWidgets ?? DEFAULT_SECTION_WIDGETS[section]).filter((id) => allowed.has(id));
   const user = userSpec?.scope === "user" && userSpec.section === section ? userSpec : null;
   if (!user) {
-    return { section, availableWidgets, defaultWidgets, effectiveWidgets: null, customized: false };
+    return {
+      section, availableWidgets, defaultWidgets, effectiveWidgets: null, customized: false,
+      featuredProjectIds: [], selectedMeasureIds: [],
+    };
   }
   if (user.mode === "company") {
-    return { section, availableWidgets, defaultWidgets, effectiveWidgets: company ? defaultWidgets : null, customized: false };
+    return {
+      section, availableWidgets, defaultWidgets, effectiveWidgets: company ? defaultWidgets : null, customized: false,
+      featuredProjectIds: [], selectedMeasureIds: [],
+    };
   }
   return {
     section,
@@ -116,5 +149,7 @@ export function resolveSectionLayout(
     defaultWidgets,
     effectiveWidgets: (user.widgets ?? []).filter((id) => allowed.has(id)),
     customized: true,
+    featuredProjectIds: section === "unified-workbench" ? user.featuredProjectIds ?? [] : [],
+    selectedMeasureIds: section === "unified-workbench" ? user.selectedMeasureIds ?? [] : [],
   };
 }

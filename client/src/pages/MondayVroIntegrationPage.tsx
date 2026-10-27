@@ -9,6 +9,8 @@ import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
+import type { VroMappingPreviewSummary } from "@shared/vroMappingPreview";
 
 type SetupResponse = {
   tokenConfigured: boolean;
@@ -50,10 +52,12 @@ export default function MondayVroIntegrationPage() {
   const [adapterId, setAdapterId] = useState("");
   const [boardId, setBoardId] = useState("");
   const [entityType, setEntityType] = useState("business_case");
-  const [methodology, setMethodology] = useState<"waterfall" | "safe">("waterfall");
+  const [methodology, setMethodology] = useState<"waterfall" | "safe" | "">("");
   const [modeledColumnId, setModeledColumnId] = useState("");
   const [notesColumnId, setNotesColumnId] = useState("");
   const [extraFieldMappings, setExtraFieldMappings] = useState<ExtraFieldMapping[]>([]);
+  const [mappingPreview, setMappingPreview] = useState<VroMappingPreviewSummary | null>(null);
+  const [mappingPreviewFingerprint, setMappingPreviewFingerprint] = useState("");
 
   const setupQuery = useQuery({
     queryKey: ["admin", "monday-vro-setup", configId],
@@ -69,7 +73,9 @@ export default function MondayVroIntegrationPage() {
   const selectedOntologyEntity = ontologyQuery.data?.entityTypes.find(entity => entity.entityType === entityType);
   const waterfallFields = new Set(["waterfall_phase", "waterfall_milestone", "wbs_code"]);
   const safeFields = new Set(["art_id", "pi_id", "feature_id", "story_id"]);
-  const excludedProfileFields = methodology === "waterfall" ? safeFields : waterfallFields;
+  const excludedProfileFields = methodology === "waterfall" ? safeFields
+    : methodology === "safe" ? waterfallFields
+      : new Set([...waterfallFields, ...safeFields]);
   const methodologyRequired = entityType === "project" || entityType.startsWith("waterfall_") || entityType.startsWith("safe_");
   const entityTargets = [
     ...(selectedOntologyEntity?.fields.map(field => ({
@@ -95,6 +101,15 @@ export default function MondayVroIntegrationPage() {
 
   const selectedAdapterId = adapterId || setup?.adapters[0]?.id || "";
   const selectedBoardId = boardId || setup?.boards.find(board => board.name === "VRO Opportunities & Business Cases")?.id || setup?.boards[0]?.id || "";
+  const mappingFingerprint = JSON.stringify({
+    adapterId: selectedAdapterId,
+    boardId: selectedBoardId,
+    entityType,
+    methodology: methodologyRequired ? methodology : null,
+    modeledColumnId,
+    notesColumnId,
+    extraFieldMappings,
+  });
 
   const columnsQuery = useQuery({
     queryKey: ["admin", "monday-vro-board-columns", configId, selectedBoardId],
@@ -129,32 +144,67 @@ export default function MondayVroIntegrationPage() {
     catch { return false; }
   }), [setup?.endpoints, selectedBoardId]);
 
+  const buildMappingPayload = () => {
+    if (!selectedAdapterId || !selectedBoardId) throw new Error("Choose a Monday connection and board.");
+    const columns: Record<string, { targetField: string }> = {};
+    if (modeledColumnId) columns[modeledColumnId] = { targetField: "modeledValue" };
+    if (notesColumnId) {
+      if (columns[notesColumnId]) throw new Error("A Monday column can only be mapped once.");
+      columns[notesColumnId] = { targetField: "evaluationNotes" };
+    }
+    for (const mapping of extraFieldMappings) {
+      if (!mapping.columnId || !mapping.targetField) continue;
+      if (columns[mapping.columnId]) throw new Error("A Monday column can only be mapped once.");
+      if (Object.values(columns).some(entry => entry.targetField === mapping.targetField)) {
+        throw new Error("An ontology field can only be mapped once.");
+      }
+      columns[mapping.columnId] = { targetField: mapping.targetField };
+    }
+    if (!Object.keys(columns).length) throw new Error("Choose at least one Monday column mapping.");
+    return {
+      adapterId: selectedAdapterId,
+      boardId: selectedBoardId,
+      entityType,
+      ...(methodologyRequired && methodology ? { methodology } : {}),
+      columns,
+    };
+  };
+
+  const previewMutation = useMutation({
+    mutationFn: async (input: { payload: ReturnType<typeof buildMappingPayload>; fingerprint: string }) => ({
+      preview: await readJson<VroMappingPreviewSummary>(
+        await tenantFetch("/api/admin/monday-vro/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input.payload),
+        }),
+      ),
+      fingerprint: input.fingerprint,
+    }),
+    onSuccess: result => {
+      setMappingPreview(result.preview);
+      setMappingPreviewFingerprint(result.fingerprint);
+      toast.success("Read-only Monday mapping preview is ready.");
+    },
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not preview the Monday mapping."),
+  });
+  const mappingPreviewIsCurrent = Boolean(mappingPreview && mappingPreviewFingerprint === mappingFingerprint);
+  const previewMapping = () => {
+    try {
+      previewMutation.mutate({ payload: buildMappingPayload(), fingerprint: mappingFingerprint });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not prepare the Monday mapping.");
+    }
+  };
+
   const registerMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedAdapterId || !selectedBoardId) throw new Error("Choose a Monday connection and board.");
-      const columns: Record<string, { targetField: string }> = {};
-      if (modeledColumnId) columns[modeledColumnId] = { targetField: "modeledValue" };
-      if (notesColumnId) columns[notesColumnId] = { targetField: "evaluationNotes" };
-      for (const mapping of extraFieldMappings) {
-        if (!mapping.columnId || !mapping.targetField) continue;
-        if (columns[mapping.columnId]) throw new Error("A Monday column can only be mapped once.");
-        if (Object.values(columns).some(entry => entry.targetField === mapping.targetField)) {
-          throw new Error("An ontology field can only be mapped once.");
-        }
-        columns[mapping.columnId] = { targetField: mapping.targetField };
-      }
-      if (!Object.keys(columns).length) throw new Error("Choose at least one Monday column mapping.");
+      const payload = buildMappingPayload();
       return readJson<{ boardName: string; webhookCount: number }>(
         await tenantFetch("/api/admin/monday-vro/webhooks/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            adapterId: selectedAdapterId,
-            boardId: selectedBoardId,
-            entityType,
-            ...(entityType === "project" ? { methodology } : {}),
-            columns,
-          }),
+          body: JSON.stringify(payload),
         }),
       );
     },
@@ -238,7 +288,7 @@ export default function MondayVroIntegrationPage() {
               </label>
               {methodologyRequired ? (
                 <label className="text-sm font-medium text-slate-700">
-                  {entityType === "project" ? "Project delivery methodology" : "Native plan methodology"}
+                  {entityType === "project" ? "Project delivery methodology (optional for general projects)" : "Native plan methodology"}
                   <select className={selectClass} value={methodology} onChange={event => {
                     const next = event.target.value as typeof methodology;
                     setMethodology(next);
@@ -246,6 +296,7 @@ export default function MondayVroIntegrationPage() {
                       !(next === "waterfall" ? safeFields : waterfallFields).has(mapping.targetField),
                     ));
                   }} data-testid="select-monday-project-methodology">
+                    {entityType === "project" && <option value="">No native plan profile</option>}
                     {!entityType.startsWith("safe_") && <option value="waterfall">Waterfall</option>}
                     {!entityType.startsWith("waterfall_") && <option value="safe">SAFe</option>}
                   </select>
@@ -348,10 +399,23 @@ export default function MondayVroIntegrationPage() {
               </section>
               <div className="flex flex-wrap items-center gap-3 md:col-span-2">
                 <Button
+                  type="button"
+                  variant="outline"
+                  onClick={previewMapping}
+                  disabled={previewMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
+                    (!modeledColumnId && !notesColumnId && !extraFieldMappings.some(mapping => mapping.columnId && mapping.targetField)) ||
+                    Boolean(modeledColumnId && modeledColumnId === notesColumnId)}
+                  data-testid="button-preview-monday-mapping"
+                >
+                  {previewMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                  Preview mapping
+                </Button>
+                <Button
                   onClick={() => registerMutation.mutate()}
                   disabled={registerMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
                     (!modeledColumnId && !notesColumnId && !extraFieldMappings.some(mapping => mapping.columnId && mapping.targetField)) ||
-                    (modeledColumnId && modeledColumnId === notesColumnId) || Boolean(activeEndpointForBoard)}
+                    (modeledColumnId && modeledColumnId === notesColumnId) || Boolean(activeEndpointForBoard) ||
+                    !mappingPreviewIsCurrent}
                   data-testid="button-register-monday-webhooks"
                 >
                   {registerMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -360,6 +424,27 @@ export default function MondayVroIntegrationPage() {
                 {activeEndpointForBoard && <span className="text-sm text-emerald-700">This board already has an active webhook.</span>}
                 {!setup?.adapters.length && <span role="alert" className="text-sm text-amber-800">No Monday API connection is registered for this workspace.</span>}
               </div>
+              {mappingPreview && (
+                <section className="space-y-4 rounded-lg border border-slate-200 p-4 md:col-span-2" aria-labelledby="monday-mapping-preview-heading" data-testid="monday-mapping-preview">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 id="monday-mapping-preview-heading" className="font-semibold text-slate-900">Read-only mapping preview</h3>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {mappingPreview.boardName ?? "Monday board"} · {mappingPreview.totalRows} items scanned · ontology {mappingPreview.ontologyVersion ?? "current"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">{mappingPreview.totalRows} total</Badge>
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800">{mappingPreview.mappedRows} mapped</Badge>
+                      <Badge variant="outline" className={mappingPreview.rejectedRows ? "border-red-200 bg-red-50 text-red-800" : ""}>{mappingPreview.rejectedRows} quarantined</Badge>
+                    </div>
+                  </div>
+                  {!mappingPreviewIsCurrent && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">The board or mapping changed after this preview. Preview again before registering.</p>}
+                  {mappingPreview.limited && <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This preview reached the {mappingPreview.sourceLimit?.toLocaleString() ?? "configured"}-item safety limit. Remaining board items were not checked.</p>}
+                  <p className="text-sm text-slate-600">No source data, Business Case lifecycle state, attachments, or Finance approvals are changed by preview. Empty mapped values are left out; rows with unresolved relationships or missing measurement context are quarantined.</p>
+                  <VroMappingPreviewRows rows={mappingPreview.preview} />
+                </section>
+              )}
             </CardContent>
           </Card>
 

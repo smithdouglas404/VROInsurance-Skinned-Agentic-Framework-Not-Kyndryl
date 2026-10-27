@@ -141,7 +141,7 @@ async function loadAllianzReportLinks(configId: string): Promise<AllianzReportOk
   return body.links as AllianzReportOkrLink[];
 }
 
-export function VroObjectivesPanel() {
+export function VroObjectivesPanel({ workbench = false }: { workbench?: boolean } = {}) {
   const company = useCompanyConfig();
   const configId = company.id;
   const [openObjective, setOpenObjective] = useState<ObjectiveId | null>(null);
@@ -440,6 +440,7 @@ export function VroObjectivesPanel() {
             inputBasis={objectivesQuery.data!.inputBasis}
             period={objectivesQuery.data!.period}
             id={`vro-objective-detail-${openObjective}`}
+            workbench={workbench}
           />}
 
           {openObjective === "strategy" && <GroupStrategyAlignment
@@ -570,6 +571,7 @@ function ObjectiveDetail({
   inputBasis,
   period,
   id,
+  workbench,
 }: {
   objectiveId: ObjectiveId;
   projects: VroObjectiveProject[];
@@ -578,6 +580,7 @@ function ObjectiveDetail({
   inputBasis: VroObjectivesResponse["inputBasis"];
   period: string;
   id: string;
+  workbench: boolean;
 }) {
   const heading = {
     financial: "Financial benefit inputs and contributors",
@@ -649,7 +652,9 @@ function ObjectiveDetail({
           </header>
           {project.cases.length > 0 && <ul className="vro-project__cases" aria-label={`Cases linked to ${project.name}`}>
             {project.cases.map((item: { id: string; name: string }) => <li key={item.id}>
-              <Link href={`/dashboard?tab=business-cases&case=${encodeURIComponent(item.id)}`}>{item.name}<ArrowUpRight size={12} /></Link>
+              <Link href={workbench
+                ? `/value-office?tab=business-cases&case=${encodeURIComponent(item.id)}`
+                : `/dashboard?tab=business-cases&case=${encodeURIComponent(item.id)}`}>{item.name}<ArrowUpRight size={12} /></Link>
             </li>)}
           </ul>}
           {project.cases.length === 0 && <p className="vro-project__no-cases">Managed as a segment project.</p>}

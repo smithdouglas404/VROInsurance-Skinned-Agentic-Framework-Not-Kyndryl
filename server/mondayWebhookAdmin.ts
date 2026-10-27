@@ -11,9 +11,10 @@ import {
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy } from "./roleMiddleware";
 import { isAllianzVroCompany } from "./vroAgentStore";
-import { getMondayApiToken, MondayClient } from "./mondayClient";
+import { getMondayApiToken, MondayClient, MONDAY_PREVIEW_MAX_ITEMS } from "./mondayClient";
 import { registerMondayBoardWebhook } from "./mondayWorkForms";
-import { getVroMappedTarget } from "./vroMappingService";
+import { getVroMappedTarget, resolveVroCanonicalReferenceReadOnly } from "./vroMappingService";
+import { buildMondayMappingPreview } from "./mondayMappingPreview";
 
 export type MondayVroMethodology = "waterfall" | "safe";
 
@@ -90,11 +91,11 @@ export function validateMappedColumns(
   }
   const isNativePlan = VRO_WATERFALL_ENTITY_TYPES.includes(entityType as (typeof VRO_WATERFALL_ENTITY_TYPES)[number]) ||
     VRO_SAFE_ENTITY_TYPES.includes(entityType as (typeof VRO_SAFE_ENTITY_TYPES)[number]);
-  if (methodology && entityType !== "project" && !isNativePlan) {
-    return "A Waterfall or SAFe methodology profile can only be selected for projects or native plan items.";
-  }
   if (isNativePlan && !methodology) {
     return "Choose the methodology profile required by this native plan item.";
+  }
+  if (methodology && entityType !== "project" && !isNativePlan) {
+    return "A Waterfall or SAFe methodology profile can only be selected for projects or native plan items.";
   }
   const byId = new Map(availableColumns.map(column => [column.id, column]));
   const seenTargets = new Set<string>();
@@ -221,6 +222,66 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
       res.json({ board: { id: board.id, name: board.name }, columns });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to read Monday board columns.";
+      res.status(502).json({ error: message });
+    }
+  });
+
+  app.post("/api/admin/monday-vro/preview", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const parsed = registrationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid Monday mapping preview request.", details: parsed.error.issues });
+        return;
+      }
+      const request = parsed.data;
+      if (request.methodology && Object.values(request.itemLinks || {}).some(link => link.entityType !== "project")) {
+        res.status(400).json({ error: "Project methodology mappings cannot override rows to a different VRO entity type." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const adapters = await storage.getMcpAdapters();
+      if (!adapters.some(adapter => adapter.id === request.adapterId && adapter.adapterType === "monday")) {
+        res.status(404).json({ error: "The selected Monday API adapter was not found." });
+        return;
+      }
+      const client = new MondayClient({ apiKey: token });
+      const [board, mondayColumns, itemPreview] = await Promise.all([
+        client.getBoard(request.boardId),
+        client.getBoardColumns(request.boardId),
+        client.getItemsForPreview(request.boardId),
+      ]);
+      if (Object.keys(request.columns).some(columnId => !mondayColumns.some(column => column.id === columnId))) {
+        res.status(400).json({ error: "At least one mapped column does not exist on the selected Monday board." });
+        return;
+      }
+      const mappingError = validateMappedColumns(request.columns, mondayColumns, request.entityType, request.methodology);
+      if (mappingError) {
+        res.status(400).json({ error: mappingError });
+        return;
+      }
+      const preview = await buildMondayMappingPreview({
+        boardId: board.id,
+        boardName: board.name,
+        entityType: request.entityType,
+        methodology: request.methodology,
+        columns: request.columns,
+        mondayColumns,
+        items: itemPreview.items,
+        limited: itemPreview.limited,
+        sourceLimit: MONDAY_PREVIEW_MAX_ITEMS,
+      }, (entityType, reference) => resolveVroCanonicalReferenceReadOnly(configId, entityType, reference));
+      res.json(preview);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to preview the Monday mapping.";
       res.status(502).json({ error: message });
     }
   });

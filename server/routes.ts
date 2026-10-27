@@ -1468,6 +1468,10 @@ export async function registerRoutes(
     if (!sectionParsed.success) return res.status(400).json({ error: 'Unknown dashboard section' });
     const body = personalSectionLayoutBodySchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: body.error.errors[0].message });
+    if (sectionParsed.data !== 'unified-workbench'
+      && (body.data.featuredProjectIds !== undefined || body.data.selectedMeasureIds !== undefined)) {
+      return res.status(400).json({ error: 'Project and measure preferences are only available for the Unified Workbench' });
+    }
     const userId = getRealAuthenticatedUserId(req as unknown as AuthedRequest);
     if (!userId) return res.status(401).json({ error: 'Authentication required' });
     try {
@@ -1480,6 +1484,10 @@ export async function registerRoutes(
       const userSpec: ReservedSectionLayoutSpec = {
         kind: 'dashboard-section-layout', version: 1, section: sectionParsed.data,
         scope: 'user', mode: 'custom', widgets: body.data.widgets,
+        ...(sectionParsed.data === 'unified-workbench' ? {
+          featuredProjectIds: body.data.featuredProjectIds ?? [],
+          selectedMeasureIds: body.data.selectedMeasureIds ?? [],
+        } : {}),
       };
       await storage.upsertSectionLayout(sectionParsed.data, userId, userSpec, cfgId);
       res.json(resolveSectionLayout(sectionParsed.data, companySpec, userSpec));

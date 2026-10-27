@@ -31,9 +31,49 @@ export function getVroMappedTarget(entityType: VroOntologyEntityType, targetFiel
   return kind ? { kind } : undefined;
 }
 
+const monetaryTargets = new Set([
+  "indicative_annual_value", "requested_investment", "target_financial_value", "npv",
+  "investment", "annual_value", "operating_cost", "implementation_cost", "modeledValue",
+]);
+
+/** Shared completeness checks for measures imported from Monday, Excel, or MCP. */
+export function validateVroMappedMeasureContext(
+  mapped: Record<string, unknown>,
+  mapping: { fields: Array<{ targetField: string }> },
+): string[] {
+  const errors: string[] = [];
+  const mappedTargets = new Set(mapping.fields.map(field => field.targetField));
+  const hasMonetaryValue = [...monetaryTargets].some(target =>
+    mappedTargets.has(target) && typeof mapped[target] === "number",
+  );
+  if (hasMonetaryValue && !mapped.currency) {
+    errors.push("Map an explicit currency for monetary values. No currency is assumed.");
+  } else if (hasMonetaryValue && !/^[A-Z]{3}$/.test(String(mapped.currency).trim().toUpperCase())) {
+    errors.push("Currency must be an explicit three-letter currency code.");
+  }
+  const hasMeasurement = ["baseline_value", "current_value", "target_value", "indicative_annual_value"]
+    .some(target => mappedTargets.has(target) && typeof mapped[target] === "number");
+  if (hasMeasurement && !mapped.unit) {
+    errors.push("Map the value unit for baseline, current, target, or annual measures.");
+  }
+  if (hasMeasurement && !mapped.reporting_period) {
+    errors.push("Map the reporting period for baseline, current, target, or annual measures.");
+  }
+  return errors;
+}
+
 /** Relationship IDs must resolve to one explicit canonical entity in the same tenant. */
 export async function resolveVroCanonicalReference(configId: string, entityType: VroOntologyEntityType, reference: string) {
   await ensureVroTemporalGraphSchema();
+  return queryVroCanonicalReference(configId, entityType, reference);
+}
+
+/** Read-only resolver for previews; it never creates or alters graph tables. */
+export async function resolveVroCanonicalReferenceReadOnly(configId: string, entityType: VroOntologyEntityType, reference: string) {
+  return queryVroCanonicalReference(configId, entityType, reference);
+}
+
+async function queryVroCanonicalReference(configId: string, entityType: VroOntologyEntityType, reference: string) {
   const result = await db.execute(sql`SELECT canonical_key, display_name, source_identity
     FROM vro_graph_entities
     WHERE config_id=${configId} AND entity_type=${entityType}

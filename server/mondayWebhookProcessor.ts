@@ -169,7 +169,7 @@ export function mondayConnectedItemReferences(value: string | null | undefined, 
   return direct || null;
 }
 
-function mappedValue(
+export function mapMondayValue(
   item: MondayItem,
   columnId: string,
   targetField: TargetField,
@@ -291,7 +291,7 @@ export async function processMondayWebhookEvent(
   const facts: typeof mondayVroTemporalFacts.$inferInsert[] = [];
   const relationships: NonNullable<MondayGraphProjection["relationships"]> = [];
   for (const [columnId, { targetField }] of Object.entries(mapping.columns)) {
-    const value = mappedValue(item, columnId, targetField, entityType);
+    const value = mapMondayValue(item, columnId, targetField, entityType);
     if (value === null) continue;
     const target = getVroMappedTarget(entityType, targetField);
     if (target?.kind === "relationship") {

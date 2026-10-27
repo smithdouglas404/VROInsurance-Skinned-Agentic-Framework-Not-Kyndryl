@@ -29,7 +29,7 @@ import { getExplicitRequestConfigId } from "./storage";
 import { isAllianzVroCompany } from "./vroAgentStore";
 import { db } from "./db";
 import { appendVroSourceProjection } from "./vroTemporalGraph";
-import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
+import { getVroMappedTarget, resolveVroCanonicalReference, validateVroMappedMeasureContext } from "./vroMappingService";
 import { broadcastVroRefresh } from "./websocket";
 import {
   applySafeRelationalGraphProjection,
@@ -402,32 +402,11 @@ export function validateFieldMapping(
   return errors;
 }
 
-const monetaryTargets = new Set([
-  "indicative_annual_value", "requested_investment", "target_financial_value", "npv",
-  "investment", "annual_value", "operating_cost", "implementation_cost",
-]);
-
 export function validateMappedMeasureContext(
   mapped: Record<string, unknown>,
   mapping: Pick<z.infer<typeof mappingSchema>, "fields">,
 ) {
-  const errors: string[] = [];
-  const mappedTargets = new Set(mapping.fields.map(field => field.targetField));
-  const hasMonetaryValue = [...monetaryTargets].some(target =>
-    mappedTargets.has(target) && typeof mapped[target] === "number",
-  );
-  if (hasMonetaryValue && !mapped.currency) {
-    errors.push("Map an explicit currency for monetary values. No currency is assumed.");
-  }
-  const hasMeasurement = ["baseline_value", "current_value", "target_value", "indicative_annual_value"]
-    .some(target => mappedTargets.has(target) && typeof mapped[target] === "number");
-  if (hasMeasurement && !mapped.unit) {
-    errors.push("Map the value unit for baseline, current, target, or annual measures.");
-  }
-  if (hasMeasurement && !mapped.reporting_period) {
-    errors.push("Map the reporting period for baseline, current, target, or annual measures.");
-  }
-  return errors;
+  return validateVroMappedMeasureContext(mapped, mapping);
 }
 
 export function sourceCellEvidence(

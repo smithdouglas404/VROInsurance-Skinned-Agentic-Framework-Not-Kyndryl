@@ -7,6 +7,7 @@ import {
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { SafeRelationalProjectionCard } from "@/components/vro/SafeRelationalProjectionCard";
 import { Badge } from "@/components/ui/badge";
+import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -808,61 +809,7 @@ export default function VroImportCenterPage() {
                   {preview.status === "awaiting_mapping_approval" && (
                     <p className="text-sm text-amber-800">Rows were checked, but this batch is waiting for administrator mapping approval. Applying is unavailable.</p>
                   )}
-                  {preview.preview.length === 0 ? (
-                    <p className="text-sm text-slate-500">The API returned no preview rows.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {preview.preview.map(row => {
-                        const valid = row.errors.length === 0;
-                        return (
-                          <article key={row.rowNumber} className="rounded-md border border-slate-200 p-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="font-medium text-slate-900">Row {row.rowNumber} · {row.title || "No title"}</div>
-                              <Badge variant="outline" className={valid ? statusStyle(row.action === "unchanged" ? "validated" : "previewed") : statusStyle("rejected")}>
-                                {humanize(row.action)}
-                              </Badge>
-                            </div>
-                            <p className="mt-1 break-all text-xs text-slate-500">Source key: {row.sourceKey || "missing"}</p>
-                            {Object.keys(row.mapped || {}).length > 0 && (
-                              <div className="mt-3 grid gap-4 lg:grid-cols-2">
-                                {row.action !== "create" && (
-                                  <div className="rounded-md bg-slate-50 p-3">
-                                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Before</h4>
-                                    {Object.keys(row.before || {}).length ? (
-                                      <dl className="grid gap-x-4 gap-y-1 text-sm">
-                                        {Object.entries(row.before).map(([key, value]) => (
-                                          <div key={key} className="min-w-0">
-                                            <dt className="inline font-medium text-slate-600">{humanize(key)}: </dt>
-                                            <dd className="inline break-words text-slate-800">{value == null ? "—" : String(value)}</dd>
-                                          </div>
-                                        ))}
-                                      </dl>
-                                    ) : <p className="text-sm text-slate-500">No current source facts are recorded for this item.</p>}
-                                  </div>
-                                )}
-                                <div className="rounded-md bg-blue-50/70 p-3">
-                                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-800">After</h4>
-                                  <dl className="grid gap-x-4 gap-y-1 text-sm">
-                                    {Object.entries(row.mapped).map(([key, value]) => (
-                                      <div key={key} className="min-w-0">
-                                        <dt className="inline font-medium text-slate-600">{humanize(key)}: </dt>
-                                        <dd className="inline break-words text-slate-800">{value == null ? "—" : String(value)}</dd>
-                                      </div>
-                                    ))}
-                                  </dl>
-                                </div>
-                              </div>
-                            )}
-                            {row.errors.length > 0 && (
-                              <ul className="mt-3 space-y-1 text-sm text-red-800">
-                                {row.errors.map((error, index) => <li key={index} className="flex gap-2"><XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</li>)}
-                              </ul>
-                            )}
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <VroMappingPreviewRows rows={preview.preview} />
                   {!previewIsCurrent && <p className="text-sm text-amber-800">A current approved-mapping preview is required before applying.</p>}
                 </section>
               )}

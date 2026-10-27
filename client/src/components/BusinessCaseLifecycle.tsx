@@ -165,7 +165,7 @@ async function requestJson(url: string, body?: unknown, configId?: string) {
   return result;
 }
 
-export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opportunities" | "business-cases" } = {}) {
+export function BusinessCaseLifecycle({ view = "all", workbench = false }: { view?: "all" | "opportunities" | "business-cases"; workbench?: boolean } = {}) {
   const company = useCompanyConfig();
   const configResolved = useCompanyConfigResolved();
   const queryClient = useQueryClient();
@@ -912,7 +912,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
         {skillBundleConfirmed ? "Skill bundle confirmed" : "Confirm selected skill bundle"}
       </Button>
       {bundleError && <p role="alert" className="text-sm text-red-700">{bundleError}</p>}
-      <a className="inline-flex items-center gap-2 text-sm underline" href="/value-operations?tab=skills"><BookOpen className="h-4 w-4" />Inspect VRO skill versions and validation history</a>
+      <a className="inline-flex items-center gap-2 text-sm underline" href={workbench ? "/value-office?tab=skills" : "/value-operations?tab=skills"}><BookOpen className="h-4 w-4" />Inspect VRO skill versions and validation history</a>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>
@@ -959,8 +959,8 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. Every new Business Case starts from a saved eligible Project Opportunity. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></div>
        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
-        <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
-         <Link href="/value-operations?tab=inbox" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link></div>
+        <Link href={workbench ? "/value-office?tab=inbox" : "/value-operations"} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
+         <Link href={workbench ? "/value-office?tab=inbox" : "/value-operations?tab=inbox"} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link></div>
     </div>
      {!canEdit && data.data?.role !== "cfo" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
        <span>Read-only company view. Sign in with an editor account to create or change cases; funding decisions require an assigned company administrator or CFO.</span>
@@ -998,7 +998,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
               {linkedBusinessCase && <Link
                 data-testid={`linked-business-case-${item.lifecycle.caseId}`}
                 aria-label={`Open Business Case ${linkedBusinessCase.businessCase.name}, ${labelForStage(linkedBusinessCase.lifecycle.stage)}`}
-                href={`/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(linkedBusinessCase.lifecycle.caseId)}`}
+                href={workbench ? `/value-office?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(linkedBusinessCase.lifecycle.caseId)}` : `/dashboard?tab=business-cases&view=value-pipeline&case=${encodeURIComponent(linkedBusinessCase.lifecycle.caseId)}`}
                 className="lifecycle-linked-case-link mb-3 ml-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 text-sm font-medium text-primary underline underline-offset-2">
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Business Case: {linkedBusinessCase.businessCase.name} · {labelForStage(linkedBusinessCase.lifecycle.stage)}</span>
@@ -1011,7 +1011,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
       {lifecycle ? <div className="space-y-4">
         <Card><CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
           <div><CardTitle>{lifecycle.intake.name}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{lifecycle.intake.intendedOutcome}</p>
-            {lifecycle.sourceOpportunityId && <Link className="mt-2 inline-flex text-sm text-primary underline" href={`/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}`}>
+            {lifecycle.sourceOpportunityId && <Link className="mt-2 inline-flex text-sm text-primary underline" href={workbench ? `/value-office?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}` : `/dashboard?tab=opportunities&case=${encodeURIComponent(lifecycle.sourceOpportunityId)}`}>
               From Project Opportunity: {sourceOpportunityName(lifecycle.sourceOpportunityId)}
             </Link>}
           </div>
@@ -1105,7 +1105,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
            <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Go / No-Go decision gates</h3></div>
              <div className="grid gap-3 md:grid-cols-3"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                  {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Assign and decide this gate in the Action Inbox so the reviewer, due date, and rationale are recorded together.</p>
-                   <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open sponsor review</Link></div>
+                   <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={workbench ? `/value-office?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}` : `/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open sponsor review</Link></div>
                    : <Badge variant="outline">{lifecycle.decisions.find(d => d.gate === "sponsor")?.decision || "Pending"}</Badge>}</div>
                <div className="rounded border p-3 text-sm"><strong>2. Executive review</strong><p className="my-1 text-xs text-muted-foreground">The executive records a version-bound decision and comments after assessment. Approval advances to funding review; it does not authorize funding.</p>
                  {lifecycle.stage === "executive-review"
@@ -1120,9 +1120,9 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
                  {lifecycle.stage === "assessment-approved" && !lifecycle.projectId && !lifecycle.intake.existingProjectId && !lifecycle.intake.projectTemplateId && <p className="mt-2 text-xs text-amber-700">Choose a project plan template before submitting for executive review.</p>}
                 {lifecycle.stage === "assessment-approved" && canEdit && <div className="mt-2"><Textarea className="mb-2" placeholder="Assessment findings for executive review" value={decisionNotes} onChange={e => setDecisionNotes(e.target.value)} /><Button size="sm" variant="outline" disabled={operation.isPending} onClick={() => call(`/api/business-case-lifecycle/${lifecycle.caseId}/ready`, { expectedVersion: lifecycle.version })}>Submit for executive review</Button></div>}
                  {lifecycle.stage === "executive-review" && <div><p className="mb-2 text-xs text-muted-foreground">Executive review is open for revision {lifecycle.revision}. Approval moves this case to the separate funding review.</p>
-                   <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>}
+                     <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={workbench ? `/value-office?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}` : `/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open executive review</Link></div>}
                  {lifecycle.stage === "investment-ready" && <div><p className="mb-2 text-xs text-muted-foreground">Packet prepared for revision {lifecycle.revision}. Funding is decided by the assigned Admin or CFO in the Action Inbox; approval creates or links the project.</p>
-                   {(data.data?.canEdit || data.data?.canApproveInvestment) && <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open funding review</Link>}
+                   {(data.data?.canEdit || data.data?.canApproveInvestment) && <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={workbench ? `/value-office?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}` : `/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open funding review</Link>}
                    {!data.data?.canEdit && !data.data?.canApproveInvestment && <p className="text-xs">Waiting for the assigned company Admin or CFO to review this funding packet.</p>}</div>}
               </div></div>
           </div>
@@ -1246,7 +1246,7 @@ export function BusinessCaseLifecycle({ view = "all" }: { view?: "all" | "opport
           {linkedProject && <div className="flex flex-wrap gap-2 rounded-md bg-primary/5 p-3">
             <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/project/${encodeURIComponent(linkedProject.id)}`}>Open linked project <ArrowUpRight className="h-4 w-4" /></a>
             <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/segment/${encodeURIComponent(lifecycle.intake.divisionId)}`}>Open business segment <ArrowUpRight className="h-4 w-4" /></a>
-            {lifecycle.vroBenefitId && <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={`/dashboard/vro?benefit=${encodeURIComponent(lifecycle.vroBenefitId)}`}>Open VRO value case <ArrowUpRight className="h-4 w-4" /></a>}
+            {lifecycle.vroBenefitId && <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? `/value-office?tab=program&benefit=${encodeURIComponent(lifecycle.vroBenefitId)}` : `/dashboard/vro?benefit=${encodeURIComponent(lifecycle.vroBenefitId)}`}>Open VRO value case <ArrowUpRight className="h-4 w-4" /></a>}
           </div>}
            {lifecycle.intake.documents.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Supporting links</h3>{lifecycle.intake.documents.map(document => <a key={document.url} target="_blank" rel="noreferrer" className="block text-sm underline" href={document.url}>{document.title} {document.note && `· ${document.note}`}</a>)}</div>}
            {selected?.sourceDocuments?.length > 0 && <div className="rounded border p-3">

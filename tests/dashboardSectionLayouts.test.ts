@@ -66,6 +66,34 @@ test("validation rejects unknown, duplicate, and stale-policy ids", () => {
   assert.equal(validateUniqueKnownWidgets("delivery", [], []), null);
 });
 
+test("unified workbench preferences preserve ordered project and KPI selections", () => {
+  const spec: ReservedSectionLayoutSpec = {
+    kind: "dashboard-section-layout", version: 1, section: "unified-workbench",
+    scope: "user", mode: "custom",
+    widgets: ["stream-health", "projects-to-start", "selected-measures"],
+    featuredProjectIds: ["project-b", "project-a"],
+    selectedMeasureIds: ["kpi-2", "kpi-1"],
+  };
+  const resolved = resolveSectionLayout("unified-workbench", null, spec);
+  assert.deepEqual(resolved.featuredProjectIds, ["project-b", "project-a"]);
+  assert.deepEqual(resolved.selectedMeasureIds, ["kpi-2", "kpi-1"]);
+  assert.equal(personalSectionLayoutBodySchema.safeParse({
+    widgets: spec.widgets,
+    featuredProjectIds: spec.featuredProjectIds,
+    selectedMeasureIds: spec.selectedMeasureIds,
+  }).success, true);
+  assert.equal(personalSectionLayoutBodySchema.safeParse({
+    widgets: spec.widgets,
+    featuredProjectIds: ["p1", "p2", "p3", "p4"],
+    selectedMeasureIds: [],
+  }).success, false);
+  assert.equal(personalSectionLayoutBodySchema.safeParse({
+    widgets: spec.widgets,
+    featuredProjectIds: ["p1", "p1"],
+    selectedMeasureIds: ["kpi-1"],
+  }).success, false);
+});
+
 test("legacy, reset, custom, empty, and policy-change resolution", () => {
   const unconfigured = resolveSectionLayout("delivery", null, null);
   assert.deepEqual(unconfigured.availableWidgets, sectionWidgetIds("delivery"));
@@ -84,6 +112,8 @@ test("legacy, reset, custom, empty, and policy-change resolution", () => {
     defaultWidgets: ["delivery-budget"],
     effectiveWidgets: ["delivery-budget"],
     customized: false,
+    featuredProjectIds: [],
+    selectedMeasureIds: [],
   });
   assert.equal(resolveSectionLayout("delivery", null, optedIn).effectiveWidgets, null);
 

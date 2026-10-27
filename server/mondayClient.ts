@@ -6,6 +6,8 @@ export interface MondayConfig {
   fetcher?: typeof fetch;
 }
 
+export const MONDAY_PREVIEW_MAX_ITEMS = 5_000;
+
 /** Monday's direct GraphQL API accepts a personal API token in Authorization. */
 export function getMondayApiToken(env: NodeJS.ProcessEnv = process.env): string | null {
   const token = env.MONDAY_API_TOKEN?.trim();
@@ -188,6 +190,7 @@ export class MondayClient {
               id
               name
               state
+              updated_at
               group {
                 id
                 title
@@ -218,6 +221,76 @@ export class MondayClient {
     `;
     const data = await this.graphql<{ boards: { items_page: { items: MondayItem[] } }[] }>(query, { boardId: [boardId] });
     return data.boards[0]?.items_page?.items || [];
+  }
+
+  async getItemsForPreview(
+    boardId: string,
+    maxItems = MONDAY_PREVIEW_MAX_ITEMS,
+  ): Promise<{ items: MondayItem[]; limited: boolean }> {
+    const boundedLimit = Math.trunc(maxItems);
+    if (!Number.isFinite(boundedLimit) || boundedLimit < 1 || boundedLimit > MONDAY_PREVIEW_MAX_ITEMS) {
+      throw new RangeError(`Monday preview item limit must be between 1 and ${MONDAY_PREVIEW_MAX_ITEMS}.`);
+    }
+    const itemFields = `
+      id
+      name
+      state
+      updated_at
+      group { id title }
+      column_values {
+        id
+        title: text
+        text
+        value
+        type
+      }
+      subitems {
+        id
+        name
+        state
+        column_values {
+          id
+          title: text
+          text
+          value
+          type
+        }
+      }
+    `;
+    const firstPage = await this.graphql<{
+      boards: Array<{ items_page: { cursor: string | null; items: MondayItem[] } }>;
+    }>(`
+      query($boardId: [ID!]) {
+        boards(ids: $boardId) {
+          items_page(limit: 500) {
+            cursor
+            items { ${itemFields} }
+          }
+        }
+      }
+    `, { boardId: [boardId] });
+    const first = firstPage.boards[0]?.items_page;
+    const items = (first?.items || []).slice(0, boundedLimit);
+    let cursor = first?.cursor || null;
+    const seenCursors = new Set<string>();
+    while (cursor && items.length < boundedLimit) {
+      if (seenCursors.has(cursor)) throw new Error("Monday returned a repeated pagination cursor.");
+      seenCursors.add(cursor);
+      const nextPage = await this.graphql<{
+        next_items_page: { cursor: string | null; items: MondayItem[] };
+      }>(`
+        query($cursor: String!) {
+          next_items_page(limit: 500, cursor: $cursor) {
+            cursor
+            items { ${itemFields} }
+          }
+        }
+      `, { cursor });
+      const page = nextPage.next_items_page;
+      items.push(...(page?.items || []).slice(0, boundedLimit - items.length));
+      cursor = page?.cursor || null;
+    }
+    return { items, limited: Boolean(cursor) };
   }
 
   async getItem(boardId: string, itemId: string): Promise<MondayItem> {
