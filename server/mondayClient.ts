@@ -129,17 +129,18 @@ export class MondayClient {
    * real Monday API and reads back the authorized identity and account, rather
    * than trusting that a credential is merely present. Throws on any failure so
    * callers can mark the connection errored instead of falsely "connected".
+   * Email is intentionally not requested or returned — the account-identity
+   * read-back exposes only user and account IDs/names.
    */
   async verifyConnection(): Promise<MondayConnectionIdentity> {
     const data = await this.graphql<{
       me: {
         id?: string | number;
         name?: string;
-        email?: string | null;
         is_admin?: boolean;
         account?: { id?: string | number; name?: string; slug?: string | null } | null;
       } | null;
-    }>(`query { me { id name email is_admin account { id name slug } } }`);
+    }>(`query { me { id name is_admin account { id name slug } } }`);
     const me = data.me;
     if (!me?.id) {
       throw new Error('Monday did not return an authenticated identity for the provided token.');
@@ -147,7 +148,6 @@ export class MondayClient {
     return {
       userId: String(me.id),
       userName: me.name ?? '',
-      email: me.email ?? null,
       isAdmin: Boolean(me.is_admin),
       account: me.account?.id
         ? { id: String(me.account.id), name: me.account.name ?? '', slug: me.account.slug ?? null }

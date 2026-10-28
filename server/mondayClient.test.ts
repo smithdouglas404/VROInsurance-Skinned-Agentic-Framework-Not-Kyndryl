@@ -56,7 +56,6 @@ test("verifyConnection reads back the authorized Monday identity and account", a
       return new Response(JSON.stringify({ data: { me: {
         id: 42227599,
         name: "Douglas Smith",
-        email: "dsmith@smithfamilyusa.com",
         is_admin: true,
         account: { id: 16549532, name: "Douglas Smith's Account", slug: "douglas-smiths-account" },
       } } }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -65,14 +64,41 @@ test("verifyConnection reads back the authorized Monday identity and account", a
 
   const identity = await client.verifyConnection();
 
-  assert.match(requestBody?.query || "", /me \{ id name email is_admin account/);
+  // Identity read-back must not request email (privacy: IDs/names only).
+  assert.match(requestBody?.query || "", /me \{ id name is_admin account/);
+  assert.doesNotMatch(requestBody?.query || "", /email/);
   assert.deepEqual(identity, {
     userId: "42227599",
     userName: "Douglas Smith",
-    email: "dsmith@smithfamilyusa.com",
     isAdmin: true,
     account: { id: "16549532", name: "Douglas Smith's Account", slug: "douglas-smiths-account" },
   });
+});
+
+test("verifyConnection never surfaces email even if Monday returns one (regression: /connect must not expose email)", async () => {
+  // The generic /connect route returns this identity object verbatim, so email
+  // exposure there is governed entirely by verifyConnection's return shape.
+  let requestBody: { query?: string } | undefined;
+  const client = new MondayClient({
+    apiKey: "monday-personal-token",
+    fetcher: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ data: { me: {
+        id: 42227599,
+        name: "Douglas Smith",
+        email: "dsmith@smithfamilyusa.com", // present in the provider payload...
+        is_admin: true,
+        account: { id: 16549532, name: "Douglas Smith's Account", slug: "douglas-smiths-account" },
+      } } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+
+  const identity = await client.verifyConnection();
+
+  // ...but it must never be requested or returned.
+  assert.doesNotMatch(requestBody?.query || "", /email/);
+  assert.equal(Object.prototype.hasOwnProperty.call(identity, "email"), false);
+  assert.equal((identity as Record<string, unknown>).email, undefined);
 });
 
 test("verifyConnection throws when the token does not authenticate (no identity)", async () => {
