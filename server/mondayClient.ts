@@ -66,7 +66,6 @@ export interface MondayBoardColumn {
 export interface MondayConnectionIdentity {
   userId: string;
   userName: string;
-  email: string | null;
   isAdmin: boolean;
   account: { id: string; name: string; slug: string | null } | null;
 }
