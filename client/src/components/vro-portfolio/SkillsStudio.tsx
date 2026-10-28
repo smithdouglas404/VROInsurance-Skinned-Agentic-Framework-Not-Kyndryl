@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Code2, FlaskConical, ShieldAlert, Sparkles } from "lucide-react";
-import type { VroBenefit, VroPolicySample, VroPortfolioState } from "@shared/vroPortfolio";
+import type { VroBenefit, VroPolicySample, VroPortfolioState, VroSkillId } from "@shared/vroPortfolio";
 import type { VroPortfolioCommand } from "@shared/vroPortfolio";
 import { Button, Eyebrow, Field, Panel, StatusPill } from "./ui";
 import { tenantFetch } from "@/lib/queryClient";
@@ -15,7 +15,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   const [busy, setBusy] = useState(false);
   const [nativeRuntimeAvailable, setNativeRuntimeAvailable] = useState<boolean | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
-  const [draftSkill, setDraftSkill] = useState<"policy-review" | "benefit-assurance">("policy-review");
+  const [draftSkill, setDraftSkill] = useState<VroSkillId>("policy-review");
   const [instructions, setInstructions] = useState("");
   const [requirement, setRequirement] = useState("");
   const [controlId, setControlId] = useState("");

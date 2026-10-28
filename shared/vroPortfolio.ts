@@ -3,7 +3,7 @@ import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, vroInputsSchema, 
 import { VRO_ONTOLOGY_VERSION } from "./vroOntology";
 
 export const vroPhases = ["Define", "Baseline", "Plan", "Track", "Realize and validate"] as const;
-export const skillIds = ["policy-review", "benefit-assurance"] as const;
+export const skillIds = ["policy-review", "benefit-assurance", "opportunity-gatekeeper"] as const;
 export type VroSkillId = typeof skillIds[number];
 const text = z.string().trim().min(1).max(300);
 const note = z.string().trim().max(6000);
