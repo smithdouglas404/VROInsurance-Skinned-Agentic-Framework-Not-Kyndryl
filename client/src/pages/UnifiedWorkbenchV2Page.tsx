@@ -64,7 +64,7 @@ export default function UnifiedWorkbenchV2Page() {
   }
   return (
     <div className="uv2-host" data-testid="unified-workbench-v2">
-      <UniversalValueWorkspaceV2 data={query.data} />
+      <UniversalValueWorkspaceV2 data={query.data} configId={company.id} />
     </div>
   );
 }

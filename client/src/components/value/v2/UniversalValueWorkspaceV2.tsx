@@ -383,7 +383,7 @@ function statusTone(status?: string) {
   return "neutral";
 }
 
-export default function UniversalValueWorkspaceV2({ data = designSample }: { data?: UnifiedWorkbenchData } = {}) {
+export default function UniversalValueWorkspaceV2({ data = designSample, configId }: { data?: UnifiedWorkbenchData; configId?: string } = {}) {
   const [currentLocation, setLocation] = useLocation();
   const currentSearch = useSearch();
   const isDesignSample = data.source === "design-sample";
@@ -396,6 +396,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
   }));
   const [activeStage, setActiveStage] = useState<StageId>("measure");
   const [activeNav, setActiveNav] = useState("overview");
+  const isFullScreenView = ["overview", "explore", "opportunities", "cases", "kpis", "skills", "inbox"].includes(activeNav);
   const [valueNavOpen, setValueNavOpen] = useState(true);
   const [menuGroup, setMenuGroup] = useState<null | "value" | "connected">(null);
   const go = (id: string, stage: StageId) => { setMenuGroup(null); selectNavigation(id, stage); };
@@ -453,7 +454,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
     } else if (requestedTab === "projects") {
       setActiveNav("projects");
       setActiveStage("execute");
-    } else if (requestedTab === "kpis") {
+    } else if (["kpis", "kpi", "kpi-tracking"].includes(requestedTab ?? "")) {
       setActiveNav("kpis");
       setActiveStage("measure");
     } else if (requestedTab === "skills") {
@@ -1263,8 +1264,8 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
   };
 
   const renderSkills = () => <div className="uv2-screen-view">
-    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · SKILLS LIBRARY</span><h2>Skills catalog</h2><p>Versioned, human-confirmed templates for opportunity discovery, investment assurance and project delivery.</p></div><button className="uv2-button uv2-button--soft" disabled={!isDesignSample} title={!isDesignSample ? "Managed by the versioned Skills Studio; this view is read-only." : undefined} onClick={() => notify("Skill template changes are held locally in this preview.")} type="button"><Plus size={14} /> Add template</button></div>
-    <div className="uv2-skills-list">{data.skills.map(([name, purpose, phase, agent, source, state, version]) => <article className="uv2-skill-card" key={name}><div className="uv2-skill-card-top"><span className="uv2-skill-mark"><Sparkles size={16} /></span><div><strong>{name}</strong><small>{phase}</small></div><span className={`uv2-status uv2-status--${state.includes("editable") ? "positive" : "neutral"}`}>{state}</span></div><p>{skillEdits[name] || purpose}</p><div className="uv2-skill-meta"><span><small>Using agent</small><b>{agent}</b></span><span><small>Owner / contact</small><b>Value Office · team contact</b></span><span><small>Technical source</small><b>{source}</b></span><span><small>Version / evaluation</small><b>{version} · human-controlled</b></span></div><div className="uv2-skill-actions"><button disabled={!isDesignSample} title={!isDesignSample ? "Managed by the versioned Skills Studio; this view is read-only." : undefined} onClick={() => setSkillEditor({ name, purpose: skillEdits[name] || purpose })} type="button">Edit template</button><button onClick={() => notify(`${name} · ${version} · ${source}`)} type="button">Version details <ArrowRight size={13} /></button></div></article>)}</div>
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · SKILLS LIBRARY</span><h2>Skills catalog</h2><p>Versioned, human-confirmed templates for opportunity discovery, investment assurance and project delivery.</p></div><button className="uv2-button uv2-button--soft" onClick={() => isDesignSample ? notify("Skill template changes are held locally in this preview.") : configId ? setLocation(`/ecc-dashboard?configId=${encodeURIComponent(configId)}`) : notify("Company context is unavailable; Skills Studio was not opened.")} type="button">{isDesignSample ? <><Plus size={14} /> Add template</> : <><ArrowUpRight size={14} /> Open Skills Studio</>}</button></div>
+    <div className="uv2-skills-list">{data.skills.map(([name, purpose, phase, agent, source, state, version]) => <article className="uv2-skill-card" key={name}><div className="uv2-skill-card-top"><span className="uv2-skill-mark"><Sparkles size={16} /></span><div><strong>{name}</strong><small>{phase}</small></div><span className={`uv2-status uv2-status--${state.includes("editable") ? "positive" : "neutral"}`}>{state}</span></div><p>{skillEdits[name] || purpose}</p><div className="uv2-skill-meta"><span><small>Using agent</small><b>{agent}</b></span><span><small>Owner / contact</small><b>Value Office · team contact</b></span><span><small>Technical source</small><b>{source}</b></span><span><small>Version / evaluation</small><b>{version} · human-controlled</b></span></div><div className="uv2-skill-actions"><button disabled={!isDesignSample} title={!isDesignSample ? "Managed by the versioned Skills Studio; this view is read-only." : undefined} onClick={() => setSkillEditor({ name, purpose: skillEdits[name] || purpose })} type="button">Edit template</button><button onClick={() => isDesignSample ? notify(`${name} · ${version} · ${source}`) : configId ? setLocation(`/ecc-dashboard?configId=${encodeURIComponent(configId)}`) : notify("Company context is unavailable; Skills Studio was not opened.")} type="button">Version details <ArrowRight size={13} /></button></div></article>)}</div>
     <div className="uv2-illustrative-caption">{data.skillsCaption}</div>
   </div>;
 
@@ -1444,7 +1445,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
         <button className="uv2-avatar" aria-label="Open account">VO</button>
       </header>
 
-      <div className="uv2-workspace">
+      <div className={`uv2-workspace ${isFullScreenView ? "uv2-workspace--screen" : ""}`}>
         <aside className="uv2-records-panel">
           <div className="uv2-stream-context">
             <button className="uv2-stream-context-toggle" aria-expanded={streamExpanded} onClick={() => setStreamExpanded((open) => !open)} type="button"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span>{streamExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
@@ -1485,7 +1486,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
           </section>
         </aside>
 
-        <main className={`uv2-main-work ${["overview", "explore", "opportunities", "cases", "kpis", "skills", "inbox"].includes(activeNav) ? "uv2-main-work--screen" : ""}`}>
+        <main className={`uv2-main-work ${isFullScreenView ? "uv2-main-work--screen" : ""}`}>
           <div className="uv2-main-header">
             <div>
               <span className="uv2-eyebrow">ALLIANZ VALUE OFFICE · UNIFIED WORKBENCH</span>
@@ -1535,7 +1536,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample }: { dat
           {activeNav === "kpis" && (isDesignSample
             ? renderKpis()
             : <KPIAttributionPanel workbench />)}
-          {activeNav === "skills" && (isDesignSample ? renderSkills() : <ValueOperationsPage embedded />)}
+          {activeNav === "skills" && renderSkills()}
           {activeNav === "inbox" && (isDesignSample ? renderInboxScreen() : <ValueOperationsPage embedded />)}
           {activeNav === "program" && <div className="uv2-screen-view">{isDesignSample
             ? renderProgramManagement()

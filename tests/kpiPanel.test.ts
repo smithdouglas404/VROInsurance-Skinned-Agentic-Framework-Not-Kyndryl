@@ -388,6 +388,53 @@ test("anonymous and non-member panels keep public KPI demo visible without fetch
   }
 });
 
+test("workbench KPI panel uses the approved V2 presentation and keeps live editing controls", async () => {
+  const React = await import("react");
+  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { KPIAttributionPanel }] = await Promise.all([
+    import("react-dom/client"),
+    import("@tanstack/react-query"),
+    import("../client/src/lib/company-config-context"),
+    import("../client/src/components/KPIAttributionPanel"),
+  ]);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
+    if (String(url) === "/api/auth/capabilities") return Response.json(capabilities("editor"));
+    if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext], true, false, true));
+    throw new Error(`Unexpected fetch: ${String(url)}`);
+  };
+  dom.window.history.replaceState({}, "", "/value-office?tab=kpis");
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const root = createRoot(document.getElementById("root")!);
+  try {
+    await React.act(async () => root.render(
+      React.createElement(QueryClientProvider, { client: queryClient },
+        React.createElement(CompanyConfigProvider, null, React.createElement(KPIAttributionPanel, { workbench: true }))),
+    ));
+    await waitFor(React, () => document.querySelector(".uv2-kpi-screen-card") !== null, "V2 KPI screen did not load");
+    assert.ok(document.querySelector(".uv2-screen-view[data-testid='kpi-section']"), "live KPI view must use the approved workbench surface");
+    assert.ok(document.querySelector(".uv2-kpi-mapped"), "live KPI view must show mapped project context");
+    assert.equal(document.querySelector("[data-testid='kpi-summary-strip']"), null, "legacy summary strip must not render inside V2");
+    assert.ok(document.body.textContent?.includes("Company revenue context"));
+    assert.ok(document.body.textContent?.includes("Project A"));
+
+    const addButton = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Add KPI");
+    assert.ok(addButton, "the V2 view must preserve the authorized Add KPI action");
+    await React.act(async () => addButton!.click());
+    await waitFor(React, () => document.getElementById("kpi-scope") !== null, "V2 Add KPI action did not open the existing owner form");
+
+    await React.act(async () => (Array.from(document.querySelectorAll('[role="tab"]')).find((tab) => tab.textContent?.includes("Project mapping")) as HTMLButtonElement).click());
+    assert.equal(new URL(dom.window.location.href).searchParams.get("tab"), "kpis", "V2 KPI subviews must keep the Unified Workbench route");
+    assert.equal(new URL(dom.window.location.href).searchParams.get("kpiView"), "projects");
+  } finally {
+    await React.act(async () => root.unmount());
+    queryClient.clear();
+    globalThis.fetch = originalFetch;
+    dom.window.history.replaceState({}, "", "/dashboard?kpiView=metrics");
+    document.body.innerHTML = "<div id='root'></div>";
+  }
+});
+
 test("read-only tenant viewer sees audit history but omits create and edit controls", async () => {
   const React = await import("react");
   const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { KPIAttributionPanel }] = await Promise.all([

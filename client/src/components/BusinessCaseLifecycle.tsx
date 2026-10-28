@@ -681,18 +681,18 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       Strategic value-tracking intake is currently enabled in the Allianz workspace. Other companies and their project inventories are unchanged.
     </CardContent></Card>;
   }
-  if (data.isLoading) return <Card><CardContent className="p-6 text-sm text-muted-foreground">Loading the strategic business-case pipeline…</CardContent></Card>;
-  if (data.isError) return <Card><CardContent className="p-6">
+  if (data.isLoading) return <Card className={workbench ? "uv2-lifecycle-state" : ""}><CardContent className="p-6 text-sm text-muted-foreground">Loading the strategic business-case pipeline…</CardContent></Card>;
+  if (data.isError) return <Card className={workbench ? "uv2-lifecycle-state" : ""}><CardContent className="p-6">
     <p className="text-sm text-destructive">{error || "The business-case pipeline could not be loaded."}</p>
     <Button className="mt-3" variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button>
   </CardContent></Card>;
 
-  if (mondayReviewError && !editing) return <Card><CardContent className="space-y-3 p-6">
+  if (mondayReviewError && !editing) return <Card className={workbench ? "uv2-lifecycle-state" : ""}><CardContent className="space-y-3 p-6">
     <p role="alert" className="text-sm text-destructive">{mondayReviewError}</p>
     <Button variant="outline" onClick={() => setLocation("/value-office?tab=inbox")}>Back to Action Inbox</Button>
   </CardContent></Card>;
 
-  if (editing) return <div className="space-y-5" data-testid="strategic-opportunity-intake">
+  if (editing) return <div className={`space-y-5 ${workbench ? "uv2-lifecycle-view" : ""}`} data-testid="strategic-opportunity-intake">
      {pendingMondayReview && <Card className="border-amber-200 bg-amber-50">
        <CardContent className="space-y-2 p-4">
          <p className="text-sm font-semibold text-amber-950">Reviewing Monday submission: {pendingMondayReview.item_name}</p>
@@ -1050,7 +1050,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   </div>;
 
   const casesList = cases;
-  return <div className={`allianz-lifecycle-pipeline ${view === "business-cases" ? "is-business-cases" : ""} space-y-6`} data-testid="strategic-value-pipeline">
+  return <div className={`allianz-lifecycle-pipeline ${view === "business-cases" ? "is-business-cases" : ""} ${workbench ? "uv2-lifecycle-view" : ""} space-y-6`} data-testid="strategic-value-pipeline">
     {view === "business-cases" && company.id === ALLIANZ_VRO_CONFIG_ID &&
       <details className="rounded-lg border bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold">Excel · Business Case data and technology costs</summary>
@@ -1070,12 +1070,17 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
         queryClient.invalidateQueries({ queryKey: ["/api/value-operations", company.id] }),
       ])}
     />}
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. Every new Business Case starts from a saved eligible Project Opportunity. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></div>
-       <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
-        <Link href={workbench ? "/value-office?tab=inbox" : "/value-operations"} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>
-         <Link href={workbench ? "/value-office?tab=inbox" : "/value-operations?tab=inbox"} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link></div>
+    <div className={`flex flex-wrap items-center justify-between gap-3 ${workbench ? "uv2-lifecycle-toolbar" : ""}`}>
+      <div>{workbench
+        ? <p className="uv2-lifecycle-intro">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. Every new Business Case starts from a saved eligible Project Opportunity.</p>
+        : <><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-semibold">Strategic value pipeline</h2></div>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Opportunity → sponsor review → Business Case → funding approval → project → value monitoring. Every new Business Case starts from a saved eligible Project Opportunity. Routine projects remain in Segments and PMO unless explicitly included in value tracking.</p></>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => data.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
+        {!workbench && <Link href="/value-operations" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted">Value operations</Link>}
+        <Link href={workbench ? "/value-office?tab=inbox" : "/value-operations?tab=inbox"} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted"><Workflow className="mr-2 h-4 w-4" />Action Inbox</Link>
+      </div>
     </div>
      {!canEdit && data.data?.role !== "cfo" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm text-muted-foreground">
        <span>Read-only company view. Sign in with an editor account to create or change cases; funding decisions require an assigned company administrator or CFO.</span>

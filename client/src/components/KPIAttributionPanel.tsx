@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  ArrowRight,
   AlertCircle,
   BarChart3,
   BookOpen,
@@ -261,6 +262,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
     const requested = new URLSearchParams(window.location.search).get("kpiView");
     return requested === "projects" || requested === "gaps" ? requested : "metrics";
   });
+  const [selectedWorkbenchKpiId, setSelectedWorkbenchKpiId] = useState<string | null>(null);
   const [configWaitExpired, setConfigWaitExpired] = useState(false);
   const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -291,7 +293,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
   const changeTab = (value: string) => {
     setActiveTab(value);
     const url = new URL(window.location.href);
-    url.searchParams.set("tab", "kpi-tracking");
+    url.searchParams.set("tab", workbench ? "kpis" : "kpi-tracking");
     if (value === "metrics") url.searchParams.delete("kpiView");
     else url.searchParams.set("kpiView", value);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
@@ -522,52 +524,270 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
         ["Without target / measurement", summary.notMeasured, "border-l-slate-400"],
       ];
 
+  const workbenchOverlays = <>
+    {showSpreadsheetImport && canEdit && (
+      <KpiSpreadsheetImport
+        key={`kpi-import-${config.id}`}
+        configId={config.id}
+        kpis={kpis}
+        metrics={coverage.metrics}
+        projects={coverage.projects}
+        businessSegments={ownerSegments}
+        isActive={() => currentContext.current.configId === config.id && currentContext.current.resolved && currentContext.current.canEdit}
+        onClose={() => setShowSpreadsheetImport(false)}
+        onImported={async () => {
+          await queryClient.invalidateQueries({ queryKey: ["kpis", config.id] });
+          if (currentContext.current.configId === config.id) setShowSpreadsheetImport(false);
+        }}
+      />
+    )}
+    {editor && editor.configId === config.id && canEdit && (
+      <Dialog open onOpenChange={(open) => { if (!open) setEditor(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editor.record ? "Edit owner-entered KPI" : "Add KPI"}</DialogTitle>
+            <DialogDescription>
+              Add organization, business-segment, or project evidence for {config.companyName}. Source-fed business facts remain read-only and are never overwritten.
+            </DialogDescription>
+          </DialogHeader>
+          <ProjectKpiForm
+            key={`${editor.configId}-${editor.record?.id ?? "new"}-${editor.projectId ?? ""}`}
+            configId={editor.configId}
+            projects={coverage.projects}
+            businessSegments={ownerSegments}
+            record={editor.record}
+            initialProjectId={editor.projectId}
+            initialScope={editor.scope}
+            isActive={() => currentContext.current.configId === editor.configId && currentContext.current.resolved && currentContext.current.canEdit}
+            onCancel={() => setEditor(null)}
+            onSaved={async () => {
+              await queryClient.invalidateQueries({ queryKey: ["kpis", editor.configId] });
+              if (editor.record) await queryClient.invalidateQueries({ queryKey: ["kpi-history", editor.configId, editor.record.id] });
+              if (currentContext.current.configId === editor.configId) setEditor((current) => current === editor ? null : current);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    )}
+  </>;
+
+  if (workbench) {
+    const selectedRecord = filteredKpis.find((kpi) => kpi.id === selectedWorkbenchKpiId) ?? filteredKpis[0] ?? null;
+    const selectedAnnotation = selectedRecord ? metricCoverage.get(selectedRecord.id) : undefined;
+    const scopeLabel = (scope: KpiMetricCoverage["scope"]["type"]) => ({
+      company: "Organization",
+      division: "Business segment",
+      project: "Project",
+      unresolved: "Unresolved",
+    })[scope];
+    const toneForStatus = (status: KpiMeasurementStatus) => ({
+      "on-track": "positive",
+      "at-risk": "pending",
+      "off-track": "critical",
+      "not-measured": "neutral",
+    })[status];
+    const selectedPeriod = selectedRecord?.reportingPeriod || selectedRecord?.dataSourceDate || selectedRecord?.lastMeasuredDate || "Period pending";
+    const selectedSource = selectedRecord?.dataSource || "Source pending";
+
+    return (
+      <div className="uv2-screen-view uv2-kpi-workbench" data-testid="kpi-section">
+        {workbenchOverlays}
+        <div className="uv2-screen-heading">
+          <div>
+            <span className="uv2-eyebrow">MEASURE · KPI TRACKING &amp; PROJECT MAPPING</span>
+            <h2>KPIs with their mapped work in view</h2>
+            <p>Enterprise, segment and project tracking levels remain distinct; a project may contribute to multiple KPIs.</p>
+          </div>
+          <div className="uv2-kpi-workbench-actions">
+            <button className="uv2-button uv2-button--primary uv2-button--small" disabled={!canEdit} title={!canEdit ? "Your tenant role cannot add or edit KPI records." : undefined} onClick={() => openCreate(projectFilter === "all" ? undefined : projectFilter)} type="button"><Plus size={13} />Add KPI</button>
+            <button className="uv2-button uv2-button--soft uv2-button--small" disabled={!canEdit} title={!canEdit ? "Your tenant role cannot import KPI records." : undefined} onClick={() => setShowSpreadsheetImport(true)} type="button"><Upload size={13} />Import Excel</button>
+            <button className="uv2-button uv2-button--soft uv2-button--small" onClick={downloadKpiTemplate} type="button"><Download size={13} />Template</button>
+            <button className="uv2-button uv2-button--soft uv2-button--small" onClick={exportCsv} disabled={filteredKpis.length === 0} type="button"><FileText size={13} />Export</button>
+            <button className="uv2-button uv2-button--soft uv2-button--small" onClick={() => query.refetch()} disabled={query.isFetching} type="button"><RefreshCw size={13} className={query.isFetching ? "animate-spin" : ""} />Refresh</button>
+          </div>
+        </div>
+
+        <div className="uv2-kpi-workbench-meta">
+          <span>{summary.totalMetrics} KPI records</span>
+          <span>{summary.totalProjects} projects with mapping context</span>
+          <span>{summary.notMeasured} pending measurement</span>
+        </div>
+
+        {!canEdit && !capabilities.isLoading && (
+          <div className="uv2-kpi-readonly" role="status">
+            <AlertCircle size={14} />
+            <span>{capabilities.isAuthenticated
+              ? "KPI records are read-only for your tenant role. Source-fed business facts cannot be edited here."
+              : "KPI editing is unavailable until an authorized tenant role is active."}</span>
+          </div>
+        )}
+
+        <div className="uv2-kpi-workbench-filters" data-testid="kpi-project-filters">
+          <label><span>Division</span>
+            <select value={divisionFilter} onChange={(event) => { setDivisionFilter(event.target.value); setProjectFilter("all"); }}>
+              <option value="all">All divisions</option>
+              {divisions.map((division) => <option key={division.id} value={division.id}>{division.name}</option>)}
+            </select>
+          </label>
+          <label><span>Project</span>
+            <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
+              <option value="all">All projects ({(coverage.projects ?? []).filter(projectPassesDivision).length})</option>
+              {(coverage.projects ?? []).filter(projectPassesDivision).map((project) => (
+                <option key={project.projectId} value={project.projectId}>{project.projectName}</option>
+              ))}
+            </select>
+          </label>
+          <span className="uv2-kpi-filter-summary">Showing {filteredKpis.length} of {summary.totalMetrics} KPIs</span>
+        </div>
+
+        <div className="uv2-work-tabs uv2-kpi-workbench-tabs" role="tablist" aria-label="KPI views">
+          {([
+            ["metrics", "KPI tracking"],
+            ["projects", "Project mapping"],
+            ["gaps", "Measurement gaps"],
+          ] as const).map(([tab, label]) => (
+            <button key={tab} role="tab" aria-selected={activeTab === tab} className={activeTab === tab ? "is-selected" : ""} onClick={() => changeTab(tab)} type="button">{label}</button>
+          ))}
+          <div className="uv2-tab-spacer" />
+        </div>
+
+        {activeTab === "metrics" && (
+          <>
+          {categories.length > 0 && <div className="uv2-kpi-categories" aria-label="Filter KPI category">
+            <span>Category</span>
+            <button className={categoryFilter === "all" ? "is-selected" : ""} aria-pressed={categoryFilter === "all"} onClick={() => setCategoryFilter("all")} type="button">All ({scopedKpis.length})</button>
+            {categories.map((category) => (
+              <button key={category} className={categoryFilter === category ? "is-selected" : ""} aria-pressed={categoryFilter === category} onClick={() => setCategoryFilter(categoryFilter === category ? "all" : category)} type="button">{category} ({scopedKpis.filter((kpi) => (kpi.category || "Uncategorized") === category).length})</button>
+            ))}
+          </div>}
+          <div className="uv2-kpi-screen-grid">
+            <div className="uv2-kpi-cards">
+              {filteredKpis.length === 0
+                ? <div className="uv2-empty-kpi"><strong>{kpis.length ? "No KPIs match these filters" : "No reported KPI records"}</strong><p>{kpis.length ? "Change the division, project or category filter to see more records." : `No KPI data is configured for ${config.companyName}.`}</p></div>
+                : filteredKpis.map((kpi) => {
+                  const annotation = metricCoverage.get(kpi.id);
+                  if (!annotation) return null;
+                  const presentation = statusPresentation[annotation.status];
+                  const statusLabel = config.id === ALLIANZ_DEMO_ID && annotation.status === "not-measured" ? "Pending Update" : presentation.label;
+                  const period = kpi.reportingPeriod || kpi.dataSourceDate || kpi.lastMeasuredDate || "Period pending";
+                  const source = kpi.dataSource || "Source pending";
+                  const selected = selectedRecord?.id === kpi.id;
+                  return (
+                    <article className="uv2-kpi-workbench-card" key={kpi.id}>
+                      <button className={`uv2-kpi-screen-card ${selected ? "is-selected" : ""}`} aria-pressed={selected} onClick={() => setSelectedWorkbenchKpiId(kpi.id)} type="button">
+                        <div className="uv2-kpi-card-top"><span className="uv2-kpi-category">{kpi.category || "Uncategorized"}</span><span className={`uv2-status uv2-status--${toneForStatus(annotation.status)}`}>{statusLabel}</span></div>
+                        <strong>{displayKpiName(kpi.name)}</strong>
+                        <div className="uv2-kpi-values"><span><small>Current</small><b>{formatReportedMetricValue(kpi.currentValue, kpi.unit)}</b></span><span><small>Target</small><b>{kpi.targetValue == null ? "Not supplied" : formatReportedMetricValue(kpi.targetValue, kpi.unit)}</b></span><i>{kpi.improvementDirection ? `${kpi.improvementDirection} is better` : "Direction not supplied"}</i></div>
+                        <p>{annotation.statusReason}</p>
+                        <div className="uv2-kpi-foot"><span>{scopeLabel(annotation.scope.type)} · {annotation.scope.name}</span><span>{period} · {source}</span></div>
+                      </button>
+                      {canEditRecord(kpi) && <button className="uv2-kpi-edit-link" onClick={() => setEditor({ configId: config.id, record: kpi })} type="button"><Pencil size={12} />Edit owner-entered KPI</button>}
+                    </article>
+                  );
+                })}
+            </div>
+
+            {selectedRecord && selectedAnnotation ? (
+              <section className="uv2-kpi-mapped">
+                <span className="uv2-eyebrow">MAPPED PROJECTS · {scopeLabel(selectedAnnotation.scope.type).toUpperCase()} KPI</span>
+                <h3>{displayKpiName(selectedRecord.name)}</h3>
+                <p>{selectedAnnotation.scope.name} · {selectedPeriod} · Source: {selectedSource}</p>
+                <div className="uv2-mapped-projects">
+                  {selectedAnnotation.projectLinks.map((link) => {
+                    const project = coverage.projects.find((item) => item.projectId === link.projectId);
+                    return (
+                      <button key={`${link.projectId}-${link.basis}`} onClick={() => navigate(projectPath(link.projectId))} type="button">
+                        <span className="uv2-mapped-icon"><FolderKanban size={15} /></span>
+                        <span><b>{link.projectName}</b><small>{project?.divisionName || "Business segment not supplied"} · {project?.deliveryStatus || "Linked project"}</small></span>
+                        <span className={`uv2-link-kind ${link.basis === "direct" ? "is-direct" : ""}`}>{link.basis === "direct" ? "Direct" : "Related"}</span>
+                        <ChevronDown size={14} />
+                      </button>
+                    );
+                  })}
+                  {selectedAnnotation.projectLinks.length === 0 && <div className="uv2-kpi-no-mapping">No project link — reported business context is not project attribution.</div>}
+                </div>
+                <div className="uv2-kpi-selected-evidence">
+                  <span>{selectedAnnotation.statusReason}</span>
+                  {selectedAnnotation.warnings.map((warning) => <span key={warning}>Warning: {warning}</span>)}
+                  {selectedRecord.dataSourceUrl && /^https?:\/\//i.test(selectedRecord.dataSourceUrl) && <a href={selectedRecord.dataSourceUrl} target="_blank" rel="noopener noreferrer">View evidence source</a>}
+                  {canEditRecord(selectedRecord) && <button className="uv2-button uv2-button--soft uv2-button--small" onClick={() => setEditor({ configId: config.id, record: selectedRecord })} type="button"><Pencil size={12} />Edit KPI</button>}
+                  <button className="uv2-kpi-history-toggle" aria-expanded={expandedKpi === selectedRecord.id} onClick={() => setExpandedKpi(expandedKpi === selectedRecord.id ? null : selectedRecord.id)} type="button">{expandedKpi === selectedRecord.id ? "Hide details and history" : "Details and history"} <ChevronDown size={13} /></button>
+                  {expandedKpi === selectedRecord.id && (
+                    <div className="uv2-kpi-expanded-details">
+                      {selectedRecord.description && <p>{selectedRecord.description}</p>}
+                      <span>Measurement frequency: {selectedRecord.measurementFrequency || "Awaiting entry"}</span>
+                      <span>Last measured: {selectedRecord.lastMeasuredDate || "Awaiting entry"}</span>
+                      <span>{displayKpiOrigin(selectedRecord)}</span>
+                      {canViewHistory && selectedRecord.entryOrigin === "owner_entered" && <KpiHistory configId={config.id} kpiId={selectedRecord.id} />}
+                    </div>
+                  )}
+                </div>
+                <div className="uv2-kpi-accessible">Project links open the linked project record. Direct ownership and related contribution remain distinct.</div>
+              </section>
+            ) : (
+              <section className="uv2-kpi-mapped"><span className="uv2-eyebrow">PROJECT MAPPING</span><h3>Select a KPI</h3><p>Select a visible KPI to inspect its mapped work and evidence.</p></section>
+            )}
+          </div>
+          </>
+        )}
+
+        {activeTab === "projects" && (
+          <div className="uv2-kpi-project-list">
+            <p className="uv2-kpi-accessible">Showing {visibleProjects.length} of {summary.totalProjects} projects. Related context does not imply project ownership or value attribution.</p>
+            {visibleProjects.map((project) => {
+              const direct = project.directMetricIds.map((id) => kpiById.get(id)).filter(Boolean) as DbKpi[];
+              const related = project.relatedMetricIds.map((id) => kpiById.get(id)).filter(Boolean) as DbKpi[];
+              return (
+                <article className="uv2-kpi-mapped uv2-kpi-project-card" key={project.projectId}>
+                  <button className="uv2-kpi-project-title" onClick={() => navigate(projectPath(project.projectId))} type="button"><FolderKanban size={15} /><span><b>{project.projectName}</b><small>{project.divisionName} · {project.deliveryStatus}</small></span><ArrowRight size={13} /></button>
+                  {canEdit && <button className="uv2-kpi-edit-link" onClick={() => openCreate(project.projectId)} type="button"><Plus size={12} />Add project KPI</button>}
+                  <div className="uv2-kpi-project-metrics">
+                    <div><span className="uv2-eyebrow">DIRECT KPIs · {direct.length}</span>{direct.length ? direct.map((metric) => <p key={metric.id}>{displayKpiName(metric.name)}</p>) : <p>No project-owned KPI</p>}</div>
+                    <div><span className="uv2-eyebrow">RELATED CONTEXT · {related.length}</span>{related.length ? related.map((metric) => {
+                      const link = metricCoverage.get(metric.id)?.projectLinks.find((item) => item.projectId === project.projectId && item.basis === "related");
+                      return <p key={metric.id}>{displayKpiName(metric.name)}<small>{link?.reason}</small></p>;
+                    }) : <p>No related business metric context</p>}</div>
+                  </div>
+                  {project.gaps.length > 0 && <div className="uv2-kpi-gap-note">{project.gaps.join(" · ")}</div>}
+                </article>
+              );
+            })}
+            {visibleProjects.length === 0 && <div className="uv2-empty-kpi"><strong>No projects match these filters</strong><p>Adjust the division or project filter to review the available mapping.</p></div>}
+          </div>
+        )}
+
+        {activeTab === "gaps" && (
+          <div className="uv2-kpi-project-list">
+            <div className="uv2-kpi-readonly"><BookOpen size={14} /><span>Measurement gaps come from recorded coverage. No missing values or project links are inferred.</span></div>
+            {measurementGapMetrics.map((metric) => {
+              const kpi = kpiById.get(metric.metricId);
+              return (
+                <article className="uv2-kpi-mapped uv2-kpi-gap-card" key={metric.metricId}>
+                  <span className="uv2-eyebrow">{kpi?.category || "KPI"}</span>
+                  <h3>{kpi ? displayKpiName(kpi.name) : metric.metricId}</h3>
+                  <p>{metric.statusReason}</p>
+                  {metric.warnings.map((warning) => <span className="uv2-kpi-gap-note" key={warning}>{warning}</span>)}
+                  {kpi && canEditRecord(kpi) && <button className="uv2-kpi-edit-link" onClick={() => setEditor({ configId: config.id, record: kpi })} type="button"><Pencil size={12} />Edit KPI</button>}
+                </article>
+              );
+            })}
+            {visibleProjects.filter((project) => project.gaps.length > 0).map((project) => (
+              <article className="uv2-kpi-mapped uv2-kpi-gap-card" key={project.projectId}>
+                <button className="uv2-kpi-project-title" onClick={() => navigate(projectPath(project.projectId))} type="button"><FolderKanban size={15} /><span><b>{project.projectName}</b><small>{project.divisionName}</small></span><ArrowRight size={13} /></button>
+                {project.gaps.map((gap) => <p key={gap}>{gap}</p>)}
+                {canEdit && <button className="uv2-kpi-edit-link" onClick={() => openCreate(project.projectId)} type="button"><Plus size={12} />Add project KPI</button>}
+              </article>
+            ))}
+            {measurementGapMetrics.length === 0 && visibleProjects.every((project) => project.gaps.length === 0) && <div className="uv2-empty-kpi"><strong>No recorded measurement or mapping gaps</strong><p>Coverage has no gaps for the selected filters.</p></div>}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6" data-testid="kpi-section">
-      {showSpreadsheetImport && canEdit && (
-        <KpiSpreadsheetImport
-          key={`kpi-import-${config.id}`}
-          configId={config.id}
-          kpis={kpis}
-          metrics={coverage.metrics}
-          projects={coverage.projects}
-          businessSegments={ownerSegments}
-          isActive={() => currentContext.current.configId === config.id && currentContext.current.resolved && currentContext.current.canEdit}
-          onClose={() => setShowSpreadsheetImport(false)}
-          onImported={async () => {
-            await queryClient.invalidateQueries({ queryKey: ["kpis", config.id] });
-            if (currentContext.current.configId === config.id) setShowSpreadsheetImport(false);
-          }}
-        />
-      )}
-      {editor && editor.configId === config.id && canEdit && (
-        <Dialog open onOpenChange={(open) => { if (!open) setEditor(null); }}>
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle>{editor.record ? "Edit owner-entered KPI" : "Add KPI"}</DialogTitle>
-              <DialogDescription>
-                Add organization, business-segment, or project evidence for {config.companyName}. Source-fed business facts remain read-only and are never overwritten.
-              </DialogDescription>
-            </DialogHeader>
-            <ProjectKpiForm
-              key={`${editor.configId}-${editor.record?.id ?? "new"}-${editor.projectId ?? ""}`}
-              configId={editor.configId}
-              projects={coverage.projects}
-              businessSegments={ownerSegments}
-              record={editor.record}
-              initialProjectId={editor.projectId}
-              initialScope={editor.scope}
-              isActive={() => currentContext.current.configId === editor.configId && currentContext.current.resolved && currentContext.current.canEdit}
-              onCancel={() => setEditor(null)}
-              onSaved={async () => {
-                await queryClient.invalidateQueries({ queryKey: ["kpis", editor.configId] });
-                if (editor.record) await queryClient.invalidateQueries({ queryKey: ["kpi-history", editor.configId, editor.record.id] });
-                if (currentContext.current.configId === editor.configId) setEditor((current) => current === editor ? null : current);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
-      )}
+      {workbenchOverlays}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-2xl font-bold">
