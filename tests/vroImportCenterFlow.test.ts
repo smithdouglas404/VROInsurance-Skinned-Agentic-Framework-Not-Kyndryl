@@ -174,7 +174,7 @@ test("Import Center applies workbook revisions to the temporal graph only after 
     assert.equal(entity.entity_type, "project");
     assert.equal(entity.source_system, "excel");
 
-    const phaseFacts = await db.execute(sql`SELECT value, evidence, supersedes_fact_id
+    const phaseFacts = await db.execute(sql`SELECT id, value, evidence, supersedes_fact_id
       FROM vro_graph_facts
       WHERE config_id=${ALLIANZ_VRO_CONFIG_ID} AND entity_id=${entity.id}
         AND property_key='waterfall_phase'
@@ -187,7 +187,7 @@ test("Import Center applies workbook revisions to the temporal graph only after 
     assert.equal(source.sheetName, "Projects");
     assert.equal(source.rowNumber, 2);
     assert.equal(source.cells.find((cell: { sourceColumnTitle: string }) =>
-      cell.sourceColumnTitle === "Waterfall phase")?.cellAddress, "D2");
+      cell.sourceColumn === "Waterfall phase")?.cellAddress, "D2");
   } finally {
     await db.execute(sql`DELETE FROM vro_graph_relationships
       WHERE config_id=${ALLIANZ_VRO_CONFIG_ID} AND source_record_key LIKE ${sourceKeyPattern}`);
