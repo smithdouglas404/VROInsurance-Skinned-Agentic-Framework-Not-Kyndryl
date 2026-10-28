@@ -171,6 +171,25 @@ export const opportunityGatekeeperOutputSchema = z.object({
 
 export type OpportunityGatekeeperOutput = z.infer<typeof opportunityGatekeeperOutputSchema>;
 
+/**
+ * Advisory record wrapping one validated gatekeeper result for persistence. It
+ * carries provenance (opportunity id, actor, time) and the full validated output.
+ * It has no field that could approve/reject/advance an opportunity — recording a
+ * result is not a lifecycle decision.
+ */
+export const opportunityGatekeeperRunSchema = z.object({
+  id: z.string().uuid(),
+  opportunityId: z.string().trim().min(1).max(100),
+  at: z.string().datetime({ offset: true }),
+  actor: z.string().trim().min(1).max(200),
+  status: z.enum(["completed", "failed"]),
+  schemaVersion: z.literal(OPPORTUNITY_GATEKEEPER_OUTPUT_VERSION),
+  output: opportunityGatekeeperOutputSchema,
+  error: z.string().trim().max(2000).optional(),
+}).strict();
+
+export type OpportunityGatekeeperRun = z.infer<typeof opportunityGatekeeperRunSchema>;
+
 const gatekeeperCaptureSourceSchema = {
   executionVerified: z.literal(false),
   sourceColumnId: z.string().trim().min(1).max(200),

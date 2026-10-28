@@ -3,11 +3,13 @@ import { db } from "./db";
 import { vroPortfolioWorkspaces } from "@shared/schema";
 import { ALLIANZ_VRO_CONFIG_ID, VroConflictError } from "@shared/vroAgent";
 import { applyVroPortfolio, createVroPortfolio, parseVroPortfolio, type VroPortfolioEnvelope, type VroPortfolioState, type VroSkillRun } from "@shared/vroPortfolio";
+import type { OpportunityGatekeeperRun } from "@shared/opportunityGatekeeper";
 
 export interface VroPortfolioStore {
   load(configId: string): Promise<VroPortfolioState>;
   command(configId: string, envelope: VroPortfolioEnvelope, actor: string): Promise<VroPortfolioState>;
   recordRun(configId: string, expectedVersion: number, run: VroSkillRun, actor: string): Promise<VroPortfolioState>;
+  recordGatekeeperResult(configId: string, expectedVersion: number, record: OpportunityGatekeeperRun, actor: string): Promise<VroPortfolioState>;
 }
 export async function ensureVroPortfolioSchema() {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_portfolio_workspaces (
@@ -35,7 +37,31 @@ export function createVroPortfolioStore(database: typeof db = db): VroPortfolioS
     },
     command: (id, envelope, actor) => change(id, state => applyVroPortfolio(state, envelope, actor)),
     recordRun: (id, expectedVersion, run, actor) => change(id, state => appendVroSkillRun(state, expectedVersion, run, actor)),
+    recordGatekeeperResult: (id, expectedVersion, record, actor) =>
+      change(id, state => appendOpportunityGatekeeperRun(state, expectedVersion, record, actor)),
   };
+}
+
+/**
+ * Append one advisory gatekeeper result. Idempotent by record id (a replay
+ * returns the state unchanged). Optimistic version lock prevents writing over
+ * newer edits. This records advisory output only — it never approves, rejects,
+ * advances, or writes any lifecycle/funding/source field.
+ */
+export function appendOpportunityGatekeeperRun(
+  raw: VroPortfolioState,
+  expectedVersion: number,
+  record: OpportunityGatekeeperRun,
+  actor: string,
+): VroPortfolioState {
+  const state = structuredClone(raw);
+  if (state.opportunityGatekeeperRuns.some(r => r.id === record.id)) return state;
+  if (state.version !== expectedVersion)
+    throw new VroConflictError("The workspace changed while the gatekeeper result was being saved. Refresh and retry; no result was written over newer edits.");
+  state.opportunityGatekeeperRuns.unshift(record);
+  state.version++;
+  state.events.unshift({ id: record.id, command: record.id, type: "opportunity_gatekeeper_run", actor, at: record.at, summary: `Opportunity gatekeeper: ${record.status}` });
+  return state;
 }
 export function appendVroSkillRun(raw: VroPortfolioState, expectedVersion: number, run: VroSkillRun, actor: string) {
   const state = structuredClone(raw);

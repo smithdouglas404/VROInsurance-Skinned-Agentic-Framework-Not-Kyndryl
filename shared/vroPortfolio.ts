@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, vroInputsSchema, VroConflictError, VroInputError, type VroInputs } from "./vroAgent";
 import { VRO_ONTOLOGY_VERSION } from "./vroOntology";
+import { opportunityGatekeeperRunSchema, type OpportunityGatekeeperRun } from "./opportunityGatekeeper";
 
 export const vroPhases = ["Define", "Baseline", "Plan", "Track", "Realize and validate"] as const;
 export const skillIds = ["policy-review", "benefit-assurance", "opportunity-gatekeeper", "business-case-evaluator"] as const;
@@ -90,6 +91,7 @@ export interface VroPortfolioState {
   gates: { id: string; benefitId: string; decision: "invest" | "scale" | "adjust" | "stop"; notes: string; actor: string; at: string }[];
   recommendationReviews: { id: string; status: "accepted" | "dismissed"; actor: string; at: string }[];
   events: { id: string; command: string; type: string; actor: string; at: string; summary: string }[];
+  opportunityGatekeeperRuns: OpportunityGatekeeperRun[];
 }
 const canonicalJson = (value: unknown) => JSON.stringify((function normalize(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(normalize);
@@ -181,6 +183,9 @@ const stateSchema = z.object({
   gates: z.array(z.object({ id: text, benefitId: text, decision: z.enum(["invest", "scale", "adjust", "stop"]), notes: note, actor: text, at: text })).max(5000),
   recommendationReviews: z.array(z.object({ id: text, status: z.enum(["accepted", "dismissed"]), actor: text, at: text })).max(5000),
   events: z.array(z.object({ id: text, command: z.string().max(25000), type: text, actor: text, at: text, summary: text })).max(10000),
+  // Advisory gatekeeper results. Optional on parse (default []) so existing saved
+  // workspaces without this key remain valid; not added to the presence guard.
+  opportunityGatekeeperRuns: z.array(opportunityGatekeeperRunSchema).max(5000).default([]),
 });
 
 export function createVroPortfolio(now = new Date().toISOString()): VroPortfolioState {
@@ -208,6 +213,7 @@ export function createVroPortfolio(now = new Date().toISOString()): VroPortfolio
         requirement: "BRD-VAL-01: Cash benefit must reconcile to an approved baseline and evidenced conversion actions.", controlId: "VAL-CONVERSION-01", createdAt: now, actor: "VRO playbook" },
     ],
     skillRuns: [], reviews: [], gates: [], recommendationReviews: [], events: [],
+    opportunityGatekeeperRuns: [],
   };
 }
 

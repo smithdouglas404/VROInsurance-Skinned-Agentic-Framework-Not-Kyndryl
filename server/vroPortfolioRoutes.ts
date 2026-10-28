@@ -4,7 +4,7 @@ import { generateText } from "ai";
 import { createHash } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID, VroConflictError, VroInputError, calculateVroValue } from "@shared/vroAgent";
-import { OPPORTUNITY_GATEKEEPER_SKILL_ID } from "@shared/opportunityGatekeeper";
+import { OPPORTUNITY_GATEKEEPER_SKILL_ID, OPPORTUNITY_GATEKEEPER_OUTPUT_VERSION, opportunityGatekeeperOutputSchema, type OpportunityGatekeeperRun } from "@shared/opportunityGatekeeper";
 import { mondayVroTemporalFacts } from "@shared/schema";
 import { VRO_ONTOLOGY_VERSION } from "@shared/vroOntology";
 import {
@@ -432,6 +432,34 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
         ? { ...next, skillRuns: await runsWithFreshness(who.id, next, next.skillRuns, new Date().toISOString()) }
         : next;
       res.json({ state: visibleState, graphProjection });
+    } catch (error) { failure(error, res); }
+  });
+  app.post("/api/vro-portfolio/opportunity-gatekeeper", async (req, res) => {
+    try {
+      const who = await identity(req);
+      if (!who.user) throw new VroHttpError(401, "Sign in to save an advisory opportunity gatekeeper result.");
+      if (!who.canPersist) throw new VroHttpError(403, "An authorized Allianz editor is required.");
+      const body = z.object({
+        id: z.string().uuid(),
+        opportunityId: z.string().trim().min(1).max(100),
+        expectedVersion: z.number().int().positive(),
+        output: opportunityGatekeeperOutputSchema,
+      }).strict().parse(req.body);
+      const state = await store.load(who.id);
+      if (state.version !== body.expectedVersion) throw new VroConflictError("Refresh before saving this gatekeeper result.");
+      const record: OpportunityGatekeeperRun = {
+        id: body.id,
+        opportunityId: body.opportunityId,
+        at: new Date().toISOString(),
+        actor: who.user,
+        status: "completed",
+        schemaVersion: OPPORTUNITY_GATEKEEPER_OUTPUT_VERSION,
+        output: body.output,
+      };
+      // Advisory only: records the validated result; never approves, rejects,
+      // advances the opportunity, or writes lifecycle/funding/source/graph state.
+      const next = await store.recordGatekeeperResult(who.id, body.expectedVersion, record, who.user);
+      res.json({ state: next, canPersist: who.canPersist, canReviewFinance: who.canReviewFinance, actorId: who.user });
     } catch (error) { failure(error, res); }
   });
   app.post("/api/vro-portfolio/ask", async (req, res) => {
