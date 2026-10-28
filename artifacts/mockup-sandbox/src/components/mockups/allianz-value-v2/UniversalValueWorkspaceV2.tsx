@@ -42,6 +42,7 @@ import "./UniversalValueWorkspaceV2.css";
 type StageId = "discover" | "plan" | "execute" | "measure" | "optimize";
 type WorkTab = "overview" | "kpis" | "evidence";
 type AgentTab = "insights" | "math" | "inbox";
+type WorkspaceNav = "overview" | "explore" | "opportunities" | "cases" | "program" | "kpis" | "skills" | "inbox" | "projects";
 type RecordRef = { id: string; status: string; note?: string };
 
 type Journey = {
@@ -359,11 +360,21 @@ function statusTone(status?: string) {
   return "neutral";
 }
 
-export default function UniversalValueWorkspaceV2() {
+export default function UniversalValueWorkspaceV2({
+  initialNav = "overview",
+  initialStage = "measure",
+  initialWorkTab = "kpis",
+  initialJourneyId = "climate-alerts",
+}: {
+  initialNav?: WorkspaceNav;
+  initialStage?: StageId;
+  initialWorkTab?: WorkTab;
+  initialJourneyId?: string;
+} = {}) {
   const [journeys, setJourneys] = useState(startingJourneys);
-  const [selectedJourneyId, setSelectedJourneyId] = useState("climate-alerts");
-  const [activeStage, setActiveStage] = useState<StageId>("measure");
-  const [activeNav, setActiveNav] = useState("overview");
+  const [selectedJourneyId, setSelectedJourneyId] = useState(initialJourneyId);
+  const [activeStage, setActiveStage] = useState<StageId>(initialStage);
+  const [activeNav, setActiveNav] = useState<string>(initialNav);
   const [valueNavOpen, setValueNavOpen] = useState(true);
   const [menuGroup, setMenuGroup] = useState<null | "value" | "connected">(null);
   const go = (id: string, stage: StageId) => { setMenuGroup(null); selectNavigation(id, stage); };
@@ -378,7 +389,7 @@ export default function UniversalValueWorkspaceV2() {
   const [skillEditor, setSkillEditor] = useState<{ name: string; purpose: string } | null>(null);
   const [recordQuery, setRecordQuery] = useState("");
   const [programFilter, setProgramFilter] = useState("Active");
-  const [workTab, setWorkTab] = useState<WorkTab>("kpis");
+  const [workTab, setWorkTab] = useState<WorkTab>(initialWorkTab);
   const [agentTab, setAgentTab] = useState<AgentTab>("insights");
   const [inboxMode, setInboxMode] = useState<"approvals" | "oversight">("approvals");
   const [paletteOpen, setPaletteOpen] = useState(false);

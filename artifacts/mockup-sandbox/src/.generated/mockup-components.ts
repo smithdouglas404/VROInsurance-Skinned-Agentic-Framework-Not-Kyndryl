@@ -10,6 +10,17 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx"),
   "./components/mockups/allianz-value-journey/ValueDriverTree.tsx": () => import("../components/mockups/allianz-value-journey/ValueDriverTree.tsx"),
   "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx"),
+  "./components/mockups/allianz-value-v2/ActionInboxScreen.tsx": () => import("../components/mockups/allianz-value-v2/ActionInboxScreen.tsx"),
+  "./components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx"),
+  "./components/mockups/allianz-value-v2/BusinessCasesScreen.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCasesScreen.tsx"),
+  "./components/mockups/allianz-value-v2/ExploreScreen.tsx": () => import("../components/mockups/allianz-value-v2/ExploreScreen.tsx"),
+  "./components/mockups/allianz-value-v2/KpiTrackingScreen.tsx": () => import("../components/mockups/allianz-value-v2/KpiTrackingScreen.tsx"),
+  "./components/mockups/allianz-value-v2/OpportunitiesScreen.tsx": () => import("../components/mockups/allianz-value-v2/OpportunitiesScreen.tsx"),
+  "./components/mockups/allianz-value-v2/OpportunityDetailScreen.tsx": () => import("../components/mockups/allianz-value-v2/OpportunityDetailScreen.tsx"),
+  "./components/mockups/allianz-value-v2/OverviewScreen.tsx": () => import("../components/mockups/allianz-value-v2/OverviewScreen.tsx"),
+  "./components/mockups/allianz-value-v2/ProgramManagementScreen.tsx": () => import("../components/mockups/allianz-value-v2/ProgramManagementScreen.tsx"),
+  "./components/mockups/allianz-value-v2/ProjectWorkspaceScreen.tsx": () => import("../components/mockups/allianz-value-v2/ProjectWorkspaceScreen.tsx"),
+  "./components/mockups/allianz-value-v2/SkillsLibraryScreen.tsx": () => import("../components/mockups/allianz-value-v2/SkillsLibraryScreen.tsx"),
   "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx"),
   "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx")
 };
