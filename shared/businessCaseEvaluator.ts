@@ -19,6 +19,8 @@ import { z } from "zod";
  * review triggers**, not approved actuarial policy and not auto-rejection.
  */
 
+export const BUSINESS_CASE_EVALUATOR_SKILL_ID = "business-case-evaluator" as const;
+
 export const BUSINESS_CASE_EVALUATOR_OUTPUT_VERSION = 1 as const;
 
 // ---------------------------------------------------------------------------

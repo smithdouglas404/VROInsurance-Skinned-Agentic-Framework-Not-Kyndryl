@@ -31,6 +31,17 @@ import type {
 import { generateObject } from 'ai';
 import { getAnthropic } from './aiModels';
 import { z } from 'zod';
+import {
+  BUSINESS_CASE_EVALUATOR_OUTPUT_VERSION,
+  businessCaseEvaluatorOutputSchema,
+  npv,
+  roi,
+  benefitCostRatio,
+  budgetProgressGap,
+  forecastScenarioValue,
+  type BusinessCaseEvaluatorOutput,
+} from '@shared/businessCaseEvaluator';
+import { calculateCaseFinancials, type BusinessCaseFinancials } from '@shared/businessCaseLifecycle';
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
