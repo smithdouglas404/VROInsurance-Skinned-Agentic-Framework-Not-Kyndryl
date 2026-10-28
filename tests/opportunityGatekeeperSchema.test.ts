@@ -128,6 +128,20 @@ test("duplicate required-field states for the same field are rejected", () => {
   assert.equal(opportunityGatekeeperOutputSchema.safeParse(out).success, false);
 });
 
+test("all four required fields must have a state", () => {
+  const out = validOutput();
+  out.requiredFieldStates.pop();
+  assert.equal(opportunityGatekeeperOutputSchema.safeParse(out).success, false);
+});
+
+test("present and explicitly unknown required fields need source evidence", () => {
+  for (const state of ["present", "unknown"] as const) {
+    const out = validOutput();
+    out.requiredFieldStates[0] = { field: "opportunityTitle", state, evidence: [] };
+    assert.equal(opportunityGatekeeperOutputSchema.safeParse(out).success, false);
+  }
+});
+
 test("transport model schema accepts the shape without array bounds; acceptance schema enforces them", () => {
   const many = validOutput();
   many.duplicateCandidates = Array.from({ length: 40 }, (_, i) => ({

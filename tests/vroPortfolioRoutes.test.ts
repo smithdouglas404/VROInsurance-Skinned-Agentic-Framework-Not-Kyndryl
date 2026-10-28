@@ -169,6 +169,18 @@ test("VRO portfolio API protects shared state, validates links, scopes AI and re
     assert.equal((await post("/commands", { id: randomUUID(), expectedVersion: state.version, command: {
       type: "activate_skill", versionId: revision.id,
     } }, "editor")).status, 200);
+    const gatekeeperDraft = await post("/commands", { id: randomUUID(), expectedVersion: state.version, command: {
+      type: "draft_skill", skill: "opportunity-gatekeeper",
+      instructions: "Assess submitted opportunity fields using only source evidence and keep all decisions with a human.",
+      requirement: "INN-403: Opportunity pre-validation remains advisory.",
+      controlId: "OPPORTUNITY-PREVALIDATION-01", threshold: 0,
+    } }, "editor");
+    assert.equal(gatekeeperDraft.status, 200);
+    const gatekeeper = state.skills.find(skill => skill.skill === "opportunity-gatekeeper")!;
+    const invalidBenefitRun = await post("/skills/run", { id: randomUUID(), expectedVersion: state.version,
+      versionId: gatekeeper.id, benefitId: "policy-amendment", mode: "validate" }, "editor");
+    assert.equal(invalidBenefitRun.status, 400);
+    assert.match((await invalidBenefitRun.json()).error, /cannot run against a benefit record/i);
     const afterSkillChange = await (await getRuns()).json();
     const staleByRule = afterSkillChange.runs.find((run: any) => run.id === savedRun.id);
     assert.ok(staleByRule.freshness.reasons.includes("active-skill-version-changed"));

@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { createHash } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { ALLIANZ_VRO_CONFIG_ID, VroConflictError, VroInputError, calculateVroValue } from "@shared/vroAgent";
+import { OPPORTUNITY_GATEKEEPER_SKILL_ID } from "@shared/opportunityGatekeeper";
 import { mondayVroTemporalFacts } from "@shared/schema";
 import { VRO_ONTOLOGY_VERSION } from "@shared/vroOntology";
 import {
@@ -335,7 +336,10 @@ export function registerVroPortfolioRoutes(app: Express, options: RouteOptions =
       if (state.version !== body.expectedVersion) throw new VroConflictError("Refresh before running this skill.");
       const skill = state.skills.find(s => s.id === body.versionId);
       const benefit = state.benefits.find(b => b.id === body.benefitId);
-      if (!skill || !benefit) throw new VroInputError("Select a saved skill version and benefit.");
+      if (!skill) throw new VroInputError("Select a saved skill version and benefit.");
+      if (skill.skill === OPPORTUNITY_GATEKEEPER_SKILL_ID)
+        throw new VroInputError("Opportunity Gatekeeper is an intake skill and cannot run against a benefit record.");
+      if (!benefit) throw new VroInputError("Select a saved skill version and benefit.");
       const sample = body.sample || defaultPropertySample;
       const runStartedAt = new Date().toISOString();
       const recordedAsOf = body.recordedAsOf || runStartedAt;

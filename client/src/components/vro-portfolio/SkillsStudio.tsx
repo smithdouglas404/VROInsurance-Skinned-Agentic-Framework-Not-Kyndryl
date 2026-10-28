@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Code2, FlaskConical, ShieldAlert, Sparkles } from "lucide-react";
 import type { VroBenefit, VroPolicySample, VroPortfolioState, VroSkillId } from "@shared/vroPortfolio";
 import type { VroPortfolioCommand } from "@shared/vroPortfolio";
+import { OPPORTUNITY_GATEKEEPER_SKILL_ID } from "@shared/opportunityGatekeeper";
 import { Button, Eyebrow, Field, Panel, StatusPill } from "./ui";
 import { tenantFetch } from "@/lib/queryClient";
 
@@ -10,7 +11,11 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   runSkill: (versionId: string, benefitId: string, mode: "validate" | "claude", sample?: VroPolicySample) => Promise<VroPortfolioState>;
   command: (c: VroPortfolioCommand) => Promise<VroPortfolioState>; onError: (e: string | null) => void;
 }) {
-  const [selected, setSelected] = useState(state.skills[0]?.id ?? "");
+  // The gatekeeper is an opportunity-prevalidation skill. It stays authorable in
+  // the studio below and available to opportunity flows, but must not appear in
+  // this benefit-oriented run picker (where users expect benefit skills).
+  const benefitSkillVersions = state.skills.filter(s => s.skill !== OPPORTUNITY_GATEKEEPER_SKILL_ID);
+  const [selected, setSelected] = useState(benefitSkillVersions[0]?.id ?? "");
   const [benefitId, setBenefitId] = useState(benefits[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [nativeRuntimeAvailable, setNativeRuntimeAvailable] = useState<boolean | null>(null);
@@ -20,7 +25,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   const [requirement, setRequirement] = useState("");
   const [controlId, setControlId] = useState("");
   const [threshold, setThreshold] = useState("0");
-  const version = state.skills.find(s => s.id === selected) ?? state.skills[0];
+  const version = benefitSkillVersions.find(s => s.id === selected) ?? benefitSkillVersions[0];
   const runs = useMemo(() => state.skillRuns.filter(r => r.skillVersionId === version?.id).slice(0,8), [state.skillRuns, version?.id]);
   const staleRunReasons = [...new Set(runs.flatMap(run => run.freshness?.status === "stale" ? run.freshness.reasons : []))];
   const priorVersions = version ? state.skills.filter(s=>s.skill===version.skill).sort((a,b)=>a.version-b.version) : [];
@@ -52,7 +57,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   const createDraft = async () => {
     if (pending || busy || instructions.trim().length < 20 || !requirement.trim() || !controlId.trim()) return;
     setBusy(true); onError(null);
-    try { const next = await command({ type:"draft_skill", skill:draftSkill, instructions:instructions.trim(), requirement:requirement.trim(), controlId:controlId.trim(), threshold:Number(threshold) }); const created=next.skills.find(s=>s.skill===draftSkill&&!state.skills.some(old=>old.id===s.id)); if(created)setSelected(created.id); setDraftOpen(false); }
+    try { const next = await command({ type:"draft_skill", skill:draftSkill, instructions:instructions.trim(), requirement:requirement.trim(), controlId:controlId.trim(), threshold:Number(threshold) }); const created=next.skills.find(s=>s.skill===draftSkill&&!state.skills.some(old=>old.id===s.id)); if(created&&created.skill!==OPPORTUNITY_GATEKEEPER_SKILL_ID)setSelected(created.id); setDraftOpen(false); }
     catch(e) { onError(e instanceof Error?e.message:"Skill draft could not be saved."); }
     finally { setBusy(false); }
   };
@@ -67,7 +72,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
   return <Panel>
     <div className="flex flex-wrap items-start justify-between gap-3"><div><Eyebrow>Skills & controls · capability detail</Eyebrow><h2 className="mt-1 text-xl font-semibold">Versioned domain skills</h2><p className="mt-1 max-w-xl text-sm text-[var(--muted)]">The skill guides analysis; deterministic controls and accountable reviewers enforce decisions.</p></div><Code2 className="h-5 w-5 text-[var(--teal)]" /></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Skill version</span><select className="vro-select w-full" value={selected} onChange={e=>setSelected(e.target.value)}>{state.skills.map(s=><option key={s.id} value={s.id}>{s.skill==="policy-review"?"Policy Amendment Review":"VRO Benefit Assurance"} · v{s.version}{s.active?" · active":""}</option>)}</select></label>
+      <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Skill version</span><select className="vro-select w-full" value={selected} onChange={e=>setSelected(e.target.value)}>{benefitSkillVersions.map(s=><option key={s.id} value={s.id}>{s.skill==="policy-review"?"Policy Amendment Review":"VRO Benefit Assurance"} · v{s.version}{s.active?" · active":""}</option>)}</select></label>
       <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Benefit under test</span><select className="vro-select w-full" value={benefitId} onChange={e=>setBenefitId(e.target.value)}>{benefits.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
     </div>
     {version && <div className="mt-4 rounded-lg bg-[var(--wash)] p-4">
@@ -88,7 +93,7 @@ export function SkillsStudio({ state, benefits, sample, setSample, pending, runS
     </div>
     {nativeRuntimeAvailable === false && <p className="mt-2 text-xs text-[var(--muted)]" role="status">The configured provider does not support native Skills execution here. Deterministic validation remains available; use the app-managed assessment flow for AI-supported reviews.</p>}
     {draftOpen && <div className="mt-4 rounded-lg border border-[var(--teal)]/30 bg-[var(--wash)] p-4"><Eyebrow>New immutable revision</Eyebrow><div className="mt-3 grid gap-3 sm:grid-cols-2">
-      <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Skill package</span><select className="vro-select w-full" value={draftSkill} onChange={e=>setDraftSkill(e.target.value as typeof draftSkill)}><option value="policy-review">Policy Amendment Review</option><option value="benefit-assurance">VRO Benefit Assurance</option></select></label>
+      <label><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Skill package</span><select className="vro-select w-full" value={draftSkill} onChange={e=>setDraftSkill(e.target.value as typeof draftSkill)}><option value="policy-review">Policy Amendment Review</option><option value="benefit-assurance">VRO Benefit Assurance</option><option value="opportunity-gatekeeper">Opportunity Gatekeeper (advisory-only)</option></select></label>
       <Field label="Control threshold" type="number" value={threshold} onChange={setThreshold} />
       <Field label="Requirement / BRD reference" value={requirement} onChange={setRequirement} />
       <Field label="Control ID" value={controlId} onChange={setControlId} />

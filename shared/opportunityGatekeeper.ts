@@ -138,8 +138,8 @@ export const opportunityGatekeeperOutputSchema = z.object({
   duplicateCandidates: z.array(duplicateCandidateOutput).max(25),
   strategicFit: strategicFitOutput,
 }).strict().superRefine((output, ctx) => {
-  // Each required field may be reported at most once, so a reviewer gets one
-  // unambiguous state per field.
+  // Every core field must have one unambiguous state; otherwise the
+  // pre-validation result cannot establish intake completeness.
   const seen = new Set<string>();
   for (const status of output.requiredFieldStates) {
     if (seen.has(status.field)) {
@@ -150,6 +150,22 @@ export const opportunityGatekeeperOutputSchema = z.object({
       });
     }
     seen.add(status.field);
+    if (status.state !== "missing" && status.evidence.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["requiredFieldStates"],
+        message: `The "${status.field}" state requires a source reference.`,
+      });
+    }
+  }
+  for (const field of opportunityRequiredField.options) {
+    if (!seen.has(field)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["requiredFieldStates"],
+        message: `A state is required for "${field}".`,
+      });
+    }
   }
 });
 
