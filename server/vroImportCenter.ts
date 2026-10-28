@@ -788,17 +788,17 @@ export function registerVroImportCenterRoutes(app: Express) {
       let unchangedCount = 0;
       let quarantinedCount = 0;
       const mappingIdentity = importMappingIdentity(configId, mappingRow.entity_type, mappingRow.name);
-      const canonicalPrefix = `excel:${mappingRow.entity_type}:${mappingIdentity}:`;
+      const sourceRecordPrefix = `excel:${configId}:${mappingRow.entity_type}:${mappingIdentity}:`;
       const existingRows = await db.execute(sql`
-        SELECT DISTINCT ON (e.canonical_key) e.canonical_key, f.source_revision
+        SELECT DISTINCT ON (e.source_record_key) e.source_record_key, f.source_revision
         FROM vro_graph_entities e
         LEFT JOIN vro_graph_facts f ON f.config_id=e.config_id AND f.entity_id=e.id
         WHERE e.config_id=${configId} AND e.entity_type=${mappingRow.entity_type}
-          AND left(e.canonical_key, length(${canonicalPrefix}))=${canonicalPrefix}
-        ORDER BY e.canonical_key, f.recorded_at DESC NULLS LAST, f.id DESC
+          AND left(e.source_record_key, length(${sourceRecordPrefix}))=${sourceRecordPrefix}
+        ORDER BY e.source_record_key, f.recorded_at DESC NULLS LAST, f.id DESC
       `);
       const existingRevisionByKey = new Map<string, string | null>(
-        existingRows.rows.map(row => [String(row.canonical_key), row.source_revision == null ? null : String(row.source_revision)]),
+        existingRows.rows.map(row => [String(row.source_record_key), row.source_revision == null ? null : String(row.source_revision)]),
       );
       const sourceKeyCounts = new Map<string, number>();
       for (const raw of rawRows) {
@@ -907,9 +907,9 @@ export function registerVroImportCenterRoutes(app: Express) {
         }
         mapped.__resolvedRelationships = resolvedRelationships;
         const sourceRevision = sourceRevisionFor(raw, mapped);
-        const canonicalKey = `${canonicalPrefix}${sourceKey}`;
-        const hasExisting = sourceKey ? existingRevisionByKey.has(canonicalKey) : false;
-        const existingRevision = existingRevisionByKey.get(canonicalKey);
+        const sourceRecordKey = `${sourceRecordPrefix}${sourceKey}`;
+        const hasExisting = sourceKey ? existingRevisionByKey.has(sourceRecordKey) : false;
+        const existingRevision = existingRevisionByKey.get(sourceRecordKey);
         const action = errors.length
           ? "quarantined"
           : !hasExisting
@@ -937,7 +937,7 @@ export function registerVroImportCenterRoutes(app: Express) {
               SELECT DISTINCT ON (f.property_key) f.property_key, f.value
               FROM vro_graph_facts f
               JOIN vro_graph_entities e ON e.id=f.entity_id AND e.config_id=f.config_id
-              WHERE f.config_id=${configId} AND e.canonical_key=${canonicalKey}
+              WHERE f.config_id=${configId} AND e.source_record_key=${sourceRecordKey}
                 AND NOT EXISTS (
                   SELECT 1 FROM vro_graph_facts successor
                   WHERE successor.config_id=f.config_id AND successor.supersedes_fact_id=f.id
