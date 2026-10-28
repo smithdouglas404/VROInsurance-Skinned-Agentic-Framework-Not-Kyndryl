@@ -435,6 +435,102 @@ function buildUtilizationSparkline(timestamps: number[], now: number = Date.now(
   return buckets.map(v => clamp01(v / 5));
 }
 
+export interface BusinessCaseEvaluationInput {
+  financials: BusinessCaseFinancials;
+  discountRate?: number;
+  horizonYears?: number;
+  budgetProgressThresholdPct?: number;
+  actuals?: {
+    approvedBudget?: number | null;
+    actualSpend?: number | null;
+    progressPct?: number | null;
+    healthMultiplier?: number | null;
+    targetValue?: number | null;
+    combinedRatioImpactPct?: number | null;
+  };
+  evidence?: Partial<Record<"currency" | "period" | "cashFlow" | "baseline" | "kpi" | "evidence", string[]>>;
+}
+
+/**
+ * Deterministic, advisory-only Business Case evaluation (INN-404 / F06), built
+ * from a case's saved financial inputs via calculateCaseFinancials. Produces a
+ * validated BusinessCaseEvaluatorOutput with DISTINCT NPV / ROI / benefit-cost
+ * measures (each null when not computable — never 0), a forecast-only modeled
+ * value, a budget-burn vs progress gap, and configurable review triggers. It
+ * never approves/rejects/advances or writes realized/Finance-validated values,
+ * and performs no persistence or source writes.
+ */
+export function buildBusinessCaseEvaluation(input: BusinessCaseEvaluationInput): BusinessCaseEvaluatorOutput {
+  const f = input.financials;
+  const rate = Number.isFinite(input.discountRate as number) ? (input.discountRate as number) : 0.08;
+  const horizon = Number.isInteger(input.horizonYears) && (input.horizonYears as number) > 0 ? (input.horizonYears as number) : 5;
+  const calc = calculateCaseFinancials(f);
+  const a = input.actuals ?? {};
+  const ev = input.evidence ?? {};
+
+  // Implementation outflow at t=0, annual cash benefit thereafter.
+  const cashFlows = [-f.implementationCost, ...Array.from({ length: horizon }, () => calc.annualCashBenefit)];
+  const totalBenefit = calc.annualCashBenefit * horizon;
+  const totalCost = f.implementationCost + f.operatingCost * horizon;
+
+  const forecast = a.targetValue != null
+    ? forecastScenarioValue({ targetValue: a.targetValue, progressPct: a.progressPct ?? null, healthMultiplier: a.healthMultiplier ?? null })
+    : null;
+  const budgetProgress = budgetProgressGap(
+    { approvedBudget: a.approvedBudget ?? null, actualSpend: a.actualSpend ?? null, progressPct: a.progressPct ?? null },
+    input.budgetProgressThresholdPct,
+  );
+
+  const presence = (ok: boolean): "present" | "missing" => (ok ? "present" : "missing");
+  const completeness = [
+    { field: "currency" as const, state: presence(/^[A-Za-z]{3}$/.test(f.currency ?? "")), evidence: (ev.currency ?? []).slice(0, 8) },
+    { field: "period" as const, state: presence(Boolean(f.period?.trim())), evidence: (ev.period ?? []).slice(0, 8) },
+    { field: "cashFlow" as const, state: presence(Number.isFinite(calc.annualCashBenefit)), evidence: (ev.cashFlow ?? []).slice(0, 8) },
+    { field: "baseline" as const, state: presence(f.volume > 0 && f.unitCost > 0), evidence: (ev.baseline ?? []).slice(0, 8) },
+    { field: "kpi" as const, state: presence(a.combinedRatioImpactPct != null), evidence: (ev.kpi ?? []).slice(0, 8) },
+    { field: "evidence" as const, state: presence((ev.evidence ?? []).length > 0), evidence: (ev.evidence ?? []).slice(0, 8) },
+  ];
+
+  const reviewTriggers: BusinessCaseEvaluatorOutput["reviewTriggers"] = [];
+  const bcr = benefitCostRatio(totalBenefit, totalCost);
+  if (bcr != null && bcr > 10) {
+    reviewTriggers.push({ kind: "roi_above_threshold", threshold: 10, observed: bcr, action: "flag_for_review",
+      note: "Benefit/cost ratio exceeds the proposed 10x configurable trigger; route to Finance/Actuarial review. Not an approved benchmark or auto-rejection." });
+  }
+  if (a.combinedRatioImpactPct != null && Math.abs(a.combinedRatioImpactPct) > 2) {
+    reviewTriggers.push({ kind: "combined_ratio_impact_above_threshold", threshold: 2, observed: a.combinedRatioImpactPct, action: "flag_for_review",
+      note: "Claimed combined-ratio impact exceeds the proposed 2-percentage-point configurable trigger; requires actuarial review. Not approved policy." });
+  }
+  if (budgetProgress.status === "review") {
+    reviewTriggers.push({ kind: "budget_progress_gap", threshold: budgetProgress.thresholdPct, observed: budgetProgress.gapPct, action: "flag_for_review",
+      note: budgetProgress.interpretation });
+  }
+
+  const missing = completeness.filter(c => c.state !== "present").map(c => c.field);
+  const uncertainties = missing.length
+    ? [`Incomplete inputs (${missing.join(", ")}); affected measures are left null rather than defaulted to zero.`]
+    : [];
+
+  return businessCaseEvaluatorOutputSchema.parse({
+    schemaVersion: BUSINESS_CASE_EVALUATOR_OUTPUT_VERSION,
+    authority: "advisory-only",
+    summary: `Deterministic review over a ${horizon}-year horizon at a ${(rate * 100).toFixed(0)}% discount rate. ${reviewTriggers.length ? `${reviewTriggers.length} review trigger(s) flagged for human review.` : "No configured review triggers fired."}`,
+    completeness,
+    financials: {
+      npv: npv(cashFlows, rate),
+      roi: roi(totalBenefit, totalCost),
+      benefitCostRatio: bcr,
+      discountRate: rate,
+      basis: `NPV discounts the implementation outflow and ${horizon} years of annual cash benefit at ${(rate * 100).toFixed(0)}%; ROI and benefit/cost ratio use total cash benefit vs implementation plus operating cost over the horizon.`,
+    },
+    forecastScenario: forecast,
+    budgetProgress,
+    reviewTriggers,
+    riskNotes: [],
+    uncertainties,
+  });
+}
+
 export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops {
   const { businessCaseId, linkedProjectNames, projects, services, incidents, deployGates } = input;
 
