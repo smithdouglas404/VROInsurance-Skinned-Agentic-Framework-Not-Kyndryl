@@ -44,6 +44,7 @@ test("Monday integration preview access is limited to exact tenant-scoped connec
     "/api/vro/import-center/batches/import-batch-123/apply",
     "/api/vro/import-center/mappings/mapping-123/approve",
     "/api/vro/monday-integration/setup",
+    "/api/vro/monday-integration/verify-connection",
     "/api/vro/monday-integration/opportunity-reviews",
     "/api/vro/monday-integration/decision-syncs",
     "/api/vro/monday-integration/graph-reset-preview",

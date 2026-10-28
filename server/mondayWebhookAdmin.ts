@@ -13,7 +13,12 @@ import { getExplicitRequestConfigId, storage } from "./storage";
 import { db } from "./db";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
 import { isAllianzVroCompany } from "./vroAgentStore";
-import { getMondayApiToken, MondayClient, MONDAY_PREVIEW_MAX_ITEMS } from "./mondayClient";
+import {
+  getMondayApiToken,
+  MondayClient,
+  MONDAY_PREVIEW_MAX_ITEMS,
+  type MondayConnectionIdentity,
+} from "./mondayClient";
 import {
   ensureMondayWorkFormForAdapter,
   registerMondayBoardWebhook,
@@ -75,6 +80,19 @@ export function validateMondayProjectProfileField(
     return `Waterfall project field "${targetField}" cannot be mapped in a SAFe profile.`;
   }
   return null;
+}
+
+export function summarizeVerifiedMondayAccount(identity: MondayConnectionIdentity) {
+  if (!identity.account?.id) {
+    throw new Error("Monday authenticated the user but did not return an account identity.");
+  }
+  return {
+    verified: true as const,
+    userId: identity.userId,
+    userName: identity.userName,
+    accountId: identity.account.id,
+    accountName: identity.account.name,
+  };
 }
 
 const registrationSchema = z.object({
@@ -619,6 +637,30 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to load Monday API setup.";
       res.status(502).json({ error: message });
+    }
+  });
+
+  app.post("/api/vro/monday-integration/verify-connection", admin, async (req, res) => {
+    try {
+      const configId = await getExplicitRequestConfigId(req);
+      if (configId !== ALLIANZ_VRO_CONFIG_ID || !await isAllianzVroCompany(configId)) {
+        res.status(403).json({ error: "Select the Allianz VRO workspace." });
+        return;
+      }
+      const token = getMondayApiToken();
+      if (!token) {
+        res.status(503).json({ error: "The Monday API token is not configured in Replit Secrets." });
+        return;
+      }
+      const identity = await new MondayClient({ apiKey: token }).verifyConnection();
+      res.json({
+        ...summarizeVerifiedMondayAccount(identity),
+        verifiedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      res.status(502).json({
+        error: error instanceof Error ? error.message : "Could not verify the Monday account identity.",
+      });
     }
   });
 

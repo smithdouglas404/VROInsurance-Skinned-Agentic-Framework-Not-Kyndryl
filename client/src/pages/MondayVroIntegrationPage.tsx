@@ -37,6 +37,15 @@ type WorkFormSetupResponse = {
   decisionMirror: "verified";
 };
 
+type MondayConnectionVerificationResponse = {
+  verified: true;
+  userId: string;
+  userName: string;
+  accountId: string;
+  accountName: string;
+  verifiedAt: string;
+};
+
 type PendingOpportunityReview = {
   id: string;
   board_id: string;
@@ -327,6 +336,18 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
     onError: error => toast.error(error instanceof Error ? error.message : "Could not register Monday updates."),
   });
 
+  const connectionVerificationMutation = useMutation({
+    mutationFn: async () => readJson<MondayConnectionVerificationResponse>(
+      await tenantFetchForConfig(configId, "/api/vro/monday-integration/verify-connection", {
+        method: "POST",
+      }),
+    ),
+    onSuccess: result => toast.success(
+      `Verified ${result.accountName || "Monday account"} (${result.accountId}) for ${result.userName || result.userId}.`,
+    ),
+    onError: error => toast.error(error instanceof Error ? error.message : "Could not verify the Monday account."),
+  });
+
   const workFormSetupMutation = useMutation({
     mutationFn: async () => readJson<WorkFormSetupResponse>(
       await tenantFetchForConfig(configId, "/api/vro/monday-integration/workforms/setup", {
@@ -462,7 +483,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
             </CardHeader>
             <CardContent className="flex flex-wrap gap-3">
               <Badge variant="outline" className="gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Monday API connected
+                <CheckCircle2 className="h-3.5 w-3.5" /> Monday boards readable
               </Badge>
               <Badge variant="outline" className={setup?.callbackConfigured
                 ? setup.callbackMode === "development-test"
@@ -474,7 +495,27 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                   ? setup.callbackMode === "development-test" ? "Development test callback configured" : "Published callback configured"
                   : "Published callback URL missing"}
               </Badge>
-              <span className="self-center text-sm text-slate-500">{setup?.boards.length || 0} boards available to this Monday account</span>
+              <span className="self-center text-sm text-slate-500">{setup?.boards.length || 0} boards readable by this token</span>
+              <Button
+                variant="outline"
+                onClick={() => connectionVerificationMutation.mutate()}
+                disabled={!isAllianzWorkspace || connectionVerificationMutation.isPending}
+                data-testid="button-verify-monday-account"
+              >
+                {connectionVerificationMutation.isPending
+                  ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  : <RefreshCw className="mr-2 h-4 w-4" />}
+                {connectionVerificationMutation.isPending ? "Verifying account…" : "Verify account identity"}
+              </Button>
+              {connectionVerificationMutation.data?.verified ? (
+                <p className="w-full text-sm text-emerald-800" role="status" data-testid="monday-account-verified">
+                  Verified {connectionVerificationMutation.data.userName || connectionVerificationMutation.data.userId}
+                  {" · "}{connectionVerificationMutation.data.accountName || "Monday account"}
+                  {" · Account ID "}{connectionVerificationMutation.data.accountId}
+                </p>
+              ) : (
+                <p className="w-full text-xs text-slate-500">Account identity has not been verified in this session.</p>
+              )}
             </CardContent>
           </Card>
 
