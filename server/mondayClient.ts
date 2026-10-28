@@ -42,7 +42,7 @@ export interface MondayItem {
   name: string;
   state: string;
   updated_at?: string;
-  board?: { id: string };
+  board?: { id: string; columns?: MondayBoardColumn[] };
   group: { id: string; title: string };
   column_values: MondayColumnValue[];
   subitems?: MondayItem[];
@@ -363,11 +363,16 @@ export class MondayClient {
           name
           state
           updated_at
-          board { id }
+          board {
+            id
+            columns {
+              id
+              title
+            }
+          }
           group { id title }
           column_values {
             id
-            title: text
             text
             value
             type
@@ -380,7 +385,14 @@ export class MondayClient {
     if (!item || String(item.board?.id || "") !== String(boardId)) {
       throw new Error("Monday item was not found on the configured VRO board.");
     }
-    return item;
+    const columnTitles = new Map((item.board?.columns || []).map(column => [column.id, column.title]));
+    return {
+      ...item,
+      column_values: item.column_values.map(column => ({
+        ...column,
+        title: columnTitles.get(column.id) || column.id,
+      })),
+    };
   }
 
   async changeItemColumnValues(

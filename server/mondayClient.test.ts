@@ -47,6 +47,41 @@ test("reads mapped column metadata from the requested Monday board", async () =>
   assert.match(requestBody?.query || "", /boards\(ids: \[\$boardId\]\)/);
 });
 
+test("getItem uses board column titles instead of long-text values as titles", async () => {
+  let requestBody: { query?: string; variables?: Record<string, unknown> } | undefined;
+  const longText = `{"summary":"${"synthetic evidence ".repeat(40)}"}`;
+  const client = new MondayClient({
+    apiKey: "test-token",
+    fetcher: async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ data: { items: [{
+        id: "456",
+        name: "Synthetic opportunity",
+        state: "active",
+        updated_at: "2026-10-28T05:18:43Z",
+        board: {
+          id: "123",
+          columns: [{ id: "agent_output", title: "Agent Findings / Evidence", type: "long_text" }],
+        },
+        group: { id: "incoming", title: "Incoming responses" },
+        column_values: [{
+          id: "agent_output",
+          text: longText,
+          value: JSON.stringify({ text: longText }),
+          type: "long_text",
+        }],
+      }] } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+
+  const item = await client.getItem("123", "456");
+
+  assert.equal(item.column_values[0]?.title, "Agent Findings / Evidence");
+  assert.equal(item.column_values[0]?.text, longText);
+  assert.match(requestBody?.query || "", /columns\s*\{\s*id\s*title\s*\}/);
+  assert.doesNotMatch(requestBody?.query || "", /title\s*:\s*text/);
+});
+
 test("verifyConnection reads back the authorized Monday identity and account", async () => {
   let requestBody: { query?: string } | undefined;
   const client = new MondayClient({
