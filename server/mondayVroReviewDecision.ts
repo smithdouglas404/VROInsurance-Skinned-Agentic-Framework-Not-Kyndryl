@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { getMondayApiToken, MondayClient, type MondayBoardColumn } from "./mondayClient";
 import { mondaySourceRecordKey } from "./mondayWebhookProcessor";
 import { storage } from "./storage";
-import { appendVroSourceProjection, type MondayGraphProjection } from "./vroTemporalGraph";
+import { VRO_ONTOLOGY_VERSION } from "@shared/vroOntology";
+import { opportunityGatekeeperCaptureSchema, type OpportunityGatekeeperCapture } from "@shared/opportunityGatekeeper";
+import { appendVroSourceProjections, type MondayGraphProjection } from "./vroTemporalGraph";
 
 export const MONDAY_VRO_REVIEW_OUTCOME_COLUMN = "VRO Human Review Outcome";
 export const MONDAY_VRO_REVIEW_NOTE_COLUMN = "VRO Human Review Note";
@@ -211,13 +214,202 @@ export function buildApprovedMondayOpportunityProjection(input: {
   };
 }
 
+function gatekeeperHash(value: unknown): string {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function gatekeeperProjectionValue(targetField: string, value: unknown): MondayGraphProjection["values"][number] {
+  return {
+    targetField,
+    sourceColumnId: `gatekeeper:${targetField}`,
+    sourceColumnTitle: "VRO Opportunity Gatekeeper",
+    value,
+    factType: "agent_output",
+  };
+}
+
+/**
+ * Projects only schema-validated advisory output. The node explicitly records
+ * that a Monday column supplied it and that native execution was not verified.
+ */
+export function buildMondayOpportunityGatekeeperProjections(input: {
+  configId: string;
+  reviewId: string;
+  boardId: string;
+  itemId: string;
+  itemName: string;
+  sourceEventId: string;
+  sourceRevision: string;
+  mappingVersion: string;
+  ontologyVersion: string;
+  approvedEntityId: string;
+  gatekeeperOutput: unknown;
+}): MondayGraphProjection[] {
+  const captureResult = opportunityGatekeeperCaptureSchema.safeParse(input.gatekeeperOutput);
+  if (!captureResult.success || captureResult.data.status !== "validated") return [];
+  const capture: OpportunityGatekeeperCapture & { status: "validated" } = captureResult.data;
+  const output = capture.output;
+  const outputFingerprint = gatekeeperHash(output);
+  const runId = `monday-gatekeeper:${input.reviewId}:${outputFingerprint.slice(0, 20)}`;
+  const sourceRevision = gatekeeperHash({ sourceRevision: input.sourceRevision, outputFingerprint });
+  const capturedAt = new Date(capture.capturedAt);
+  const base = {
+    configId: input.configId,
+    boardId: input.boardId,
+    sourceSystem: "monday-vro-advisory",
+    sourceEventId: input.sourceEventId,
+    sourceRevision,
+    sourceUpdatedAt: capturedAt,
+    mappingVersion: input.mappingVersion,
+    ontologyVersion: input.ontologyVersion || VRO_ONTOLOGY_VERSION,
+    factType: "agent_output" as const,
+    sourceEvidence: {
+      reviewId: input.reviewId,
+      boardId: input.boardId,
+      itemId: input.itemId,
+      sourceEventId: capture.sourceEventId,
+      sourceRevision: capture.sourceRevision,
+      mappingVersion: capture.mappingVersion,
+      sourceColumnId: capture.sourceColumnId,
+      sourceColumnTitle: capture.sourceColumnTitle,
+      capturedAt: capture.capturedAt,
+      skillId: "opportunity-gatekeeper",
+      schemaVersion: output.schemaVersion,
+      authority: output.authority,
+      executionVerified: false,
+    },
+  };
+  const runProjection: MondayGraphProjection = {
+    ...base,
+    itemId: runId,
+    itemName: `Gatekeeper output for ${input.itemName}`,
+    sourceRecordKey: `monday-gatekeeper-output:${input.reviewId}:${outputFingerprint}`,
+    mappedEntityType: "agent_run",
+    mappedEntityId: runId,
+    relationships: [{
+      predicate: "has_agent_run",
+      entityType: "opportunity",
+      entityId: input.approvedEntityId,
+      displayName: input.itemName,
+      direction: "incoming",
+    }],
+    values: [
+      gatekeeperProjectionValue("status", "output_received_unverified"),
+      gatekeeperProjectionValue("agent", "Unverified Monday VRO Agent output"),
+      gatekeeperProjectionValue("inputReference", capture.sourceRevision),
+      gatekeeperProjectionValue("summary", output.summary),
+    ],
+  };
+  const insight = (
+    suffix: string,
+    title: string,
+    description: string,
+    kind: string,
+    evidenceReferences: string[],
+  ): MondayGraphProjection => {
+    const id = `${runId}:insight:${suffix}`;
+    return {
+      ...base,
+      itemId: id,
+      itemName: title,
+      sourceRecordKey: `monday-gatekeeper-insight:${input.reviewId}:${suffix}:${outputFingerprint}`,
+      mappedEntityType: "insight",
+      mappedEntityId: id,
+      relationships: [{
+        predicate: "generated_insight",
+        entityType: "agent_run",
+        entityId: runId,
+        displayName: runProjection.itemName,
+        direction: "incoming",
+      }],
+      values: [
+        gatekeeperProjectionValue("title", title),
+        gatekeeperProjectionValue("description", description),
+        gatekeeperProjectionValue("status", "advisory"),
+        gatekeeperProjectionValue("kind", kind),
+        gatekeeperProjectionValue("evidenceReferences", evidenceReferences),
+        gatekeeperProjectionValue("generatedAt", capture.capturedAt),
+      ],
+    };
+  };
+  const requiredFieldInsights = output.requiredFieldStates.map(field =>
+    insight(
+      `field:${field.field}`,
+      `Required field: ${field.field}`,
+      `State: ${field.state}${field.evidence.length ? `\nEvidence: ${field.evidence.join("; ")}` : ""}`,
+      "opportunity_required_field_state",
+      field.evidence,
+    ));
+  const uncertaintyInsights = output.uncertainties.map((uncertainty, index) =>
+    insight(`uncertainty:${index + 1}`, `Uncertainty ${index + 1}`, uncertainty, "opportunity_uncertainty", []));
+  const strategicFit = insight(
+    "strategic-fit",
+    output.strategicFit.score === null
+      ? "Strategic fit: not scored"
+      : `Strategic fit: ${output.strategicFit.score}/5`,
+    output.strategicFit.rationale,
+    "opportunity_strategic_fit",
+    output.strategicFit.evidence,
+  );
+  const questionProjections: MondayGraphProjection[] = output.followUpQuestions.map((question, index) => {
+    const id = `${runId}:question:${index + 1}`;
+    return {
+      ...base,
+      itemId: id,
+      itemName: question.question,
+      sourceRecordKey: `monday-gatekeeper-question:${input.reviewId}:${index + 1}:${outputFingerprint}`,
+      mappedEntityType: "question",
+      mappedEntityId: id,
+      relationships: [
+        { predicate: "asks_question", entityType: "agent_run", entityId: runId, direction: "incoming" as const },
+        { predicate: "has_question", entityType: "opportunity", entityId: input.approvedEntityId, direction: "incoming" as const },
+      ],
+      values: [
+        gatekeeperProjectionValue("text", question.question),
+        gatekeeperProjectionValue("required", question.required),
+        gatekeeperProjectionValue("status", "open"),
+        gatekeeperProjectionValue("askedAt", capture.capturedAt),
+        gatekeeperProjectionValue("sourceReferences", []),
+      ],
+    };
+  });
+  const duplicateProjections: MondayGraphProjection[] = output.duplicateCandidates.map(candidate => {
+    const candidateKey = gatekeeperHash(candidate.duplicateCandidateId);
+    const id = `${runId}:duplicate:${candidateKey.slice(0, 20)}`;
+    return {
+      ...base,
+      itemId: id,
+      itemName: candidate.title,
+      sourceRecordKey: `monday-gatekeeper-duplicate:${input.reviewId}:${candidateKey}`,
+      mappedEntityType: "duplicate_candidate",
+      mappedEntityId: id,
+      relationships: [{
+        predicate: "identified_duplicate_candidate",
+        entityType: "agent_run",
+        entityId: runId,
+        direction: "incoming",
+      }],
+      values: [
+        gatekeeperProjectionValue("candidateKey", candidate.duplicateCandidateId),
+        gatekeeperProjectionValue("kind", "opportunity_duplicate_candidate"),
+        gatekeeperProjectionValue("title", candidate.title),
+        gatekeeperProjectionValue("description", `${candidate.rationale}\nCoverage: ${candidate.coverageLimit}`),
+        gatekeeperProjectionValue("status", "pending_human_review"),
+        gatekeeperProjectionValue("reviewState", candidate.reviewState),
+        gatekeeperProjectionValue("sourceReferences", candidate.sourceReferences),
+      ],
+    };
+  });
+  return [runProjection, ...requiredFieldInsights, strategicFit, ...uncertaintyInsights, ...questionProjections, ...duplicateProjections];
+}
+
 export async function syncSavedMondayVroReviewDecision(
   configId: string,
   reviewId: string,
 ): Promise<MondayVroReviewDecisionSync> {
   const result = await db.execute(sql`
     SELECT board_id, item_id, item_name, source_event_id, source_revision,
-      mapping_version, ontology_version, candidate_snapshot, approved_entity_id,
+      mapping_version, ontology_version, candidate_snapshot, gatekeeper_output, approved_entity_id,
       candidate_snapshot #>> '{evidence,sourceUpdatedAt}' AS source_updated_at,
       status, decision_note, decision_sync_status, graph_projection_status
     FROM monday_vro_opportunity_reviews
@@ -232,6 +424,7 @@ export async function syncSavedMondayVroReviewDecision(
     mapping_version: string;
     ontology_version: string;
     candidate_snapshot: unknown;
+    gatekeeper_output: unknown;
     source_updated_at: string | null;
     approved_entity_id: string | null;
     status: string;
@@ -269,7 +462,8 @@ export async function syncSavedMondayVroReviewDecision(
     `);
     try {
       if (!review.approved_entity_id) throw new Error("The reviewed Opportunity draft is missing its VRO record ID.");
-      await appendVroSourceProjection(buildApprovedMondayOpportunityProjection({
+      await appendVroSourceProjections([
+        buildApprovedMondayOpportunityProjection({
         configId,
         reviewId,
         boardId: review.board_id,
@@ -281,7 +475,21 @@ export async function syncSavedMondayVroReviewDecision(
         ontologyVersion: review.ontology_version,
         approvedEntityId: review.approved_entity_id,
         candidateSnapshot: review.candidate_snapshot,
-      }));
+        }),
+        ...buildMondayOpportunityGatekeeperProjections({
+          configId,
+          reviewId,
+          boardId: review.board_id,
+          itemId: review.item_id,
+          itemName: review.item_name,
+          sourceEventId: review.source_event_id,
+          sourceRevision: review.source_revision,
+          mappingVersion: review.mapping_version,
+          ontologyVersion: review.ontology_version,
+          approvedEntityId: review.approved_entity_id,
+          gatekeeperOutput: review.gatekeeper_output,
+        }),
+      ]);
       await db.execute(sql`
         UPDATE monday_vro_opportunity_reviews
         SET graph_projection_status='succeeded', graph_projection_error=NULL,

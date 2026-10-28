@@ -170,3 +170,78 @@ export const opportunityGatekeeperOutputSchema = z.object({
 });
 
 export type OpportunityGatekeeperOutput = z.infer<typeof opportunityGatekeeperOutputSchema>;
+
+const gatekeeperCaptureSourceSchema = {
+  executionVerified: z.literal(false),
+  sourceColumnId: z.string().trim().min(1).max(200),
+  sourceColumnTitle: z.string().trim().min(1).max(300),
+  sourceEventId: z.string().trim().min(1).max(200),
+  sourceRevision: z.string().trim().min(1).max(500),
+  mappingVersion: z.string().trim().min(1).max(200),
+  capturedAt: z.string().datetime({ offset: true }),
+};
+
+/**
+ * A typed output observed in a Monday column is not proof that the native agent
+ * executed. Keep the source and this uncertainty attached to every capture.
+ */
+export const opportunityGatekeeperCaptureSchema = z.discriminatedUnion("status", [
+  z.object({
+    ...gatekeeperCaptureSourceSchema,
+    status: z.literal("validated"),
+    output: opportunityGatekeeperOutputSchema,
+    rawOutput: z.string().max(6000),
+  }).strict(),
+  z.object({
+    ...gatekeeperCaptureSourceSchema,
+    status: z.literal("invalid"),
+    errors: z.array(z.string().trim().min(1).max(500)).min(1).max(20),
+    rawOutput: z.string().max(6000),
+  }).strict(),
+]);
+export type OpportunityGatekeeperCapture = z.infer<typeof opportunityGatekeeperCaptureSchema>;
+
+export function captureOpportunityGatekeeperOutput(
+  raw: unknown,
+  source: Omit<OpportunityGatekeeperCapture, "status" | "output" | "errors" | "rawOutput">,
+): OpportunityGatekeeperCapture | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  let parsed: unknown = raw;
+  let rawOutput: string;
+  if (typeof raw === "string") {
+    rawOutput = raw.slice(0, 6000);
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return opportunityGatekeeperCaptureSchema.parse({
+        ...source,
+        status: "invalid",
+        rawOutput,
+        errors: ["Agent output is not valid JSON."],
+      });
+    }
+  } else {
+    try {
+      rawOutput = JSON.stringify(raw).slice(0, 6000);
+    } catch {
+      rawOutput = String(raw).slice(0, 6000);
+    }
+  }
+
+  const result = opportunityGatekeeperOutputSchema.safeParse(parsed);
+  if (!result.success) {
+    return opportunityGatekeeperCaptureSchema.parse({
+      ...source,
+      status: "invalid",
+      rawOutput,
+      errors: result.error.issues.slice(0, 20).map(issue =>
+        `${issue.path.length ? issue.path.join(".") + ": " : ""}${issue.message}`.slice(0, 500)),
+    });
+  }
+  return opportunityGatekeeperCaptureSchema.parse({
+    ...source,
+    status: "validated",
+    output: result.data,
+    rawOutput,
+  });
+}

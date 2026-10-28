@@ -65,4 +65,5 @@
 - [Value lifecycle rail](value-lifecycle-rail.md) — keep the Allianz-light connected rail and stage-specific skills; route Optimize through HITL. “Unified Workbench” is the approved VRO shell name.
 - [Approved design fidelity](design-fidelity.md) — V2 is available at `/value-office` and Allianz `/dashboard`; other tenants keep their legacy dashboards.
 - [Monday temporal ontology](monday-temporal-ontology.md) — preserve the approved SAFe relational model as storage baseline; extend it through shared graph mappings and separate methodology profiles.
+- [Monday Agent job updates](monday-agent-mcp-updates.md) — after an instruction-only update, read the job back; the update reply may show zero triggers while the saved triggers remain.
 - [Allianz Linear isolation](allianz-linear-isolation.md) — work only assigned issues, fix scoped defects before reporting, and finish coding/validation before documentation or Linear updates.

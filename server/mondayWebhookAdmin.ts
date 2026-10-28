@@ -282,7 +282,7 @@ export function registerMondayWebhookAdminRoutes(app: Express) {
       const result = await db.execute(sql`
         SELECT review.id, review.board_id, review.item_id, review.item_name,
           review.source_revision, review.mapping_version, review.ontology_version,
-          review.candidate_snapshot, review.status, review.approved_entity_id,
+          review.candidate_snapshot, review.gatekeeper_output, review.status, review.approved_entity_id,
           review.graph_projection_status, review.created_at
         FROM monday_vro_opportunity_reviews review
         WHERE review.config_id=${configId}

@@ -7,6 +7,7 @@ import type { BusinessCaseFinancials, BusinessCaseLifecycle } from "@shared/busi
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { ValueOperationsCommand, ValueOperationsReply, ValueReview } from "@shared/valueOperations";
 import { latestValueObservations } from "@shared/valueOperations";
+import type { OpportunityGatekeeperCapture } from "@shared/opportunityGatekeeper";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
@@ -31,6 +32,7 @@ type MondayOpportunityReview = {
   status?: "pending_review" | "approved";
   approved_entity_id?: string | null;
   graph_projection_status?: string;
+  gatekeeper_output?: OpportunityGatekeeperCapture | null;
   candidate_snapshot?: {
     values?: Array<{ targetField: string; value: unknown; factType?: string }>;
     evidence?: { boardId?: string; sourceUpdatedAt?: string | null };
@@ -393,6 +395,49 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                     {realization && <p className="sm:col-span-2"><b>Value realization statement:</b> {realization}</p>}
                   </div>}
                   {(findings || agentScore) && <p className="mt-3 rounded-md bg-[#f7f1df] p-3 text-xs leading-5 text-[#725b2d]"><b>Agent prequalification · advisory only:</b> {findings || "No narrative returned."}{agentScore && <> · Initial score: {agentScore}</>}</p>}
+                  {review.gatekeeper_output && <section className="mt-3 rounded-md border border-[#e6d8ae] bg-[#fbf6e8] p-3 text-xs text-[#5f512f]" aria-label="Opportunity Gatekeeper output">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <b>Structured Gatekeeper output · advisory only</b>
+                      <span className="text-[10px]">Monday column captured · execution not verified</span>
+                    </div>
+                    {review.gatekeeper_output.status === "validated" ? <>
+                      <p className="mt-2 leading-5">{review.gatekeeper_output.output.summary}</p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {review.gatekeeper_output.output.requiredFieldStates.map(field => <p key={field.field}>
+                          <b>{field.field}:</b> {field.state}{field.evidence.length ? ` · ${field.evidence.join("; ")}` : ""}
+                        </p>)}
+                        <p><b>Strategic fit:</b> {review.gatekeeper_output.output.strategicFit.score === null
+                          ? "Not scored" : `${review.gatekeeper_output.output.strategicFit.score}/5`}
+                          {" · "}{review.gatekeeper_output.output.strategicFit.rationale}</p>
+                      </div>
+                      {review.gatekeeper_output.output.duplicateCandidates.length > 0 && <div className="mt-2">
+                        <b>Duplicate candidates · human review required</b>
+                        <ul className="mt-1 list-disc space-y-1 pl-5">
+                          {review.gatekeeper_output.output.duplicateCandidates.map(candidate => <li key={candidate.duplicateCandidateId}>
+                            {candidate.title} · {candidate.rationale} · Compared: {candidate.coverageLimit}
+                          </li>)}
+                        </ul>
+                      </div>}
+                      {review.gatekeeper_output.output.followUpQuestions.length > 0 && <div className="mt-2">
+                        <b>Follow-up questions</b>
+                        <ul className="mt-1 list-disc space-y-1 pl-5">
+                          {review.gatekeeper_output.output.followUpQuestions.map((question, index) => <li key={`${index}:${question.question}`}>
+                            {question.question}{question.required ? " · required for informed review" : ""}
+                          </li>)}
+                        </ul>
+                      </div>}
+                      {review.gatekeeper_output.output.uncertainties.length > 0 && <p className="mt-2">
+                        <b>Uncertainties:</b> {review.gatekeeper_output.output.uncertainties.join(" · ")}
+                      </p>}
+                    </> : <>
+                      <p className="mt-2">Output was captured, but it does not match the approved Gatekeeper schema. It is not used as a decision.</p>
+                      <ul className="mt-1 list-disc pl-5">{review.gatekeeper_output.errors.map((error, index) => <li key={`${index}:${error}`}>{error}</li>)}</ul>
+                    </>}
+                    <details className="mt-2">
+                      <summary className="cursor-pointer">Show captured output</summary>
+                      <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-white/70 p-2 text-[10px]">{review.gatekeeper_output.rawOutput}</pre>
+                    </details>
+                  </section>}
                   <p className="mt-3 text-[10px] text-[#839087]">Source revision {review.source_revision} · mapping {review.mapping_version} · received {dateText(review.created_at)}</p>
                   {!graphApproved && <div className="mt-3 grid gap-3 border-t border-[#e7ece5] pt-3 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end">
                     <label className="text-[10px] font-semibold text-[#718078]">

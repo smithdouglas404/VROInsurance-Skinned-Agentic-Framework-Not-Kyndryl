@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import type { VroMappingPreviewSummary } from "@shared/vroMappingPreview";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import type { OpportunityGatekeeperCapture } from "@shared/opportunityGatekeeper";
 
 type SetupResponse = {
   tokenConfigured: boolean;
@@ -59,6 +60,7 @@ type PendingOpportunityReview = {
   candidate_snapshot: {
     values?: Array<{ targetField: string; value: unknown; factType?: string }>;
   };
+  gatekeeper_output?: OpportunityGatekeeperCapture | null;
   created_at: string;
 };
 
@@ -619,6 +621,22 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                             </div>
                           ))}
                       </dl>
+                      {review.gatekeeper_output && <div className="mt-3 rounded-md border border-amber-200 bg-white/70 p-3 text-xs text-slate-700">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <b>Gatekeeper output · advisory only</b>
+                          <span className="text-[10px]">Execution not verified</span>
+                        </div>
+                        {review.gatekeeper_output.status === "validated"
+                          ? <p className="mt-2">{review.gatekeeper_output.output.summary}
+                              {" · Strategic fit: "}
+                              {review.gatekeeper_output.output.strategicFit.score === null
+                                ? "not scored"
+                                : `${review.gatekeeper_output.output.strategicFit.score}/5`}
+                              {" · "}
+                              {review.gatekeeper_output.output.duplicateCandidates.length} duplicate candidate(s) require human review
+                            </p>
+                          : <p className="mt-2">Captured output did not match the approved Gatekeeper schema and is not used as a decision.</p>}
+                      </div>}
                       <p className="mt-2 text-[10px] text-slate-500">
                         Mapping {review.mapping_version} · source revision {review.source_revision}
                       </p>

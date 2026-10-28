@@ -14,6 +14,7 @@ import { storage } from "./storage";
 import { broadcastVroRefresh } from "./websocket";
 import { persistMondayWebhookProjection, type MondayGraphProjection } from "./vroTemporalGraph";
 import { getVroMappedTarget, resolveVroCanonicalReference } from "./vroMappingService";
+import { captureOpportunityGatekeeperOutput } from "@shared/opportunityGatekeeper";
 
 type TargetField = string;
 type EntityType = VroImportableEntityType;
@@ -283,6 +284,7 @@ export async function ensureMondayVroTemporalFactSchema() {
     mapping_version text NOT NULL,
     ontology_version text NOT NULL,
     candidate_snapshot jsonb NOT NULL,
+    gatekeeper_output jsonb,
     status text NOT NULL DEFAULT 'pending_review'
       CHECK (status IN ('pending_review', 'approved', 'rejected', 'superseded')),
     decision_note text,
@@ -313,6 +315,8 @@ export async function ensureMondayVroTemporalFactSchema() {
     ADD COLUMN IF NOT EXISTS graph_projected_at timestamp`);
   await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
     ADD COLUMN IF NOT EXISTS approved_entity_id text`);
+  await db.execute(sql`ALTER TABLE monday_vro_opportunity_reviews
+    ADD COLUMN IF NOT EXISTS gatekeeper_output jsonb`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS monday_vro_opportunity_reviews_pending_idx
     ON monday_vro_opportunity_reviews(config_id, status, created_at DESC)`);
 }
@@ -338,6 +342,19 @@ export async function persistMondayOpportunityReview(
       factCount: facts.length,
     },
   };
+  const agentFindings = projection.values.find(value => value.targetField === "agentFindings");
+  const rawGatekeeperOutput = agentFindings?.value;
+  const gatekeeperOutput = agentFindings && typeof rawGatekeeperOutput === "string" && rawGatekeeperOutput.trim().startsWith("{")
+    ? captureOpportunityGatekeeperOutput(rawGatekeeperOutput, {
+        executionVerified: false,
+        sourceColumnId: agentFindings.sourceColumnId,
+        sourceColumnTitle: agentFindings.sourceColumnTitle || "Agent Findings",
+        sourceEventId: projection.sourceEventId,
+        sourceRevision: projection.sourceRevision,
+        mappingVersion: projection.mappingVersion,
+        capturedAt: new Date().toISOString(),
+      })
+    : null;
   await db.execute(sql`
     UPDATE monday_vro_opportunity_reviews
     SET status='superseded', decision_note='A newer source revision or mapping was received.',
@@ -349,11 +366,12 @@ export async function persistMondayOpportunityReview(
   await db.execute(sql`
     INSERT INTO monday_vro_opportunity_reviews
       (config_id, board_id, item_id, item_name, source_event_id, source_revision,
-       mapping_version, ontology_version, candidate_snapshot)
+       mapping_version, ontology_version, candidate_snapshot, gatekeeper_output)
     VALUES
       (${projection.configId}, ${projection.boardId}, ${projection.itemId}, ${projection.itemName},
        ${projection.sourceEventId}, ${projection.sourceRevision}, ${projection.mappingVersion},
-       ${projection.ontologyVersion || VRO_ONTOLOGY_VERSION}, ${JSON.stringify(candidateSnapshot)}::jsonb)
+       ${projection.ontologyVersion || VRO_ONTOLOGY_VERSION}, ${JSON.stringify(candidateSnapshot)}::jsonb,
+       ${gatekeeperOutput ? JSON.stringify(gatekeeperOutput) : null}::jsonb)
     ON CONFLICT DO NOTHING
   `);
 }
