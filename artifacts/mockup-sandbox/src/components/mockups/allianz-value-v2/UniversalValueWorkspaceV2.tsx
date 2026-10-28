@@ -42,6 +42,7 @@ import "./UniversalValueWorkspaceV2.css";
 type StageId = "discover" | "plan" | "execute" | "measure" | "optimize";
 type WorkTab = "overview" | "kpis" | "evidence";
 type AgentTab = "insights" | "math" | "inbox";
+type OpportunityTab = "value" | "related" | "evidence";
 type WorkspaceNav = "overview" | "explore" | "opportunities" | "cases" | "program" | "kpis" | "skills" | "inbox" | "projects";
 type RecordRef = { id: string; status: string; note?: string };
 
@@ -62,6 +63,14 @@ type Journey = {
     indicativeInvestment?: string;
     valueStatement?: string;
     attachments?: string[];
+    opportunityType?: string | null;
+    isRegulatory?: boolean;
+    investment?: number | null;
+    currency?: string;
+    indicativeReturnEstimate?: string;
+    valueRealizationStatement?: string;
+    valueMetricIdeas?: string;
+    documents?: { title: string; url?: string; note?: string }[];
   };
   measures?: { label: string; value: string; kind: "delivery" | "value" }[];
   sourceNote?: string;
@@ -384,6 +393,7 @@ export default function UniversalValueWorkspaceV2({
   const [visibleWidgets, setVisibleWidgets] = useState(["stream-health", "financial-benefit", "project-count"]);
   const [widgetDraft, setWidgetDraft] = useState(visibleWidgets);
   const [investmentTab, setInvestmentTab] = useState("Investment");
+  const [opportunityTab, setOpportunityTab] = useState<OpportunityTab>("value");
   const [selectedKpi, setSelectedKpi] = useState("handling-time");
   const [skillEdits, setSkillEdits] = useState<Record<string, string>>({});
   const [skillEditor, setSkillEditor] = useState<{ name: string; purpose: string } | null>(null);
@@ -444,7 +454,8 @@ export default function UniversalValueWorkspaceV2({
   }, [activeStage, selectedJourney]);
 
   const filteredCommands = commands.filter((item) =>
-    `${item.title} ${item.detail}`.toLowerCase().includes(paletteQuery.toLowerCase()),
+    (activeNav !== "opportunities" || item.id !== "new-opportunity")
+      && `${item.title} ${item.detail}`.toLowerCase().includes(paletteQuery.toLowerCase()),
   );
   const paletteJourneys = paletteQuery.trim()
     ? journeys.filter((item) => `${item.title} ${item.segment} ${item.stream}`.toLowerCase().includes(paletteQuery.toLowerCase()))
@@ -964,16 +975,208 @@ export default function UniversalValueWorkspaceV2({
     </div>;
   };
 
-  const renderOpportunities = () => <div className="uv2-screen-view">
-    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · OPPORTUNITY INTAKE</span><h2>Opportunity pipeline</h2><p>Project Opportunity → Business Case / Investment Case → Project. Human review gates remain explicit.</p></div><button className="uv2-button uv2-button--primary" onClick={() => setNewOpportunityOpen(true)} type="button"><Plus size={15} /> New opportunity</button></div>
-    <div className="uv2-pipeline">
-      {[["Draft intake", journeys.filter((j) => j.opportunity?.status.toLowerCase().includes("draft")).length], ["Discovery", journeys.filter((j) => j.opportunity && !j.opportunity.status.toLowerCase().includes("draft")).length], ["Business case", journeys.filter((j) => j.businessCase).length], ["Project", journeys.filter((j) => j.project).length]].map(([label, count]) => <div key={label}><small>{label}</small><strong>{count}</strong></div>)}
-    </div>
-    <div className="uv2-screen-split"><div className="uv2-record-cards">{journeys.filter((j) => j.opportunity).map((journey) => <button key={journey.id} className={`uv2-record-card ${selectedJourney.id === journey.id ? "is-selected" : ""}`} onClick={() => setSelectedJourneyId(journey.id)} type="button"><div><span className={`uv2-status uv2-status--${statusTone(journey.opportunity?.status)}`}>{journey.opportunity?.status}</span><span className="uv2-opportunity-type">{journey.category || "Opportunity"}</span></div><strong>{journey.title}</strong><p>{journey.description}</p><small>{journey.segment} · {journey.opportunity?.id}</small></button>)}</div>
-      <section className="uv2-detail-section uv2-selected-record"><div className="uv2-section-heading"><div><span className="uv2-eyebrow">SELECTED OPPORTUNITY</span><h3>{selectedJourney.title}</h3></div><Lightbulb size={18} /></div><dl className="uv2-field-list"><div><dt>Segment</dt><dd>{selectedJourney.segment}</dd></div><div><dt>Type</dt><dd>{selectedJourney.category || "Not supplied"}</dd></div><div><dt>Indicative investment</dt><dd>{selectedJourney.opportunityInputs?.indicativeInvestment || "Not supplied"}</dd></div><div><dt>Value stream</dt><dd>{selectedJourney.stream}</dd></div></dl><div className="uv2-human-gate"><ShieldCheck size={16} /><span><b>Human opportunity review</b><small>{selectedJourney.approvalTraceAvailable ? `Human ${selectedJourney.opportunity?.status} decision recorded in this preview.` : "No reviewer decision is recorded. Business Case stays gated."}</small></span></div>
-        {selectedJourney.opportunity && <div className="uv2-decision-actions"><span>Record a local reviewer decision:</span><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "GO · human review" }, approvalTraceAvailable: true } : item)); notify("Human GO decision recorded in this local preview only."); }} type="button">GO</button><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "Hold · human review" }, approvalTraceAvailable: true } : item)); notify("Human hold recorded in this local preview only."); }} type="button">Hold</button><button onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, opportunity: { ...item.opportunity!, status: "No-Go · human review" }, approvalTraceAvailable: true } : item)); notify("Human no-go recorded in this local preview only."); }} type="button">No-Go</button></div>}
-        <div className="uv2-action-row"><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={14} /> Open review</button><button className="uv2-button uv2-button--primary" disabled={!selectedJourney.opportunity || !selectedJourney.approvalTraceAvailable || !selectedJourney.opportunity.status.toLowerCase().includes("go")} onClick={createBusinessCaseFromOpportunity} type="button"><FileText size={14} /> Create Business Case</button></div><small className="uv2-gate-note">Enabled only after a human GO decision on the linked opportunity.</small></section></div>
-  </div>;
+  const renderOpportunities = () => {
+    const opportunityRecords = journeys.filter((journey) => journey.opportunity);
+    const visibleOpportunities = opportunityRecords.filter((journey) =>
+      `${journey.title} ${journey.segment} ${journey.stream} ${journey.opportunity?.id ?? ""}`
+        .toLowerCase()
+        .includes(recordQuery.toLowerCase()),
+    );
+    const selectedOpportunityJourney =
+      opportunityRecords.find((journey) => journey.id === selectedJourneyId) ?? opportunityRecords[0];
+
+    if (!selectedOpportunityJourney?.opportunity) {
+      return <div className="uv2-screen-view opv2-screen">
+        <div className="opv2-empty">
+          <div><Lightbulb size={22} /><strong>No source Opportunity record is available</strong><p>Only records with an Opportunity entity are shown here. A Business Case or Project is not treated as an Opportunity.</p></div>
+        </div>
+      </div>;
+    }
+
+    const opportunity = selectedOpportunityJourney.opportunity;
+    const inputs = selectedOpportunityJourney.opportunityInputs;
+    const docs = inputs?.documents ?? [];
+    const measures = selectedOpportunityJourney.measures ?? [];
+    const requestedInvestment = inputs?.investment == null
+      ? "Not supplied"
+      : inputs.investment.toLocaleString();
+    const reviewReadiness = selectedOpportunityJourney.approvalTraceAvailable
+      ? "A human review trace is present in this preview; reviewer identity and timestamp are not supplied."
+      : "A source status is present, but named reviewer and decision evidence were not carried forward. This does not establish a current approval.";
+    const requiredFields = [
+      { label: "Title", value: selectedOpportunityJourney.title },
+      { label: "Basic description", value: selectedOpportunityJourney.description },
+      { label: "Business segment", value: selectedOpportunityJourney.segment },
+      { label: "Opportunity type", value: inputs?.opportunityType || "" },
+    ];
+    const optionalFields = [
+      { label: "Regulatory nature", value: inputs?.isRegulatory === undefined ? "Not supplied" : inputs.isRegulatory ? "Yes" : "No" },
+      { label: "Requested investment", value: requestedInvestment },
+      { label: "Investment currency", value: inputs?.currency || "Not supplied" },
+      { label: "Indicative return estimate", value: inputs?.indicativeReturnEstimate || "Not supplied" },
+      { label: "Value Realization statement", value: inputs?.valueRealizationStatement || "Not supplied" },
+      { label: "Value metrics / KPI ideas", value: inputs?.valueMetricIdeas || "Not supplied" },
+      { label: "Uploaded source documents", value: docs.length ? `${docs.length} document${docs.length === 1 ? "" : "s"}` : "Not supplied" },
+    ];
+
+    return <div className="uv2-screen-view opv2-screen">
+      <div className="opv2-intro">
+        <div className="opv2-intro-copy">
+          <span className="uv2-eyebrow">VALUE REALIZATION · OPPORTUNITY RECORD</span>
+          <p>Select an existing opportunity to inspect intake fields, source relationships, measures and review evidence.</p>
+        </div>
+        <span className="opv2-sample-note"><ShieldCheck size={13} /> Existing records · read-only preview</span>
+      </div>
+
+      <div className="opv2-layout">
+        <aside className="opv2-browser" aria-label="Existing Opportunity records">
+          <div className="opv2-browser-head">
+            <div><span className="uv2-eyebrow">SOURCE OPPORTUNITIES</span><h2>Existing records</h2><p>Choose a record to inspect its value context.</p></div>
+            <span className="opv2-count" aria-label={`${opportunityRecords.length} existing opportunities`}>{opportunityRecords.length}</span>
+          </div>
+          <label className="opv2-search">
+            <Search size={14} aria-hidden="true" />
+            <input aria-label="Search existing opportunities" placeholder="Find an opportunity" value={recordQuery} onChange={(event) => setRecordQuery(event.target.value)} />
+          </label>
+          <div className="opv2-opportunity-list">
+            {visibleOpportunities.length ? visibleOpportunities.map((journey) => (
+              <button
+                key={journey.id}
+                className={`opv2-opportunity-row ${journey.id === selectedOpportunityJourney.id ? "is-selected" : ""}`}
+                onClick={() => { setSelectedJourneyId(journey.id); setOpportunityTab("value"); }}
+                type="button"
+                aria-current={journey.id === selectedOpportunityJourney.id ? "true" : undefined}
+              >
+                <span className="opv2-record-mark"><Lightbulb size={14} /></span>
+                <span className="opv2-opportunity-copy">
+                  <strong>{journey.title}</strong>
+                  <small>{journey.segment} · {journey.stream}</small>
+                  <small>{journey.opportunity?.id}</small>
+                </span>
+                <span className={`opv2-opportunity-status ${journey.opportunity?.status.toLowerCase().includes("go") ? "is-go" : ""}`}>Source · {journey.opportunity?.status}</span>
+              </button>
+            )) : <div className="opv2-empty"><div><Search size={20} /><strong>No matching opportunity</strong><p>Try a different name, segment or value stream.</p></div></div>}
+          </div>
+          <div className="opv2-browser-foot">Only source Opportunity records appear here. Related Business Cases remain read-only and are not counted as intake.</div>
+        </aside>
+
+        <section className="opv2-record" aria-label={`Opportunity detail: ${selectedOpportunityJourney.title}`}>
+          <div className="opv2-record-topline">
+            <span className="uv2-eyebrow">PROJECT OPPORTUNITY · SOURCE RECORD</span>
+            <span className="opv2-record-id">{opportunity.id}</span>
+          </div>
+          <div className="opv2-record-heading">
+            <div>
+              <h2>{selectedOpportunityJourney.title}</h2>
+              <p>{selectedOpportunityJourney.stream} <span aria-hidden="true">·</span> {selectedOpportunityJourney.segment}</p>
+            </div>
+            <span className="opv2-status opv2-status-source"><span className="opv2-status-dot" />Source status · {opportunity.status}</span>
+          </div>
+
+          <div className="opv2-readiness"><CircleAlert size={15} /><span><strong>Readiness evidence:</strong> {reviewReadiness}</span></div>
+
+          <div className="opv2-facts" aria-label="Opportunity summary fields">
+            <div className="opv2-fact"><span>Business segment</span><strong>{selectedOpportunityJourney.segment || "Not supplied"}</strong></div>
+            <div className="opv2-fact"><span>Opportunity owner</span><strong>Not supplied</strong></div>
+            <div className="opv2-fact"><span>Indicative investment · sample</span><strong>{inputs?.indicativeInvestment || "Not supplied"}</strong></div>
+            <div className="opv2-fact"><span>Indicative return estimate</span><strong>{inputs?.indicativeReturnEstimate || "Not supplied"}</strong></div>
+          </div>
+
+          <div className="opv2-tabs" role="tablist" aria-label="Opportunity detail sections">
+            <button className={`opv2-tab ${opportunityTab === "value" ? "is-active" : ""}`} role="tab" aria-selected={opportunityTab === "value"} onClick={() => setOpportunityTab("value")} type="button"><Target size={13} /> Value context</button>
+            <button className={`opv2-tab ${opportunityTab === "related" ? "is-active" : ""}`} role="tab" aria-selected={opportunityTab === "related"} onClick={() => setOpportunityTab("related")} type="button"><GitBranch size={13} /> Related records</button>
+            <button className={`opv2-tab ${opportunityTab === "evidence" ? "is-active" : ""}`} role="tab" aria-selected={opportunityTab === "evidence"} onClick={() => setOpportunityTab("evidence")} type="button"><FileText size={13} /> Evidence &amp; review</button>
+          </div>
+
+          <div className="opv2-tab-content">
+            {opportunityTab === "value" && <div className="opv2-context-grid">
+              <section className="opv2-panel">
+                <div className="opv2-panel-heading"><div><span className="uv2-eyebrow">VALUE CONTEXT</span><h3>Basic description</h3></div></div>
+                <div className="opv2-statement">
+                  <p>{selectedOpportunityJourney.description || "Not supplied"}</p>
+                  <small>Source field: basic description</small>
+                </div>
+                <div className="opv2-panel-heading" style={{ marginTop: 13 }}><div><span className="uv2-eyebrow">EXISTING RELATIONSHIP</span><h3>Value stream</h3></div></div>
+                <div className="opv2-objective">
+                  <span className="opv2-objective-icon"><Target size={15} /></span>
+                  <div><strong>{selectedOpportunityJourney.stream || "Not supplied"}</strong><p>This value-stream field is present on the sample record.</p></div>
+                </div>
+                <div className="opv2-intake-row opv2-intake-row--muted"><span>Portfolio</span><strong>Not supplied on this Opportunity record</strong></div>
+                <div className="opv2-intake-row opv2-intake-row--muted"><span>Objective</span><strong>Not supplied on this Opportunity record</strong></div>
+                <div className="opv2-intake-row opv2-intake-row--muted"><span>Opportunity owner</span><strong>Not supplied on this Opportunity record</strong></div>
+                <div className="opv2-intake-row opv2-intake-row--muted"><span>Source category</span><strong>{selectedOpportunityJourney.category || "Not supplied"}</strong></div>
+              </section>
+
+              <section className="opv2-panel">
+                <div className="opv2-panel-heading"><div><span className="uv2-eyebrow">INTAKE CONTRACT</span><h3>Required fields</h3></div><span>Source presence only</span></div>
+                <div className="opv2-intake-list">
+                  {requiredFields.map((field) => <div className="opv2-intake-row" key={field.label}>
+                    <span>{field.label}</span>
+                    <strong className={field.value ? "is-present" : "is-unavailable"}>{field.value ? "Present in sample" : "Not present in sample"}</strong>
+                    {!field.value && field.label === "Opportunity type" && selectedOpportunityJourney.category && <small>Source category “{selectedOpportunityJourney.category}” is not a contract Opportunity type.</small>}
+                  </div>)}
+                </div>
+                <div className="opv2-panel-heading" style={{ marginTop: 13 }}><div><span className="uv2-eyebrow">OPTIONAL INTAKE</span><h3>Captured information</h3></div></div>
+                <div className="opv2-intake-list">
+                  {optionalFields.map((field) => <div className="opv2-intake-row" key={field.label}><span>{field.label}</span><strong className={field.value === "Not supplied" ? "is-unavailable" : ""}>{field.value}</strong></div>)}
+                  {inputs?.indicativeInvestment && <div className="opv2-intake-row opv2-intake-row--muted"><span>Existing indicative investment field</span><strong>{inputs.indicativeInvestment}</strong><small>Distinct from contract requested investment and currency.</small></div>}
+                </div>
+              </section>
+
+              <section className="opv2-panel opv2-measures-panel">
+                <div className="opv2-panel-heading"><div><span className="uv2-eyebrow">RELATED SOURCE MEASURES</span><h3>Project delivery measures</h3></div><span>{measures.length} measures</span></div>
+                {measures.length ? <div className="opv2-measure-list">
+                  {measures.map((measure) => <div className="opv2-measure-row" key={measure.label}><span>{measure.label}</span><strong>{measure.value}</strong></div>)}
+                </div> : <p className="uv2-help-copy">No related measure records are supplied.</p>}
+                <div className="opv2-note"><Activity size={14} /><span>These sample measures are delivery metrics, not the Opportunity intake’s value-metric/KPI-ideas field and not realized financial benefits.</span></div>
+              </section>
+            </div>}
+
+            {opportunityTab === "related" && <div className="opv2-related-grid">
+              <article className="opv2-related-card">
+                <header><span><FileText size={14} /> Related Business Case</span><strong>Read only</strong></header>
+                {selectedOpportunityJourney.businessCase ? <>
+                  <h3>{selectedOpportunityJourney.businessCase.id}</h3>
+                  <p>{selectedOpportunityJourney.businessCase.note || "Related Business Case record from the existing sample data."}</p>
+                  <div className="opv2-related-data"><span>Record ID</span><strong>{selectedOpportunityJourney.businessCase.id}</strong><span>Source status</span><strong>{selectedOpportunityJourney.businessCase.status}</strong></div>
+                </> : <><h3>No linked Business Case</h3><p>No Business Case record is supplied for this opportunity.</p></>}
+              </article>
+            </div>}
+
+            {opportunityTab === "evidence" && <div className="opv2-review-stack">
+              <section className="opv2-evidence-card">
+                <span className="uv2-eyebrow">SOURCE &amp; PROVENANCE</span>
+                <h3>Evidence carried with this record</h3>
+                <p>{selectedOpportunityJourney.sourceNote || "Source provenance not supplied."}</p>
+                <div className="opv2-evidence-facts">
+                  <div><span>Opportunity record</span><strong>{opportunity.id}</strong></div>
+                  <div><span>Business segment</span><strong>{selectedOpportunityJourney.segment || "Not supplied"}</strong></div>
+                  <div><span>Uploaded source documents</span><strong>{docs.length ? docs.map((document) => document.title).join(", ") : "Not supplied"}</strong></div>
+                  <div><span>Reviewer identity</span><strong>Not supplied</strong></div>
+                </div>
+                {docs.map((document) => <div className="opv2-review-event" key={document.title}><span className="opv2-review-mark"><FileText size={13} /></span><div><strong>{document.title}</strong><p>{document.note || "Source document attached to this Opportunity."}</p></div></div>)}
+              </section>
+              <section className="opv2-evidence-card">
+                <span className="uv2-eyebrow">REVIEW HISTORY</span>
+                <h3>Source status &amp; decision trace</h3>
+                <div className="opv2-review-event">
+                  <span className="opv2-review-mark"><ShieldCheck size={13} /></span>
+                  <div><strong>{opportunity.status}</strong><p>{opportunity.note || "No decision note supplied."}</p><small>Reviewer · Not supplied &nbsp; Timestamp · Not supplied</small></div>
+                </div>
+                {!selectedOpportunityJourney.approvalTraceAvailable && <div className="opv2-note"><CircleAlert size={14} /><span>The historical intake baseline is present, but named reviewer history and decision evidence were not carried forward.</span></div>}
+              </section>
+              <section className="opv2-evidence-card opv2-gatekeeper-card">
+                <span className="uv2-eyebrow">GATEKEEPER · ADVISORY EVIDENCE</span>
+                <h3>No saved Gatekeeper output is attached</h3>
+                <p>This sample includes no validated field states, uncertainties, follow-up questions, duplicate candidates, or strategic-fit rationale. No findings are fabricated for the preview.</p>
+                <div className="opv2-note"><ShieldCheck size={14} /><span>Gatekeeper output is advisory only. It cannot approve, reject, or advance an Opportunity’s lifecycle stage.</span></div>
+              </section>
+            </div>}
+          </div>
+        </section>
+      </div>
+    </div>;
+  };
 
   const renderCases = () => <div className="uv2-screen-view">
     <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · INVESTMENT DECISION</span><h2>Business &amp; Investment Cases</h2><p>Investment economics, Go / No-Go criteria and stakeholder review travel together.</p></div><span className="uv2-status uv2-status--neutral">Linked records · {journeys.filter((j) => j.businessCase).length}</span></div>
@@ -1124,7 +1327,7 @@ export default function UniversalValueWorkspaceV2({
         <button className="uv2-avatar" aria-label="Open account">VO</button>
       </header>
 
-      <div className="uv2-workspace">
+      <div className={`uv2-workspace ${activeNav === "opportunities" ? "uv2-workspace--focused-opportunities" : ""}`}>
         <aside className="uv2-records-panel">
           <div className="uv2-stream-context">
             <button className="uv2-stream-context-toggle" aria-expanded={streamExpanded} onClick={() => setStreamExpanded((open) => !open)} type="button"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span>{streamExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
@@ -1169,8 +1372,8 @@ export default function UniversalValueWorkspaceV2({
           <div className="uv2-main-header">
             <div>
               <span className="uv2-eyebrow">ALLIANZ VALUE OFFICE · UNIFIED WORKBENCH</span>
-              <h1>{activeNav === "overview" ? "Portfolio cockpit" : activeNav === "explore" ? "Explore Portfolio" : activeNav === "opportunities" ? "Opportunities" : activeNav === "cases" ? "Business / Investment Cases" : activeNav === "kpis" ? "KPI Tracking & Project Mapping" : activeNav === "skills" ? "Skills Library" : activeNav === "inbox" ? "Action Inbox" : activeNav === "program" ? "Program Management" : activeNav === "projects" ? "Project workspace" : "Unified value realization"}</h1>
-              <p>Connected work, linked records and human decisions in one shared context.</p>
+              <h1>{activeNav === "overview" ? "Portfolio cockpit" : activeNav === "explore" ? "Explore Portfolio" : activeNav === "opportunities" ? "Opportunity workspace" : activeNav === "cases" ? "Business / Investment Cases" : activeNav === "kpis" ? "KPI Tracking & Project Mapping" : activeNav === "skills" ? "Skills Library" : activeNav === "inbox" ? "Action Inbox" : activeNav === "program" ? "Program Management" : activeNav === "projects" ? "Project workspace" : "Unified value realization"}</h1>
+              <p>{activeNav === "opportunities" ? "Inspect supplied intake, value-stream and review evidence; unavailable fields stay explicit." : "Connected work, linked records and human decisions in one shared context."}</p>
             </div>
             <div className="uv2-main-header-actions">
               <button className="uv2-health-chip" onClick={() => { setActiveNav("inbox"); setInboxMode("oversight"); }} type="button"><span className="uv2-health-dot" /> Review queue <b>2</b></button>
@@ -1315,7 +1518,7 @@ export default function UniversalValueWorkspaceV2({
         </div>
       )}
 
-      {newOpportunityOpen && (
+      {newOpportunityOpen && activeNav !== "opportunities" && (
         <div className="uv2-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setNewOpportunityOpen(false); }}>
           <form className="uv2-opportunity-dialog" onSubmit={handleCreateOpportunity}>
             <div className="uv2-dialog-head"><div><span className="uv2-eyebrow">CROWDSOURCED INTAKE</span><h2>Create Project Opportunity</h2><p>Capture the starting context. The planning skill can ask for more after submission.</p></div><button aria-label="Close opportunity form" onClick={() => setNewOpportunityOpen(false)} type="button"><X size={18} /></button></div>
