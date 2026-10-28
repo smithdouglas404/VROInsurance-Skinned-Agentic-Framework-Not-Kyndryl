@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { shouldInvalidateVroQuery } from '@/lib/vroQueryInvalidation';
+import { shouldInvalidateVroQuery, isVroQueryKey } from '@/lib/vroQueryInvalidation';
 import { toast } from 'sonner';
 
 type WebSocketMessage = {
@@ -33,6 +33,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttempts = useRef(0);
   const isClosingRef = useRef(false);
+  const hasConnectedRef = useRef(false);
   const queryClient = useQueryClient();
 
   const startHeartbeat = useCallback(() => {
@@ -64,6 +65,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       setIsConnected(true);
       reconnectAttempts.current = 0;
       startHeartbeat();
+      // Reconnect catch-up: while the socket was down we may have missed
+      // tenant-scoped VRO refreshes. Refetch ONLY the VRO queries (each refetch
+      // is tenant-scoped by its own key) rather than a blanket invalidation, and
+      // only on a re-open — the initial connect's queries are already fresh.
+      if (hasConnectedRef.current) {
+        queryClient.invalidateQueries({ predicate: query => isVroQueryKey(query.queryKey) });
+      }
+      hasConnectedRef.current = true;
       console.log('[WebSocket] Connected to real-time notifications');
     };
 

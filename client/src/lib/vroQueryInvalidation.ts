@@ -17,6 +17,30 @@ function keyBelongsToConfig(queryKey: readonly unknown[], configId: string): boo
   });
 }
 
+/**
+ * Query roots that make up the VRO experience. Used for reconnect catch-up: after
+ * a socket gap we may have missed tenant-scoped refreshes, so we refetch ONLY
+ * these VRO queries (not every query — "invalidate the relevant queries"). Each
+ * refetch is tenant-scoped by its own key and auth, so this never crosses tenants
+ * or pushes another tenant's payload.
+ */
+export function isVroQueryKey(queryKey: readonly unknown[]): boolean {
+  const first = typeof queryKey[0] === "string" ? (queryKey[0] as string) : "";
+  const second = typeof queryKey[1] === "string" ? (queryKey[1] as string) : "";
+  if ([
+    "unified-workbench",
+    "business-case-opportunities",
+    "monday-opportunity-reviews",
+    "/api/business-case-lifecycle",
+    "/api/business-case-lifecycle/opportunities",
+    "/api/value-streams",
+    "/api/projects",
+    "vro-portfolio",
+  ].includes(first)) return true;
+  if (first === "admin" && ["vro-temporal-graph", "monday-vro-opportunity-reviews", "monday-vro-decision-syncs"].includes(second)) return true;
+  return false;
+}
+
 export function shouldInvalidateVroQuery(queryKey: readonly unknown[], scope: VroRefreshScope): boolean {
   if (!keyBelongsToConfig(queryKey, scope.configId)) return false;
 
