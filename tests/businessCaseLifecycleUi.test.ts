@@ -85,12 +85,12 @@ test("Business Case creation stays tied to API-eligible saved opportunities and 
   assert.match(lifecycleUi, /expectedOpportunityVersion:\s*selectedOpportunity\.version/);
   assert.match(lifecycleUi, /data-testid="business-case-source-segment"[^>]*disabled=\{form\.entryPoint === "business-case" && !!selectedOpportunityId\}/,
     "the selected source Opportunity's business segment is not silently changed");
-  assert.match(lifecycleUi, /workbench \? `\/value-office\?tab=opportunities&case=/,
-    "the V2 Business Case stays inside the V2 Opportunity route");
+  assert.match(lifecycleUi, /workbench \? unifiedWorkbenchRecordPath\("opportunity", lifecycle\.sourceOpportunityId\)/,
+    "the V2 Business Case links back to its source Opportunity inside the V2 workbench");
   assert.match(lifecycleUi, /: `\/dashboard\?tab=opportunities&case=/,
     "the legacy Business Case retains its legacy Opportunity route");
-  assert.match(lifecycleUi, /href=\{`\/segment\/\$\{encodeURIComponent\(lifecycle\.intake\.divisionId\)\}`\}/,
-    "the existing segment navigation remains intact");
+  assert.match(lifecycleUi, /href=\{workbench \? "\/value-office\?tab=program" : `\/segment\/\$\{encodeURIComponent\(lifecycle\.intake\.divisionId\)\}`\}/,
+    "V2 segment navigation stays in the workbench while legacy navigation remains available");
 });
 
 test("Investment, Go/No-Go and Stakeholders remain present while pipeline/AI sections remain optional views", () => {

@@ -4285,14 +4285,64 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!system) {
         return res.status(404).json({ error: "Source system not found" });
       }
-      
+
+      // Monday must be proven against the live provider, not trusted on the mere
+      // presence of a credential. For the demo PAT the token lives in the
+      // server-side MONDAY_API_TOKEN secret, so verification can proceed without
+      // a body credential; a supplied apiKey takes precedence when present.
+      if (system.type === 'monday') {
+        const { MondayClient, getMondayApiToken } = await import("./mondayClient");
+        const apiKey = (typeof credentials?.apiKey === 'string' && credentials.apiKey.trim())
+          ? credentials.apiKey.trim()
+          : getMondayApiToken();
+        if (!apiKey) {
+          await storage.updateSourceSystemStatus(id, 'error');
+          return res.status(400).json({
+            error: "Monday requires an API token. Provide credentials.apiKey or configure the MONDAY_API_TOKEN secret.",
+            verified: false,
+          });
+        }
+        try {
+          const identity = await new MondayClient({ apiKey }).verifyConnection();
+          await storage.updateSourceSystemStatus(id, 'connected');
+          await storage.createAgentActivityLog({
+            eventType: 'connection_established',
+            primaryAgentId: 'mcp-integration',
+            primaryAgentName: 'MCP Integration Service',
+            summary: `Verified Monday connection as ${identity.userName || identity.userId} (account ${identity.account?.id ?? 'unknown'})`,
+            details: JSON.stringify({
+              systemId: id,
+              systemType: system.type,
+              verified: true,
+              verifiedUserId: identity.userId,
+              accountId: identity.account?.id ?? null,
+              verifiedAt: new Date().toISOString(),
+            }),
+          });
+          return res.json({
+            success: true,
+            verified: true,
+            provider: 'monday',
+            message: `Verified Monday connection as ${identity.userName || identity.userId}`,
+            identity,
+            connectedAt: new Date().toISOString(),
+          });
+        } catch (verifyError: any) {
+          await storage.updateSourceSystemStatus(id, 'error');
+          return res.status(502).json({
+            error: `Monday connection could not be verified: ${verifyError?.message ?? String(verifyError)}`,
+            verified: false,
+          });
+        }
+      }
+
       const hasCredentials = credentials?.apiKey || (credentials?.username && credentials?.password);
       if (!hasCredentials) {
         return res.status(400).json({ error: "Credentials are required" });
       }
-      
+
       await storage.updateSourceSystemStatus(id, 'connected');
-      
+
       await storage.createAgentActivityLog({
         eventType: 'connection_established',
         primaryAgentId: 'mcp-integration',
@@ -4300,9 +4350,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         summary: `Successfully connected to ${system.name}`,
         details: JSON.stringify({ systemId: id, systemType: system.type }),
       });
-      
-      res.json({ 
-        success: true, 
+
+      res.json({
+        success: true,
         message: `Connected to ${system.name} successfully`,
         connectedAt: new Date().toISOString()
       });

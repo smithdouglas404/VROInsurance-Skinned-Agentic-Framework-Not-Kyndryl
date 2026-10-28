@@ -17,7 +17,10 @@
       "Bash(npm run check:*)",
       "Bash(npm run build)",
       "Bash(claude --version)",
-      "Bash(ls -la .env*)"
+      "Bash(ls -la .env*)",
+      "mcp__claude_ai_Linear__get_issue",
+      "Bash(node -e \"console.log\\(JSON.stringify\\(require\\('./package.json'\\).scripts,null,2\\)\\)\")",
+      "Bash(node -e \"const p=require\\('./package.json'\\); const d={...p.dependencies,...p.devDependencies}; for\\(const k of Object.keys\\(d\\)\\) if\\(/vitest|jest|mocha|tsx|tape|ava/i.test\\(k\\)\\) console.log\\(k, d[k]\\)\")"
     ]
   }
 }

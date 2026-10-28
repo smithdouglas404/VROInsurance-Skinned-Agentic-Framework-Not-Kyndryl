@@ -63,6 +63,14 @@ export interface MondayBoardColumn {
   type: string;
 }
 
+export interface MondayConnectionIdentity {
+  userId: string;
+  userName: string;
+  email: string | null;
+  isAdmin: boolean;
+  account: { id: string; name: string; slug: string | null } | null;
+}
+
 export interface MondaySyncResult {
   projectsCreated: number;
   featuresCreated: number;
@@ -115,6 +123,37 @@ export class MondayClient {
     } catch (error: any) {
       return { success: false, message: error.message };
     }
+  }
+
+  /**
+   * Read-only provider verification. Proves the token authenticates against the
+   * real Monday API and reads back the authorized identity and account, rather
+   * than trusting that a credential is merely present. Throws on any failure so
+   * callers can mark the connection errored instead of falsely "connected".
+   */
+  async verifyConnection(): Promise<MondayConnectionIdentity> {
+    const data = await this.graphql<{
+      me: {
+        id?: string | number;
+        name?: string;
+        email?: string | null;
+        is_admin?: boolean;
+        account?: { id?: string | number; name?: string; slug?: string | null } | null;
+      } | null;
+    }>(`query { me { id name email is_admin account { id name slug } } }`);
+    const me = data.me;
+    if (!me?.id) {
+      throw new Error('Monday did not return an authenticated identity for the provided token.');
+    }
+    return {
+      userId: String(me.id),
+      userName: me.name ?? '',
+      email: me.email ?? null,
+      isAdmin: Boolean(me.is_admin),
+      account: me.account?.id
+        ? { id: String(me.account.id), name: me.account.name ?? '', slug: me.account.slug ?? null }
+        : null,
+    };
   }
 
   async getBoards(): Promise<MondayBoard[]> {
