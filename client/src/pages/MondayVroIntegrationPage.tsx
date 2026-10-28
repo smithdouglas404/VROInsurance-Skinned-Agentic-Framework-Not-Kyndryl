@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Network, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { tenantFetchForConfig } from "@/lib/queryClient";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import type { VroMappingPreviewSummary } from "@shared/vroMappingPreview";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 type SetupResponse = {
   tokenConfigured: boolean;
@@ -41,6 +42,9 @@ type PendingOpportunityReview = {
   board_id: string;
   item_id: string;
   item_name: string;
+  status: "pending_review" | "approved";
+  approved_entity_id: string | null;
+  graph_projection_status: "pending" | "failed" | "succeeded" | "not_required";
   source_revision: string;
   mapping_version: string;
   candidate_snapshot: {
@@ -121,6 +125,8 @@ export default function MondayVroIntegrationPage() {
 
 export function MondayVroIntegrationView({ embedded = false }: { embedded?: boolean } = {}) {
   const { id: configId } = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
+  const isAllianzWorkspace = configResolved && configId === ALLIANZ_VRO_CONFIG_ID;
   const queryClient = useQueryClient();
   const [adapterId, setAdapterId] = useState("");
   const [boardId, setBoardId] = useState("");
@@ -137,12 +143,12 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
 
   const setupQuery = useQuery({
     queryKey: ["admin", "monday-vro-setup", configId],
-    enabled: Boolean(configId),
+    enabled: isAllianzWorkspace,
     queryFn: async () => readJson<SetupResponse>(await tenantFetchForConfig(configId, "/api/vro/monday-integration/setup")),
   });
   const opportunityReviewsQuery = useQuery({
     queryKey: ["admin", "monday-vro-opportunity-reviews", configId],
-    enabled: Boolean(configId),
+    enabled: isAllianzWorkspace,
     queryFn: async () => readJson<{ reviews: PendingOpportunityReview[] }>(
       await tenantFetchForConfig(configId, "/api/vro/monday-integration/opportunity-reviews"),
     ),
@@ -150,7 +156,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
   });
   const decisionSyncsQuery = useQuery({
     queryKey: ["admin", "monday-vro-decision-syncs", configId],
-    enabled: Boolean(configId),
+    enabled: isAllianzWorkspace,
     queryFn: async () => readJson<{ decisions: PendingDecisionSync[] }>(
       await tenantFetchForConfig(configId, "/api/vro/monday-integration/decision-syncs"),
     ),
@@ -159,7 +165,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
   const setup = setupQuery.data;
   const ontologyQuery = useQuery({
     queryKey: ["admin", "vro-import-center-ontology", configId],
-    enabled: Boolean(configId),
+    enabled: isAllianzWorkspace,
     queryFn: async () => readJson<ImportOntologyResponse>(await tenantFetchForConfig(configId, "/api/vro/import-center/ontology")),
   });
   const selectedOntologyEntity = ontologyQuery.data?.entityTypes.find(entity => entity.entityType === entityType);
@@ -186,7 +192,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
   ];
   const graphQuery = useQuery({
     queryKey: ["admin", "vro-temporal-graph", configId],
-    enabled: Boolean(configId),
+    enabled: isAllianzWorkspace,
     queryFn: async () => readJson<GraphResponse>(await tenantFetchForConfig(configId, "/api/vro-portfolio/graph?limit=50")),
     refetchOnWindowFocus: true,
   });
@@ -208,7 +214,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
 
   const columnsQuery = useQuery({
     queryKey: ["admin", "monday-vro-board-columns", configId, selectedBoardId],
-    enabled: Boolean(configId && selectedBoardId),
+    enabled: Boolean(isAllianzWorkspace && selectedBoardId),
     queryFn: async () => readJson<BoardColumnsResponse>(
       await tenantFetchForConfig(configId, `/api/vro/monday-integration/boards/${encodeURIComponent(selectedBoardId)}/columns`),
     ),
@@ -420,6 +426,11 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
   return (
     <div className={embedded ? "space-y-6" : "mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8"} data-testid="monday-vro-integration-page">
       {!embedded && <RouteBreadcrumb />}
+      {configResolved && !isAllianzWorkspace && (
+        <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Select the Allianz VRO workspace to use this Monday integration. Requests are paused for other workspaces.
+        </p>
+      )}
       {!embedded && <header>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -500,7 +511,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
               <Button
                 variant="outline"
                 onClick={() => workFormSetupMutation.mutate()}
-                disabled={!selectedAdapterId || workFormSetupMutation.isPending}
+                disabled={!isAllianzWorkspace || !selectedAdapterId || workFormSetupMutation.isPending}
               >
                 {workFormSetupMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 {workFormSetupMutation.isPending ? "Verifying…" : "Set up / verify WorkForm"}
@@ -510,9 +521,9 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
 
           <Card data-testid="monday-vro-pending-opportunities">
             <CardHeader>
-              <CardTitle className="text-base">Staged opportunity submissions</CardTitle>
+              <CardTitle className="text-base">Opportunity review and intake</CardTitle>
               <CardDescription>
-                New WorkForm opportunities are held for human review and are not projected into the canonical graph while pending.
+                Pending submissions wait for human review. Approved submissions are projected into the graph and remain here until VRO Opportunity intake is complete.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -525,13 +536,36 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
               ) : opportunityReviewsQuery.data?.reviews.length ? (
                 <div className="space-y-3">
                   {opportunityReviewsQuery.data.reviews.map(review => (
-                    <article key={review.id} className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
+                    <article
+                      key={review.id}
+                      className={`rounded-md border p-3 ${review.status === "approved"
+                        ? "border-emerald-200 bg-emerald-50/50"
+                        : "border-amber-200 bg-amber-50/50"}`}
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <h3 className="text-sm font-medium text-slate-900">{getPendingOpportunityTitle(review)}</h3>
-                          <p className="mt-1 text-xs text-slate-600">Pending review · Monday item {review.item_id}</p>
+                          <p className="mt-1 text-xs text-slate-600">
+                            {review.status === "approved"
+                              ? "Approved · in graph · VRO intake incomplete"
+                              : "Pending human review"}
+                            {" · Monday item "}{review.item_id}
+                          </p>
                         </div>
-                        <Badge variant="outline" className="border-amber-300 text-amber-800">Not projected</Badge>
+                        <Badge
+                          variant="outline"
+                          className={review.status === "approved"
+                            ? "border-emerald-300 text-emerald-800"
+                            : "border-amber-300 text-amber-800"}
+                        >
+                          {review.status === "approved" && review.graph_projection_status === "succeeded"
+                            ? `In graph · ${review.approved_entity_id || "projected"}`
+                            : review.graph_projection_status === "failed"
+                              ? "Graph projection failed"
+                              : review.status === "approved"
+                                ? "Graph projection pending"
+                                : "Not projected"}
+                        </Badge>
                       </div>
                       <dl className="mt-3 grid gap-2 sm:grid-cols-2">
                         {(review.candidate_snapshot.values || [])
@@ -551,7 +585,8 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                         href={`/value-office?tab=opportunities&create=opportunity&mondayReview=${encodeURIComponent(review.id)}`}
                         className="mt-3 inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50"
                       >
-                        Complete human review in Opportunity intake <ArrowRight className="h-3.5 w-3.5" />
+                        {review.status === "approved" ? "Continue Opportunity intake" : "Complete human review in Opportunity intake"}
+                        {" "}<ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </article>
                   ))}
@@ -595,7 +630,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                       <Button
                         variant="outline"
                         onClick={() => retryDecisionSyncMutation.mutate(decision.id)}
-                        disabled={retryDecisionSyncMutation.isPending}
+                        disabled={!isAllianzWorkspace || retryDecisionSyncMutation.isPending}
                       >
                         {retryDecisionSyncMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                         Retry mirror
@@ -747,7 +782,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                   type="button"
                   variant="outline"
                   onClick={previewMapping}
-                  disabled={previewMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
+                  disabled={!isAllianzWorkspace || previewMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
                     (!modeledColumnId && !notesColumnId && !extraFieldMappings.some(mapping => mapping.columnId && mapping.targetField)) ||
                     Boolean(modeledColumnId && modeledColumnId === notesColumnId)}
                   data-testid="button-preview-monday-mapping"
@@ -757,7 +792,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                 </Button>
                 <Button
                   onClick={() => registerMutation.mutate()}
-                  disabled={registerMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
+                  disabled={!isAllianzWorkspace || registerMutation.isPending || !setup?.adapters.length || !selectedBoardId ||
                     (!modeledColumnId && !notesColumnId && !extraFieldMappings.some(mapping => mapping.columnId && mapping.targetField)) ||
                     (modeledColumnId && modeledColumnId === notesColumnId) || Boolean(activeEndpointForBoard) ||
                     !mappingPreviewIsCurrent}
@@ -812,7 +847,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                       {endpoint.enabled ? "Connected" : "Disconnected"}
                     </Badge>
                     {endpoint.enabled && (
-                      <Button variant="outline" size="sm" onClick={() => disconnectMutation.mutate(endpoint.id)} disabled={disconnectMutation.isPending}>
+                      <Button variant="outline" size="sm" onClick={() => disconnectMutation.mutate(endpoint.id)} disabled={!isAllianzWorkspace || disconnectMutation.isPending}>
                         {disconnectMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
                         Disconnect
                       </Button>
@@ -926,7 +961,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                     type="button"
                     variant="outline"
                     onClick={() => previewGraphResetMutation.mutate()}
-                    disabled={!configId || previewGraphResetMutation.isPending}
+                    disabled={!isAllianzWorkspace || previewGraphResetMutation.isPending}
                   >
                     {previewGraphResetMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                     Preview graph reset
@@ -962,7 +997,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                       type="button"
                       variant="destructive"
                       onClick={() => resetGraphMutation.mutate()}
-                      disabled={graphResetConfirmation !== graphResetPreview.confirmationPhrase || resetGraphMutation.isPending}
+                      disabled={!isAllianzWorkspace || graphResetConfirmation !== graphResetPreview.confirmationPhrase || resetGraphMutation.isPending}
                     >
                       {resetGraphMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                       Delete projected graph
@@ -974,7 +1009,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                         setGraphResetPreview(null);
                         setGraphResetConfirmation("");
                       }}
-                      disabled={resetGraphMutation.isPending}
+                      disabled={!isAllianzWorkspace || resetGraphMutation.isPending}
                     >
                       Cancel
                     </Button>

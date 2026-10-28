@@ -11,10 +11,11 @@ import { Badge } from "@/components/ui/badge";
 import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { tenantFetchForConfig } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { Link } from "wouter";
+import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 type ImportMapping = {
   id: string;
@@ -129,6 +130,8 @@ function statusStyle(status: string) {
 
 export default function VroImportCenterPage() {
   const { id: configId } = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
+  const isAllianzWorkspace = configResolved && configId === ALLIANZ_VRO_CONFIG_ID;
   const { canAdmin } = useAuth();
   const [center, setCenter] = useState<ImportCenterResponse | null>(null);
   const [ontology, setOntology] = useState<OntologyResponse | null>(null);
@@ -159,10 +162,12 @@ export default function VroImportCenterPage() {
   const [sourceTab, setSourceTab] = useState<"workbook" | "monday">("workbook");
 
   const loadData = useCallback(async () => {
-    if (!configId) {
+    if (!configResolved) return;
+    if (configId !== ALLIANZ_VRO_CONFIG_ID) {
       setLoading(false);
       setCenter(null);
       setOntology(null);
+      setPageError("Select the Allianz VRO workspace to use the Import Center.");
       return;
     }
     setLoading(true);
@@ -180,7 +185,7 @@ export default function VroImportCenterPage() {
     } finally {
       setLoading(false);
     }
-  }, [configId]);
+  }, [configId, configResolved]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -447,7 +452,7 @@ export default function VroImportCenterPage() {
             Monday / MCP source mapping
           </Link>
           {sourceTab === "workbook" && (
-            <Button variant="outline" onClick={() => void loadData()} disabled={loading || !configId} aria-label="Refresh import center">
+            <Button variant="outline" onClick={() => void loadData()} disabled={loading || !isAllianzWorkspace} aria-label="Refresh import center">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
               Refresh
             </Button>
@@ -524,7 +529,7 @@ export default function VroImportCenterPage() {
                 className="sr-only"
                 type="file"
                 accept=".xlsx,.xls,.csv"
-                disabled={busy === "upload"}
+                disabled={!isAllianzWorkspace || busy === "upload"}
                 onChange={event => {
                   const file = event.currentTarget.files?.[0];
                   void inspectWorkbook(file);
@@ -584,7 +589,7 @@ export default function VroImportCenterPage() {
                   </div>
                   <Button
                     onClick={() => void stageWorkbook()}
-                    disabled={busy !== "" || !selectedSheetName || selectedSheetStaged || headerRow < (selectedWorkbookSheet?.startRow || 1) || dataStartRow <= headerRow || dataEndRow < dataStartRow || dataEndRow > (selectedWorkbookSheet?.endRow || dataEndRow)}
+                    disabled={!isAllianzWorkspace || busy !== "" || !selectedSheetName || selectedSheetStaged || headerRow < (selectedWorkbookSheet?.startRow || 1) || dataStartRow <= headerRow || dataEndRow < dataStartRow || dataEndRow > (selectedWorkbookSheet?.endRow || dataEndRow)}
                   >
                     {busy === "upload" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                     {selectedSheetStaged ? "Worksheet already staged" : "Stage selected worksheet"}
@@ -770,7 +775,7 @@ export default function VroImportCenterPage() {
                   </div>
                   <Button
                     onClick={() => void saveMapping()}
-                    disabled={busy !== "" || !entityType || !mappingName.trim() || !sourceKeyColumn || !displayNameColumn || !fieldMaps.some(field => field.sourceColumn && field.targetField === "title")}
+                    disabled={!isAllianzWorkspace || busy !== "" || !entityType || !mappingName.trim() || !sourceKeyColumn || !displayNameColumn || !fieldMaps.some(field => field.sourceColumn && field.targetField === "title")}
                   >
                     {busy === "save" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Save mapping
@@ -794,11 +799,11 @@ export default function VroImportCenterPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={() => void previewBatch()} disabled={busy !== "" || !selectedBatchId || !selectedMappingId}>
+                <Button onClick={() => void previewBatch()} disabled={!isAllianzWorkspace || busy !== "" || !selectedBatchId || !selectedMappingId}>
                   {busy === "preview" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                   Preview selected batch
                 </Button>
-                <Button onClick={() => void applyBatch()} disabled={!canApply || busy !== ""}>
+                <Button onClick={() => void applyBatch()} disabled={!isAllianzWorkspace || !canApply || busy !== ""}>
                   {busy === "apply" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                   Apply source rows to graph
                 </Button>

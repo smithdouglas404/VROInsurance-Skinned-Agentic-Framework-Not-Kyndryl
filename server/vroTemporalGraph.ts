@@ -117,6 +117,8 @@ async function createVroTemporalGraphSchema() {
     ON vro_graph_entity_versions(config_id, idempotency_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_entity_versions_history_idx
     ON vro_graph_entity_versions(config_id, entity_id, recorded_at)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_entity_versions_supersedes_idx
+    ON vro_graph_entity_versions(config_id, supersedes_entity_version_id, recorded_at)`);
 
   await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_graph_facts (
     id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -155,6 +157,8 @@ async function createVroTemporalGraphSchema() {
     ON vro_graph_facts(config_id, entity_id, recorded_at)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_facts_source_history_idx
     ON vro_graph_facts(config_id, source_system, source_record_key, recorded_at)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_facts_supersedes_idx
+    ON vro_graph_facts(config_id, supersedes_fact_id, recorded_at)`);
 
   await db.execute(sql`CREATE TABLE IF NOT EXISTS vro_graph_relationships (
     id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -186,6 +190,8 @@ async function createVroTemporalGraphSchema() {
     ON vro_graph_relationships(config_id, subject_entity_id, predicate, recorded_at)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_relationships_object_idx
     ON vro_graph_relationships(config_id, object_entity_id, predicate, recorded_at)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS vro_graph_relationships_supersedes_idx
+    ON vro_graph_relationships(config_id, supersedes_relationship_id, recorded_at)`);
 }
 
 function hash(value: string): string {
@@ -1325,56 +1331,58 @@ export async function readVroTemporalGraph(configId: string, options: VroGraphRe
       ? sql`AND r.subject_entity_id IN (${reachableFilter}) AND r.object_entity_id IN (${reachableFilter})`
       : sql`AND (r.subject_entity_id=${options.entityId} OR r.object_entity_id=${options.entityId})`
     : sql``;
-  const entities = await db.execute(sql`
-    SELECT e.id, e.config_id, e.entity_type, e.canonical_key,
-      CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.display_name ELSE COALESCE(ev.display_name, e.display_name) END AS display_name,
-      e.source_system, e.source_record_key,
-      CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.source_identity ELSE COALESCE(ev.source_identity, e.source_identity) END AS source_identity,
-      e.created_at, e.updated_at,
-      ev.id AS metadata_version_id, ev.recorded_at AS metadata_recorded_at,
-      ev.mapping_version AS metadata_mapping_version, ev.ontology_version AS metadata_ontology_version,
-      (ev.id IS NOT NULL) AS metadata_version_available
-    FROM vro_graph_entities e
-    LEFT JOIN LATERAL (
-      SELECT ev.* FROM vro_graph_entity_versions ev
-      WHERE ev.config_id=e.config_id AND ev.entity_id=e.id
-        ${entityVersionRecordedFilter} ${entityVersionEffectiveFilter} ${entityVersionSupersededFilter}
-      ORDER BY ev.recorded_at DESC, ev.id DESC LIMIT 1
-    ) ev ON TRUE
-    WHERE e.config_id=${configId} ${entityFilter} ${entityRecordedFilter}
-    ORDER BY e.updated_at DESC, e.id
-    LIMIT ${limit}
-  `);
-  const facts = await db.execute(sql`
-    SELECT f.* FROM vro_graph_facts f
-    WHERE f.config_id=${configId} ${factEntityFilter} ${factRecordedFilter}
-      ${factSupersededFilter}
-      AND (f.valid_from IS NULL OR f.valid_from <= ${effectiveAsOf})
-      AND (f.valid_to IS NULL OR f.valid_to > ${effectiveAsOf})
-      AND EXISTS (
-        SELECT 1 FROM vro_graph_entities fact_entity
-        WHERE fact_entity.id=f.entity_id AND fact_entity.config_id=f.config_id
-      )
-    ORDER BY f.recorded_at DESC, f.id
-    LIMIT ${limit}
-  `);
-  const relationships = await db.execute(sql`
-    SELECT r.* FROM vro_graph_relationships r
-    WHERE r.config_id=${configId} ${relationshipFilter} ${relationshipRecordedFilter}
-      ${relationshipSupersededFilter}
-      AND (r.valid_from IS NULL OR r.valid_from <= ${effectiveAsOf})
-      AND (r.valid_to IS NULL OR r.valid_to > ${effectiveAsOf})
-      AND EXISTS (
-        SELECT 1 FROM vro_graph_entities subject_entity
-        WHERE subject_entity.id=r.subject_entity_id AND subject_entity.config_id=r.config_id
-      )
-      AND EXISTS (
-        SELECT 1 FROM vro_graph_entities object_entity
-        WHERE object_entity.id=r.object_entity_id AND object_entity.config_id=r.config_id
-      )
-    ORDER BY r.recorded_at DESC, r.id
-    LIMIT ${limit}
-  `);
+  const [entities, facts, relationships] = await Promise.all([
+    db.execute(sql`
+      SELECT e.id, e.config_id, e.entity_type, e.canonical_key,
+        CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.display_name ELSE COALESCE(ev.display_name, e.display_name) END AS display_name,
+        e.source_system, e.source_record_key,
+        CASE WHEN ${Boolean(options.recordedAsOf)} THEN ev.source_identity ELSE COALESCE(ev.source_identity, e.source_identity) END AS source_identity,
+        e.created_at, e.updated_at,
+        ev.id AS metadata_version_id, ev.recorded_at AS metadata_recorded_at,
+        ev.mapping_version AS metadata_mapping_version, ev.ontology_version AS metadata_ontology_version,
+        (ev.id IS NOT NULL) AS metadata_version_available
+      FROM vro_graph_entities e
+      LEFT JOIN LATERAL (
+        SELECT ev.* FROM vro_graph_entity_versions ev
+        WHERE ev.config_id=e.config_id AND ev.entity_id=e.id
+          ${entityVersionRecordedFilter} ${entityVersionEffectiveFilter} ${entityVersionSupersededFilter}
+        ORDER BY ev.recorded_at DESC, ev.id DESC LIMIT 1
+      ) ev ON TRUE
+      WHERE e.config_id=${configId} ${entityFilter} ${entityRecordedFilter}
+      ORDER BY e.updated_at DESC, e.id
+      LIMIT ${limit}
+    `),
+    db.execute(sql`
+      SELECT f.* FROM vro_graph_facts f
+      WHERE f.config_id=${configId} ${factEntityFilter} ${factRecordedFilter}
+        ${factSupersededFilter}
+        AND (f.valid_from IS NULL OR f.valid_from <= ${effectiveAsOf})
+        AND (f.valid_to IS NULL OR f.valid_to > ${effectiveAsOf})
+        AND EXISTS (
+          SELECT 1 FROM vro_graph_entities fact_entity
+          WHERE fact_entity.id=f.entity_id AND fact_entity.config_id=f.config_id
+        )
+      ORDER BY f.recorded_at DESC, f.id
+      LIMIT ${limit}
+    `),
+    db.execute(sql`
+      SELECT r.* FROM vro_graph_relationships r
+      WHERE r.config_id=${configId} ${relationshipFilter} ${relationshipRecordedFilter}
+        ${relationshipSupersededFilter}
+        AND (r.valid_from IS NULL OR r.valid_from <= ${effectiveAsOf})
+        AND (r.valid_to IS NULL OR r.valid_to > ${effectiveAsOf})
+        AND EXISTS (
+          SELECT 1 FROM vro_graph_entities subject_entity
+          WHERE subject_entity.id=r.subject_entity_id AND subject_entity.config_id=r.config_id
+        )
+        AND EXISTS (
+          SELECT 1 FROM vro_graph_entities object_entity
+          WHERE object_entity.id=r.object_entity_id AND object_entity.config_id=r.config_id
+        )
+      ORDER BY r.recorded_at DESC, r.id
+      LIMIT ${limit}
+    `),
+  ]);
   return {
     entities: entities.rows,
     facts: facts.rows,

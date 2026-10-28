@@ -21,14 +21,14 @@ import { SideNotificationPanel } from "@/components/SideNotificationPanel";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { CurrencyProvider } from "@/lib/currency-context";
-import { CompanyConfigProvider, useCompanyConfig } from "@/lib/company-config-context";
+import { CompanyConfigProvider, useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { SidebarProvider } from "@/hooks/useSidebar";
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from "framer-motion";
 import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
-import { isUnifiedWorkbenchV2Screen } from "@/lib/dashboardLanding";
+import { isUnifiedWorkbenchV2Screen, rootEntryPath } from "@/lib/dashboardLanding";
 import UnifiedWorkbenchV2Page from "@/pages/UnifiedWorkbenchV2Page";
 import ValueProposition from "@/pages/value-proposition";
 import SegmentPage from "@/pages/SegmentPage";
@@ -67,7 +67,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 function Router() {
   return (
     <Switch>
-      <Route path="/"><Redirect to="/home" /></Route>
+      <Route path="/" component={RootLanding} />
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={DashboardLanding} />
       <Route path="/value-office" component={UnifiedWorkbenchV2Page} />
@@ -115,6 +115,7 @@ function Router() {
       <Route path="/settings" component={SettingsPage} />
       <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
       <Route path="/admin/ai-cost-settings" component={AdminAICostSettingsPage} />
+      <Route path="/admin"><Redirect to="/admin/import-center" /></Route>
       <Route path="/admin/monday-vro" component={MondayVroIntegrationPage} />
       <Route path="/admin/import-center" component={VroImportCenterPage} />
       <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
@@ -128,8 +129,21 @@ function Router() {
 
 function DashboardLanding() {
   const company = useCompanyConfig();
+  const companyResolved = useCompanyConfigResolved();
+  if (!companyResolved) {
+    return <div className="min-h-screen bg-slate-50 p-8 text-sm text-slate-600" role="status" aria-busy="true">Loading workspace…</div>;
+  }
   if (company.id === ALLIANZ_VRO_CONFIG_ID) return <UnifiedWorkbenchV2Page />;
   return <Dashboard />;
+}
+
+function RootLanding() {
+  const company = useCompanyConfig();
+  const companyResolved = useCompanyConfigResolved();
+  if (!companyResolved) {
+    return <div className="min-h-screen bg-slate-50 p-8 text-sm text-slate-600" role="status" aria-busy="true">Loading workspace…</div>;
+  }
+  return <Redirect to={rootEntryPath(company.id)} />;
 }
 
 function GlobalAIOverlay() {

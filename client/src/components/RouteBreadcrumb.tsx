@@ -1,4 +1,6 @@
 import { Link, useLocation } from 'wouter';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
+import { dashboardEntryPath } from '@/lib/dashboardLanding';
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -56,13 +58,18 @@ interface RouteBreadcrumbProps {
 
 export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbProps) {
   const [location] = useLocation();
+  const company = useCompanyConfig();
+  const companyResolved = useCompanyConfigResolved();
 
   if (location === '/' || location === '/home') return null;
 
   const segments = location.split('/').filter(Boolean);
   if (segments.length === 0) return null;
 
-  const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/home' }];
+  const crumbs: { label: string; href: string }[] = [{
+    label: 'Home',
+    href: companyResolved ? dashboardEntryPath(company.id) : '/dashboard',
+  }];
 
   const parentOverride = routeParents[location];
   if (parentOverride) {

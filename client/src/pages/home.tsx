@@ -3,13 +3,14 @@ import { Link, useLocation } from "wouter";
 import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/CompanyLogo";
-import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { dashboardEntryPath } from "@/lib/dashboardLanding";
 import defaultHeroImage from "@assets/generated_images/default_hero_background.png";
 
 export default function Home() {
   const [, navigate] = useLocation();
   const config = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
 
   const heroImage = config.heroImageUrl || defaultHeroImage;
   const configuredTagline = config.tagline?.trim();
@@ -72,6 +73,7 @@ export default function Home() {
                   className="h-14 px-8 text-lg bg-white hover:bg-blue-50 border-0"
                   style={{ color: primaryColor }}
                   onClick={() => navigate(dashboardEntryPath(config.id))}
+                  disabled={!configResolved}
                   data-testid="button-explore-dashboard"
                 >
                   Come Explore <ArrowRight className="ml-2 h-5 w-5" />

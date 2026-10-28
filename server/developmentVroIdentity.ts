@@ -23,6 +23,8 @@ const workspaceExactPaths = new Set([
   "/api/vro/asana/sync", "/api/vro/asana/sync/settings", "/api/vro/asana/sync/refresh", "/api/vro/asana/sync/link",
   "/api/vro/focus-billing", "/api/vro/focus-billing/import",
   "/api/vro/monday-integration/setup", "/api/vro/monday-integration/opportunity-reviews",
+  "/api/vro/monday-integration/decision-syncs",
+  "/api/vro/monday-integration/graph-reset-preview", "/api/vro/monday-integration/graph-reset",
   "/api/vro/monday-integration/workforms/setup", "/api/vro/monday-integration/preview",
   "/api/vro/monday-integration/webhooks/register",
   "/api/vro/import-center", "/api/vro/import-center/ontology",
