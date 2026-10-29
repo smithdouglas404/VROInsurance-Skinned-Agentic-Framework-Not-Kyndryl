@@ -23,3 +23,8 @@ The owner chose a 10px smallest size and 13px body text over the task's original
 The approved V2 Unified Workbench is available at `/value-office` and as Allianz's `/dashboard` landing screen. Other tenants keep the legacy `/dashboard`. The Allianz Home CTA and V2 internal exits use `/value-office`; nested legacy dashboard routes remain unchanged.
 **Why:** The owner asked for the old Allianz dashboard/menu to be replaced by the approved V2 screen with its bottom navigation, while preserving other tenants' legacy dashboards.
 **How to apply:** Keep both Allianz entry URLs rendering V2, maintain the bottom V2 navigation, and do not migrate nested legacy routes without owner direction.
+
+## Screen-by-screen design review (owner-confirmed 2026-10-29)
+After each screen design, present and focus that exact preview, then pause until the owner confirms they can see it before asking which screen comes next. Approval of one screen's direction does not mean the next screen has been reviewed.
+**Why:** The owner said the Business Case preview had not been seen when asked to choose the next screen.
+**How to apply:** In Designer, show the current frame and wait for the owner's feedback before moving to another screen or requesting a next-screen choice.
