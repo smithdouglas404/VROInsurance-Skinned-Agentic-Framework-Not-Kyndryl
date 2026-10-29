@@ -37,6 +37,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { GovernedValueRecord } from "./GovernedValueRecord";
 import "./UniversalValueWorkspaceV2.css";
 
 type StageId = "discover" | "plan" | "execute" | "measure" | "optimize";
@@ -86,7 +87,7 @@ const stages: {
 }[] = [
   { id: "discover", label: "Discover", recordType: "Opportunity", skill: "Discovery assessment", count: "3 opportunities" },
   { id: "plan", label: "Plan", recordType: "Business Case", skill: "Investment review", count: "19 cases" },
-  { id: "execute", label: "Execute", recordType: "Project", skill: "BMAD · post-approval", count: "Project workspace" },
+  { id: "execute", label: "Execute", recordType: "Project", skill: "BMAD · before project review", count: "Project workspace" },
   { id: "measure", label: "Measure", recordType: "KPI & value", skill: "Value monitoring", count: "4 stream measures" },
   { id: "optimize", label: "Optimize", recordType: "Agent + human review", skill: "Agent → HITL", count: "Human decision" },
 ];
@@ -1216,12 +1217,12 @@ export default function UniversalValueWorkspaceV2({
   </div>;
 
   const renderInboxScreen = () => <div className="uv2-screen-view">
-    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · HUMAN CONTROL</span><h2>Action Inbox</h2><p>Human approval and oversight are first-class workflow destinations.</p></div><span className="uv2-status uv2-status--pending">2 gates to inspect</span></div>
+    <div className="uv2-screen-heading"><div><span className="uv2-eyebrow">VALUE REALIZATION · HUMAN CONTROL</span><h2>Action Inbox</h2><p>Local preview queues appear only after a saved record is submitted. No active review count or decision history is supplied.</p></div><span className="uv2-status uv2-status--neutral">Gate process</span></div>
     <div className="uv2-inbox-screen-tabs" role="tablist" aria-label="Action Inbox views"><button className={inboxMode === "approvals" ? "is-selected" : ""} onClick={() => setInboxMode("approvals")} type="button"><ShieldCheck size={15} /> Approvals</button><button className={inboxMode === "oversight" ? "is-selected" : ""} onClick={() => setInboxMode("oversight")} type="button"><Eye size={15} /> Oversight</button></div>
     {inboxMode === "approvals" ? <div className="uv2-approval-list">
-      <article className="uv2-approval-card"><span className="uv2-approval-icon"><Lightbulb size={17} /></span><div><span className="uv2-eyebrow">OPPORTUNITY GATE · HUMAN REVIEW</span><h3>Opportunity GO / hold / no-go</h3><p>Review the selected intake, assessment answers and supporting evidence before permitting Business Case creation.</p><small>{selectedJourney.title} · {selectedJourney.opportunity?.status || "No linked opportunity"}</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("opportunities"); setActiveStage("discover"); }} type="button">Review opportunity <ArrowRight size={13} /></button></article>
-      <article className="uv2-approval-card"><span className="uv2-approval-icon is-funding"><Landmark size={17} /></span><div><span className="uv2-eyebrow">FUNDING GATE · SEPARATE DECISION</span><h3>Investment / funding approval</h3><p>Funding decision is independent of sponsor and opportunity review. An approved funded case may create its linked project.</p><small>{selectedJourney.businessCase?.id || "No selected Business Case"} · decision not inferred</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("cases"); setActiveStage("plan"); }} type="button">Review case <ArrowRight size={13} /></button></article>
-      <article className="uv2-approval-card"><span className="uv2-approval-icon"><FolderKanban size={17} /></span><div><span className="uv2-eyebrow">PROJECT ACCEPTANCE</span><h3>Project approval / activation</h3><p>Draft or pending project status remains separate from funded Business Case status and requires its own human review.</p><small>Project acceptance precedes the BMAD launch action.</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("program"); setProgramFilter("Pending Approval"); }} type="button">Open Program Management <ArrowRight size={13} /></button></article>
+      <article className="uv2-approval-card"><span className="uv2-approval-icon"><Lightbulb size={17} /></span><div><span className="uv2-eyebrow">OPPORTUNITY GATE · HUMAN REVIEW</span><h3>Opportunity GO / hold / no-go</h3><p>Gate definition only. A source status is not a current decision; submit a saved Opportunity to create a local preview review item.</p><small>{selectedJourney.title} · imported label: {selectedJourney.opportunity?.status || "No linked opportunity"}</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("opportunities"); setActiveStage("discover"); }} type="button">Open Opportunity <ArrowRight size={13} /></button></article>
+      <article className="uv2-approval-card"><span className="uv2-approval-icon is-funding"><Landmark size={17} /></span><div><span className="uv2-eyebrow">FUNDING GATE · SEPARATE DECISION</span><h3>Executive recommendation, then funding acceptance</h3><p>These are separate human gates. No active funding request or decision is inferred from an imported Case label.</p><small>{selectedJourney.businessCase?.id || "No selected Business Case"} · imported label only</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("cases"); setActiveStage("plan"); }} type="button">Open Business Case <ArrowRight size={13} /></button></article>
+      <article className="uv2-approval-card"><span className="uv2-approval-icon"><FolderKanban size={17} /></span><div><span className="uv2-eyebrow">PROJECT APPROVAL · SEPARATE GATE</span><h3>Project approval / activation</h3><p>Draft or pending project status remains separate from funded Business Case status and requires its own human review.</p><small>A reviewed BMAD draft is prepared before project submission; approval remains later.</small></div><button className="uv2-button uv2-button--soft" onClick={() => { setActiveNav("program"); setProgramFilter("Pending Approval"); }} type="button">Open Program Management <ArrowRight size={13} /></button></article>
     </div> : <div className="uv2-oversight-screen"><h3>Oversight queue</h3><div className="uv2-oversight-entry"><Sparkles size={16} /><span><b>Agent recommendations</b><small>Advisory output only; no source record changes or decisions.</small></span><span className="uv2-mini-state">Review</span></div><div className="uv2-oversight-entry"><Activity size={16} /><span><b>Benefit evidence &amp; source trace</b><small>Inspect formula, baseline, assumptions, source and validation state.</small></span><button onClick={() => setAgentTab("math")} type="button">Inspect</button></div><div className="uv2-oversight-entry"><Clock3 size={16} /><span><b>Delivery flow signals</b><small>Cycle time, WIP and flow efficiency inform delivery health, not benefit realization.</small></span><span className="uv2-mini-state">Monitor</span></div></div>}
   </div>;
 
@@ -1373,10 +1374,10 @@ export default function UniversalValueWorkspaceV2({
             <div>
               <span className="uv2-eyebrow">ALLIANZ VALUE OFFICE · UNIFIED WORKBENCH</span>
               <h1>{activeNav === "overview" ? "Portfolio cockpit" : activeNav === "explore" ? "Explore Portfolio" : activeNav === "opportunities" ? "Opportunity workspace" : activeNav === "cases" ? "Business / Investment Cases" : activeNav === "kpis" ? "KPI Tracking & Project Mapping" : activeNav === "skills" ? "Skills Library" : activeNav === "inbox" ? "Action Inbox" : activeNav === "program" ? "Program Management" : activeNav === "projects" ? "Project workspace" : "Unified value realization"}</h1>
-              <p>{activeNav === "opportunities" ? "Inspect supplied intake, value-stream and review evidence; unavailable fields stay explicit." : "Connected work, linked records and human decisions in one shared context."}</p>
+              <p>{activeNav === "opportunities" ? "Edit Opportunity planning fields and submit for local preview review; imported status does not confirm a current decision." : activeNav === "cases" ? "Edit investment planning and inspect distinct local executive and funding review gates; source decisions are not inferred." : "Connected work, linked records and human decisions in one shared context."}</p>
             </div>
             <div className="uv2-main-header-actions">
-              <button className="uv2-health-chip" onClick={() => { setActiveNav("inbox"); setInboxMode("oversight"); }} type="button"><span className="uv2-health-dot" /> Review queue <b>2</b></button>
+              <button className="uv2-health-chip" onClick={() => { setActiveNav("inbox"); setInboxMode("oversight"); }} type="button">Review gates</button>
               <button className="uv2-more-button" aria-label="Workspace actions" onClick={() => setPaletteOpen(true)} type="button"><MoreHorizontal size={18} /></button>
             </div>
           </div>
@@ -1407,8 +1408,8 @@ export default function UniversalValueWorkspaceV2({
           </>}
           {activeNav === "overview" && renderPortfolio()}
           {activeNav === "explore" && renderPortfolio(true)}
-          {activeNav === "opportunities" && renderOpportunities()}
-          {activeNav === "cases" && renderCases()}
+          {activeNav === "opportunities" && <GovernedValueRecord mode="opportunity" embedded />}
+          {activeNav === "cases" && <GovernedValueRecord mode="case" embedded />}
           {activeNav === "kpis" && renderKpis()}
           {activeNav === "skills" && renderSkills()}
           {activeNav === "inbox" && renderInboxScreen()}
@@ -1493,7 +1494,7 @@ export default function UniversalValueWorkspaceV2({
           <button className={`uv2-bottom-item ${["opportunities", "cases", "explore"].includes(activeNav) ? "is-active" : ""}`} aria-expanded={menuGroup === "value"} onClick={() => setMenuGroup((g) => g === "value" ? null : "value")} type="button"><Layers size={17} /><span>Value Realization</span>{menuGroup === "value" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
           <button className={`uv2-bottom-item ${["projects", "kpis", "program", "skills"].includes(activeNav) ? "is-active" : ""}`} aria-expanded={menuGroup === "connected"} onClick={() => setMenuGroup((g) => g === "connected" ? null : "connected")} type="button"><GitBranch size={17} /><span>Connected work</span>{menuGroup === "connected" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
           <span className="uv2-bottom-spacer" />
-          <button className={`uv2-bottom-item ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setMenuGroup(null); setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span><b>2</b></button>
+          <button className={`uv2-bottom-item ${activeNav === "inbox" ? "is-active" : ""}`} onClick={() => { setMenuGroup(null); setActiveNav("inbox"); setInboxMode("approvals"); }} type="button"><Inbox size={17} /><span>Action Inbox</span></button>
           <button className="uv2-bottom-item" onClick={() => notify("Workspace settings are part of the shared application shell.")} type="button"><Settings size={17} /><span>Settings</span></button>
         </div>
       </nav>

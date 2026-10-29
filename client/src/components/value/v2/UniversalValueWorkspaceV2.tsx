@@ -485,6 +485,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
     setNewOpportunityOpen(false);
     setActiveNav("opportunities");
     setActiveStage("discover");
+    setLocation("/value-office?tab=opportunities&create=opportunity");
   };
   const openInbox = () => {
     if (isDesignSample) {
@@ -1445,7 +1446,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
         <button className="uv2-avatar" aria-label="Open account">VO</button>
       </header>
 
-      <div className={`uv2-workspace ${isFullScreenView ? "uv2-workspace--screen" : ""}`}>
+      <div className={`uv2-workspace ${isFullScreenView ? "uv2-workspace--screen" : ""} ${["opportunities", "cases"].includes(activeNav) ? "uv2-workspace--record" : ""}`}>
         <aside className="uv2-records-panel">
           <div className="uv2-stream-context">
             <button className="uv2-stream-context-toggle" aria-expanded={streamExpanded} onClick={() => setStreamExpanded((open) => !open)} type="button"><span className="uv2-eyebrow">VALUE STREAM · CROSS-CUTTING</span>{streamExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>

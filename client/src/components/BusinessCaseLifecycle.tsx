@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { activeSkillPins, defaultValueSkillPins, suggestValueSkills, valueSkillProfile } from "@shared/valueSkillLibrary";
 import type { ValueSkill } from "@shared/valueOperations";
-import { calculateCaseFinancials, isOpportunityRecord, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery, projectOpportunityValidationIssues } from "@shared/businessCaseLifecycle";
+import { calculateCaseFinancials, isOpportunityRecord, canCreateBusinessCaseFromOpportunity, hasCompletedGuidedDiscovery, canContinueGuidedDiscovery, projectOpportunityValidationIssues } from "@shared/businessCaseLifecycle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
@@ -22,6 +22,8 @@ import { LiveProjectKpis } from "@/components/value/LiveProjectKpis";
 import { VroPlanningWorkbook } from "@/components/value/VroPlanningWorkbook";
 import type { WorkbookCaseReview } from "@/lib/vroPlanningWorkbook";
 import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
+import { LifecycleWorkspaceProgress, LifecycleWorkspaceTabs, type LifecycleWorkspaceTab } from "@/components/value/LifecycleWorkspaceNavigation";
+import { ProductManagementProjectCard } from "@/components/value/ProductManagementProjectCard";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
   "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
@@ -63,6 +65,7 @@ type LifecycleReply = {
   cases: {
     businessCase: { id: string; name: string };
     lifecycle: BusinessCaseLifecycle;
+    projectApprovalReviewId?: string;
     sourceDocuments: { id: string; filename: string; mimeType: string; fileSize: number; pageCount: number | null; originalAvailable: boolean; createdAt: string }[];
   }[];
   divisions: { id: string; name: string }[];
@@ -207,6 +210,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("case"));
   const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
   const [editing, setEditing] = useState(false);
+  const [workspaceTab, setWorkspaceTab] = useState<LifecycleWorkspaceTab>("overview");
+  const [showRecordPicker, setShowRecordPicker] = useState(false);
+  useEffect(() => { setWorkspaceTab("overview"); }, [selectedId, editing]);
   const [pendingAsanaSource, setPendingAsanaSource] = useState<{ taskGid: string; fingerprint: string } | null>(null);
   const [pendingAsanaReviewId, setPendingAsanaReviewId] = useState<string | null>(null);
   const [pendingMondayReviewId, setPendingMondayReviewId] = useState<string | null>(null);
@@ -583,9 +589,22 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     } else if (create === "business-case" && view === "business-cases" && opportunityChoices.data) {
       if (processedCreateAction.current === `${view}:${create}`) return;
       processedCreateAction.current = `${view}:${create}`;
+      const sourceId = new URLSearchParams(search).get("sourceOpportunity");
+      const source = sourceId ? opportunityChoices.data.opportunities.find(item => item.id === sourceId) : undefined;
+      if (sourceId && !source) {
+        toast.error("This Opportunity is not eligible for a new Business Case. A current sponsor GO and no existing linked Business Case are required.");
+        return;
+      }
       startNew("business-case");
+      if (source) {
+        const copied = { ...structuredClone(source.intake), entryPoint: "business-case" as const };
+        setSelectedOpportunityId(source.id);
+        setForm(copied);
+        setSelectedMeasureId(copied.measures[0]?.id || "");
+      }
       const nextSearch = new URLSearchParams(search);
       nextSearch.delete("create");
+      nextSearch.delete("sourceOpportunity");
       setLocation(`${window.location.pathname}${nextSearch.toString() ? `?${nextSearch}` : ""}`);
     }
   }, [search, view, editing, data.isLoading, data.isError, data.data, opportunityChoices.data, setLocation]);
@@ -710,6 +729,10 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
        <Button variant="outline" onClick={() => { setEditing(false); setPendingSourceDocuments([]); setSourceUploadError(""); }}>Back to pipeline</Button>
     </div>
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+    {workbench && <>
+      <div className="lifecycle-workspace-progress"><strong>Capture → confirmed Skills → human review → governed handoff</strong><p className="text-sm mt-2">Save the information available now. Skills raise questions and recommendations; only the authorized person in Action Inbox advances the record. Saving does not approve funding or activate a project.</p></div>
+      <LifecycleWorkspaceTabs active={workspaceTab} onChange={setWorkspaceTab} editing opportunity={earlyOpportunity} />
+    </>}
     {!lifecycle && form.entryPoint === "business-case" && <Card>
       <CardHeader><CardTitle>Start from a saved Project Opportunity</CardTitle></CardHeader>
       <CardContent className="space-y-3">
@@ -746,7 +769,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       </CardContent>
     </Card>}
      {earlyOpportunity ? <>
-     <Card><CardHeader><CardTitle>Project Opportunity</CardTitle></CardHeader><CardContent className="space-y-4">
+     <div hidden={workbench && workspaceTab !== "overview"}><Card><CardHeader><CardTitle>Project Opportunity</CardTitle></CardHeader><CardContent className="space-y-4">
        <label className="block space-y-1.5"><Label htmlFor="opportunity-title">Title</Label><Input id="opportunity-title" required maxLength={180} value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
        <label className="block space-y-1.5"><Label htmlFor="opportunity-description">Basic description</Label><Textarea id="opportunity-description" required rows={4} maxLength={4000} value={form.problem} onChange={e => updateForm("problem", e.target.value)} /></label>
        <label className="block space-y-1.5"><Label htmlFor="opportunity-segment">Business segment</Label><select id="opportunity-segment" required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.divisionId} onChange={e => updateForm("divisionId", e.target.value)}>
@@ -757,7 +780,17 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isRegulatory} onChange={e => updateForm("isRegulatory", e.target.checked)} />This opportunity is regulatory in nature</label>
        {classificationError && <p role="alert" className="text-sm text-destructive">{classificationError}</p>}
      </CardContent></Card>
-     <Card><CardHeader><CardTitle>Optional estimates and supporting information</CardTitle></CardHeader><CardContent className="space-y-4">
+       {workbench && <Card className="mt-4"><CardHeader><CardTitle>Progressive planning detail</CardTitle><p className="text-xs text-muted-foreground">Add what is known now. These optional fields carry into the linked Business Case; they do not add mandatory intake requirements.</p></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
+         {([
+           ["sponsor", "Business sponsor"], ["businessOwner", "Business owner"], ["intendedOutcome", "Intended business outcome"],
+           ["scope", "Scope and exclusions"], ["alternatives", "Alternatives, including doing nothing"],
+           ["dependencies", "Dependencies"], ["risksAndMitigations", "Risks and mitigations"],
+         ] as const).map(([key, label]) => <label key={key} className="space-y-1"><Label>{label}</Label><Textarea value={form[key]} onChange={event => updateForm(key, event.target.value)} /></label>)}
+         <label className="space-y-1"><Label>Value Stream</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.valueStreamId || ""} onChange={event => updateForm("valueStreamId", event.target.value || null)}><option value="">Not yet selected</option>{data.data?.valueStreams.map(stream => <option key={stream.id} value={stream.id}>{stream.name}</option>)}</select></label>
+         <label className="space-y-1 md:col-span-2"><Label>Applicable regulations and controls · comma separated</Label><Textarea value={(form.regulatoryContext || []).join(", ")} onChange={event => updateForm("regulatoryContext", event.target.value.split(",").map(tag => tag.trim()).filter(Boolean))} /></label>
+       </CardContent></Card>}
+     </div>
+     <div hidden={workbench && workspaceTab !== "investment"}><Card><CardHeader><CardTitle>Optional estimates and supporting information</CardTitle></CardHeader><CardContent className="space-y-4">
        <div className="grid gap-3 md:grid-cols-2">
          <label className="space-y-1.5"><Label htmlFor="opportunity-investment">Requested investment ({form.currency})</Label><Input id="opportunity-investment" type="number" min="0" step="any" placeholder="Optional" value={form.investment ?? ""} onChange={e => updateForm("investment", e.target.value === "" ? null : Number(e.target.value))} /></label>
          <label className="space-y-1.5"><Label htmlFor="opportunity-roi">Indicative return estimate</Label><Input id="opportunity-roi" placeholder="Optional; include value, percentage or range" value={form.indicativeReturnEstimate} onChange={e => updateForm("indicativeReturnEstimate", e.target.value)} /></label>
@@ -787,6 +820,8 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
            </div>)}
          </div>}
        </div>
+     </CardContent></Card></div>
+     <div hidden={workbench}><Card><CardHeader><CardTitle>Planning Skills and confirmation</CardTitle></CardHeader><CardContent>
        <div className="rounded-md border p-3">
          <div className="flex flex-wrap items-start justify-between gap-3">
            <div><p className="text-sm font-medium">Planning skills</p><p className="mt-1 text-xs text-muted-foreground">Suggested from the selected segment, opportunity type and regulatory flag. A person confirms the skills before they run.</p></div>
@@ -808,8 +843,8 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
          {bundleError && <p role="alert" className="mt-2 text-sm text-destructive">{bundleError}</p>}
          <p className="mt-3 text-xs text-muted-foreground">After submission, the confirmed discovery skill reviews the saved opportunity and new evidence, raises questions and makes recommendations. It does not edit the submission.</p>
        </div>
-     </CardContent></Card>
-     </> : <Card><CardHeader><CardTitle>{form.entryPoint === "business-case" ? "Business Case details and placement" : "Business Case details and placement"}</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
+     </CardContent></Card></div>
+     </> : <div hidden={workbench && workspaceTab !== "overview"}><Card><CardHeader><CardTitle>{form.entryPoint === "business-case" ? "Business Case details and placement" : "Business Case details and placement"}</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
       <label className="space-y-1.5"><Label>{form.entryPoint === "business-case" ? "Business Case name" : "Opportunity name"}</Label><Input value={form.name} onChange={e => updateForm("name", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Sponsor</Label><Input value={form.sponsor} onChange={e => updateForm("sponsor", e.target.value)} /></label>
       <label className="space-y-1.5"><Label>Business owner</Label><Input value={form.businessOwner} onChange={e => updateForm("businessOwner", e.target.value)} /></label>
@@ -842,10 +877,10 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           <span><strong>Strategic and value-tracked</strong><span className="block text-muted-foreground">This explicit intake decision includes the case in the focused value pipeline. Accounting treatment does not determine eligibility.</span></span></label>
         {classificationError && <p role="alert" className="mt-2 text-sm text-destructive">{classificationError}</p>}
       </div>
-     </CardContent></Card>}
+     </CardContent></Card></div>}
 
-     {!earlyOpportunity && <>
-     <Card><CardHeader><CardTitle>Investment criteria and measurement contract</CardTitle></CardHeader><CardContent className="space-y-5">
+     {(workbench || !earlyOpportunity) && <>
+     <div hidden={workbench && workspaceTab !== "measures"}><Card><CardHeader><CardTitle>Investment criteria and measurement contract</CardTitle></CardHeader><CardContent className="space-y-5">
       <div className="space-y-3">{form.criteria.map((criterion, index) => <div key={criterion.id} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1.4fr_100px_120px_2fr]">
         <div className="text-sm font-medium">{criterion.name}<div className="text-xs text-muted-foreground">Weight {criterion.weight}%</div></div>
         <label className="space-y-1 text-xs"><Label>Score / 100</Label><Input type="number" min="0" max="100" value={criterion.score ?? ""} onChange={e => updateForm("criteria", form.criteria.map((item, i) => i === index ? { ...item, score: e.target.value === "" ? null : Number(e.target.value) } : item))} /></label>
@@ -894,9 +929,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           }}>Remove this measure</Button>}
         </div>
       </div>}
-    </CardContent></Card>
+    </CardContent></Card></div>
 
-    <Card><CardHeader><CardTitle>Financial assumptions and supporting sources</CardTitle></CardHeader><CardContent className="space-y-4">
+    <div hidden={workbench && workspaceTab !== "investment"}><Card><CardHeader><CardTitle>Financial assumptions and supporting sources</CardTitle></CardHeader><CardContent className="space-y-4">
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!financials} onChange={e => updateForm("financials", e.target.checked
         ? { volume: 0, unitCost: 0, expectedBenefitPct: 0, operatingCost: 0, cashConversionPct: 0, implementationCost: form.investment ?? 0, currency: form.currency, period: "Annual" }
         : null)} /><span>Include an explicit operating-to-cash bridge</span></label>
@@ -906,6 +941,15 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           ["operatingCost", "Annual operating cost"], ["cashConversionPct", "Cash conversion (%)"], ["implementationCost", "Implementation cost"],
         ] as const).map(([field, title]) => <label className="space-y-1" key={field}><Label>{title}</Label><Input type="number" min="0" value={financials[field]} onChange={e => updateForm("financials", { ...financials, [field]: Number(e.target.value) })} /></label>)}
         <label className="space-y-1"><Label>Cash period</Label><Input value={financials.period} onChange={e => updateForm("financials", { ...financials, period: e.target.value })} /></label>
+        {([
+          ["adoptionPct", "Adoption (%)"], ["containmentPct", "Containment (%)"], ["handlingReductionPct", "Handling reduction (%)"],
+          ["aiRunCostPerUnit", "AI operating cost per unit"], ["monthsToLaunch", "Months to launch"],
+        ] as const).map(([field, label]) => <label key={field} className="space-y-1"><Label>{label}</Label><Input type="number" min="0" max={field.endsWith("Pct") ? 100 : undefined} value={financials[field] ?? ""} onChange={event => {
+          const next = { ...financials };
+          if (event.target.value === "") delete next[field];
+          else next[field] = Number(event.target.value);
+          updateForm("financials", next);
+        }} /></label>)}
       </div>}
       <div className="grid gap-2 md:grid-cols-[1fr_2fr_1fr_auto]">
         <Input placeholder="Document or source title" value={addLink.title} onChange={e => setAddLink({ ...addLink, title: e.target.value })} />
@@ -952,9 +996,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           </div>)}
         </div>}
       </div>
-    </CardContent></Card>
+    </CardContent></Card></div>
 
-    <Card><CardHeader><CardTitle>Proposed expertise bundle</CardTitle></CardHeader><CardContent className="space-y-3">
+    <div hidden={workbench && workspaceTab !== "skills"}><Card><CardHeader><CardTitle>Proposed expertise bundle</CardTitle></CardHeader><CardContent className="space-y-3">
       {skillSuggestions.length > 0 && <div className="rounded-md border border-[#dce7dc] bg-[#f5f8f3] p-3" data-testid="business-case-skill-suggestions">
         <h3 className="text-sm font-semibold">Suggested from this case</h3>
         <p className="mt-1 text-xs text-muted-foreground">Suggestions use the selected segment, work type and regulation tags. They are not attached until you add them.</p>
@@ -1032,7 +1076,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
         <span className="rounded border px-2 py-1">Opportunity fields</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Discovery</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Benefit validation</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Human review</span><ArrowRight size={13} /><span className="rounded border px-2 py-1">Project + KPI</span>
       </div>
       <p className="text-sm text-muted-foreground">Create the opportunity with the details available now. Guided discovery and reviewer feedback can fill gaps; incomplete measures and evidence block funding approval.</p>
-     </CardContent></Card>
+     </CardContent></Card></div>
      </>}
      {!lifecycle && form.entryPoint === "opportunity" && !pendingAsanaSource && <label className="flex items-center gap-3 rounded-md border bg-white p-3 text-sm">
        <input type="checkbox" checked={createAsanaAfterSave} disabled={!canEdit || !asanaSync.data?.settings.enabled}
@@ -1040,7 +1084,8 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
        Create a linked Asana opportunity when saved (planning fields only)
        {!asanaSync.data?.settings.enabled && <span className="text-slate-500">Enable planning sync first.</span>}
      </label>}
-     <div className="flex flex-wrap gap-2"><Button disabled={operation.isPending || uploadingSource ||
+     {workbench && <p className="text-xs text-muted-foreground">Overview captures scope, ownership, segment and project template. Investment includes financial assumptions and files. KPIs & OKRs captures the measurement contract. Confirm Skills before saving.</p>}
+     <div className={`flex flex-wrap gap-2 ${workbench ? "lifecycle-capture-actions" : ""}`}><Button disabled={operation.isPending || uploadingSource ||
        (!lifecycle && form.entryPoint === "business-case" && !opportunityChoices.data?.opportunities.some(item => item.id === selectedOpportunityId)) ||
         (earlyOpportunity
           ? (!skillBundleConfirmed || !form.primarySkillId)
@@ -1090,8 +1135,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
         Finance review: you can decide assigned funding packets. Creating or editing cases requires an Editor or Admin.
      </div>}
     {error && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-    <div className={`grid gap-5 ${view === "business-cases" ? "grid-cols-1" : "xl:grid-cols-[minmax(320px,0.95fr)_minmax(0,1.65fr)]"}`}>
-      <div className="space-y-3">
+    {workbench && <Button variant="outline" aria-expanded={showRecordPicker} onClick={() => setShowRecordPicker(open => !open)}>Choose {view === "opportunities" ? "Opportunity" : "Business Case"} · {casesList.length} records</Button>}
+    <div className={`grid gap-5 ${workbench || view === "business-cases" ? "grid-cols-1" : "xl:grid-cols-[minmax(320px,0.95fr)_minmax(0,1.65fr)]"}`}>
+      <div className={`space-y-3 ${workbench ? "lifecycle-workspace-record-picker" : ""}`} hidden={workbench && Boolean(lifecycle) && !showRecordPicker}>
         <Card className="lifecycle-records-card"><CardHeader><CardTitle className="text-base">{view === "opportunities" ? "Opportunity records" : "Business Case records"} <Badge variant="secondary">{casesList.length}</Badge></CardTitle></CardHeader><CardContent className="lifecycle-record-list">
           {casesList.length === 0 && <p className="py-4 text-sm text-muted-foreground">{view === "business-cases" ? "No Business Cases yet. Create one from a saved Project Opportunity using the Value Realization menu." : "No Project Opportunities yet. Create one from the Value Realization menu."}</p>}
           {casesList.map(item => {
@@ -1103,6 +1149,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
                 aria-current={selected?.lifecycle.caseId === item.lifecycle.caseId ? "true" : undefined}
                 onClick={() => {
                   setSelectedId(item.lifecycle.caseId);
+                  setShowRecordPicker(false);
                   setScenarioInputs(item.lifecycle.intake.financials ? scenarioBaseInputs(item.lifecycle.intake.financials) : null);
                 }}
                 className="lifecycle-record-select">
@@ -1135,13 +1182,30 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
               From Project Opportunity: {sourceOpportunityName(lifecycle.sourceOpportunityId)}
             </Link>}
           </div>
-          <div className="flex gap-2"><Badge>{labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
+          <div className="flex gap-2"><Badge>{workbench && lifecycle.stage === "converted"
+            ? lifecycle.projectApproval?.status === "approved" ? "Project approved" : lifecycle.projectApproval ? "Project linked · approval required" : "Project linked · approval evidence unavailable"
+            : labelForStage(lifecycle.stage)}</Badge><Badge variant="outline">v{lifecycle.revision}</Badge></div>
         </CardHeader><CardContent className="space-y-4">
+           {workbench && <><LifecycleWorkspaceProgress record={lifecycle} />
+             <LifecycleWorkspaceTabs active={workspaceTab} onChange={setWorkspaceTab} />
+           </>}
+           <div hidden={workbench && workspaceTab !== "evidence"}>
            {!editing && <AsanaCaseLink companyId={company.id} record={lifecycle} canEdit={canEdit} />}
+           </div>
+           <div hidden={workbench && workspaceTab !== "measures"}>
            {company.id === ALLIANZ_VRO_CONFIG_ID && lifecycle.projectId && <section aria-label="Linked project KPIs">
              <p className="mb-2 text-sm text-muted-foreground">Live measures from the linked project. The approved Business Case baseline remains unchanged.</p>
              <LiveProjectKpis configId={company.id} projectId={(lifecycle.projectId || lifecycle.intake.existingProjectId)!} />
            </section>}
+           </div>
+           <div hidden={workbench && workspaceTab !== "overview"}>
+           {workbench && isOpportunityRecord(lifecycle) && <div className="lifecycle-workspace-progress">
+             <strong>Opportunity → linked Business Case</strong>
+             <p className="mt-2 text-sm">Complete the Opportunity, review its Skills and answers, then record the sponsor's GO in Action Inbox. The linked case preserves the source Opportunity, segment, planning details and evidence; it is not an unrelated new case.</p>
+             {canEdit && canCreateBusinessCaseFromOpportunity(lifecycle) && opportunityChoices.data?.opportunities.some(item => item.id === lifecycle.caseId)
+               ? <Link className="mt-3 inline-flex rounded border bg-white px-3 py-2 text-sm" href={`/value-office?tab=business-cases&create=business-case&sourceOpportunity=${encodeURIComponent(lifecycle.caseId)}`}>Prepare linked Business Case <ArrowRight className="ml-2 h-4 w-4" /></Link>
+               : <p className="mt-2 text-xs text-muted-foreground">A current sponsor GO and an eligible Opportunity without a linked case are required. Open an existing linked Business Case from Choose Opportunity when one already exists.</p>}
+           </div>}
            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Sponsor / business owner</p><p className="mt-1 text-sm">{lifecycle.intake.sponsor} / {lifecycle.intake.businessOwner}</p></div>
             <div className="rounded border p-3"><p className="text-xs text-muted-foreground">Business segment</p><p className="mt-1 text-sm">{divisionName(lifecycle.intake.divisionId)}</p></div>
@@ -1161,9 +1225,12 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
              {lifecycle.intake.valueMetricIdeas && <p className="mt-1"><strong>Value metric ideas:</strong> {lifecycle.intake.valueMetricIdeas}</p>}
              <p className="mt-1"><strong>Scope:</strong> {lifecycle.intake.scope}</p><p className="mt-1"><strong>Alternatives:</strong> {lifecycle.intake.alternatives}</p><p className="mt-1"><strong>Dependencies:</strong> {lifecycle.intake.dependencies || "—"}</p><p className="mt-1"><strong>Risks and mitigations:</strong> {lifecycle.intake.risksAndMitigations}</p>{lifecycle.intake.regulatoryContext?.length ? <p className="mt-1"><strong>Applicable regulations:</strong> {lifecycle.intake.regulatoryContext.join(", ")}</p> : null}
            </div>
+          </div>
+          <div hidden={workbench && workspaceTab !== "measures"}>
           <div className="grid gap-2 md:grid-cols-2"><div className="rounded border p-3"><h3 className="text-sm font-semibold">Investment criteria</h3>{lifecycle.intake.criteria.map(c => <div key={c.id} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.name} <span className="text-xs text-muted-foreground">({c.weight}%{c.minimumScore != null ? ` · minimum ${c.minimumScore}` : ""})</span></span><span className={c.minimumScore != null && c.score != null && c.score < c.minimumScore ? "font-medium text-red-700" : ""}>{c.score === null ? "Pending" : `${c.score}/100${c.minimumScore != null && c.score < c.minimumScore ? " · below minimum" : ""}`}</span></div>)}</div>
             <div className="rounded border p-3"><h3 className="text-sm font-semibold">Business Case assessment measures</h3><p className="mt-1 text-xs text-muted-foreground">Saved assessment. Live project KPI values are shown separately above when a project is linked.</p>{lifecycle.intake.measures.map(m => <div key={m.id} className="mt-2 text-sm"><strong>{m.objective}</strong><p>{m.keyResult}</p><p className="text-xs text-muted-foreground">{m.kpi}: baseline {m.baseline}{m.unit} → assessed value {m.current}{m.unit} → target {m.target}{m.unit} by {m.targetDate} · Owner: {m.owner} · {m.formula}</p>{m.baselinePeriod && <p className="text-xs text-muted-foreground">Baseline period: {m.baselinePeriod}</p>}{m.baselineReference && <p className="text-xs text-muted-foreground">Baseline reference: {m.baselineReference}</p>}</div>)}</div></div>
-           <div className="rounded-md border p-4">
+          </div>
+           <div hidden={workbench && workspaceTab !== "stakeholders"} className="rounded-md border p-4">
              <div className="flex flex-wrap items-start justify-between gap-3">
                <div>
                  <h3 className="text-sm font-semibold">Stakeholder review</h3>
@@ -1222,7 +1289,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
                  onClick={() => void saveStakeholderInput()}>{operation.isPending ? "Saving…" : "Save input"}</Button>
              </div> : <p className="mt-3 text-sm text-muted-foreground"><a className="underline" href="/api/login">Sign in</a> to submit stakeholder input.</p>}
            </div>
-           <div className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Go / No-Go decision gates</h3></div>
+           <div hidden={workbench && workspaceTab !== "governance"} className="rounded-md border p-3"><div className="mb-2 flex items-center gap-2"><Workflow className="h-4 w-4" /><h3 className="text-sm font-semibold">Go / No-Go decision gates</h3></div>
              <div className="grid gap-3 md:grid-cols-3"><div className="rounded border p-3 text-sm"><strong>1. Business sponsor review</strong><p className="my-1 text-xs text-muted-foreground">The assigned business sponsor reviews the assessment scope. This does not authorize funding or project delivery.</p>
                  {lifecycle.stage === "draft" || lifecycle.stage === "returned" ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Assign and decide this gate in the Action Inbox so the reviewer, due date, and rationale are recorded together.</p>
                    <Link className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium transition hover:bg-muted" href={workbench ? `/value-office?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}` : `/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}`}>Open sponsor review</Link></div>
@@ -1246,6 +1313,13 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
                    {!data.data?.canEdit && !data.data?.canApproveInvestment && <p className="text-xs">Waiting for the assigned company Admin or CFO to review this funding packet.</p>}</div>}
               </div></div>
           </div>
+           <div hidden={workbench && workspaceTab !== "skills"}>
+           {!lifecycle.skillRuns.length && <p className="lifecycle-workspace-empty">No Skill execution is recorded for this assessment yet. Confirm the applicable Skills in the assessment form and explicitly run planning review. No readiness or approval is inferred.</p>}
+           <div className="flex flex-wrap gap-2">
+             {lifecycle.intake.skillBundle.map(pin => <Badge variant="outline" key={pin.skillId}>{pin.skillId} · v{pin.version}</Badge>)}
+             {canEdit && ["draft", "assessment-approved"].includes(lifecycle.stage) && <Button variant="outline" disabled={operation.isPending || automaticDiscovery?.status === "running"}
+               onClick={() => void runAutomaticDiscovery(lifecycle.caseId, lifecycle.version)}>Run planning review</Button>}
+           </div>
            {automaticDiscovery?.caseId === lifecycle.caseId && <div role="status" className={`rounded border p-3 text-sm ${automaticDiscovery.status === "failed" ? "border-amber-300 bg-amber-50 text-amber-900" : "bg-muted/30"}`}>
              {automaticDiscovery.status === "running" ? "Planning review is running on the saved opportunity." : automaticDiscovery.status === "complete" ? "Planning review completed. Questions, findings, recommendations and the opportunity planning draft are ready for human review." : `Planning review did not complete: ${automaticDiscovery.message || "Try again when ready."}`}
            </div>}
@@ -1344,7 +1418,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
             <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{run.skillId} v{run.skillVersion}</Badge><span>{run.status}</span><span className="text-xs text-muted-foreground">{new Date(run.at).toLocaleString()}</span></div>
             <p className="mt-1">{run.summary}</p>
             {(run.inputSnapshot || run.controlIds?.length || run.toolsInvoked?.length || run.findings.length || run.recommendations?.length) && <details className="mt-2 rounded border p-2">
-              <summary className="cursor-pointer text-xs font-medium">Execution evidence · revision {run.inputRevision}</summary>
+              <summary className="cursor-pointer text-xs font-medium">Execution evidence · revision {run.inputRevision}{run.inputRevision !== lifecycle.revision ? " · Historical — not current revision" : " · Current revision"}</summary>
               <div className="mt-2 space-y-2 text-xs">
                 {!!run.controlIds?.length && <p><strong>Controls:</strong> {run.controlIds.join(" · ")}</p>}
                 {!!run.toolsInvoked?.length && <p><strong>Tools and validators:</strong> {run.toolsInvoked.join(" · ")}</p>}
@@ -1354,6 +1428,25 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
               </div>
             </details>}
           </div>)}</div>}
+          </div>
+          <div hidden={workbench && workspaceTab !== "investment"}>
+          {!lifecycle.intake.financials ? <p className="lifecycle-workspace-empty">No operating-to-cash bridge has been recorded. Edit the Investment section to capture assumptions and supporting sources. Indicative returns are not validated savings.</p> : (() => {
+            const financials = lifecycle.intake.financials;
+            const result = calculateCaseFinancials(financials);
+            return <section className="rounded border p-4"><h3 className="text-sm font-semibold">Saved investment and operating-to-cash bridge</h3>
+              <p className="mt-1 text-xs text-muted-foreground">Planning estimates from the saved assessment; capacity and cash are distinct. These figures are not realized value.</p>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {([
+                  ["Implementation cost", compactMoney(financials.implementationCost, financials.currency)],
+                  ["Operating cost", compactMoney(financials.operatingCost, financials.currency)],
+                  ["Net annual capacity value", compactMoney(result.netAnnualCapacity, financials.currency)],
+                  ["Annual cash benefit", compactMoney(result.annualCashBenefit, financials.currency)],
+                  ["First-year net cash", compactMoney(result.firstYearNetCash, financials.currency)],
+                  ["Payback", result.paybackMonths === null ? "Not established" : `${result.paybackMonths.toFixed(1)} months`],
+                ] as const).map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value}</dd></div>)}
+              </dl><p className="mt-3 text-xs text-muted-foreground">Volume {financials.volume.toLocaleString()} · Cost per unit {compactMoney(financials.unitCost, financials.currency)} · Expected benefit {financials.expectedBenefitPct}% · Cash conversion {financials.cashConversionPct}% · Period {financials.period}</p>
+            </section>;
+          })()}
           {lifecycle.scenarios.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Saved what-if scenarios · approval unchanged</h3>{lifecycle.scenarios.map(s => {
             const base = lifecycle.intake.financials ? calculateCaseFinancials(lifecycle.intake.financials) : null;
             const cashDelta = base ? s.result.annualCashBenefit - base.annualCashBenefit : null;
@@ -1363,11 +1456,22 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
               <div className="mt-1 text-xs text-muted-foreground">Capacity {compactMoney(s.result.netAnnualCapacity, s.inputs.currency)} · year-one net {compactMoney(s.result.firstYearNetCash, s.inputs.currency)} · payback {s.result.paybackMonths == null ? "—" : `${s.result.paybackMonths.toFixed(1)} months`}</div>
             </div>;
           })}</div>}
+          </div>
+          <div hidden={workbench && workspaceTab !== "handoff"}>
+          <p className="text-sm text-muted-foreground">Funding acceptance creates or links the project. A use case is a project type—not a bypass around project planning, human approval or publishing controls. Segment, Value Stream and KPI links stay attached to the same records.</p>
+          {workbench && lifecycle.stage === "converted" && lifecycle.projectApproval && <ProductManagementProjectCard
+            key={lifecycle.projectId} lifecycle={lifecycle} project={linkedProject || undefined} workbench
+            projectApprovalReviewId={selected?.projectApprovalReviewId} companyId={company.id} canEdit={canEdit}
+            divisionName={divisionName(lifecycle.intake.divisionId)} valueStreamName={valueStreamName(lifecycle.intake.valueStreamId)} />}
+          {!lifecycle.projectId && <p className="lifecycle-workspace-empty">No project has been created from this case. Complete the required assessment, executive and funding decisions in Go / No-Go and Action Inbox first. This screen cannot bypass those decisions.</p>}
           {linkedProject && <div className="flex flex-wrap gap-2 rounded-md bg-primary/5 p-3">
             <Link className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? unifiedWorkbenchRecordPath("project", linkedProject.id) : `/project/${encodeURIComponent(linkedProject.id)}`}>Open linked project <ArrowUpRight className="h-4 w-4" /></Link>
             <Link className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? "/value-office?tab=program" : `/segment/${encodeURIComponent(lifecycle.intake.divisionId)}`}>Open business segment <ArrowUpRight className="h-4 w-4" /></Link>
             {lifecycle.vroBenefitId && <a className="inline-flex items-center gap-2 text-sm font-medium underline" href={workbench ? `/value-office?tab=program&benefit=${encodeURIComponent(lifecycle.vroBenefitId)}` : `/dashboard/vro?benefit=${encodeURIComponent(lifecycle.vroBenefitId)}`}>Open VRO value case <ArrowUpRight className="h-4 w-4" /></a>}
           </div>}
+          </div>
+          <div hidden={workbench && workspaceTab !== "evidence"}>
+           {!lifecycle.intake.documents.length && !selected?.sourceDocuments.length && <p className="lifecycle-workspace-empty">No supporting documents are attached. Use Edit assessment inputs to add files or source references; missing evidence is not treated as verified.</p>}
            {lifecycle.intake.documents.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Supporting links</h3>{lifecycle.intake.documents.map(document => <a key={document.url} target="_blank" rel="noreferrer" className="block text-sm underline" href={document.url}>{document.title} {document.note && `· ${document.note}`}</a>)}</div>}
            {selected?.sourceDocuments?.length > 0 && <div className="rounded border p-3">
              <h3 className="mb-2 text-sm font-semibold">Uploaded case details</h3>
@@ -1388,6 +1492,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
              </div>)}</div>
            </div>}
            {sourceUploadError && !editing && <p role="alert" className="text-sm text-destructive">{sourceUploadError}</p>}
+          </div>
           <div className="flex flex-wrap gap-2">
             {canEdit && editingAllowed && lifecycle.stage !== "converted" && <Button variant="outline" onClick={() => editCase(lifecycle)}>Edit assessment inputs</Button>}
             {lifecycle.stage === "approved" && <Badge variant="secondary">Investment approved · project conversion pending</Badge>}
@@ -1395,7 +1500,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           </div>
         </CardContent></Card>
 
-        {lifecycle.intake.financials && <Card><CardHeader><CardTitle>Scenario comparison</CardTitle></CardHeader><CardContent className="space-y-4">
+        {lifecycle.intake.financials && <div hidden={workbench && workspaceTab !== "investment"}><Card><CardHeader><CardTitle>Scenario comparison</CardTitle></CardHeader><CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">Change adoption, containment, handling, AI run cost and go-live timing to compare value outcomes. Saving records a separate what-if and never changes the approved case.</p>
           {scenarioFieldGroups.map(group => <section key={group.title} className="space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h3>
@@ -1415,12 +1520,12 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
             })}>Save comparison</Button>
             <Button variant="outline" onClick={() => setScenarioInputs(null)}>Reset to case assumptions</Button>
           </div>
-        </CardContent></Card>}
+        </CardContent></Card></div>}
 
-        <Card><CardHeader><CardTitle className="text-base">Case activity and decision history</CardTitle></CardHeader><CardContent className="space-y-2">
+        <div hidden={workbench && workspaceTab !== "history"}><Card><CardHeader><CardTitle className="text-base">Case activity and decision history</CardTitle></CardHeader><CardContent className="space-y-2">
           {lifecycle.decisions.map(decision => <div key={decision.id} className="rounded border p-2 text-sm"><Badge variant="outline">{decision.gate} · {decision.decision}</Badge><span className="ml-2 text-xs text-muted-foreground">revision {decision.revision} · {new Date(decision.at).toLocaleString()} · {decision.actorRole}</span><p className="mt-1">{decision.notes}</p></div>)}
           {lifecycle.events.map(event => <div key={event.id} className="flex items-start gap-2 border-t py-2 text-sm"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><div>{event.summary}<div className="text-xs text-muted-foreground">{new Date(event.at).toLocaleString()} · revision {event.revision}</div></div></div>)}
-        </CardContent></Card>
+        </CardContent></Card></div>
       </div> : <Card><CardContent className="flex min-h-72 flex-col items-center justify-center gap-3 p-6 text-center">
         <Workflow className="h-8 w-8 text-muted-foreground" /><h3 className="text-lg font-semibold">Start a strategic assessment</h3>
         <p className="max-w-md text-sm text-muted-foreground">Create opportunities from the Value Realization menu. A Business Case can be started only from a saved eligible opportunity, and carries its segment and supporting details forward.</p>

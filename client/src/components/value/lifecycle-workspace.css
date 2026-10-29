@@ -1,0 +1,23 @@
+.lifecycle-workspace-tabs{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid #dbe6eb;padding:5px 0 12px;margin-bottom:16px}
+.lifecycle-workspace-tabs button{padding:8px 12px;border:1px solid transparent;border-radius:5px;font-size:12px;color:#607d8d;background:transparent}
+.lifecycle-workspace-tabs button[aria-current=page]{background:#eaf4f8;border-color:#c7dfe9;color:#17678b;font-weight:600}
+.lifecycle-workspace-tabs button:focus-visible{outline:2px solid #1675a3;outline-offset:2px}
+.lifecycle-workspace-progress{border:1px solid #d8e5eb;border-radius:8px;background:#f4f9fb;padding:14px;margin-bottom:16px}
+.lifecycle-workspace-progress ol{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;list-style:none;font-size:11px;color:#748c98}
+.lifecycle-workspace-progress li{padding:5px 9px;border:1px solid #dbe6eb;border-radius:5px;background:white}
+.lifecycle-workspace-progress li:not(:last-child)::after{content:" →";padding-left:8px}
+.lifecycle-workspace-progress li[data-current=true]{border-color:#83b7cd;color:#1d6787;background:#e7f3f8}
+.lifecycle-workspace-next{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid #dbe6eb;padding-top:12px}
+.lifecycle-workspace-next small{display:block;font-size:10px;letter-spacing:.06em;color:#708b99}
+.lifecycle-workspace-next strong{display:block;margin-top:4px;font-size:13px;color:#34576c}
+.lifecycle-workspace-next p{margin:5px 0 0;font-size:11px;color:#6f8490;line-height:1.6}
+.lifecycle-workspace-next a{flex-shrink:0;border:1px solid #bfd8e3;border-radius:5px;padding:9px 12px;font-size:12px;background:white;color:#236a8b}
+.uv2-lifecycle-view [hidden]{display:none!important}
+.uv2-workspace.uv2-workspace--record{grid-template-columns:minmax(0,1fr)!important}
+.uv2-workspace--record>aside{display:none!important}
+.uv2-workspace--record>.uv2-main-work{grid-column:1/-1!important;min-width:0;width:100%}
+.uv2-lifecycle-view .lifecycle-workspace-record-picker .lifecycle-record-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:250px;overflow:auto}
+.uv2-lifecycle-view .lifecycle-workspace-record-picker summary{padding:12px;cursor:pointer;font-size:12px;font-weight:600;color:#486b80}
+.uv2-lifecycle-view .lifecycle-capture-actions{position:sticky;bottom:0;background:#f5fafc;padding:12px;border:1px solid #dbe6eb;border-radius:7px;z-index:2}
+.lifecycle-workspace-empty{padding:18px;border:1px dashed #cadce5;border-radius:7px;color:#6c8390;font-size:13px;line-height:1.6}
+@media(max-width:760px){.lifecycle-workspace-next{align-items:flex-start;flex-direction:column}.lifecycle-workspace-tabs button{padding:8px;font-size:11px}.uv2-lifecycle-view .lifecycle-workspace-record-picker .lifecycle-record-list{grid-template-columns:1fr}.lifecycle-workspace-progress{padding:11px}}

@@ -6,6 +6,7 @@ import type { BusinessCaseLifecycle, ProjectBmadContent } from "@shared/business
 import type { ProjectType } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
 import { ProjectApplicationGenerator } from "./ProjectApplicationGenerator";
+import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 
 type Project = { id: string; name: string; divisionId: string | null; valueStreamId?: string | null };
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
   canEdit: boolean;
   divisionName: string;
   valueStreamName: string;
+  workbench?: boolean;
 };
 
 async function post<T>(path: string, companyId: string, body: unknown): Promise<T> {
@@ -27,7 +29,7 @@ async function post<T>(path: string, companyId: string, body: unknown): Promise<
 }
 
 export function ProductManagementProjectCard({ lifecycle, project, projectApprovalReviewId, companyId,
-  canEdit, divisionName, valueStreamName }: Props) {
+  canEdit, divisionName, valueStreamName, workbench = false }: Props) {
   const approval = lifecycle.projectApproval!;
   const queryClient = useQueryClient();
   const [projectType, setProjectType] = useState<ProjectType | "">(approval.projectType || "");
@@ -132,7 +134,7 @@ export function ProductManagementProjectCard({ lifecycle, project, projectApprov
     <div className="mt-4 border-t border-[#e5ebe4] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="text-sm font-semibold text-[#354c41]">Project requirements · BRD → TRD</p><p className="mt-1 text-[11px] leading-5 text-[#7b8980]">BMAD-style planning is an explicit, editable draft from the accepted case. It does not approve the project or generate an application.</p></div>
-        {project && <Link href={`/project/${encodeURIComponent(project.id)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#426c5e] hover:underline">Open project record <ArrowRight size={13} /></Link>}
+        {project && <Link href={workbench ? unifiedWorkbenchRecordPath("project", project.id) : `/project/${encodeURIComponent(project.id)}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#426c5e] hover:underline">Open project record <ArrowRight size={13} /></Link>}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <label className="text-xs font-semibold text-[#52675b]">Project type
@@ -170,7 +172,7 @@ export function ProductManagementProjectCard({ lifecycle, project, projectApprov
     </div>
 
     {error && <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"><AlertCircle size={14} />{error}</p>}
-    {approval.status === "pending-approval" && <Link href={`/value-operations?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}${projectApprovalReviewId ? `&review=${encodeURIComponent(projectApprovalReviewId)}` : ""}`} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#426c5e] hover:underline"><ClipboardCheck size={14} />Open Action Inbox <ArrowRight size={14} /></Link>}
+    {approval.status === "pending-approval" && <Link href={`${workbench ? "/value-office" : "/value-operations"}?tab=inbox&case=${encodeURIComponent(lifecycle.caseId)}${projectApprovalReviewId ? `&review=${encodeURIComponent(projectApprovalReviewId)}` : ""}`} className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#426c5e] hover:underline"><ClipboardCheck size={14} />Open Action Inbox <ArrowRight size={14} /></Link>}
     {editable && <div className="mt-4 border-t border-[#e5ebe4] pt-4">
       <label className="block text-xs font-semibold text-[#52675b]">Submission note · at least 5 characters
         <input className="mt-1 w-full rounded-lg border border-[#d5dfd7] px-3 py-2 text-xs" value={submitNote} onChange={event => setSubmitNote(event.target.value)} placeholder="What should the Admin reviewer consider?" />
