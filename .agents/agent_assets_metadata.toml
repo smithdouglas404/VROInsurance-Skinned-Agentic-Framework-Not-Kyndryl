@@ -434,3 +434,17 @@ mtime_ms = 1793027433552
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/df95032a-9418-46bd-9f03-ab043091ce2c/dda81816-94f5-4f1e-9fd1-c782ab1102fe"
 storage_version_token = "1793027436118850"
 content_type = "image/png"
+
+[[outputs]]
+id = "15gvwK1jfq2N1YvN6af43"
+uri = "file://generated-artifacts/business-case-preview.jpg"
+type = "image"
+title = "Business Case workspace preview"
+description = "Desktop preview of the Business Case record workspace in the V2 Designer."
+logical_id = "f5905b15-4c97-4888-b62e-93fd8a6f1a4f"
+content_hash = "sha256:982f5a2c8c92b69366fa7d850b0ec49260f904012e7934902d87636f10127ff9"
+size = 116157
+mtime_ms = 1793310792220
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/f5905b15-4c97-4888-b62e-93fd8a6f1a4f/cf0e9668-bf74-49a9-b914-f75a1f364932"
+storage_version_token = "1793310797683676"
+content_type = "image/jpeg"
