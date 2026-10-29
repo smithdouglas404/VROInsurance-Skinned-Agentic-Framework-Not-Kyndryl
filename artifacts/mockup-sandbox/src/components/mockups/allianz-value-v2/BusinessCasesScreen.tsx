@@ -1,5 +1,5 @@
-import UniversalValueWorkspaceV2 from "./UniversalValueWorkspaceV2";
+import { BusinessCaseWorkspace } from "./BusinessCaseWorkspace";
 
 export function BusinessCasesScreen() {
-  return <UniversalValueWorkspaceV2 initialNav="cases" initialStage="plan" />;
+  return <BusinessCaseWorkspace />;
 }

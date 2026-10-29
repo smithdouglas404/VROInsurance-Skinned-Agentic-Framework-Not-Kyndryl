@@ -12,6 +12,7 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx"),
   "./components/mockups/allianz-value-v2/ActionInboxScreen.tsx": () => import("../components/mockups/allianz-value-v2/ActionInboxScreen.tsx"),
   "./components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx"),
+  "./components/mockups/allianz-value-v2/BusinessCaseWorkspace.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCaseWorkspace.tsx"),
   "./components/mockups/allianz-value-v2/BusinessCasesScreen.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCasesScreen.tsx"),
   "./components/mockups/allianz-value-v2/ExploreScreen.tsx": () => import("../components/mockups/allianz-value-v2/ExploreScreen.tsx"),
   "./components/mockups/allianz-value-v2/KpiTrackingScreen.tsx": () => import("../components/mockups/allianz-value-v2/KpiTrackingScreen.tsx"),
