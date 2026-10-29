@@ -21,6 +21,7 @@ import {
 import { canDecideValueReview, eligibleValueGateReviewers } from "../shared/valueReviewInbox";
 import type { ValueReview } from "../shared/valueOperations";
 import { instantiateValueProjectPlan, VALUE_PROJECT_PLAN_TEMPLATES } from "../shared/valueProjectPlanTemplates";
+import { applyBusinessCaseWorkbookMappings } from "../shared/businessCaseWorkbook";
 
 test("new Business Cases must come from eligible saved opportunities while retaining review controls", () => {
   assert.equal(strategicValueConfirmationSchema.parse(true), true);
@@ -112,6 +113,57 @@ function intake() {
     existingBenefitId: null,
   });
 }
+
+test("Business Case workbook mapping preserves Opportunity values unless a nonblank cell is explicitly mapped", () => {
+  const original = intake();
+  const result = applyBusinessCaseWorkbookMappings(original, [
+    { sourceColumn: "Case title", targetField: "name", cellAddress: "A2", value: "Customer care renewal" },
+    { sourceColumn: "Blank problem", targetField: "problem", cellAddress: "B2", value: "" },
+    { sourceColumn: "Regulatory", targetField: "isRegulatory", cellAddress: "C2", value: false },
+    { sourceColumn: "Segment", targetField: "divisionId", cellAddress: "D2", value: "Retail" },
+    { sourceColumn: "Portfolio", targetField: "portfolioId", cellAddress: "E2", value: "Customer portfolio" },
+    { sourceColumn: "Volume", targetField: "financials.volume", cellAddress: "F2", value: "2,500" },
+    { sourceColumn: "Target", targetField: "measures.target", cellAddress: "G2", value: "55" },
+    { sourceColumn: "Measure category", targetField: "measures.category", cellAddress: "H2", value: "Regulatory" },
+    { sourceColumn: "Cadence", targetField: "measures.cadence", cellAddress: "I2", value: "Monthly" },
+  ], {
+    divisions: [{ id: "segment-retail", name: "Retail" }],
+    portfolios: [{ id: "portfolio-customer", name: "Customer portfolio" }],
+    valueStreams: [{ id: "stream-care", name: "Customer Care" }],
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.intake.name, "Customer care renewal");
+  assert.equal(result.intake.problem, original.problem, "blank source cells never erase Opportunity-prefilled fields");
+  assert.equal(result.intake.isRegulatory, false, "false is a real mapped value, not an empty value");
+  assert.equal(result.intake.divisionId, "segment-retail");
+  assert.equal(result.intake.portfolioId, "portfolio-customer");
+  assert.equal(result.intake.financials?.volume, 2500);
+  assert.equal(result.intake.measures[0].target, 55);
+  assert.equal(result.intake.measures[0].category, "regulatory");
+  assert.equal(result.intake.measures[0].cadence, "monthly");
+  assert.equal(result.intake.sponsor, original.sponsor, "unmapped Opportunity values remain intact");
+});
+
+test("Business Case workbook mapping rejects ambiguous IDs, unsupported currency and duplicate targets", () => {
+  const original = intake();
+  const ambiguous = applyBusinessCaseWorkbookMappings(original, [
+    { sourceColumn: "Segment", targetField: "divisionId", cellAddress: "A2", value: "Retail" },
+  ], {
+    divisions: [{ id: "segment-1", name: "Retail" }, { id: "segment-2", name: "Retail" }],
+    portfolios: [],
+    valueStreams: [],
+  });
+  assert.match(ambiguous.errors[0], /ambiguous/i);
+  const currency = applyBusinessCaseWorkbookMappings(original, [
+    { sourceColumn: "Currency", targetField: "currency", cellAddress: "A2", value: "USD" },
+  ], { divisions: [], portfolios: [], valueStreams: [] });
+  assert.match(currency.errors[0], /reporting currency/i);
+  const duplicate = applyBusinessCaseWorkbookMappings(original, [
+    { sourceColumn: "One", targetField: "name", cellAddress: "A2", value: "First" },
+    { sourceColumn: "Two", targetField: "name", cellAddress: "B2", value: "Second" },
+  ], { divisions: [], portfolios: [], valueStreams: [] });
+  assert.equal(duplicate.errors.length, 1);
+});
 
 test("Project Opportunity requires title, description, segment and primary type while return and value fields stay optional", () => {
   const incomplete = {

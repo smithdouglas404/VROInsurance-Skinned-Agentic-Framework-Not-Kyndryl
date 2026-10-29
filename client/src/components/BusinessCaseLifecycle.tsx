@@ -17,13 +17,18 @@ import { useAsanaPlanningSync, AsanaCaseLink, linkAsanaOpportunity } from "@/com
 import { applyAsanaPlanningFields } from "@shared/asanaOpportunitySync";
 import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
-import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileSpreadsheet, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
 import { LiveProjectKpis } from "@/components/value/LiveProjectKpis";
 import { VroPlanningWorkbook } from "@/components/value/VroPlanningWorkbook";
 import type { WorkbookCaseReview } from "@/lib/vroPlanningWorkbook";
 import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
 import { LifecycleWorkspaceProgress, LifecycleWorkspaceTabs, type LifecycleWorkspaceTab } from "@/components/value/LifecycleWorkspaceNavigation";
 import { ProductManagementProjectCard } from "@/components/value/ProductManagementProjectCard";
+import { BusinessCaseWorkbookMapper, type WorkbookMappingPayload, type WorkbookMappingTarget } from "@/components/value/BusinessCaseWorkbookMapper";
+import {
+  BUSINESS_CASE_WORKBOOK_TARGETS, applyBusinessCaseWorkbookMappings, businessCaseWorkbookIntakeValue,
+  type BusinessCaseWorkbookCellMapping, type BusinessCaseWorkbookFieldPath,
+} from "@shared/businessCaseWorkbook";
 
 type ScenarioInputs = BusinessCaseFinancials & Required<Pick<BusinessCaseFinancials,
   "adoptionPct" | "containmentPct" | "handlingReductionPct" | "aiRunCostPerUnit" | "monthsToLaunch">>;
@@ -103,6 +108,22 @@ type PendingSourceDocument = {
   fileSize: number;
   pageCount: number | null;
   extractedText: string;
+};
+type PendingWorkbookImport = {
+  sourceDocumentUploadId: string;
+  sourceFileName: string;
+  fileSha256: string;
+  sheetName: string;
+  headerRow: number;
+  rowNumber: number;
+  mappings: BusinessCaseWorkbookCellMapping[];
+};
+type WorkbookGraphProjectionStatus = {
+  caseId: string;
+  expectedVersion: number;
+  status: "pending" | "projected" | "failed";
+  projectedFields?: number;
+  message?: string;
 };
 
 const newId = () => globalThis.crypto.randomUUID();
@@ -228,6 +249,10 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const reviewedAsanaId = useRef<string | null>(null);
   const asanaSync = useAsanaPlanningSync(company.id, company.id === ALLIANZ_VRO_CONFIG_ID && configResolved);
   const [pendingSourceDocuments, setPendingSourceDocuments] = useState<PendingSourceDocument[]>([]);
+  const [showWorkbookMapper, setShowWorkbookMapper] = useState(false);
+  const [pendingWorkbookImport, setPendingWorkbookImport] = useState<PendingWorkbookImport | null>(null);
+  const [workbookGraphStatus, setWorkbookGraphStatus] = useState<WorkbookGraphProjectionStatus | null>(null);
+  const [retryingWorkbookGraph, setRetryingWorkbookGraph] = useState(false);
   const [sourceUploadError, setSourceUploadError] = useState("");
   const [uploadingSource, setUploadingSource] = useState(false);
   const [sourceDocumentText, setSourceDocumentText] = useState<Record<string, string>>({});
@@ -279,6 +304,25 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const selected = cases.find(c => c.lifecycle.caseId === selectedId) || (!editing ? cases[0] : undefined);
   const lifecycle = selected?.lifecycle;
   useEffect(() => {
+    if (!lifecycle) {
+      setWorkbookGraphStatus(null);
+      return;
+    }
+    const event = lifecycle.events.find(item => item.type === "excel_workbook_mapped");
+    const projection = (event?.snapshot as { workbookGraphProjection?: { status?: string; projectedFields?: number; message?: string } } | undefined)?.workbookGraphProjection;
+    if (!event || !projection || !["pending", "projected", "failed"].includes(projection.status || "")) {
+      setWorkbookGraphStatus(current => current?.caseId === lifecycle.caseId ? null : current);
+      return;
+    }
+    setWorkbookGraphStatus({
+      caseId: lifecycle.caseId,
+      expectedVersion: lifecycle.version,
+      status: projection.status as WorkbookGraphProjectionStatus["status"],
+      projectedFields: projection.projectedFields,
+      message: projection.message,
+    });
+  }, [lifecycle?.caseId, lifecycle?.version, lifecycle?.revision]);
+  useEffect(() => {
     const prior = lifecycle?.contributions.find(item => item.actorId === data.data?.actorId);
     setContributionVote(prior?.vote || "");
     setContributionComment(prior?.comment || "");
@@ -298,6 +342,23 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   const editingAllowed = !lifecycle || (lifecycle.ownerActorId === data.data?.actorId &&
     !["approved", "converted"].includes(lifecycle.stage));
   const selectedMeasure = form.measures.find(measure => measure.id === selectedMeasureId) || form.measures[0];
+  const workbookTargets: WorkbookMappingTarget[] = BUSINESS_CASE_WORKBOOK_TARGETS.map(target => ({
+    key: target.key,
+    label: target.label,
+    kind: target.kind,
+    options: target.key === "divisionId"
+      ? (data.data?.divisions || []).map(item => ({ value: item.id, label: item.name }))
+      : target.key === "portfolioId"
+        ? (data.data?.portfolios || []).map(item => ({ value: item.id, label: item.name }))
+      : target.key === "valueStreamId"
+        ? (data.data?.valueStreams || []).map(item => ({ value: item.id, label: item.name }))
+        : target.key === "currency"
+          ? [{ value: form.currency, label: form.currency }]
+          : "options" in target ? [...target.options] : undefined,
+  }));
+  const workbookCurrentValues = Object.fromEntries(BUSINESS_CASE_WORKBOOK_TARGETS.map(target => [
+    target.key, businessCaseWorkbookIntakeValue(form, target.key),
+  ]));
   const updateSelectedMeasure = (changes: Partial<BusinessCaseIntake["measures"][number]>) => {
     if (!selectedMeasure) return;
     updateForm("measures", form.measures.map(measure => measure.id === selectedMeasure.id ? { ...measure, ...changes } : measure));
@@ -329,11 +390,11 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     updateForm("skillBundle", next);
     setBundleError("");
   };
-  const uploadSourceDocument = async (file: File) => {
+  const uploadSourceDocument = async (file: File): Promise<PendingSourceDocument | null> => {
     setSourceUploadError("");
     if (previouslyAttachedSourceCount + pendingSourceDocuments.length >= 5) {
       setSourceUploadError("A Business Case can include up to five source documents.");
-      return;
+      return null;
     }
     setUploadingSource(true);
     try {
@@ -343,12 +404,49 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
       const response = await tenantFetch("/api/business-case-lifecycle/source-documents/parse", { method: "POST", headers, body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || `Upload failed (${response.status})`);
-      setPendingSourceDocuments(previous => [...previous, result as PendingSourceDocument]);
+      const pending = result as PendingSourceDocument;
+      setPendingSourceDocuments(previous => [...previous, pending]);
+      return pending;
     } catch (error) {
       setSourceUploadError(error instanceof Error ? error.message : "Could not read the uploaded document.");
+      return null;
     } finally {
       setUploadingSource(false);
     }
+  };
+  const applyWorkbookMapping = async (payload: WorkbookMappingPayload) => {
+    const typedMappings: BusinessCaseWorkbookCellMapping[] = payload.mappings.map(mapping => ({
+      ...mapping, targetField: mapping.targetField as BusinessCaseWorkbookFieldPath,
+    }));
+    const merged = applyBusinessCaseWorkbookMappings(form, typedMappings, {
+      divisions: data.data?.divisions || [],
+      portfolios: data.data?.portfolios || [],
+      valueStreams: data.data?.valueStreams || [],
+    });
+    if (merged.errors.length) throw new Error(merged.errors.join(" "));
+    if (!merged.mappings.length) throw new Error("Map at least one nonblank workbook cell before applying the preview.");
+    if (availableSourceSlots < 1) throw new Error("Remove or attach a source document before adding another workbook. Each Business Case supports five documents.");
+    const uploaded = await uploadSourceDocument(payload.file);
+    if (!uploaded) throw new Error(sourceUploadError || "The workbook could not be attached as source evidence.");
+    setForm(merged.intake);
+    setSelectedMeasureId(merged.intake.measures[0]?.id || "");
+    setPendingWorkbookImport({
+      sourceDocumentUploadId: uploaded.uploadId,
+      sourceFileName: payload.sourceFileName,
+      fileSha256: payload.fileSha256,
+      sheetName: payload.sheetName,
+      headerRow: payload.headerRow,
+      rowNumber: payload.rowNumber,
+      mappings: typedMappings.map(mapping => ({
+        ...mapping,
+        appliedValue: payload.values[mapping.targetField],
+      })),
+    });
+    setClassificationConfirmed(false);
+    setSkillBundleConfirmed(false);
+    setShowWorkbookMapper(false);
+    setSourceUploadError("");
+    toast.success("Workbook values are staged in the Business Case form. Review them before saving.");
   };
   const removePendingSourceDocument = async (uploadId: string) => {
     setSourceUploadError("");
@@ -411,6 +509,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     setForm(structuredClone(item.intake));
     setSelectedMeasureId(item.intake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
+    setPendingWorkbookImport(null);
+    setShowWorkbookMapper(false);
+    setWorkbookGraphStatus(current => current?.caseId === item.caseId ? current : null);
     setSourceUploadError("");
     setClassificationConfirmed(true);
     setClassificationError("");
@@ -486,8 +587,10 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     const method = editing && lifecycle ? `/api/business-case-lifecycle/${lifecycle.caseId}/update` : "/api/business-case-lifecycle";
     const body = editing && lifecycle
       ? { expectedVersion: lifecycle.version, intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
+        ...(pendingWorkbookImport ? { workbookImport: pendingWorkbookImport } : {}),
         ...(pendingAsanaReviewId ? { asanaReviewId: pendingAsanaReviewId } : {}) }
       : { intake: intakeForSave, sourceDocuments: pendingSourceDocuments.map(document => ({ uploadId: document.uploadId })), skillBundleConfirmed: true, classificationConfirmed: true,
+        ...(pendingWorkbookImport ? { workbookImport: pendingWorkbookImport } : {}),
         ...(selectedOpportunity ? {
           sourceOpportunityId: selectedOpportunity.id,
           expectedOpportunityVersion: selectedOpportunity.version,
@@ -495,12 +598,27 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
         ...(pendingAsanaSource ? { asanaSource: pendingAsanaSource } : {}),
         ...(pendingMondayReviewId ? { mondayReviewId: pendingMondayReviewId } : {}) };
     const result = await operation.mutateAsync({ url: method, body });
+    const workbookProjection = result.workbookGraphProjection as Omit<WorkbookGraphProjectionStatus, "caseId" | "expectedVersion"> | undefined;
+    const savedLifecycle = result.lifecycle as BusinessCaseLifecycle | undefined;
+    if (workbookProjection && savedLifecycle) {
+      setWorkbookGraphStatus({
+        ...workbookProjection,
+        caseId: savedLifecycle.caseId,
+        expectedVersion: savedLifecycle.version,
+      });
+      if (workbookProjection.status === "failed")
+        toast.error(workbookProjection.message || "The workbook was saved, but graph projection needs a retry.");
+      else
+        toast.success(`Workbook values were projected to the knowledge graph (${workbookProjection.projectedFields || 0} mapped fields).`);
+    }
     const decisionSync = (result as { decisionSync?: { status?: string; message?: string } }).decisionSync;
     if (decisionSync?.status === "failed") {
       toast.error(decisionSync.message || "The Opportunity draft was saved, but its Monday decision mirror needs a retry.");
     }
     setEditing(false);
     setPendingSourceDocuments([]);
+    setPendingWorkbookImport(null);
+    setShowWorkbookMapper(false);
     setPendingAsanaSource(null);
     setPendingAsanaReviewId(null);
     setPendingMondayReviewId(null);
@@ -523,6 +641,41 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     await queryClient.invalidateQueries({ queryKey: ["/api/vro/asana/sync", company.id] });
   };
   const call = (url: string, body: unknown) => operation.mutate({ url, body });
+  const retryWorkbookGraphProjection = async () => {
+    if (!workbookGraphStatus) return;
+    setRetryingWorkbookGraph(true);
+    try {
+      const result = await requestJson(
+        `/api/business-case-lifecycle/${encodeURIComponent(workbookGraphStatus.caseId)}/workbook-graph/retry`,
+        {}, company.id,
+      );
+      setWorkbookGraphStatus({
+        caseId: workbookGraphStatus.caseId,
+        expectedVersion: result.lifecycle.version,
+        status: result.workbookGraphProjection.status,
+        projectedFields: result.workbookGraphProjection.projectedFields,
+        message: result.workbookGraphProjection.message,
+      });
+      if (result.workbookGraphProjection.status === "failed")
+        toast.error(result.workbookGraphProjection.message || "Graph projection still needs attention.");
+      else toast.success("Workbook graph projection completed.");
+      await queryClient.invalidateQueries({ queryKey: key });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Workbook graph projection could not be retried.");
+    } finally {
+      setRetryingWorkbookGraph(false);
+    }
+  };
+  const workbookGraphBanner = workbookGraphStatus && selectedId === workbookGraphStatus.caseId && (
+    <div role={workbookGraphStatus.status !== "projected" ? "alert" : "status"}
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm ${workbookGraphStatus.status !== "projected" ? "border-amber-300 bg-amber-50 text-amber-950" : "border-emerald-200 bg-emerald-50 text-emerald-950"}`}>
+      <span>{workbookGraphStatus.status !== "projected"
+        ? workbookGraphStatus.message || "Workbook graph projection is pending. Retry to complete it."
+        : `Workbook values are in the knowledge graph (${workbookGraphStatus.projectedFields || 0} mapped fields).`}</span>
+      {workbookGraphStatus.status !== "projected" && canEdit && <Button type="button" size="sm" variant="outline" disabled={retryingWorkbookGraph}
+        onClick={() => void retryWorkbookGraphProjection()}>{retryingWorkbookGraph ? "Retrying…" : "Retry graph projection"}</Button>}
+    </div>
+  );
   const runAutomaticDiscovery = async (caseId: string, expectedVersion: number) => {
     setAutomaticDiscovery({ caseId, status: "running" });
     try {
@@ -568,6 +721,12 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
     setForm(nextIntake);
     setSelectedMeasureId(nextIntake.measures[0]?.id || "");
     setPendingSourceDocuments([]);
+    setPendingWorkbookImport(null);
+    setShowWorkbookMapper(false);
+    setWorkbookGraphStatus(null);
+    setPendingWorkbookImport(null);
+    setShowWorkbookMapper(false);
+    setWorkbookGraphStatus(null);
     setSourceUploadError("");
     setClassificationConfirmed(entryPoint === "opportunity");
     setClassificationError("");
@@ -712,6 +871,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
   </CardContent></Card>;
 
   if (editing) return <div className={`space-y-5 ${workbench ? "uv2-lifecycle-view" : ""}`} data-testid="strategic-opportunity-intake">
+      {workbookGraphBanner}
      {pendingMondayReview && <Card className="border-amber-200 bg-amber-50">
        <CardContent className="space-y-2 p-4">
          <p className="text-sm font-semibold text-amber-950">Reviewing Monday submission: {pendingMondayReview.item_name}</p>
@@ -951,6 +1111,32 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
           updateForm("financials", next);
         }} /></label>)}
       </div>}
+      {workbench && form.entryPoint === "business-case" && <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4" aria-label="Import Business Case workbook">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Import Business Case data from Excel</h3>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
+              Map one workbook row to the fields below, review the populated form, then save. Blank and unmapped cells keep the values already copied from the linked Opportunity. Download the blank template from the mapper.
+            </p>
+          </div>
+          <Button type="button" variant="outline" disabled={uploadingSource || availableSourceSlots < 1}
+            onClick={() => setShowWorkbookMapper(true)}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" />Map workbook
+          </Button>
+        </div>
+        {pendingWorkbookImport && <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+          {pendingWorkbookImport.sourceFileName} · {pendingWorkbookImport.sheetName} · row {pendingWorkbookImport.rowNumber} is staged. Review the populated fields and save to attach the source and project the mapped values to the knowledge graph.
+        </p>}
+        {showWorkbookMapper && <BusinessCaseWorkbookMapper
+          targets={workbookTargets}
+          currentValues={workbookCurrentValues}
+          sourceOpportunityName={selectedOpportunityId || lifecycle?.sourceOpportunityId
+            ? sourceOpportunityName(selectedOpportunityId || lifecycle!.sourceOpportunityId!)
+            : undefined}
+          onApply={applyWorkbookMapping}
+          onCancel={() => setShowWorkbookMapper(false)}
+        />}
+      </section>}
       <div className="grid gap-2 md:grid-cols-[1fr_2fr_1fr_auto]">
         <Input placeholder="Document or source title" value={addLink.title} onChange={e => setAddLink({ ...addLink, title: e.target.value })} />
         <Input placeholder="https://…" value={addLink.url} onChange={e => setAddLink({ ...addLink, url: e.target.value })} />
@@ -1102,6 +1288,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
         <VroPlanningWorkbook configId={company.id} onReviewCase={reviewWorkbookCase} />
       </details>}
     {asanaReviewError && <p role="alert" className="rounded-md border border-red-200 p-3 text-sm text-red-700">{asanaReviewError}</p>}
+     {workbookGraphBanner}
     {pendingAsanaReviewId && <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">Reviewing an Asana planning proposal. Confirm the applicable skill bundle before saving. Saving applies your reviewed fields and requires renewal of prior approvals.</p>}
     {view !== "business-cases" && <AsanaOpportunityIntake companyId={company.id} canEdit={canEdit} canManage={data.data?.role === "admin"}
       onReview={reviewAsanaIntake} onOpen={caseId => { setPendingAsanaSource(null); setPendingAsanaReviewId(null); setEditing(false); setSelectedId(caseId); }} />}

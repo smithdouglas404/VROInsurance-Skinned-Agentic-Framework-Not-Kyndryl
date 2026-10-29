@@ -12,10 +12,14 @@ import { PDFParse } from "pdf-parse";
 import { extractSourceDocument, MAX_SOURCE_DOCUMENT_BYTES, SourceDocumentError, validateSourceDocumentContent } from "./sourceDocumentExtract";
 import { db } from "./db";
 import {
+  appendVroSourceProjection,
   appendVroSourceProjections,
   buildVroBusinessCaseDiscoveryGraphProjections,
   buildVroBusinessCaseQuestionUpdateProjection,
 } from "./vroTemporalGraph";
+import { VRO_ONTOLOGY_VERSION } from "@shared/vroOntology";
+import { businessCaseWorkbookMappingSchema } from "@shared/businessCaseWorkbook";
+import { verifyWorkbookImportFile } from "./businessCaseWorkbookImport";
 import { getExplicitRequestConfigId, storage } from "./storage";
 import { accessPolicy, authenticatedUserId } from "./roleMiddleware";
 import { broadcastVroRefresh } from "./websocket";
@@ -51,9 +55,19 @@ const uploadedSourceSchema = z.object({
   uploadId: z.string().uuid(),
 }).strict();
 const sourceDocumentsSchema = z.array(uploadedSourceSchema).max(5).default([]);
+const workbookImportSchema = z.object({
+  sourceDocumentUploadId: z.string().uuid(),
+  sourceFileName: z.string().trim().min(1).max(255),
+  fileSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  sheetName: z.string().trim().min(1).max(200),
+  headerRow: z.number().int().min(1).max(2000),
+  rowNumber: z.number().int().min(2).max(2002),
+  mappings: z.array(businessCaseWorkbookMappingSchema).min(1).max(60),
+}).strict();
 const createIntakeEnvelopeSchema = z.object({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
   classificationConfirmed: strategicValueConfirmationSchema,
+  workbookImport: workbookImportSchema.optional(),
   sourceOpportunityId: z.string().trim().min(1).max(120).optional(),
   expectedOpportunityVersion: z.number().int().positive().optional(),
   asanaSource: asanaIntakeSourceSchema.optional(),
@@ -62,8 +76,228 @@ const createIntakeEnvelopeSchema = z.object({
 const updateSchemaWithDocuments = envelopeSchema.extend({
   intake: businessCaseIntakeSchema, sourceDocuments: sourceDocumentsSchema, skillBundleConfirmed: z.literal(true),
   classificationConfirmed: strategicValueConfirmationSchema,
+  workbookImport: workbookImportSchema.optional(),
   asanaReviewId: z.string().uuid().optional(),
 }).strict();
+type WorkbookImport = z.infer<typeof workbookImportSchema>;
+
+const workbookGraphFields: Partial<Record<WorkbookImport["mappings"][number]["targetField"], string>> = {
+  name: "title",
+  problem: "description",
+  intendedOutcome: "intended_outcome",
+  sponsor: "sponsor",
+  businessOwner: "business_owner",
+  opportunityType: "opportunity_type",
+  isRegulatory: "regulatory_nature",
+  accountingType: "accounting_type",
+  investment: "requested_investment",
+  currency: "currency",
+  indicativeReturnEstimate: "indicative_return_estimate",
+  valueRealizationStatement: "value_realization_statement",
+  valueMetricIdeas: "value_metric_ideas",
+  scope: "scope",
+  alternatives: "alternatives",
+  dependencies: "dependencies",
+  risksAndMitigations: "risks_and_mitigations",
+  regulatoryContext: "regulatory_context",
+  "financials.volume": "annual_volume",
+  "financials.unitCost": "unit_cost",
+  "financials.expectedBenefitPct": "expected_benefit_pct",
+  "financials.operatingCost": "annual_operating_cost",
+  "financials.cashConversionPct": "cash_conversion_pct",
+  "financials.implementationCost": "implementation_cost",
+  "financials.adoptionPct": "adoption_pct",
+  "financials.containmentPct": "containment_pct",
+  "financials.handlingReductionPct": "handling_reduction_pct",
+  "financials.aiRunCostPerUnit": "ai_run_cost_per_unit",
+  "financials.monthsToLaunch": "months_to_launch",
+  "financials.period": "financial_period",
+};
+
+async function verifyWorkbookImportTx(tx: any, who: Actor, request: WorkbookImport, sourceDocuments: Array<{ uploadId: string }>) {
+  if (!sourceDocuments.some(document => document.uploadId === request.sourceDocumentUploadId))
+    throw new VroInputError("Attach the mapped workbook to this Business Case before saving.");
+  const [upload] = await tx.select().from(businessCaseDocumentUploads).where(and(
+    eq(businessCaseDocumentUploads.id, request.sourceDocumentUploadId),
+    eq(businessCaseDocumentUploads.configId, who.configId),
+    eq(businessCaseDocumentUploads.uploadedBy, who.userId),
+  )).for("update");
+  if (!upload) throw new VroInputError("The mapped workbook upload expired. Upload it again.");
+  try {
+    verifyWorkbookImportFile(request, upload.filename, Buffer.from(upload.fileData));
+  } catch (error) {
+    throw new VroInputError(error instanceof Error ? error.message : "The workbook could not be verified.");
+  }
+  return request;
+}
+
+function workbookIntakeValue(intake: BusinessCaseLifecycle["intake"], field: WorkbookImport["mappings"][number]["targetField"]) {
+  if (field === "regulatoryContext") return intake.regulatoryContext || [];
+  if (field.startsWith("financials.")) {
+    const key = field.slice("financials.".length) as keyof NonNullable<typeof intake.financials>;
+    return intake.financials?.[key] ?? null;
+  }
+  if (field.startsWith("measures.")) {
+    const key = field.slice("measures.".length);
+    return (intake.measures[0] as unknown as Record<string, unknown> | undefined)?.[key] ?? null;
+  }
+  return (intake as unknown as Record<string, unknown>)[field] ?? null;
+}
+
+async function projectBusinessCaseWorkbook(configId: string, state: BusinessCaseLifecycle, request: WorkbookImport) {
+  if (state.intake.entryPoint !== "business-case")
+    throw new VroInputError("Workbook field mapping is available only for Business Case records.");
+  const fileHash = request.fileSha256;
+  const sourceRecordKey = `excel:${configId}:business_case:${state.caseId}:${fileHash}:${request.sheetName}:${request.rowNumber}`;
+  const revisionPayload = JSON.stringify({
+    sourceRecordKey,
+    mappings: request.mappings.map(({ sourceColumn, targetField }) => ({
+      sourceColumn, targetField, value: workbookIntakeValue(state.intake, targetField),
+    })),
+    revision: state.revision,
+  });
+  const sourceRevision = createHash("sha256").update(revisionPayload).digest("hex");
+  const values: Array<{ targetField: string; sourceColumnId: string; sourceColumnTitle: string; value: unknown; unit?: string; currency?: string; periodLabel?: string }> = [];
+  const measureFields: Record<string, unknown> = {};
+  const mappedCellResults: Array<{ sourceColumn: string; targetField: string; cellAddress: string; value: unknown; applied: boolean }> = [];
+  for (const mapping of request.mappings) {
+    const mappedValue = workbookIntakeValue(state.intake, mapping.targetField);
+    const stillApplied = mapping.appliedValue === undefined || JSON.stringify(mapping.appliedValue) === JSON.stringify(mappedValue);
+    mappedCellResults.push({
+      sourceColumn: mapping.sourceColumn,
+      targetField: mapping.targetField,
+      cellAddress: mapping.cellAddress,
+      value: mapping.value,
+      applied: stillApplied,
+    });
+    if (!stillApplied) continue;
+    if (mappedValue == null || (typeof mappedValue === "string" && !mappedValue.trim())) continue;
+    if (mapping.targetField === "divisionId" || mapping.targetField === "valueStreamId") continue;
+    if (mapping.targetField.startsWith("measures.")) {
+      measureFields[mapping.targetField.slice("measures.".length)] = mappedValue;
+      continue;
+    }
+    const targetField = workbookGraphFields[mapping.targetField];
+    if (!targetField) continue;
+    const value = mappedValue;
+    const isFinancial = mapping.targetField.startsWith("financials.");
+    values.push({
+      targetField,
+      sourceColumnId: `excel:${createHash("sha256").update(mapping.sourceColumn).digest("hex").slice(0, 20)}`,
+      sourceColumnTitle: mapping.sourceColumn,
+      value,
+      ...(isFinancial && targetField !== "financial_period" ? { currency: state.intake.currency } : {}),
+      ...(targetField.endsWith("_pct") ? { unit: "%" } : {}),
+      ...(targetField === "financial_period" ? { periodLabel: String(value) } : {}),
+    });
+  }
+  if (Object.keys(measureFields).length) {
+    values.push({
+      targetField: "measures",
+      sourceColumnId: "excel:business-case-measures",
+      sourceColumnTitle: "Mapped primary measure fields",
+      value: measureFields,
+    });
+  }
+  const relationships: NonNullable<Parameters<typeof appendVroSourceProjection>[0]["relationships"]> = [];
+  if (state.sourceOpportunityId) {
+    const [source] = await db.select({ name: businessCases.name }).from(businessCases).where(and(
+      eq(businessCases.id, state.sourceOpportunityId), eq(businessCases.configId, configId),
+    )).limit(1);
+    relationships.push({
+      predicate: "arises_from_opportunity", entityType: "opportunity",
+      entityId: state.sourceOpportunityId, displayName: source?.name || state.sourceOpportunityId, referenceOnly: true,
+    });
+  }
+  if (state.intake.divisionId) {
+    const [segment] = await db.select({ name: divisions.name }).from(divisions).where(and(
+      eq(divisions.id, state.intake.divisionId), eq(divisions.configId, configId),
+    )).limit(1);
+    relationships.push({
+      predicate: "belongs_to_segment", entityType: "segment", entityId: state.intake.divisionId,
+      displayName: segment?.name || state.intake.divisionId, referenceOnly: true,
+    });
+  }
+  if (state.intake.valueStreamId) {
+    const [stream] = await db.select({ name: valueStreams.name }).from(valueStreams).where(and(
+      eq(valueStreams.id, state.intake.valueStreamId), eq(valueStreams.configId, configId),
+    )).limit(1);
+    relationships.push({
+      predicate: "aligns_to_value_stream", entityType: "value_stream", entityId: state.intake.valueStreamId,
+      displayName: stream?.name || state.intake.valueStreamId, referenceOnly: true,
+    });
+  }
+  if (state.intake.portfolioId) {
+    const [portfolio] = await db.select({ name: portfolios.name }).from(portfolios).where(and(
+      eq(portfolios.id, state.intake.portfolioId), eq(portfolios.configId, configId),
+    )).limit(1);
+    relationships.push({
+      predicate: "belongs_to_portfolio", entityType: "portfolio", entityId: state.intake.portfolioId,
+      displayName: portfolio?.name || state.intake.portfolioId, referenceOnly: true,
+    });
+  }
+  await appendVroSourceProjection({
+    configId,
+    boardId: "business-case-workbook",
+    itemId: `${request.sheetName}:${request.rowNumber}`,
+    itemName: state.intake.name,
+    mappedEntityType: "business_case",
+    mappedEntityId: state.caseId,
+    sourceSystem: "excel",
+    sourceRecordKey,
+    sourceEventId: `${fileHash}:${request.sheetName}:${request.rowNumber}`,
+    sourceRevision,
+    mappingVersion: "business-case-workbook:1",
+    ontologyVersion: VRO_ONTOLOGY_VERSION,
+    sourceEvidence: {
+      sourceFileName: request.sourceFileName,
+      sourceFileSha256: fileHash,
+      sheetName: request.sheetName,
+      headerRow: request.headerRow,
+      rowNumber: request.rowNumber,
+      sourceDocumentUploadId: request.sourceDocumentUploadId,
+      mappings: mappedCellResults,
+      lifecycleCaseId: state.caseId,
+      lifecycleRevision: state.revision,
+    },
+    relationships,
+    values,
+  });
+  return { status: "projected" as const, caseId: state.caseId, projectedFields: values.length };
+}
+
+async function persistWorkbookGraphStatus(
+  configId: string,
+  caseId: string,
+  sourceFileSha256: string,
+  status: "pending" | "projected" | "failed",
+  details: { projectedFields?: number; message?: string } = {},
+) {
+  return db.transaction(async tx => {
+    const [row] = await tx.select().from(businessCaseLifecycles).where(and(
+      eq(businessCaseLifecycles.configId, configId),
+      eq(businessCaseLifecycles.businessCaseId, caseId),
+    )).for("update");
+    if (!row) return null;
+    const state = validateState(row.state, caseId, configId);
+    const event = state.events.find(item => item.type === "excel_workbook_mapped" &&
+      (item.snapshot as { workbookImport?: { fileSha256?: string } }).workbookImport?.fileSha256 === sourceFileSha256);
+    if (!event) return state;
+    const priorSnapshot = event.snapshot && typeof event.snapshot === "object"
+      ? event.snapshot as Record<string, unknown> : {};
+    event.snapshot = {
+      ...priorSnapshot,
+      workbookGraphProjection: {
+        status, ...details, at: new Date().toISOString(),
+      },
+    };
+    await tx.update(businessCaseLifecycles).set({ state, updatedAt: new Date() }).where(and(
+      eq(businessCaseLifecycles.configId, configId),
+      eq(businessCaseLifecycles.businessCaseId, caseId),
+    ));
+    return state;
+  });
+}
 const answerSchema = envelopeSchema.extend({
   questionId: z.string().min(1).max(100), answer: z.string().trim().min(1).max(6000),
   evidence: z.string().trim().max(4000).optional().default(""),
@@ -552,6 +786,8 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         throw new VroInputError("Choose a saved, eligible Project Opportunity before creating a Business Case.");
       if (entryPoint !== "business-case" && (envelope.sourceOpportunityId || envelope.expectedOpportunityVersion))
         throw new VroInputError("Only a Business Case may reference a source Project Opportunity.");
+      if (envelope.workbookImport && entryPoint !== "business-case")
+        throw new VroInputError("Workbook field mapping is available only for Business Case records.");
       const sourceDocumentUploads = envelope.sourceDocuments;
       if (envelope.asanaSource && intake.entryPoint !== "opportunity")
         throw new VroInputError("Asana intake creates an opportunity, not an approved Business Case or project.");
@@ -567,6 +803,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         .where(eq(whiteLabelConfigs.id, who.configId)).limit(1))[0]?.currency)
         throw new VroInputError("Use the selected company's reporting currency for this value-tracking case.");
       let alreadyLinked = false;
+      let verifiedWorkbookImport: WorkbookImport | null = null;
       const created = await db.transaction(async tx => {
         if (asanaSource) {
           const existing = await existingAsanaOpportunityTx(tx, who, asanaSource);
@@ -635,6 +872,8 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           if (alreadyUsed) throw new VroInputError("A Business Case is already linked to this Project Opportunity. Open that case instead of creating a duplicate.");
           intake = retainOpportunityDetails(sourceOpportunity.intake, intake);
         }
+        if (envelope.workbookImport)
+          verifiedWorkbookImport = await verifyWorkbookImportTx(tx, who, envelope.workbookImport, sourceDocumentUploads);
         await validateValueCaseSkillsTx(tx, who.configId, intake);
         const [division] = await tx.select({ id: divisions.id }).from(divisions)
           .where(and(eq(divisions.id, intake.divisionId), eq(divisions.configId, who.configId))).limit(1);
@@ -691,6 +930,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         }
         const sourceDocuments = await persistSourceDocuments(tx, who, businessCase.id, sourceDocumentUploads);
         const state = newBusinessCaseLifecycle({ caseId: businessCase.id, configId: who.configId, actorId: who.userId, intake });
+        if (verifiedWorkbookImport) state.events.unshift({
+          id: crypto.randomUUID(), type: "excel_workbook_mapped", actorId: who.userId,
+          at: new Date().toISOString(), revision: state.revision,
+          summary: `Business Case values were mapped from ${verifiedWorkbookImport.sourceFileName}, sheet "${verifiedWorkbookImport.sheetName}", row ${verifiedWorkbookImport.rowNumber}. The workbook was attached as source evidence; lifecycle and approval rules remain in force.`,
+          snapshot: { workbookImport: verifiedWorkbookImport, workbookGraphProjection: { status: "pending" } },
+        });
         if (mondayReview) state.events.unshift({
           id: crypto.randomUUID(),
           type: "monday_workform_opportunity_reviewed",
@@ -769,6 +1014,28 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         }
         return state;
       });
+      const workbookImportForProjection = verifiedWorkbookImport as WorkbookImport | null;
+      let workbookGraphProjection: { status: "projected" | "failed"; caseId?: string; projectedFields?: number; message?: string } | undefined;
+      let createdForResponse = created;
+      if (workbookImportForProjection && !alreadyLinked) {
+        try {
+          workbookGraphProjection = await projectBusinessCaseWorkbook(who.configId, created, workbookImportForProjection);
+          createdForResponse = await persistWorkbookGraphStatus(
+            who.configId, created.caseId, workbookImportForProjection.fileSha256,
+            "projected", { projectedFields: workbookGraphProjection.projectedFields },
+          ) || created;
+        } catch (error) {
+          console.error("[Business Case] Workbook graph projection failed:", error);
+          workbookGraphProjection = {
+            status: "failed",
+            message: "The Business Case was saved and the workbook attached, but its graph projection did not complete. Use Retry graph projection to finish it.",
+          };
+          createdForResponse = await persistWorkbookGraphStatus(
+            who.configId, created.caseId, workbookImportForProjection.fileSha256,
+            "failed", { message: workbookGraphProjection.message },
+          ) || created;
+        }
+      }
       let decisionSync: Awaited<ReturnType<typeof syncSavedMondayVroReviewDecision>> | undefined;
       if (envelope.mondayReviewId) {
         try {
@@ -790,7 +1057,9 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
         });
       }
       res.status(alreadyLinked ? 200 : 201).json({
-        caseId: created.caseId, lifecycle: created, alreadyLinked, ...(decisionSync ? { decisionSync } : {}),
+        caseId: createdForResponse.caseId, lifecycle: createdForResponse, alreadyLinked,
+        ...(decisionSync ? { decisionSync } : {}),
+        ...(workbookGraphProjection ? { workbookGraphProjection } : {}),
       });
     } catch (error) {
       if (error instanceof AsanaIntakeError) { res.status(error.status).json({ error: error.message }); return; }
@@ -802,6 +1071,7 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
     try {
       const who = await actor(req), body = updateSchemaWithDocuments.parse(req.body);
       const asanaReview = await prepareAsanaSyncReview(who, req.params.id, body.asanaReviewId);
+      let verifiedWorkbookImport: WorkbookImport | null = null;
       const { state } = await lockedCase(who.configId, req.params.id, async (current, tx) => {
         if (current.version !== body.expectedVersion) throw new VroConflictError("This case changed. Refresh before editing.");
         if (current.stage === "approved" || current.stage === "converted") throw new VroInputError("Use an approved case amendment to change an investment after approval.");
@@ -824,6 +1094,11 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           if (!canMapProjectToBusinessSegment(project.divisionId, intake.divisionId))
             throw new VroInputError("Choose the linked project's current business segment; an assigned project cannot be silently moved.");
         }
+        if (body.workbookImport) {
+          if (intake.entryPoint !== "business-case")
+            throw new VroInputError("Workbook field mapping is available only for Business Case records.");
+          verifiedWorkbookImport = await verifyWorkbookImportTx(tx, who, body.workbookImport, body.sourceDocuments);
+        }
         const sourceDocuments = await persistSourceDocuments(tx, who, current.caseId, body.sourceDocuments);
         const state = structuredClone(current);
         state.intake = intake; state.version++; state.revision++; state.stage = "draft";
@@ -839,6 +1114,12 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           snapshot: { skillBundle: intake.skillBundle, regulatoryContext: intake.regulatoryContext ?? [] } });
         state.events.unshift({ id: crypto.randomUUID(), type: "intake_revised", actorId: who.userId, at: new Date().toISOString(), revision: state.revision,
           summary: `${intake.entryPoint === "business-case" ? "Business Case" : "Opportunity"} details revised; prior approvals remain in history and require renewal.${sourceNote}` });
+        if (verifiedWorkbookImport) state.events.unshift({
+          id: crypto.randomUUID(), type: "excel_workbook_mapped", actorId: who.userId,
+          at: new Date().toISOString(), revision: state.revision,
+          summary: `Business Case values were mapped from ${verifiedWorkbookImport.sourceFileName}, sheet "${verifiedWorkbookImport.sheetName}", row ${verifiedWorkbookImport.rowNumber}. The workbook was attached as source evidence; lifecycle and approval rules remain in force.`,
+          snapshot: { workbookImport: verifiedWorkbookImport, workbookGraphProjection: { status: "pending" } },
+        });
         await tx.update(businessCases).set({
           name: intake.name, description: intake.problem,
           investment: intake.investment == null ? null : `${intake.currency} ${intake.investment}`,
@@ -855,7 +1136,91 @@ export function registerBusinessCaseLifecycleRoutes(app: Express) {
           snapshot: { reviewId: asanaReview.id, sourceFingerprint: asanaReview.sourceFingerprint, intake } });
         return { state };
       });
-      res.json({ lifecycle: state });
+      const workbookImportForProjection = verifiedWorkbookImport as WorkbookImport | null;
+      let workbookGraphProjection: { status: "projected" | "failed"; caseId?: string; projectedFields?: number; message?: string } | undefined;
+      let stateForResponse = state;
+      if (workbookImportForProjection) {
+        try {
+          workbookGraphProjection = await projectBusinessCaseWorkbook(who.configId, state, workbookImportForProjection);
+          stateForResponse = await persistWorkbookGraphStatus(
+            who.configId, state.caseId, workbookImportForProjection.fileSha256,
+            "projected", { projectedFields: workbookGraphProjection.projectedFields },
+          ) || state;
+        } catch (error) {
+          console.error("[Business Case] Workbook graph projection failed:", error);
+          workbookGraphProjection = {
+            status: "failed",
+            message: "The Business Case was saved and the workbook attached, but its graph projection did not complete. Use Retry graph projection to finish it.",
+          };
+          stateForResponse = await persistWorkbookGraphStatus(
+            who.configId, state.caseId, workbookImportForProjection.fileSha256,
+            "failed", { message: workbookGraphProjection.message },
+          ) || state;
+        }
+      }
+      res.json({ lifecycle: stateForResponse, ...(workbookGraphProjection ? { workbookGraphProjection } : {}) });
+    } catch (error) { respondError(res, error); }
+  });
+
+  app.post("/api/business-case-lifecycle/:id/workbook-graph/retry", editor, async (req: Request<CaseParams>, res) => {
+    try {
+      const who = await actor(req);
+      z.object({}).strict().parse(req.body ?? {});
+      const state = await db.transaction(async tx => {
+        const [row] = await tx.select().from(businessCaseLifecycles).where(and(
+          eq(businessCaseLifecycles.configId, who.configId),
+          eq(businessCaseLifecycles.businessCaseId, req.params.id),
+        )).for("update");
+        if (!row) throw new LifecycleHttpError(404, "Strategic Business Case not found.");
+        return structuredClone(validateState(row.state, req.params.id, who.configId));
+      });
+      if (state.intake.entryPoint !== "business-case")
+        throw new VroInputError("Workbook graph projection is available only for Business Cases.");
+      const event = state.events.find(item => item.type === "excel_workbook_mapped");
+      const storedImport = (event?.snapshot as { workbookImport?: unknown } | undefined)?.workbookImport;
+      const parsedImport = workbookImportSchema.safeParse(storedImport);
+      if (!event || !parsedImport.success)
+        throw new VroInputError("No verified workbook mapping is available to retry for this Business Case.");
+      if (event.revision !== state.revision)
+        throw new VroConflictError("This Business Case changed after the workbook mapping. Re-map the current workbook values before retrying graph projection.");
+      const matchingDocuments = await db.select({
+        filename: businessCaseDocuments.filename, fileData: businessCaseDocuments.fileData,
+      }).from(businessCaseDocuments).where(and(
+        eq(businessCaseDocuments.configId, who.configId),
+        eq(businessCaseDocuments.businessCaseId, state.caseId),
+        eq(businessCaseDocuments.filename, parsedImport.data.sourceFileName),
+      ));
+      const attachedWorkbook = matchingDocuments.find(document => {
+        if (!document.fileData) return false;
+        return createHash("sha256").update(Buffer.from(document.fileData)).digest("hex") === parsedImport.data.fileSha256;
+      });
+      if (!attachedWorkbook?.fileData)
+        throw new VroInputError("The original mapped workbook is not attached to this case. Re-upload and map it before retrying.");
+      try {
+        verifyWorkbookImportFile(parsedImport.data, attachedWorkbook.filename, Buffer.from(attachedWorkbook.fileData));
+      } catch (error) {
+        throw new VroInputError(error instanceof Error ? error.message : "The workbook could not be verified.");
+      }
+      let workbookGraphProjection: { status: "projected" | "failed"; caseId?: string; projectedFields?: number; message?: string };
+      let responseState = state;
+      try {
+        workbookGraphProjection = await projectBusinessCaseWorkbook(who.configId, state, parsedImport.data);
+        responseState = await persistWorkbookGraphStatus(
+          who.configId, state.caseId, parsedImport.data.fileSha256,
+          "projected", { projectedFields: workbookGraphProjection.projectedFields },
+        ) || state;
+      } catch (error) {
+        console.error("[Business Case] Workbook graph retry failed:", error);
+        workbookGraphProjection = {
+          status: "failed",
+          message: "Graph projection did not complete. The attached workbook and Business Case are unchanged; retry after resolving the issue.",
+        };
+        responseState = await persistWorkbookGraphStatus(
+          who.configId, state.caseId, parsedImport.data.fileSha256,
+          "failed", { message: workbookGraphProjection.message },
+        ) || state;
+      }
+      res.json({ lifecycle: responseState, workbookGraphProjection });
     } catch (error) { respondError(res, error); }
   });
 
