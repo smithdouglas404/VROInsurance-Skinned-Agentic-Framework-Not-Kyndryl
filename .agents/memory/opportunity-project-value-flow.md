@@ -5,6 +5,12 @@ description: Keep opportunity assessment, business-case approval, project creati
 
 An assessed Project Opportunity is the required source for every new strategic Business Case. Do not create a tracked Business Case directly; ordinary projects may still exist without an Opportunity or Business Case. Only an approved Business Case creates a new project or links to an existing one.
 
+Separate record workspaces must expose the capture, skill review, unanswered questions and human-gated transitions—not just a read-only summary. A use case is a type of project, not an alternative entity outside the project lifecycle. Removing unrelated create actions must not remove governed Opportunity → Business Case or Business Case → Project actions.
+
+**Why:** The owner corrected the Business Case design because it omitted required capture and human-in-the-loop progression despite retaining the visual tabs.
+
+**How to apply:** Audit workspace content against the owner verbatims and requirements before seeking design approval. Show stage, next action, assigned reviewer, blockers, skill/version findings, decision history and the downstream project-type choice; reuse existing lifecycle services rather than treating local preview state as a completed integration.
+
 Existing projects remain owned by their business segment. A project linked to an approved strategic Business Case is value-tracked through that case. Other segment projects stay visible and may still contribute to a Value Stream or value measure without being presented as Business Cases.
 
 **Why:** The owner clarified that new Business Cases must begin from a saved Opportunity, and explicitly asked that the Business Case action remain unavailable until then. Existing projects and ordinary segment delivery remain distinct from strategic case tracking.
