@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, Sparkles, AlertCircle } from "lucide-react";
+import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, ArrowLeftRight, Sparkles, AlertCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useLocation } from "wouter";
@@ -703,6 +703,15 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-gray-500">Configure dashboard and system settings</p>
         </div>
+        <Button
+          variant="outline"
+          className="ml-auto"
+          onClick={() => setLocation(`/white-label/switch?returnTo=${encodeURIComponent(backPath)}`)}
+          data-testid="button-switch-company-settings"
+        >
+          <ArrowLeftRight className="mr-2 h-4 w-4" />
+          Switch Company
+        </Button>
       </div>
 
       {!canManagePlatform && (

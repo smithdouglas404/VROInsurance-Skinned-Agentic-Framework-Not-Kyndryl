@@ -149,6 +149,12 @@ const DOCUMENT_COMPLETION_STORAGE_PREFIX = "white-label-document-analysis-comple
 export default function WhiteLabelWizardPage() {
   const [location, setLocation] = useLocation();
   const isCompanySwitcher = location === "/white-label/switch";
+  const switchReturnTo = isCompanySwitcher
+    ? new URLSearchParams(window.location.search).get("returnTo")
+    : null;
+  const safeSwitchReturnTo = switchReturnTo === "/value-office" || switchReturnTo === "/dashboard"
+    ? switchReturnTo
+    : "/home";
   const requestedSwitchId = isCompanySwitcher
     ? new URLSearchParams(window.location.search).get("target")
     : null;
@@ -268,7 +274,7 @@ export default function WhiteLabelWizardPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/switch/configs"] });
-      setLocation("/home");
+      setLocation(safeSwitchReturnTo);
     },
     onError: (err: Error) => {
       setSwitchError(err.message);
@@ -698,14 +704,17 @@ export default function WhiteLabelWizardPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900">
         <RouteBreadcrumb />
-        <Dialog open onOpenChange={(open) => { if (!open) setLocation("/home"); }}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Verify company-switch access</DialogTitle>
-              <DialogDescription>
+        <main className="mx-auto flex min-h-[calc(100vh-40px)] max-w-xl items-center px-4 py-10">
+          <section
+            aria-labelledby="company-switch-access-title"
+            className="w-full rounded-xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8"
+          >
+            <header className="mb-6">
+              <h1 id="company-switch-access-title" className="text-xl font-semibold">Verify company-switch access</h1>
+              <p className="mt-2 text-sm text-slate-600">
                 Enter the shared password to open the Client Dashboard Manager.
-              </DialogDescription>
-            </DialogHeader>
+              </p>
+            </header>
             <form onSubmit={(event) => {
               event.preventDefault();
               if (!switchAccessPassword || switchAccessMutation.isPending) return;
@@ -725,7 +734,7 @@ export default function WhiteLabelWizardPage() {
                 value={switchAccessPassword}
                 onChange={(event) => setSwitchAccessPassword(event.target.value)}
                 disabled={switchAccessMutation.isPending}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="relative z-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 aria-describedby={switchAccessError ? "company-switch-access-error" : undefined}
                 data-testid="input-company-switch-access-password"
               />
@@ -735,7 +744,7 @@ export default function WhiteLabelWizardPage() {
                 </p>
               )}
               <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setLocation("/home")}
+                <button type="button" onClick={() => setLocation(safeSwitchReturnTo)}
                   disabled={switchAccessMutation.isPending} className="rounded-md border px-4 py-2 text-sm">
                   Cancel
                 </button>
@@ -746,8 +755,8 @@ export default function WhiteLabelWizardPage() {
                 </button>
               </div>
             </form>
-          </DialogContent>
-        </Dialog>
+          </section>
+        </main>
       </div>
     );
   }
