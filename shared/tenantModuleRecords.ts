@@ -1,4 +1,4 @@
-export const tenantRecordModules = ["projects", "aiops", "ocm", "okrs", "risk", "governance", "business-cases", "kpis"] as const;
+export const tenantRecordModules = ["segments", "projects", "aiops", "ocm", "okrs", "risk", "governance", "business-cases", "kpis"] as const;
 export type TenantRecordModule = typeof tenantRecordModules[number];
 export interface SavedRecordGroup {
   key: string;

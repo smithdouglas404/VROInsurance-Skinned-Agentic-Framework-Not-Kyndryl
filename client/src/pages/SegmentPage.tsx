@@ -235,6 +235,7 @@ export default function SegmentPage() {
   // Get the fromTab query parameter to know where to navigate back
   const searchParams = new URLSearchParams(window.location.search);
   const fromTab = searchParams.get('fromTab') || 'portfolios';
+  const backToDashboard = `/dashboard?tab=${encodeURIComponent(fromTab)}${/^bupa\b/i.test(companyName) ? `&tenant=${encodeURIComponent(activeCompanyId)}` : ""}`;
   
   const rawId = params.id || '';
   const segmentKey = resolveSegmentKey(rawId);
@@ -310,13 +311,17 @@ export default function SegmentPage() {
     return variants;
   }, [divisionId, allDivisions]);
   const segmentProjects = useMemo(() => {
+    // A Bupa segment without saved links must not inherit the entire portfolio.
+    if (/^bupa\b/i.test(companyName)) {
+      return enrichedProjects.filter(p => allDivisionIdVariants.has(p.divisionId || ''));
+    }
     if (allDivisionIdVariants.size > 0) {
       const byDivision = enrichedProjects.filter(p => allDivisionIdVariants.has(p.divisionId || ''));
       if (byDivision.length > 0) return byDivision;
     }
     if (segmentNames.length === 0) return enrichedProjects;
     return enrichedProjects.filter(p => segmentNames.includes(p.bu));
-  }, [allDivisionIdVariants, segmentNames, enrichedProjects]);
+  }, [allDivisionIdVariants, segmentNames, enrichedProjects, companyName]);
   
   const [selectedEntity, setSelectedEntity] = useState<{ type: string; id: string } | null>(null);
   
@@ -489,7 +494,7 @@ export default function SegmentPage() {
             <Button 
               variant="ghost" 
               size="icon" 
-              onClick={() => setLocation(`/dashboard?tab=${fromTab}`)} 
+              onClick={() => setLocation(backToDashboard)}
               data-testid="button-back"
               aria-label="Go back to dashboard"
             >

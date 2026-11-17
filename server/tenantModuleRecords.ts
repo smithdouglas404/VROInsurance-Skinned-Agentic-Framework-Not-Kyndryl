@@ -5,6 +5,7 @@ import { isTenantRecordModule, type SavedRecordGroup, type TenantModuleRecords, 
 
 type ReadQuery = (sql: string, values: string[]) => Promise<{ rows: Record<string, unknown>[] }>;
 const collections: Record<TenantRecordModule, readonly [string, string][]> = {
+  segments: [["divisions", "Business segments and service lines"], ["business_units", "Business units"], ["division_kpis", "Segment KPIs"], ["division_okrs", "Segment OKRs"], ["division_risks", "Segment risks"], ["projects", "Projects and their segment links"]],
   projects: [
     ["projects", "Projects"], ["milestones", "Milestones"], ["resources", "Project resources"], ["dependencies", "Project dependencies"],
     ["portfolios", "Portfolios"], ["value_streams", "Value streams"], ["strategic_themes", "Strategic themes"],
@@ -20,6 +21,7 @@ const collections: Record<TenantRecordModule, readonly [string, string][]> = {
   kpis: [["kpis", "Project KPIs"], ["division_kpis", "Division KPIs"], ["vro_metrics", "Saved value metrics"]],
 };
 const retainedSections: Record<TenantRecordModule, { research: string[]; facts: string[] }> = {
+  segments: { research: ["divisions"], facts: [] },
   projects: { research: ["projects", "projectMilestones", "projectResources"], facts: ["initiatives"] },
   aiops: { research: ["safeHierarchy"], facts: [] },
   ocm: { research: ["ocmData"], facts: [] },

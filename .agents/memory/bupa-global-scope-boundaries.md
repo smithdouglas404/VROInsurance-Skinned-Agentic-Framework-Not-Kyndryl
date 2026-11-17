@@ -9,7 +9,7 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 **Why:** The owner explicitly stated that Bupa was a fully running October demo and had not authorized changing its UI or data.
 
-**How to apply:** Keep Allianz workbench presentation and lifecycle-specific filtering tenant-scoped. When Bupa appears empty, compare saved source records and their links before regenerating or replacing anything; database presence alone is not proof that the demo works.
+**How to apply:** Keep Allianz workbench presentation and lifecycle-specific filtering tenant-scoped. When Bupa appears empty, compare saved source records and their links before regenerating or replacing anything; database presence alone is not proof that the demo works. Include Business Segments and the projects, KPIs, OKRs and risks attached to each. Validate their navigation and nested screens, not just top-level module counts.
 
 **Rule:** Recover Bupa selectively without undoing Allianz development or data.
 

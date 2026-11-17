@@ -101,9 +101,28 @@ test("every requested screen includes the saved-records panel and client guards 
     assert.ok(readFileSync(`client/src/pages/${file}`, "utf8").includes(`<SavedTenantRecords module="${module}"`));
   }
   const dashboard = readFileSync("client/src/pages/dashboard.tsx", "utf8");
-  for (const module of ["projects", "kpis", "business-cases"]) assert.ok(dashboard.includes(`<SavedTenantRecords module="${module}"`));
+  for (const module of ["segments", "projects", "kpis", "business-cases"]) assert.ok(dashboard.includes(`<SavedTenantRecords module="${module}"`));
   const client = readFileSync("client/src/components/SavedTenantRecords.tsx", "utf8");
   assert.match(client, /queryKey: \["saved-tenant-records", config.id, module\]/);
   assert.match(client, /result.configId !== config.id/);
   assert.ok(client.includes('"x-config-id": config.id'));
+});
+
+test("segment records retain saved relationship identifiers and keep historical divisions separate", async () => {
+  const result = await loadTenantModuleRecords("bupa", "segments", async (sql, values) => {
+    assert.deepEqual(values, ["bupa"]);
+    if (sql.includes("FROM white_label_configs")) return { rows: [{ company_name: "Bupa Global" }] };
+    if (sql.includes("FROM document_analysis_jobs")) return { rows: [{
+      id: "old-source", result: { updatedResearch: { divisions: [{ id: "group-region", name: "Bupa Group region" }] } },
+    }] };
+    if (sql.includes('FROM "divisions"')) return { rows: [{ id: "saved-service-line", config_id: "bupa", parent_id: null }] };
+    if (sql.includes('FROM "projects"')) return { rows: [{ id: "saved-project", config_id: "bupa", division_id: "saved-service-line" }] };
+    if (/FROM "division_(kpis|okrs|risks)"/.test(sql)) return { rows: [{ id: "saved-measure", config_id: "bupa", division_id: "saved-service-line" }] };
+    return { rows: [] };
+  });
+  assert.deepEqual(result?.groups.find(g => g.key === "divisions")?.records.map(r => r.id), ["saved-service-line"]);
+  for (const key of ["projects", "division_kpis", "division_okrs", "division_risks"]) {
+    assert.equal(result?.groups.find(g => g.key === key)?.records[0].division_id, "saved-service-line");
+  }
+  assert.deepEqual(result?.groups.find(g => g.key === "historical_sources")?.records[0].original_divisions, [{ id: "group-region", name: "Bupa Group region" }]);
 });

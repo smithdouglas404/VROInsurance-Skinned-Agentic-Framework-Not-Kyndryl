@@ -69,6 +69,7 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   }
   if (slug.includes("bupa")) {
     items.splice(2, 0,
+      { id: "bupa-segments", label: "Business Segments", icon: Building2 },
       { id: "bupa-okrs", label: "OKRs", icon: Target },
       { id: "bupa-ocm", label: "OCM", icon: Users },
       { id: "bupa-risk", label: "Risk", icon: Shield },
@@ -86,6 +87,7 @@ const valueRealizationChildren: NavItem[] = [
   { id: "value-map", label: "Explore Portfolio", icon: Network },
 ];
 const valueNavRoutes: Record<string, string> = {
+  "bupa-segments": "/dashboard?tab=segments",
   "bupa-okrs": "/dashboard/okr",
   "bupa-ocm": "/dashboard/ocm",
   "bupa-risk": "/dashboard/risk",
@@ -313,7 +315,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
   const handleNavClick = (itemId: string) => {
     if (valueNavRoutes[itemId]) {
-      setLocation(valueNavRoutes[itemId]);
+      const target = valueNavRoutes[itemId];
+      setLocation(itemId === "bupa-segments" ? `${target}&tenant=${encodeURIComponent(companyConfigId)}` : target);
       closeMobile();
       return;
     }

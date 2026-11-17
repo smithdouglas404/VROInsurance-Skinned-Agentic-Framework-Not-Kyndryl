@@ -101,3 +101,14 @@ test("Bupa OCM, Risk, and Governance screens are directly reachable on desktop a
     assert.equal(more.length, 0);
   }
 });
+
+test("Bupa Business Segments has a direct, distinct destination", () => {
+  for (const slug of ["bupa-global", "bupa-group"]) {
+    const { primary } = splitNavigation(visibleNavItems(slug), slug);
+    assert.equal(primary.find(item => item.id === "bupa-segments")?.label, "Business Segments");
+  }
+  assert.ok(isValueNavActive("bupa-segments", "/dashboard", "?tab=segments&tenant=bupa"));
+  assert.equal(isValueNavActive("bupa-segments", "/dashboard", "?tab=portfolios"), false);
+  assert.equal(isValueNavActive("portfolios", "/dashboard", "?tab=segments"), false);
+  for (const slug of ["axa", "allianz"]) assert.ok(!visibleNavItems(slug).some(item => item.id === "bupa-segments"));
+});

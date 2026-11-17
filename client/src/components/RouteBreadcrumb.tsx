@@ -90,6 +90,7 @@ export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbPr
   if (activeTab && activeTab !== 'overview' && location === '/dashboard') {
     const tabLabels: Record<string, string> = {
       'portfolios': 'Portfolios',
+      'segments': 'Business Segments',
       'business-cases': 'Business Cases',
       'kpi-tracking': 'KPIs',
       'agent-command': 'Agent Command',

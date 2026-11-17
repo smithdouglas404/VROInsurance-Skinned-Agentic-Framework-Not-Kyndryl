@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { SavedRecordGroup, TenantModuleRecords, TenantRecordModule } from "@shared/tenantModuleRecords";
 
 const labels: Record<TenantRecordModule, string> = {
+  segments: "business segments and their linked records",
   projects: "projects and delivery details", aiops: "AIOps records", ocm: "change-management records",
   okrs: "objectives and key results", risk: "risk registers", governance: "governance records",
   "business-cases": "business cases and financial inputs", kpis: "KPIs and value metrics",

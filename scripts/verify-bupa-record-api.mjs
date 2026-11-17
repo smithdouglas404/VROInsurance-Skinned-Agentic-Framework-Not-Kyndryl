@@ -6,6 +6,7 @@ import { tenantRecordModules } from "../shared/tenantModuleRecords.ts";
 
 const configId = "3fcab2c4-5700-4058-a7ab-1cb1fe6b828f";
 const tables = new Set([
+  "divisions", "business_units",
   "projects", "milestones", "resources", "dependencies", "services", "service_dependencies",
   "incidents", "deploy_gates", "interventions", "alerts", "project_metrics", "agent_messages",
   "okrs", "key_results", "division_okrs", "enterprise_risks", "enterprise_risk_categories",

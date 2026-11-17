@@ -223,6 +223,7 @@ function DashboardContent() {
   const companyConfigResolved = useCompanyConfigResolved();
   const isAllianz = configId === ALLIANZ_VRO_CONFIG_ID;
   const isBupa = /^bupa\b/i.test(companyName);
+  const showBupaSegments = isBupa && new URLSearchParams(search).get("tab") === "segments";
   const scenarios = isDefault ? defaultScenarios : [];
   const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
   const [selectedScenario] = useState<Scenario | null>(isDefault ? defaultScenarios[0] : null);
@@ -313,7 +314,7 @@ function DashboardContent() {
   
   const handleDrillDown = (type: string, id: string) => {
     if (type === 'division' || type === 'segment') {
-      navigate(`/segment/${id}?fromTab=${activeTab}`);
+      navigate(`/segment/${encodeURIComponent(id)}?fromTab=${encodeURIComponent(activeTab)}${isBupa ? `&tenant=${encodeURIComponent(configId)}` : ""}`);
       return;
     }
     if (type === 'sustainability' && id === 'sustainability-overview') {
@@ -557,10 +558,11 @@ function DashboardContent() {
           {isAllianz && <TabsContent value="opportunities"><div className="allianz-value-workspace"><header className="av-heading"><div><p className="av-eyebrow">Allianz Group · Opportunity intake</p><h1>Opportunities</h1><p>Capture the investment, sponsor, segment and measures; use the saved assessment and human review before progressing.</p></div><Link className="av-button" href="/dashboard?tab=business-cases&view=value-pipeline">Continue to Business Cases</Link></header><BusinessCaseLifecycle view="opportunities" /></div></TabsContent>}
 
           {/* Portfolios Tab - BU Programs */}
-          <TabsContent value="portfolios" className="space-y-6">
-            <SavedTenantRecords module="projects" />
+          <TabsContent value={showBupaSegments ? "segments" : "portfolios"} className="space-y-6">
+            {!showBupaSegments && <><SavedTenantRecords module="projects" />
             {/* AI Executive Intelligence - Portfolio-level insights */}
             <AIExecutiveInsights />
+            </>}
 
             {/* Reportable Segments & Corporate Functions Overview */}
             <div className="space-y-4">
@@ -603,6 +605,9 @@ function DashboardContent() {
                             <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0 mt-0.5" />
                           </div>
                           <div className="mt-auto pt-2">
+                            {isBupa && <p className="text-sm font-medium" data-testid={`segment-project-count-${segment.id}`}>
+                              {dashboardEnrichedProjects.filter(project => project.divisionId === segment.id).length} linked projects
+                            </p>}
                             {(() => {
                               const profit = resolveDivisionProfitPeriods({
                                 profit2023: segment.profit2023,
@@ -785,8 +790,9 @@ function DashboardContent() {
                   </div>
                 );
               })()}
+              {showBupaSegments && <SavedTenantRecords module="segments" />}
               
-              {!climateData?.reportedSustainability && <div
+              {!showBupaSegments && <>{!climateData?.reportedSustainability && <div
                 className="p-3 rounded-lg border border-green-200 bg-green-50 hover:shadow-md transition-all cursor-pointer group" 
                 data-testid="card-sustainability"
                 onClick={() => handleDrillDown("sustainability", "sustainability-overview")}
@@ -842,9 +848,10 @@ function DashboardContent() {
                   <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-slate-600 transition-colors" />
                 </div>
               </div>
+              </>}
             </div>
 
-            {climateData?.reportedSustainability && (
+            {!showBupaSegments && <>{climateData?.reportedSustainability && (
               <CompanySustainabilityStrip
                 companyName={climateData.reportedSustainability.companyName}
                 metrics={reportedSustainabilityMetrics}
@@ -873,6 +880,7 @@ function DashboardContent() {
 
             {/* Agent Activity & Audit Trail */}
             <ActionAuditTimeline maxItems={12} />
+            </>}
 
           </TabsContent>
 
