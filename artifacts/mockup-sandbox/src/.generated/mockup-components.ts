@@ -10,7 +10,6 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx": () => import("../components/mockups/allianz-value-journey/SuppliedValueRealizationWorkspace.tsx"),
   "./components/mockups/allianz-value-journey/ValueDriverTree.tsx": () => import("../components/mockups/allianz-value-journey/ValueDriverTree.tsx"),
   "./components/mockups/allianz-value-journey/ValueRealizationLayers.tsx": () => import("../components/mockups/allianz-value-journey/ValueRealizationLayers.tsx"),
-  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx"),
   "./components/mockups/allianz-value-v2/ActionInboxScreen.tsx": () => import("../components/mockups/allianz-value-v2/ActionInboxScreen.tsx"),
   "./components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCaseDetailScreen.tsx"),
   "./components/mockups/allianz-value-v2/BusinessCaseWorkspace.tsx": () => import("../components/mockups/allianz-value-v2/BusinessCaseWorkspace.tsx"),
@@ -24,5 +23,6 @@ export const modules: ModuleMap = {
   "./components/mockups/allianz-value-v2/ProgramManagementScreen.tsx": () => import("../components/mockups/allianz-value-v2/ProgramManagementScreen.tsx"),
   "./components/mockups/allianz-value-v2/ProjectWorkspaceScreen.tsx": () => import("../components/mockups/allianz-value-v2/ProjectWorkspaceScreen.tsx"),
   "./components/mockups/allianz-value-v2/SkillsLibraryScreen.tsx": () => import("../components/mockups/allianz-value-v2/SkillsLibraryScreen.tsx"),
-  "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx")
+  "./components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx": () => import("../components/mockups/allianz-value-v2/UniversalValueWorkspaceV2.tsx"),
+  "./components/mockups/uki-executive/DeliveryExecutive.tsx": () => import("../components/mockups/uki-executive/DeliveryExecutive.tsx")
 };
