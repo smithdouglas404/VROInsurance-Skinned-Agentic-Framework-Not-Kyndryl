@@ -27,19 +27,46 @@ interface AIAgentRecommendationProps {
   accentColor?: string;
   defaultOpen?: boolean;
   onAction?: (alertId: string, actionLabel: string) => void;
-  onNotify?: (alertId: string, recipient: string, channel: string) => void;
+  onNotify?: (alertId: string, recipient: string, channel: string) => boolean | void | Promise<boolean | void>;
 }
 
 export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultOpen = false, onAction, onNotify }: AIAgentRecommendationProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [routingOpen, setRoutingOpen] = useState(false);
   const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
+  const [sendingNotifications, setSendingNotifications] = useState<Set<string>>(new Set());
+  const [notificationErrors, setNotificationErrors] = useState<Record<string, string>>({});
   const config = severityConfig[alert.severity] || severityConfig.info;
 
-  const handleNotify = (label: string, recipient: string, channel: string) => {
+  const handleNotify = async (label: string, recipient: string, channel: string) => {
+    if (!onNotify) return;
     const key = `${alert.id}-${recipient}-${channel}`;
-    setSentNotifications(prev => new Set(prev).add(key));
-    onNotify?.(alert.id, recipient, channel);
+    if (sendingNotifications.has(key) || sentNotifications.has(key)) return;
+    setSendingNotifications(prev => new Set(prev).add(key));
+    try {
+      const result = await onNotify(alert.id, recipient, channel);
+      if (result !== false) {
+        setSentNotifications(prev => new Set(prev).add(key));
+        setNotificationErrors(prev => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      } else {
+        setNotificationErrors(prev => ({ ...prev, [key]: "Notification was not sent." }));
+      }
+    } catch (error) {
+      setNotificationErrors(prev => ({
+        ...prev,
+        [key]: error instanceof Error ? error.message : "Notification was not sent.",
+      }));
+    } finally {
+      setSendingNotifications(prev => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }
   };
 
   const isSent = (recipient: string, channel: string) => sentNotifications.has(`${alert.id}-${recipient}-${channel}`);
@@ -156,6 +183,7 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
                         {alert.notifications.map((notif, i) => {
                           const ChannelIcon = channelIcons[notif.channel];
                           const sent = isSent(notif.recipient, notif.channel);
+                          const sending = sendingNotifications.has(`${alert.id}-${notif.recipient}-${notif.channel}`);
                           return (
                             <div key={i} className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 text-sm text-gray-700">
@@ -167,7 +195,7 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
                                 size="sm"
                                 variant={sent ? "ghost" : "outline"}
                                 className={`text-xs h-7 ${sent ? "text-green-600" : ""}`}
-                                disabled={sent}
+                                disabled={sent || sending || !onNotify}
                                 onClick={(e) => { e.stopPropagation(); handleNotify(notif.label, notif.recipient, notif.channel); }}
                                 data-testid={`agent-notify-${alert.id}-${i}`}
                               >
@@ -176,6 +204,10 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
                                     <CheckCircle2 className="h-3 w-3 mr-1" />
                                     Sent
                                   </>
+                                ) : !onNotify ? (
+                                  <>Unavailable</>
+                                ) : sending ? (
+                                  <>Sending…</>
                                 ) : (
                                   <>
                                     <Send className="h-3 w-3 mr-1" />
@@ -183,9 +215,19 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
                                   </>
                                 )}
                               </Button>
+                              {notificationErrors[`${alert.id}-${notif.recipient}-${notif.channel}`] && (
+                                <p className="mt-1 text-right text-[11px] text-red-700" role="alert">
+                                  {notificationErrors[`${alert.id}-${notif.recipient}-${notif.channel}`]}
+                                </p>
+                              )}
                             </div>
                           );
                         })}
+                        {!onNotify && (
+                          <p className="pt-1 text-xs text-amber-700" role="status">
+                            Notification delivery is not configured here. Nothing was sent.
+                          </p>
+                        )}
                       </div>
                     </motion.div>
                   )}

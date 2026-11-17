@@ -2294,9 +2294,11 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                                       alert.severity === 'warning' ? 'bg-amber-600 hover:bg-amber-700' :
                                       'bg-blue-600 hover:bg-blue-700'
                                     } text-white`}
+                                    onClick={() => handleInternalNavigate('risk-alert', alert.id)}
+                                    title="Open the full risk alert details"
                                     data-testid={`complete-${alert.id}`}
                                   >
-                                    {alert.actionLabel}
+                                    View alert
                                   </Button>
                                 </div>
                               </div>

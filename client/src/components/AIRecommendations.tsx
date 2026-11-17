@@ -543,6 +543,25 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   const { toast } = useToast();
   const [activeActions, setActiveActions] = useState<Set<string>>(new Set());
   const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
+  const prepareNotificationDraft = async (option: NotificationOption, recommendation: Recommendation) => {
+    const draft = [
+      `${option.type.toUpperCase()} · ${recommendation.title}`,
+      `To: ${option.recipient}`,
+      "",
+      recommendation.description,
+      "",
+      "Recommended action:",
+      recommendation.actionNarrative,
+      "",
+      "This is a draft only. No message has been sent.",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(draft);
+      toast({ title: "Draft copied", description: `Prepared for ${option.recipient}. Nothing was sent.` });
+    } catch {
+      toast({ title: "Could not copy draft", description: "Check clipboard permissions. Nothing was sent.", variant: "destructive" });
+    }
+  };
 
   if (!isDefault) {
     if (isLoadingTenantRecs) {
@@ -793,19 +812,17 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
                             variant="outline"
                             size="sm"
                             className="text-[10px] h-6 px-2 gap-1"
-                            onClick={() => {
-                              toast({
-                                title: `${opt.type === 'email' ? 'Email' : opt.type === 'meeting' ? 'Meeting' : 'Alert'} Sent`,
-                                description: `Notification sent to ${opt.recipient}`,
-                              });
-                            }}
+                            onClick={() => void prepareNotificationDraft(opt, rec)}
                             data-testid={`notification-btn-${rec.id}-${i}`}
                           >
                             {opt.type === 'email' ? <Mail className="h-3 w-3" /> :
                              opt.type === 'meeting' ? <Calendar className="h-3 w-3" /> :
                              opt.type === 'escalation' ? <AlertTriangle className="h-3 w-3" /> :
                              <Bell className="h-3 w-3" />}
-                            {opt.label}
+                             {opt.type === 'email' ? 'Copy email draft' :
+                              opt.type === 'meeting' ? 'Copy meeting brief' :
+                              opt.type === 'escalation' ? 'Copy escalation note' :
+                              'Copy alert draft'}
                           </Button>
                         ))}
                       </div>

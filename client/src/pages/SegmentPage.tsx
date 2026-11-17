@@ -1714,9 +1714,6 @@ export default function SegmentPage() {
                       }
                     }
                   }}
-                  onNotify={(alertId, recipient, channel) => {
-                    handleDrillDown('notification', `${alertId}-${recipient}-${channel}`);
-                  }}
                 />
               ))
             )}

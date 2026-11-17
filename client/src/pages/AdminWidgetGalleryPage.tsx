@@ -527,7 +527,6 @@ function ShellPreview({
     <DashboardShell
       title={variant === 'shell-full' ? 'FinOps' : 'OKR cascade'}
       subtitle="Trailing 30 days"
-      actions={<Button size="sm" variant="outline">Refresh</Button>}
       hero={heroBlock}
       sidecar={variant === 'shell-full' ? sidecarBlock : undefined}
     >

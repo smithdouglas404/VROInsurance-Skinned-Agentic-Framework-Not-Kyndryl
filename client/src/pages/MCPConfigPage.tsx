@@ -1837,18 +1837,20 @@ export default function MCPConfigPage() {
                         Batch Import Tool
                       </CardTitle>
                       <CardDescription>
-                        Import data from CSV, Excel, or JSON files into your SAFe hierarchy
+                        Use the mapped Import Center to preview and validate spreadsheet records before applying them.
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-amber-400 transition-colors cursor-pointer">
+                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center">
                         <Upload className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                        <h3 className="text-lg font-medium text-gray-700 mb-2">Drop files here or click to upload</h3>
-                        <p className="text-sm text-gray-500 mb-4">Supports CSV, Excel (.xlsx), and JSON files</p>
-                        <Button variant="outline">
-                          <Upload className="h-4 w-4 mr-2" />
-                          Select Files
-                        </Button>
+                        <h3 className="text-lg font-medium text-gray-700 mb-2">Import through the validated mapping workflow</h3>
+                        <p className="text-sm text-gray-500 mb-4">The Import Center supports preview, explicit field mapping, validation, and approval before graph projection.</p>
+                        <Link href="/admin/import-center">
+                          <Button variant="outline">
+                            <Upload className="h-4 w-4 mr-2" />
+                            Open Import Center
+                          </Button>
+                        </Link>
                       </div>
                     </CardContent>
                   </Card>

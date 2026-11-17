@@ -140,9 +140,9 @@ export function HelpMenu() {
           
           <DropdownMenuSeparator />
           
-          <DropdownMenuItem className="gap-2 text-muted-foreground" data-testid="help-documentation">
+          <DropdownMenuItem className="gap-2 text-muted-foreground" data-testid="help-documentation" disabled>
             <ExternalLink className="h-4 w-4" />
-            <span>View Documentation</span>
+            <span>Documentation link not configured</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

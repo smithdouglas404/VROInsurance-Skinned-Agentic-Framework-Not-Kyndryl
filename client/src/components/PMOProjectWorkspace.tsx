@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { type PMOProject, type SAFePortfolioStage } from '@/hooks/usePortfolioData';
 import { formatValueWithUnit } from '@/lib/formatters';
+import { toast } from 'sonner';
 
 interface PMOProjectWorkspaceProps {
   project: PMOProject;
@@ -156,6 +157,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
   const [acknowledgedRisks, setAcknowledgedRisks] = useState<Set<number>>(new Set());
   const [collaborationNotes, setCollaborationNotes] = useState<string[]>([]);
   const [newNote, setNewNote] = useState('');
+  const [delegatingActionId, setDelegatingActionId] = useState<string | null>(null);
   
   const stageGuidance = STAGE_GUIDANCE[project.safeStage];
   
@@ -197,6 +199,114 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
       setCollaborationNotes(prev => [...prev, newNote.trim()]);
       setNewNote('');
     }
+  };
+
+  const createAgentTask = async (taskType: string, description: string, priority: 'low' | 'medium' | 'high' | 'critical' = 'medium') => {
+    const response = await fetch('/api/agents/tasks', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        assignedAgent: 'PMO Agent',
+        taskType,
+        priority,
+        targetType: 'project',
+        targetId: project.id,
+        targetName: project.name,
+        description,
+        reasoning: `Raised from the PMO workspace for ${project.name}.`,
+        delegatedBy: 'current user',
+      }),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || `Request failed (${response.status})`);
+    }
+    return response.json();
+  };
+
+  const delegateAction = async (action: PMOProject['proactiveActions'][number]) => {
+    setDelegatingActionId(action.id);
+    try {
+      await createAgentTask('project-proactive-action', `${action.action}\n\nExpected impact: ${action.impact}`);
+      toast.success('Action added to the agent task queue.');
+    } catch (error) {
+      toast.error('Could not delegate this action.', {
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setDelegatingActionId(null);
+    }
+  };
+
+  const createMitigation = async (risk: string, index: number) => {
+    try {
+      await createAgentTask('project-risk-mitigation', `Create a mitigation plan for risk ${index + 1}: ${risk}`, 'high');
+      toast.success('Mitigation request added to the agent task queue.');
+    } catch (error) {
+      toast.error('Could not create the mitigation request.', {
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    }
+  };
+
+  const downloadMarkdown = (filename: string, content: string) => {
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadTemplate = (template: string) => {
+    const content = [
+      `# ${template}`,
+      '',
+      `Project: ${project.name}`,
+      `Business unit: ${project.bu}`,
+      `Stage: ${stageGuidance.title}`,
+      '',
+      '## Purpose',
+      stageGuidance.description,
+      '',
+      '## Checklist',
+      ...stageGuidance.checklist.map(item => `- [ ] ${item}`),
+      '',
+      '## Notes and decisions',
+      '- ',
+      '',
+    ].join('\n');
+    downloadMarkdown(`${template.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`, content);
+  };
+
+  const copyAlignmentDraft = async () => {
+    const draft = `Alignment session request — ${project.name}\n\nPlease review current project scope, delivery risks, dependencies, and value outcomes. Suggested agenda:\n${stageGuidance.checklist.map(item => `- ${item}`).join('\n')}`;
+    try {
+      await navigator.clipboard.writeText(draft);
+      toast.success('Alignment request copied. It has not been sent.');
+    } catch {
+      toast.error('Could not copy the alignment request. Check clipboard permissions.');
+    }
+  };
+
+  const downloadAgenda = (agendaType: string) => {
+    const content = [
+      `# ${agendaType}`,
+      '',
+      `Project: ${project.name}`,
+      `Stage: ${stageGuidance.title}`,
+      '',
+      '## Agenda',
+      ...stageGuidance.checklist.map((item, index) => `${index + 1}. ${item}`),
+      '',
+      '## Decisions and follow-ups',
+      '- Decision:',
+      '- Owner:',
+      '- Due date:',
+    ].join('\n');
+    downloadMarkdown(`${agendaType.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`, content);
   };
 
   const pendingActionsCount = project.proactiveActions.filter(a => !completedActions.has(a.id)).length;
@@ -378,7 +488,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
             </h4>
             <div className="flex flex-wrap gap-2">
               {stageGuidance.templates.map((template, idx) => (
-                <Button key={idx} variant="outline" size="sm" className="gap-2" data-testid={`template-${idx}`}>
+                <Button key={idx} variant="outline" size="sm" className="gap-2" onClick={() => downloadTemplate(template)} data-testid={`template-${idx}`}>
                   {template}
                   <ChevronRight className="h-3 w-3" />
                 </Button>
@@ -447,9 +557,16 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                           {isCompleted ? "Undo" : "Mark Complete"}
                         </Button>
                         {!isCompleted && (
-                          <Button variant="outline" size="sm" className="gap-1" data-testid={`button-delegate-${action.id}`}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1"
+                            onClick={() => void delegateAction(action)}
+                            disabled={delegatingActionId === action.id}
+                            data-testid={`button-delegate-${action.id}`}
+                          >
                             <Users className="h-3 w-3" />
-                            Delegate
+                            {delegatingActionId === action.id ? 'Adding…' : 'Delegate'}
                           </Button>
                         )}
                       </div>
@@ -520,6 +637,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                                 variant="link" 
                                 size="sm" 
                                 className="text-xs p-0 h-auto text-red-700" 
+                                onClick={() => void createMitigation(risk, idx)}
                                 data-testid={`button-mitigate-${idx}`}
                               >
                                 Create Mitigation Plan →
@@ -608,7 +726,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                   <Badge className="bg-green-100 text-green-700">Aligned</Badge>
                 </div>
               </div>
-              <Button variant="outline" size="sm" className="w-full mt-3 gap-2" data-testid="button-request-alignment">
+              <Button variant="outline" size="sm" className="w-full mt-3 gap-2" onClick={() => void copyAlignmentDraft()} data-testid="button-request-alignment">
                 <MessageSquare className="h-4 w-4" />
                 Request Alignment Session
               </Button>
@@ -621,15 +739,15 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
               </h4>
               <p className="text-sm text-gray-600 mb-3">AI-generated agendas based on project context</p>
               <div className="space-y-2">
-                <Button variant="outline" size="sm" className="w-full justify-start gap-2" data-testid="button-agenda-steering">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => downloadAgenda('Steering Committee Agenda')} data-testid="button-agenda-steering">
                   <FileText className="h-4 w-4" />
                   Steering Committee Agenda
                 </Button>
-                <Button variant="outline" size="sm" className="w-full justify-start gap-2" data-testid="button-agenda-standup">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => downloadAgenda('Daily Standup Focus')} data-testid="button-agenda-standup">
                   <FileText className="h-4 w-4" />
                   Daily Standup Focus
                 </Button>
-                <Button variant="outline" size="sm" className="w-full justify-start gap-2" data-testid="button-agenda-retro">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => downloadAgenda('Sprint Retrospective')} data-testid="button-agenda-retro">
                   <FileText className="h-4 w-4" />
                   Sprint Retrospective
                 </Button>

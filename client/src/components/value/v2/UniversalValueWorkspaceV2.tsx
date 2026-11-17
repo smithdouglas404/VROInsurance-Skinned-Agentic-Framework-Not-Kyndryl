@@ -497,6 +497,47 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
     setInboxMode("approvals");
     setLocation("/value-office?tab=inbox");
   };
+  const openKpiWorkspace = () => {
+    clearEmbeddedValueOpsRoute();
+    setActiveNav("kpis");
+    setActiveStage("measure");
+    setWorkTab("kpis");
+    if (!isDesignSample) setLocation("/value-office?tab=kpis");
+  };
+  const downloadProjectTemplate = (kind: "sap" | "ai") => {
+    const title = kind === "sap" ? "SAP implementation plan" : "AI-enabled project plan";
+    const outline = kind === "sap"
+      ? ["Business scope and outcomes", "SAP modules and process scope", "Data migration and integrations", "Security, controls, and compliance", "Testing and cutover", "Training and adoption", "Milestones, owners, and acceptance criteria"]
+      : ["Business problem and expected value", "Model and solution scope", "Data sources, quality, and access", "Human review, safety, and escalation controls", "Evaluation metrics and acceptance criteria", "Deployment, monitoring, and rollback", "Adoption, training, and accountable owners"];
+    const content = [
+      `# ${title}`,
+      "",
+      `Project: ${selectedJourney.title}`,
+      `Business Case: ${selectedJourney.businessCase?.id ?? "Not linked"}`,
+      "",
+      ...outline.flatMap((section) => [`## ${section}`, "", "- Owner:", "- Status:", "- Evidence / notes:", ""]),
+      "## Risks, assumptions, and decisions",
+      "",
+      "- Risk:",
+      "- Assumption:",
+      "- Decision needed:",
+      "",
+      "## Approval and change history",
+      "",
+      "- Reviewer:",
+      "- Decision:",
+      "- Date:",
+      "- Change note:",
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${kind === "sap" ? "sap-implementation" : "ai-enabled-project"}-plan.md`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const requestHumanReview = () => {
     if (isDesignSample) setAgentTab("inbox");
     else openInbox();
@@ -949,25 +990,46 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
             <div><dt>Project Opportunity</dt><dd>{selectedJourney.opportunity?.id ?? "Not linked"}</dd></div>
             <div><dt>Business Case</dt><dd>{selectedJourney.businessCase?.id ?? "Not linked"}</dd></div>
           </dl>
-          <div className="uv2-project-type">
+          {isDesignSample ? <div className="uv2-project-type">
             <div><strong>Project type</strong><small>Select Use case or Standard project after funding approval.</small></div>
             <div className="uv2-segmented">
               <button className={projectType === "Use case" ? "is-selected" : ""} disabled={selectedJourney.fundingApproved !== true} onClick={() => { setProjectType("Use case"); setJourneys((all) => all.map((item) => item.id === selectedJourney.id && item.project ? { ...item, project: { ...item.project, projectType: "Use case" } } : item)); }} type="button">Use case</button>
               <button className={projectType === "Standard project" ? "is-selected" : ""} disabled={selectedJourney.fundingApproved !== true} onClick={() => { setProjectType("Standard project"); setJourneys((all) => all.map((item) => item.id === selectedJourney.id && item.project ? { ...item, project: { ...item.project, projectType: "Standard project" } } : item)); }} type="button">Standard project</button>
             </div>
             {selectedJourney.fundingApproved !== true && <small className="uv2-gate-note">Type selection unlocks after human funding approval.</small>}
-          </div>
+          </div> : <button
+            className="uv2-button uv2-button--soft"
+            disabled={selectedJourney.fundingApproved !== true || !selectedJourney.project}
+            title={selectedJourney.fundingApproved !== true ? "Funding approval is required first." : undefined}
+            onClick={() => selectedJourney.project && setLocation(`/product-management?projectId=${encodeURIComponent(selectedJourney.project.id)}`)}
+            type="button"
+          >Set project type in Product Management <ArrowRight size={14} /></button>}
         </section>
         <section className="uv2-detail-section">
           <div className="uv2-section-heading"><div><span className="uv2-eyebrow">PROJECT PLAN</span><h3>Make the project ready</h3></div><FolderKanban size={18} /></div>
           <p className="uv2-help-copy">A project template provides a populated starting plan, not an empty segment card. Choose a pattern, then review the generated plan before publishing it.</p>
           <div className="uv2-template-list">
-            <button type="button" onClick={() => notify("SAP implementation template selected in this preview.")}><span className="uv2-template-mark">SAP</span><span><strong>SAP implementation</strong><small>Scope, data, controls and cutover milestones</small></span><ChevronRight size={16} /></button>
-            <button type="button" onClick={() => notify("AI-enabled project template selected in this preview.")}><span className="uv2-template-mark uv2-template-mark--blue">AI</span><span><strong>AI-enabled project</strong><small>Model, human controls, data and adoption plan</small></span><ChevronRight size={16} /></button>
+            <button type="button" onClick={() => downloadProjectTemplate("sap")}>
+              <span className="uv2-template-mark">SAP</span><span><strong>SAP implementation</strong><small>Scope, data, controls and cutover milestones</small></span><ChevronRight size={16} />
+            </button>
+            <button type="button" onClick={() => downloadProjectTemplate("ai")}>
+              <span className="uv2-template-mark uv2-template-mark--blue">AI</span><span><strong>AI-enabled project</strong><small>Model, human controls, data and adoption plan</small></span><ChevronRight size={16} />
+            </button>
           </div>
-          {selectedJourney.fundingApproved && !selectedJourney.projectAccepted && <button className="uv2-button uv2-button--primary" onClick={() => { setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, projectAccepted: true, project: item.project ? { ...item.project, status: "Active" } : undefined } : item)); notify("Project acceptance recorded locally by the human reviewer."); }} type="button"><CheckCircle2 size={15} /> Record project acceptance</button>}
-          <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true} onClick={() => notify("BMAD launched after project acceptance in this local preview.")} type="button"><Sparkles size={15} /> Start BMAD after acceptance</button>
-          {projectType === "Use case" && <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true} onClick={() => notify("POC preview generated locally for review; no external system was called.")} type="button"><Eye size={15} /> Generate POC / preview</button>}
+          {selectedJourney.fundingApproved && !selectedJourney.projectAccepted && <button className="uv2-button uv2-button--primary" onClick={() => {
+            if (isDesignSample) {
+              setJourneys((all) => all.map((item) => item.id === selectedJourney.id ? { ...item, projectAccepted: true, project: item.project ? { ...item.project, status: "Active" } : undefined } : item));
+              notify("Project acceptance changed only in this design preview.");
+            } else {
+              openInbox();
+            }
+          }} type="button"><CheckCircle2 size={15} /> {isDesignSample ? "Record project acceptance" : "Review project acceptance"}</button>}
+          <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true || !selectedJourney.project} onClick={() => {
+            if (selectedJourney.project) setLocation(`/product-management?projectId=${encodeURIComponent(selectedJourney.project.id)}`);
+          }} type="button"><Sparkles size={15} /> Open project requirements</button>
+          {projectType === "Use case" && <button className="uv2-button uv2-button--soft" disabled={selectedJourney.projectAccepted !== true || !selectedJourney.project} onClick={() => {
+            if (selectedJourney.project) setLocation(`/project/${encodeURIComponent(selectedJourney.project.id)}?tab=planning`);
+          }} type="button"><Eye size={15} /> Open use-case plan</button>}
           {selectedJourney.projectAccepted !== true && <small className="uv2-gate-note">BMAD and POC preview remain locked until the separate human project-acceptance gate.</small>}
         </section>
       </div>
@@ -988,12 +1050,12 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
       <div className="uv2-kpi-view">
         <div className="uv2-kpi-headline">
           <div><span className="uv2-eyebrow">PROJECT-LEVEL KPI LINK</span><h3>Project indicators are not the same as value KPIs</h3><p>Keep the project’s delivery signals distinct from business outcomes. Link a project KPI explicitly; stream-level measures remain cross-cutting.</p></div>
-          <button className="uv2-button uv2-button--soft" onClick={() => notify("KPI association is opened in the same project context; no KPI record was changed in this preview.")} type="button"><Plus size={15} /> Attach KPI</button>
+          <button className="uv2-button uv2-button--soft" onClick={openKpiWorkspace} type="button"><Plus size={15} /> Attach KPI</button>
         </div>
         <div className="uv2-kpi-columns">
           <section className="uv2-kpi-column">
             <div className="uv2-kpi-column-header"><div><Target size={17} /><strong>Business KPIs on this project</strong></div><span className="uv2-count-badge">0 direct links</span></div>
-            <div className="uv2-empty-kpi"><div className="uv2-empty-mark"><Target size={18} /></div><strong>No direct project KPI link is recorded</strong><p>Attach an existing business KPI or define a project-level KPI with baseline, target, source, owner and measurement period.</p><button onClick={() => notify("KPI create flow would capture the same required baseline, target and source fields.")} type="button">Add project KPI <ArrowRight size={14} /></button></div>
+            <div className="uv2-empty-kpi"><div className="uv2-empty-mark"><Target size={18} /></div><strong>No direct project KPI link is recorded</strong><p>Attach an existing business KPI or define a project-level KPI with baseline, target, source, owner and measurement period.</p><button onClick={openKpiWorkspace} type="button">Add project KPI <ArrowRight size={14} /></button></div>
           </section>
           <section className="uv2-kpi-column">
             <div className="uv2-kpi-column-header"><div><Layers size={17} /><strong>Value stream measures</strong></div><span className="uv2-count-badge">{selectedJourney.measures?.length ?? 0} linked</span></div>
@@ -1079,7 +1141,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
       <div className="uv2-optimize-detail">
         <div><span className="uv2-eyebrow">AGENT TRACE</span><strong>Inputs checked</strong><p>Project status · segment · stream · delivery indicators · Business Case link</p></div>
         <div><span className="uv2-eyebrow">BOUNDARY</span><strong>Proposal only</strong><p>Agent analysis does not edit a project, change an approved assumption or create an approval.</p></div>
-        <button className="uv2-button uv2-button--primary" onClick={() => { setAgentTab("inbox"); notify("Recommendation routed to the Action Inbox for human review."); }} type="button"><Inbox size={15} /> Send to Action Inbox</button>
+        <button className="uv2-button uv2-button--primary" onClick={openInbox} type="button"><Inbox size={15} /> Review in Action Inbox</button>
       </div>
       <div className="uv2-recommendation-row"><Lightbulb size={16} /><span><strong>Recommended next step:</strong> review project-level KPI mapping, then decide whether a scenario should be simulated in an isolated copy.</span><button onClick={() => setWorkTab("kpis")} type="button">Open KPI mapping <ArrowRight size={14} /></button></div>
     </div>
@@ -1400,7 +1462,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
       <div className="uv2-agent-content">
         <div className="uv2-agent-title"><span className="uv2-agent-spark"><Sparkles size={17} /></span><div><span className="uv2-eyebrow">VALUE AGENT</span><h3>Portfolio insight</h3></div><span className="uv2-agent-live"><i /> Analysis</span></div>
         <div className="uv2-insight-card">
-          <div className="uv2-insight-card-top"><span className="uv2-insight-tag"><CircleAlert size={12} /> DELIVERY SIGNAL</span><button aria-label="More insight actions" type="button" onClick={() => notify("Recommendation options: inspect evidence or route for human review.")}><MoreHorizontal size={17} /></button></div>
+          <div className="uv2-insight-card-top"><span className="uv2-insight-tag"><CircleAlert size={12} /> DELIVERY SIGNAL</span><button aria-label="More insight actions" type="button" onClick={openInbox}><MoreHorizontal size={17} /></button></div>
           <strong>{insight.title}</strong>
           <p>{insight.status} project status in the {insight.stream}.</p>
           <div className="uv2-insight-separator" />
@@ -1442,8 +1504,14 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
           <Search size={16} /><span>Search records, open a workspace, or run an action</span><kbd><Command size={12} /> K</kbd>
         </button>
         <button className="uv2-inbox-trigger" onClick={openInbox} type="button"><Inbox size={16} /><span>Action Inbox</span></button>
-        <button className="uv2-top-icon" aria-label="Notifications" onClick={() => notify("No new notifications.")} type="button"><Bell size={17} /></button>
-        <button className="uv2-avatar" aria-label="Open account">VO</button>
+        <button className="uv2-top-icon" aria-label="Open Action Inbox" title="Open Action Inbox" onClick={openInbox} type="button"><Bell size={17} /></button>
+        <button
+          className="uv2-avatar"
+          aria-label="Open account settings"
+          title="Open account settings"
+          onClick={() => setLocation("/settings?from=value-office")}
+          type="button"
+        >VO</button>
       </header>
 
       <div className={`uv2-workspace ${isFullScreenView ? "uv2-workspace--screen" : ""} ${["opportunities", "cases"].includes(activeNav) ? "uv2-workspace--record" : ""}`}>
@@ -1459,7 +1527,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
 
           <div className="uv2-record-list-head">
             <div><span className="uv2-eyebrow">IN THIS WORKSPACE</span><h3>Linked work</h3></div>
-            <button aria-label="More record options" onClick={() => notify("Filter by lifecycle stage, segment, status or owner.")} type="button"><MoreHorizontal size={18} /></button>
+            <button aria-label="More record options" onClick={() => setPaletteOpen(true)} type="button"><MoreHorizontal size={18} /></button>
           </div>
           <div className="uv2-record-search"><Search size={14} /><input aria-label="Find linked work" placeholder="Find linked work" value={recordQuery} onChange={(event) => setRecordQuery(event.target.value)} /></div>
           <div className="uv2-journey-list">
@@ -1561,7 +1629,9 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
                   : <button className="uv2-button uv2-button--primary" disabled={!selectedJourney.opportunity || !selectedJourney.approvalTraceAvailable || !selectedJourney.opportunity.status.toLowerCase().includes("go")} onClick={createBusinessCaseFromOpportunity} type="button"><Plus size={14} /> Create Business Case</button>)}
                 {activeStage === "execute" && (selectedJourney.project
                   ? <button className="uv2-button uv2-button--soft" onClick={() => setWorkTab("overview")} type="button"><FolderKanban size={14} /> Open project</button>
-                  : <button className="uv2-button uv2-button--soft" disabled={!selectedJourney.businessCase || !selectedJourney.businessCase.status.toLowerCase().includes("approved")} onClick={() => notify("Project creation stays behind the approved funding gate.")} type="button"><Plus size={14} /> Create project</button>)}
+                  : <button className="uv2-button uv2-button--soft" disabled={!selectedJourney.businessCase || !selectedJourney.businessCase.status.toLowerCase().includes("approved")} onClick={() => {
+                    if (selectedJourney.businessCase) setLocation(unifiedWorkbenchRecordPath("case", selectedJourney.businessCase.id));
+                  }} type="button"><Plus size={14} /> Continue project conversion</button>)}
                 <button className="uv2-icon-button" aria-label="More selected-record actions" onClick={() => setPaletteOpen(true)} type="button"><MoreHorizontal size={18} /></button>
               </div>
             </div>
@@ -1582,7 +1652,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
         </main>
 
         <aside className="uv2-agent-dock">
-          <div className="uv2-agent-dock-head"><div><span className="uv2-agent-spark"><Sparkles size={16} /></span><div><strong>Value Agent</strong><small>Findings · not approvals</small></div></div><button aria-label="Agent options" onClick={() => notify("Agent execution is gated by the configured skill and human review policy.")} type="button"><MoreHorizontal size={18} /></button></div>
+          <div className="uv2-agent-dock-head"><div><span className="uv2-agent-spark"><Sparkles size={16} /></span><div><strong>Value Agent</strong><small>Findings · not approvals</small></div></div><button aria-label="Agent options" onClick={() => { setActiveNav("skills"); setActiveStage("optimize"); }} type="button"><MoreHorizontal size={18} /></button></div>
           <div className="uv2-agent-tabs" role="tablist" aria-label="Value Agent panels">
             <button className={agentTab === "insights" ? "is-selected" : ""} onClick={() => setAgentTab("insights")} type="button"><Sparkles size={13} /> Insights</button>
             <button className={agentTab === "math" ? "is-selected" : ""} onClick={() => setAgentTab("math")} type="button"><Activity size={13} /> Math</button>

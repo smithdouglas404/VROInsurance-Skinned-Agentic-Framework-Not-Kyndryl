@@ -68,6 +68,7 @@ import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 
 import { cssVar } from "@/lib/designTokens";
 import { shouldRedirectLegacyPmo } from "@/lib/legacyRoutes";
+import { useAuth } from "@/hooks/use-auth";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -117,6 +118,19 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
 
 
 function NavBar() {
+  const { logout, isLoggingOut } = useAuth();
+  const [searchText, setSearchText] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [, setLocation] = useLocation();
+  const { data: projects = [] } = useEnrichedProjects();
+  const searchResults = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    if (!query) return [];
+    return projects
+      .filter(project => `${project.name} ${project.bu} ${project.description}`.toLowerCase().includes(query))
+      .slice(0, 8);
+  }, [projects, searchText]);
+
   return (
     <header data-testid="value-office-header" className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-4 md:gap-8">
@@ -129,11 +143,43 @@ function NavBar() {
         <div className="relative w-64 hidden md:block">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="Search dashboard..." 
+            placeholder="Search projects..."
             className="pl-9 h-9 bg-background border-border rounded-[4px]" 
             data-testid="input-search"
-            aria-label="Search dashboard"
+            aria-label="Search projects"
+            value={searchText}
+            onChange={(event) => {
+              setSearchText(event.target.value);
+              setSearchOpen(true);
+            }}
+            onFocus={() => setSearchOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setSearchOpen(false);
+              if (event.key === "Enter" && searchResults[0]) {
+                setSearchOpen(false);
+                setSearchText("");
+                setLocation(`/project/${encodeURIComponent(searchResults[0].id)}`);
+              }
+            }}
           />
+          {searchOpen && searchText.trim() && (
+            <div className="absolute right-0 top-11 z-[70] max-h-80 w-80 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Project search results">
+              {searchResults.length ? searchResults.map(project => (
+                <Link
+                  key={project.id}
+                  href={`/project/${encodeURIComponent(project.id)}`}
+                  onClick={() => { setSearchOpen(false); setSearchText(""); }}
+                  className="block rounded px-3 py-2 text-sm hover:bg-gray-50"
+                  role="option"
+                >
+                  <span className="block font-medium text-gray-900">{project.name}</span>
+                  <span className="block truncate text-xs text-gray-500">{project.bu}</span>
+                </Link>
+              )) : (
+                <p className="px-3 py-3 text-xs text-gray-500" role="status">No projects match “{searchText}”.</p>
+              )}
+            </div>
+          )}
         </div>
         <NotificationsDropdown />
         <HelpMenu />
@@ -144,19 +190,23 @@ function NavBar() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem data-testid="menu-item-profile">
-              <User className="h-4 w-4 mr-2" />
-              Profile
-            </DropdownMenuItem>
             <DropdownMenuItem data-testid="menu-item-settings" asChild>
               <Link href="/settings">
                 <Settings className="h-4 w-4 mr-2" />
-                Settings
+                Dashboard settings
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem data-testid="menu-item-logout" className="text-red-600">
-              Logout
+            <DropdownMenuItem
+              data-testid="menu-item-logout"
+              className="text-red-600"
+              disabled={isLoggingOut}
+              onSelect={(event) => {
+                event.preventDefault();
+                logout();
+              }}
+            >
+              {isLoggingOut ? "Signing out…" : "Sign out"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -441,9 +491,6 @@ function DashboardContent() {
                             setDrillDownOpen(true);
                           }
                         }
-                      }}
-                      onNotify={(alertId, recipient, channel) => {
-                        toast.success(`Notification sent to ${recipient} via ${channel}`);
                       }}
                     />
                   ))}
