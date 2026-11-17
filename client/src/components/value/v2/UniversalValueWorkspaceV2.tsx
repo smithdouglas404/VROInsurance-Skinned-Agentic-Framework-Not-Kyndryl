@@ -4,6 +4,7 @@ import { unifiedWorkbenchRecordId, unifiedWorkbenchRecordPath } from "@/lib/unif
 import ValueOperationsPage from "@/pages/ValueOperationsPage";
 import {
   Activity,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
@@ -399,6 +400,7 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
   const isFullScreenView = ["overview", "explore", "opportunities", "cases", "kpis", "skills", "inbox"].includes(activeNav);
   const [valueNavOpen, setValueNavOpen] = useState(true);
   const [menuGroup, setMenuGroup] = useState<null | "value" | "connected">(null);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const go = (id: string, stage: StageId) => { setMenuGroup(null); selectNavigation(id, stage); };
   const [streamExpanded, setStreamExpanded] = useState(false);
   const [expandedStreamId, setExpandedStreamId] = useState<string | null>(null);
@@ -1505,13 +1507,22 @@ export default function UniversalValueWorkspaceV2({ data = designSample, configI
         </button>
         <button className="uv2-inbox-trigger" onClick={openInbox} type="button"><Inbox size={16} /><span>Action Inbox</span></button>
         <button className="uv2-top-icon" aria-label="Open Action Inbox" title="Open Action Inbox" onClick={openInbox} type="button"><Bell size={17} /></button>
-        <button
-          className="uv2-avatar"
-          aria-label="Open account settings"
-          title="Open account settings"
-          onClick={() => setLocation("/settings?from=value-office")}
-          type="button"
-        >VO</button>
+        <div className="uv2-account-menu">
+          <button
+            className="uv2-avatar"
+            aria-label="Open admin menu"
+            aria-haspopup="menu"
+            aria-expanded={adminMenuOpen}
+            title="Admin menu"
+            onClick={() => setAdminMenuOpen((open) => !open)}
+            type="button"
+          >VO</button>
+          {adminMenuOpen && <div className="uv2-admin-popover" role="menu" aria-label="Admin menu">
+            <span className="uv2-admin-popover-label">Administration</span>
+            <button role="menuitem" onClick={() => { setAdminMenuOpen(false); setLocation("/white-label/switch"); }} type="button"><ArrowLeftRight size={15} />Switch Company</button>
+            <button role="menuitem" onClick={() => { setAdminMenuOpen(false); setLocation("/settings?from=value-office"); }} type="button"><Settings size={15} />Settings</button>
+          </div>}
+        </div>
       </header>
 
       <div className={`uv2-workspace ${isFullScreenView ? "uv2-workspace--screen" : ""} ${["opportunities", "cases"].includes(activeNav) ? "uv2-workspace--record" : ""}`}>

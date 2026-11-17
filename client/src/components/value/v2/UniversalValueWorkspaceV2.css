@@ -241,6 +241,55 @@
   font-weight: 750;
 }
 
+.uv2-account-menu {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.uv2-admin-popover {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: 196px;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid #d7e2e9;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgb(28 61 87 / 16%);
+}
+
+.uv2-admin-popover-label {
+  padding: 6px 8px 5px;
+  color: #718390;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.uv2-admin-popover button {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: #35576c;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.uv2-admin-popover button:hover {
+  background: #edf4f8;
+}
+
 .uv2-workspace {
   display: grid;
   grid-template-columns: 176px 255px minmax(440px, 1fr) 326px;
@@ -2925,9 +2974,18 @@
   }
 
   .uv2-topbar .uv2-inbox-trigger,
-  .uv2-topbar .uv2-top-icon,
-  .uv2-topbar .uv2-avatar {
+  .uv2-topbar .uv2-top-icon {
     display: none;
+  }
+
+  .uv2-account-menu {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .uv2-command-trigger {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .uv2-command-trigger {
