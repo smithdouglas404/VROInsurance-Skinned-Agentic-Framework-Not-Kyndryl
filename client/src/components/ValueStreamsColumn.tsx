@@ -422,7 +422,7 @@ export function ValueStreamsColumn({ layout = "column", showBusinessCases = fals
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
   const { widgets } = useSectionLayout("value-streams");
-  const [grouping, setGrouping] = useState<Grouping>("division");
+  const [selectedGrouping, setGrouping] = useState<Grouping | null>(null);
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
     queryKey: valueStreamsDashboardQueryKey(config.id),
     enabled: resolved,
@@ -430,6 +430,14 @@ export function ValueStreamsColumn({ layout = "column", showBusinessCases = fals
     staleTime: 30_000,
     refetchInterval: 30000,
   });
+  // Some established tenants store stream membership through themes rather
+  // than direct assignments. Show the saved links initially, not empty cards.
+  const streams = data?.valueStreams ?? [];
+  const grouping: Grouping = selectedGrouping ?? (
+    streams.some(stream => stream.projects?.division?.length)
+      ? "division"
+      : streams.some(stream => stream.projects?.theme?.length) ? "theme" : "division"
+  );
   const includeBusinessCases = showBusinessCases && config.id === ALLIANZ_VRO_CONFIG_ID;
   const businessCasesQuery = useQuery<{ businessCases: LegacyCaseRef[] }>({
     queryKey: ["value-command-catalog", config.id],

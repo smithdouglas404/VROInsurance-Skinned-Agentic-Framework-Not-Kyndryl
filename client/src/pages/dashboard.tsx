@@ -60,7 +60,6 @@ import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config
 import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
-import { ValueCommandCenter } from "@/components/value/ValueCommandCenter";
 import { AllianzValueHome } from "@/components/value/AllianzValueHome";
 import { AllianzPmoWorkspace } from "@/components/value/AllianzPmoWorkspace";
 import { BusinessCaseLifecycle } from "@/components/BusinessCaseLifecycle";
@@ -222,6 +221,7 @@ function DashboardContent() {
   const { isDefault, companyName, id: configId } = useCompanyConfig();
   const companyConfigResolved = useCompanyConfigResolved();
   const isAllianz = configId === ALLIANZ_VRO_CONFIG_ID;
+  const isBupa = /^bupa\b/i.test(companyName);
   const scenarios = isDefault ? defaultScenarios : [];
   const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
   const [selectedScenario] = useState<Scenario | null>(isDefault ? defaultScenarios[0] : null);
@@ -362,7 +362,7 @@ function DashboardContent() {
               transition={{ duration: 0.3 }}
             >
               <h1 className="text-2xl font-semibold text-foreground tracking-tight" data-testid="text-dashboard-title">
-                Value Intelligence Hub
+                Portfolio Command Center
               </h1>
             </motion.div>
           </div>
@@ -391,8 +391,7 @@ function DashboardContent() {
                 Loading company workspace…
               </section>
             ) : isAllianz ? <AllianzValueHome /> : <>
-            <ValueCommandCenter />
-            <CollapsibleSection
+            {isBupa ? <AIExecutiveInsights key={configId} defaultExpanded /> : <CollapsibleSection
               storageKey="overview-executive-insights"
               defaultExpanded={true}
               icon={<Brain className="h-4 w-4 text-blue-600" />}
@@ -401,7 +400,7 @@ function DashboardContent() {
               data-testid="collapsible-executive-insights"
             >
               <AIExecutiveInsights />
-            </CollapsibleSection>
+            </CollapsibleSection>}
 
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
 

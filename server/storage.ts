@@ -3061,7 +3061,11 @@ export class DatabaseStorage implements IStorage {
 
   async getVroMetrics(category?: string, configId?: string): Promise<VroMetric[]> {
     const cfgId = configId ?? await getActiveConfigId();
-    const configFilter = or(eq(vroMetrics.configId, cfgId), sql`${vroMetrics.configId} IS NULL`);
+    // Unassigned demo metrics belong only to the default demo, never to a
+    // named company. A shared fallback makes unrelated figures look tenant-owned.
+    const configFilter = cfgId === "default"
+      ? or(eq(vroMetrics.configId, cfgId), sql`${vroMetrics.configId} IS NULL`)
+      : eq(vroMetrics.configId, cfgId);
     if (category) {
       return await db.select().from(vroMetrics)
         .where(and(eq(vroMetrics.category, category), eq(vroMetrics.isActive, true), configFilter))

@@ -392,15 +392,6 @@ export function UnifiedMetricsSection({ onDrillDown, deliveryOnly = false }: Uni
     );
   }
 
-  if (pmoMetrics.length === 0) {
-    return (
-      <div className="flex items-center justify-center py-8 text-gray-500" data-testid="metrics-empty">
-        <Database className="h-5 w-5 mr-2" />
-        <span className="text-sm">No metrics available yet.</span>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <style>{PULSE_KEYFRAMES}</style>

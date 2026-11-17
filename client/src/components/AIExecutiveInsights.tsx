@@ -150,7 +150,7 @@ const kpiStatusColors = {
 
 const EXECUTIVE_INSIGHTS_CACHE_REVISION = "complete-executive-copy-v3";
 
-export function AIExecutiveInsights() {
+export function AIExecutiveInsights({ defaultExpanded = false }: { defaultExpanded?: boolean } = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -160,7 +160,7 @@ export function AIExecutiveInsights() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerEntity, setDrawerEntity] = useState<{ type: string; id: string } | null>(null);
   const [drawerInsightData, setDrawerInsightData] = useState<InsightDrilldownData | undefined>(undefined);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const executiveInsightsQueryKey = [
     'executive-insights',
     companyConfig.id,
@@ -470,7 +470,7 @@ export function AIExecutiveInsights() {
           <div className="flex gap-2 overflow-x-auto pb-2">
             {kpiHighlights.map((kpi, i) => (
               <motion.div
-                key={kpi.name}
+                key={`${kpi.name}-${i}`}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: i * 0.1 }}

@@ -5,6 +5,24 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 # Bupa Group and Global evidence scope
 
+**Rule:** Preserve Bupa's established AXA-style demo interface and loaded dataset independently of Allianz work.
+
+**Why:** The owner explicitly stated that Bupa was a fully running October demo and had not authorized changing its UI or data.
+
+**How to apply:** Keep Allianz workbench presentation and lifecycle-specific filtering tenant-scoped. When Bupa appears empty, compare saved source records and their links before regenerating or replacing anything; database presence alone is not proof that the demo works.
+
+**Rule:** Historical executive-insight payloads must retain their original copy and project links when read by newer screens.
+
+**Why:** Older stored cards use risk/note and label/value shapes, and some sections contain strings. Passing them through a newer object-only reader silently substitutes generic narrative, making retained data appear lost.
+
+**How to apply:** Adapt recognized historical shapes at the read boundary and preserve provenance; do not regenerate paid AI output or overwrite saved records to repair a rendering mismatch.
+
+**Rule:** Do not treat matching October snapshot record IDs as proof that the original Bupa demo content survives.
+
+**Why:** The files named as October 10 snapshots already contain the modeled planning scaffold and an executive-insight record generated on October 11. They are not evidence of the owner's earlier, richer demo.
+
+**How to apply:** Inspect actual saved content and timestamps before describing a backup as the restoration baseline. Distinguish record existence, field-value integrity, and visible application behavior.
+
 **Rule:** Bupa Group is the target tenant for the Group annual report; Bupa Global is a subsidiary and must remain a separate tenant. If Bupa Group has no profile, create it separately rather than renaming or repurposing Bupa Global.
 
 **Why:** On 2026-10-11, the user clarified that Group report data belongs on Bupa Group and that earlier Global-targeted changes had to be rolled back.

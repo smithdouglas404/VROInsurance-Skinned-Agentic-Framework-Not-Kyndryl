@@ -3,6 +3,16 @@ import { test } from "node:test";
 import { isValueNavActive, splitNavigation, visibleNavItems } from "../client/src/components/AgentSidebar";
 import { ALLIANZ_VRO_CONFIG_ID } from "../shared/vroAgent";
 
+test("Bupa preserves its full legacy navigation instead of hiding destinations in More", () => {
+  const items = visibleNavItems("bupa-global");
+  const { primary, more } = splitNavigation(items, "bupa-global");
+  assert.deepEqual(primary, items);
+  assert.equal(more.length, 0);
+  for (const id of ["overview", "portfolios", "business-cases", "agent-command", "operational-health"]) {
+    assert.ok(primary.some(item => item.id === id));
+  }
+});
+
 test("M&A, KPIs, VRO Framework, and Portfolios are the ordered primary destinations", () => {
   const { primary, more } = splitNavigation(visibleNavItems(""));
 

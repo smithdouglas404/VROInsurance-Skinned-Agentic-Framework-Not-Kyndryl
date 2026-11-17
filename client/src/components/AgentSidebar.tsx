@@ -105,7 +105,10 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
     (current.get(key) ?? (key === "tab" ? (path === "/dashboard" ? "overview" : "monitoring") : "")) === value);
 }
 
-export function splitNavigation(items: NavItem[]) {
+export function splitNavigation(items: NavItem[], companySlug = "") {
+  if (companySlug.toLowerCase().includes("bupa")) {
+    return { primary: items, more: [] as NavItem[] };
+  }
   const byId = new Map(items.map((item) => [item.id, item]));
   const order = items.some(item => item.id === "value-inbox")
     ? ["value-realization", "value-inbox", "value-projects", "kpi-tracking", "value-pmo",
@@ -223,7 +226,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
   const { companySlug, id: companyConfigId } = useCompanyConfig();
   const navItems = visibleNavItems(companySlug, companyConfigId);
-  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
+  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems, companySlug);
   const isAllianzVro = companyConfigId === ALLIANZ_VRO_CONFIG_ID;
   const opportunitiesQuery = useQuery<{
     configId: string; canEdit: boolean;
@@ -804,7 +807,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
   const [moreOpen, setMoreOpen] = useState(false);
   const { companySlug, id: companyConfigId } = useCompanyConfig();
   const navItems = visibleNavItems(companySlug, companyConfigId);
-  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems);
+  const { primary: primaryNavItems, more: moreNavItems } = splitNavigation(navItems, companySlug);
   const isOnDashboard = location === '/dashboard' || location === '/';
   const { data: layoutsData } = useQuery<{ layouts: DashboardLayout[] }>({
     queryKey: ['/api/layouts'],

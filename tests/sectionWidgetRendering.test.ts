@@ -104,6 +104,19 @@ test("untouched dashboard keeps risk and budget unchanged, followed by business 
   client.clear();
 });
 
+test("missing stored delivery metrics never hide the tenant's streams and business outcomes", () => {
+  const client = cache();
+  client.setQueryData(["dashboard-metrics", tenant], {
+    vro: [], pmo: [], timestamp: "2026-01-01",
+  });
+  const html = render(client);
+  assert.ok(html.includes("Existing stream"));
+  assert.ok(html.includes('data-testid="delivery-risk-widget"'));
+  assert.ok(html.includes('data-testid="business-outcome-business-benefits"'));
+  assert.ok(!html.includes('data-testid="stored-delivery-metrics"'));
+  client.clear();
+});
+
 test("delivery view hides and reorders only requested cards without changing their values", () => {
   const client = cache();
   setLayout(client, "delivery", ["dash-throughput", "delivery-budget", "delivery-risk"]);

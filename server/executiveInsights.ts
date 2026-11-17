@@ -13,6 +13,7 @@ import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatu
 import { discloseRecordedProfits, classifyProjectEvidence } from "@shared/dataProvenance";
 import { discloseTenantMetricEvidence } from "./metricEvidence";
 import { getGroundedFacts } from "./documentGrounding";
+import { readStoredExecutiveSections } from "./storedExecutiveInsight";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -128,10 +129,7 @@ async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | nu
       headline: record.headline,
       portfolioHealth: record.portfolioHealth as 'green' | 'amber' | 'red',
       healthSummary: record.healthSummary,
-      keyRisks: JSON.parse(record.keyRisks),
-      opportunities: JSON.parse(record.opportunities),
-      recommendations: JSON.parse(record.recommendations),
-      kpiHighlights: JSON.parse(record.kpiHighlights),
+      ...readStoredExecutiveSections(record),
       generatedAt: record.generatedAt?.toISOString() || new Date().toISOString()
     };
   } catch (err) {
