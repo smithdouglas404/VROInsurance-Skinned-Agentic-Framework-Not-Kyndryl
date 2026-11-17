@@ -67,6 +67,14 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   if (slug.includes("intact")) {
     items.splice(1, 0, { id: "delivery-executive", label: "Delivery Executive", icon: ChartNoAxesCombined });
   }
+  if (slug.includes("bupa")) {
+    items.splice(2, 0,
+      { id: "bupa-okrs", label: "OKRs", icon: Target },
+      { id: "bupa-ocm", label: "OCM", icon: Users },
+      { id: "bupa-risk", label: "Risk", icon: Shield },
+      { id: "bupa-governance", label: "Governance", icon: BookIcon },
+    );
+  }
   return items;
 }
 
@@ -78,6 +86,10 @@ const valueRealizationChildren: NavItem[] = [
   { id: "value-map", label: "Explore Portfolio", icon: Network },
 ];
 const valueNavRoutes: Record<string, string> = {
+  "bupa-okrs": "/dashboard/okr",
+  "bupa-ocm": "/dashboard/ocm",
+  "bupa-risk": "/dashboard/risk",
+  "bupa-governance": "/dashboard/governance",
   "value-realization": "/dashboard?tab=overview",
   "value-inbox": "/value-operations?tab=inbox",
   "value-map": "/value-office",

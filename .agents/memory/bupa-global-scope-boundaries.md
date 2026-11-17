@@ -11,6 +11,12 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 **How to apply:** Keep Allianz workbench presentation and lifecycle-specific filtering tenant-scoped. When Bupa appears empty, compare saved source records and their links before regenerating or replacing anything; database presence alone is not proof that the demo works.
 
+**Rule:** Recover Bupa selectively without undoing Allianz development or data.
+
+**Why:** The owner explicitly rejected a whole-project or whole-database recovery because it would lose Allianz work.
+
+**How to apply:** Compare historical Bupa-owned rows before any selective restoration. Never treat the request to recover Bupa as permission to roll back other tenants or replay Group report data into Global.
+
 **Rule:** Historical executive-insight payloads must retain their original copy and project links when read by newer screens.
 
 **Why:** Older stored cards use risk/note and label/value shapes, and some sections contain strings. Passing them through a newer object-only reader silently substitutes generic narrative, making retained data appear lost.

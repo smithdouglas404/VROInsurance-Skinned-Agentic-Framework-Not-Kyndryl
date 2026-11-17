@@ -22,6 +22,7 @@ import { CompanySustainabilityStrip } from "@/components/CompanySustainabilitySt
 import { UnifiedMetricsSection } from "@/components/UnifiedMetricsSection";
 import { AIAlertTicker } from "@/components/AIAlertTicker";
 import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
+import { SavedTenantRecords } from "@/components/SavedTenantRecords";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
 import { AutonomousRiskAgent } from "@/components/AutonomousRiskAgent";
 import { MultiAgentDiscussion } from "@/components/MultiAgentDiscussion";
@@ -557,6 +558,7 @@ function DashboardContent() {
 
           {/* Portfolios Tab - BU Programs */}
           <TabsContent value="portfolios" className="space-y-6">
+            <SavedTenantRecords module="projects" />
             {/* AI Executive Intelligence - Portfolio-level insights */}
             <AIExecutiveInsights />
 
@@ -876,11 +878,13 @@ function DashboardContent() {
 
           {/* Business Cases Tab */}
           <TabsContent value="business-cases">
+            <SavedTenantRecords module="business-cases" />
             <BusinessCaseAssessment />
           </TabsContent>
 
           {/* KPI Tracking Tab */}
           <TabsContent value="kpi-tracking">
+            <SavedTenantRecords module="kpis" />
             <KPIAttributionPanel />
           </TabsContent>
 

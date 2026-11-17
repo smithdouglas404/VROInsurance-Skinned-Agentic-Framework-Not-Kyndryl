@@ -78,3 +78,26 @@ test("a company name alone never exposes the Allianz operational VRO Agent", () 
     assert.ok(!visibleNavItems(slug, id).some(item => item.id === "vro-agent"));
   }
 });
+
+test("Bupa exposes its saved OKRs directly without changing Allianz navigation", () => {
+  for (const slug of ["bupa-global", "bupa-group"]) {
+    const { primary } = splitNavigation(visibleNavItems(slug), slug);
+    assert.equal(primary.find(item => item.id === "bupa-okrs")?.label, "OKRs");
+  }
+  assert.ok(isValueNavActive("bupa-okrs", "/dashboard/okr", ""));
+  assert.equal(isValueNavActive("bupa-okrs", "/dashboard", ""), false);
+  assert.equal(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID).some(item => item.id === "bupa-okrs"), false);
+  assert.equal(visibleNavItems("axa").some(item => item.id === "bupa-okrs"), false);
+});
+
+test("Bupa OCM, Risk, and Governance screens are directly reachable on desktop and mobile", () => {
+  for (const slug of ["bupa-global", "bupa-group"]) {
+    const { primary, more } = splitNavigation(visibleNavItems(slug), slug);
+    for (const [id, path] of [["bupa-ocm", "/dashboard/ocm"], ["bupa-risk", "/dashboard/risk"], ["bupa-governance", "/dashboard/governance"]]) {
+      assert.ok(primary.some(item => item.id === id));
+      assert.ok(isValueNavActive(id, path, ""));
+      assert.equal(visibleNavItems("allianz", ALLIANZ_VRO_CONFIG_ID).some(item => item.id === id), false);
+    }
+    assert.equal(more.length, 0);
+  }
+});

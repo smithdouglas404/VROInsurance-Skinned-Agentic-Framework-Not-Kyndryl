@@ -1,4 +1,5 @@
 import { ReportOkrContributions } from "@/components/ReportOkrContributions";
+import { SavedTenantRecords } from "@/components/SavedTenantRecords";
 import { AllianzReportUpdates } from "@/components/AllianzReportUpdates";
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -537,6 +538,7 @@ export default function OKRDashboard() {
         <AgentSidebar />
 
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
+          <SavedTenantRecords module="okrs" />
           <DashboardShell
             title="OKR Agent — Objective Ladder"
             subtitle={`Enterprise objectives, division OKRs, key results, and the initiatives feeding them across ${companyName}.`}

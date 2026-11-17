@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { SavedTenantRecords } from "@/components/SavedTenantRecords";
 import { tenantFetch, tenantStreamRequestOptions } from '@/lib/queryClient';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from '@/contexts/PageContext';
@@ -529,6 +530,7 @@ export default function GovernanceDashboard() {
         <AgentSidebar />
 
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
+          <SavedTenantRecords module="governance" />
           <DashboardShell
             title="Governance and Risk"
             subtitle={`${companyName}'s risk command surface — categories, climate, emerging risks, and the policy library, narrated by the Governance Guardian.`}

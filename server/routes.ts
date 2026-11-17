@@ -1,4 +1,5 @@
 import { registerAllianzReportOkrRoutes } from "./allianzReportOkrRoutes";
+import { registerTenantModuleRecordRoutes } from "./tenantModuleRecords";
 import { registerAllianzReportUpdateRoutes } from "./allianzReportUpdateRoutes";
 import { ensureAllianzReportUpdateSchema } from "./allianzReportUpdateStore";
 import type { Express, Response } from "express";
@@ -355,6 +356,7 @@ export async function registerRoutes(
 
   // Setup authentication (must be before other routes)
   await setupAuth(app);
+  registerTenantModuleRecordRoutes(app);
 
   // Monday challenge and signed event ingress are public webhook endpoints;
   // authentication is enforced by the route's Monday JWT verifier, not sessions.

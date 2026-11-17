@@ -1,4 +1,5 @@
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
+import { SavedTenantRecords } from "@/components/SavedTenantRecords";
 // Task #27 — AIOps & Observability hub.
 //
 // Four sections mapped 1:1 to the briefing:
@@ -852,6 +853,7 @@ export default function AiopsObservabilityPage() {
       <div className="flex">
         <AgentSidebar />
         <main className="flex-1 px-4 md:px-8 py-6 min-w-0 space-y-6" data-testid="page-aiops-observability">
+          <SavedTenantRecords module="aiops" />
           <header className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-start gap-3">
               <Link href="/dashboard">
