@@ -14,6 +14,7 @@ import { discloseRecordedProfits, classifyProjectEvidence } from "@shared/dataPr
 import { discloseTenantMetricEvidence } from "./metricEvidence";
 import { getGroundedFacts } from "./documentGrounding";
 import { readStoredExecutiveSections } from "./storedExecutiveInsight";
+import { buildBupaDemoOverview, needsBupaDemoOverview } from "./bupaDemoExecutiveOverview";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -125,6 +126,10 @@ async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | nu
   try {
     const record = await storage.getLatestExecutiveInsight(configId);
     if (!record) return null;
+    if (needsBupaDemoOverview(configId, record.headline)) {
+      const projects = await storage.getProjects(configId);
+      return buildBupaDemoOverview(projects, new Date().toISOString());
+    }
     return {
       headline: record.headline,
       portfolioHealth: record.portfolioHealth as 'green' | 'amber' | 'red',

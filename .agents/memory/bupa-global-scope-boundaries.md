@@ -11,6 +11,12 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 **How to apply:** Preserve and reconnect the existing demo records. Evaluate completeness and historical fidelity separately from whether records are synthetic; never require real-world reported data as a prerequisite for restoring the demo.
 
+**Rule:** Rebuilt demo summaries must remain distinguishable from recovered historical content, and must not overwrite saved insight records.
+
+**Why:** The available Bupa snapshots can already contain generic planning placeholders. Re-copying those rows cannot recover earlier narrative; deriving a usable overview from saved statuses is reconstruction, not historical recovery.
+
+**How to apply:** Scope reconstructed views to the identified placeholder and tenant, disclose synthetic demo context, retain original records and links, and leave other tenants and genuine historical narratives untouched.
+
 **Rule:** Preserve Bupa's established AXA-style demo interface and loaded dataset independently of Allianz work.
 
 **Why:** The owner explicitly stated that Bupa was a fully running October demo and had not authorized changing its UI or data.
