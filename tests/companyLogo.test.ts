@@ -13,3 +13,10 @@ test("Allianz tenant uses the bundled official logo asset", () => {
   );
   assert.equal(getBundledCompanyLogoUrl("Other Company"), undefined);
 });
+
+test("Bupa Global uses its official logo and leaves other tenant logos unchanged", () => {
+  assert.equal(getBundledCompanyLogoUrl("Bupa Global"), "/logos/bupa-global-logo.png");
+  assert.equal(getBundledCompanyLogoUrl("  BUPA GLOBAL "), "/logos/bupa-global-logo.png");
+  assert.equal(getBundledCompanyLogoUrl("Bupa Group"), undefined);
+  assert.equal(getBundledCompanyLogoUrl("Allianz"), "/logos/allianz-logo.svg");
+});

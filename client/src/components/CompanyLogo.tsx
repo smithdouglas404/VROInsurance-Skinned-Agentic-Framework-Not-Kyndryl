@@ -25,9 +25,10 @@ const DEFAULT_LOGO_SVG = (
 );
 
 export function getBundledCompanyLogoUrl(companyName: string): string | undefined {
-  return companyName.trim().toLowerCase() === "allianz"
-    ? "/logos/allianz-logo.svg"
-    : undefined;
+  const normalizedName = companyName.trim().toLowerCase();
+  if (normalizedName === "allianz") return "/logos/allianz-logo.svg";
+  if (normalizedName === "bupa global") return "/logos/bupa-global-logo.png";
+  return undefined;
 }
 
 export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
