@@ -36,6 +36,7 @@ export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
   const bundledLogoUrl = getBundledCompanyLogoUrl(companyName);
   const resolvedLogoUrl = logoUrl || bundledLogoUrl;
   const isBundledLogo = !logoUrl && Boolean(bundledLogoUrl);
+  const isBupaGlobalLogo = companyName.trim().toLowerCase() === "bupa global" && isBundledLogo;
 
   const heights = {
     sm: "h-6",
@@ -65,7 +66,7 @@ export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
           src={resolvedLogoUrl}
           alt={`${companyName} logo`}
           style={isBundledLogo ? undefined : { height: imgHeights[size] * (companyName.trim().toLowerCase() === "pacific life" ? 0.75 : 1) }}
-          className={`w-auto object-contain ${isBundledLogo ? heights[size] : ""}`}
+          className={`w-auto object-contain ${isBupaGlobalLogo ? "h-12" : isBundledLogo ? heights[size] : ""}`}
           data-testid="img-corporate-logo"
         />
       </div>
