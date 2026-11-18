@@ -5,6 +5,12 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 # Bupa Group and Global evidence scope
 
+**Rule:** Bupa's synthetic demo records are intended product content, not invalid data to discard or replace.
+
+**Why:** On 2026-11-18 the owner explicitly clarified that the fully running Bupa demo used synthetic data. Earlier recovery reasoning incorrectly treated synthetic content as evidence that the demo was unavailable.
+
+**How to apply:** Preserve and reconnect the existing demo records. Evaluate completeness and historical fidelity separately from whether records are synthetic; never require real-world reported data as a prerequisite for restoring the demo.
+
 **Rule:** Preserve Bupa's established AXA-style demo interface and loaded dataset independently of Allianz work.
 
 **Why:** The owner explicitly stated that Bupa was a fully running October demo and had not authorized changing its UI or data.
