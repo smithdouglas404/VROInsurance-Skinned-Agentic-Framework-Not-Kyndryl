@@ -1,11 +1,25 @@
 import { getProjectStatus, summarizeProjectStatuses } from "../shared/projectStatus";
 import type { ExecutiveInsight } from "./executiveInsights";
+import { BUPA_GROUP_ID } from "../shared/bupaGroupReport";
 
 const BUPA_GLOBAL = "3fcab2c4-5700-4058-a7ab-1cb1fe6b828f";
 
 export function needsBupaDemoOverview(configId: string, headline: string): boolean {
-  return configId === BUPA_GLOBAL &&
+  return [BUPA_GLOBAL, BUPA_GROUP_ID].includes(configId) &&
     headline === "Modeled planning review — leadership validation required";
+}
+
+export function buildBupaGroupOverview(projects: Array<{ id: string; name: string; status: string | null }>, generatedAt: string): ExecutiveInsight {
+  const overview = buildBupaDemoOverview(projects, generatedAt);
+  return { ...overview, headline: "Bupa Group · £18.154B revenue · 68M customers",
+    healthSummary: `FY2025 reported revenue £18.154B, underlying profit £1.009B and Solvency II coverage 187%. ${overview.healthSummary}`,
+    kpiHighlights: [
+      { name: "FY2025 Group revenue", delta: "£18.154B", status: "on-track" },
+      { name: "FY2025 underlying profit", delta: "£1.009B", status: "on-track" },
+      { name: "Customers worldwide", delta: "68M", status: "on-track" },
+      { name: "Solvency II capital coverage", delta: "187%", status: "on-track" },
+    ],
+  };
 }
 
 /** A read-only demo projection, not a replacement for historical saved insight text. */
@@ -21,7 +35,7 @@ export function buildBupaDemoOverview(
   return {
     headline: `Bupa portfolio — projects: ${projects.length} · amber: ${counts.amber} · red: ${counts.red}`,
     portfolioHealth: counts.red ? "red" : counts.amber || !counts.assessed ? "amber" : "green",
-    healthSummary: `Synthetic demo · Calculated from saved project delivery statuses: ${counts.green} green, ${counts.amber} amber, ${counts.red} red and ${counts.neutral} unassessed or inactive. These are demo scenarios, not reported business results.`,
+    healthSummary: `Project delivery: ${counts.green} green, ${counts.amber} amber, ${counts.red} red and ${counts.neutral} unassessed or inactive.`,
     keyRisks: attention.slice(0, 5).map(project => ({
       title: `${name(project.name)} — ${getProjectStatus(project.status).label}`,
       impact: `The saved project delivery status is ${getProjectStatus(project.status).label.toLowerCase()}.`,

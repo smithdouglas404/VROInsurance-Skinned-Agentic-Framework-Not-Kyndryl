@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import type { EnrichedProject } from "@/lib/projects";
 import { parseBudgetNumber } from "@shared/projectBudget";
 import { getProjectStatus } from "@shared/projectStatus";
@@ -320,12 +322,15 @@ export function mapHealthStatus(status: unknown): 'green' | 'yellow' | 'red' | '
 }
 
 export function useEnrichedProjects() {
+  const { id: configId } = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
   return useQuery<EnrichedProject[], Error>({
-    queryKey: ["projects", "enriched"],
+    queryKey: ["projects", "enriched", configId],
+    enabled: resolved,
     queryFn: async () => {
       const [projectsRes, divisionsRes] = await Promise.all([
-        fetch("/api/projects/enriched"),
-        fetch("/api/divisions"),
+        tenantFetch("/api/projects/enriched", { headers: { "x-config-id": configId } }),
+        tenantFetch("/api/divisions", { headers: { "x-config-id": configId } }),
       ]);
       if (!projectsRes.ok) {
         throw new Error("Failed to fetch projects");
@@ -382,16 +387,18 @@ export interface FullProject {
 }
 
 export function useFullProject(projectId: string) {
+  const { id: configId } = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
   return useQuery<FullProject, Error>({
-    queryKey: ["project", projectId, "full"],
+    queryKey: ["project", projectId, "full", configId],
+    enabled: resolved && Boolean(projectId),
     queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/full`);
+      const response = await tenantFetch(`/api/projects/${projectId}/full`, { headers: { "x-config-id": configId } });
       if (!response.ok) {
         throw new Error("Failed to fetch project");
       }
       return response.json();
     },
-    enabled: !!projectId,
     staleTime: 30000,
   });
 }

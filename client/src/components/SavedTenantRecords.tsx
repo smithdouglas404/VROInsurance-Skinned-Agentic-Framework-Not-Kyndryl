@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import type { SavedRecordGroup, TenantModuleRecords, TenantRecordModule } from "@shared/tenantModuleRecords";
 
 const labels: Record<TenantRecordModule, string> = {
@@ -76,7 +77,7 @@ export function SavedTenantRecords({ module }: { module: TenantRecordModule }) {
     },
   });
   if (!enabled) return null;
-  return <section className="mb-6 rounded-xl border bg-slate-50 p-4 md:p-5 space-y-3" data-testid={`saved-records-${module}`}>
+  const content = <section className="mb-6 rounded-xl border bg-slate-50 p-4 md:p-5 space-y-3" data-testid={`saved-records-${module}`}>
     <header>
       <h2 className="text-lg font-semibold">{config.companyName} · Saved {labels[module]}</h2>
       <p className="mt-1 text-sm text-muted-foreground">Browse the saved records behind this screen. Expand a section and a record to see every stored field. Simulation labels and missing values are retained; these records do not trigger actions.</p>
@@ -85,4 +86,10 @@ export function SavedTenantRecords({ module }: { module: TenantRecordModule }) {
     {query.isError && <div role="alert" className="text-sm text-red-700">{query.error.message} <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button></div>}
     {query.data?.groups.map((group, index) => <RecordGroup key={`${config.id}-${group.key}`} group={group} initiallyOpen={index === 0} />)}
   </section>;
+  return config.id === BUPA_GROUP_ID
+    ? <details className="mb-4 rounded-lg border bg-white p-3" data-testid={`source-records-disclosure-${module}`}>
+        <summary className="cursor-pointer text-sm font-medium">Source records and audit details</summary>
+        <div className="mt-3">{content}</div>
+      </details>
+    : content;
 }

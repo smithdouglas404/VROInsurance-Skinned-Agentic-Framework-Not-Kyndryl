@@ -1,3 +1,5 @@
+import { BUPA_GROUP_ID, BUPA_GROUP_PROFIT_MARKER } from "./bupaGroupReport";
+
 /** Exact legacy generator signature: never infer fabrication from numeric coincidence alone. */
 export function isLegacyFallbackKpi(kpi: {
   name?: string | null; source?: string | null; unit?: string | null;
@@ -49,8 +51,13 @@ export const CLIMATE_PROVENANCE: UnverifiedRecordProvenance = {
   disclosure: "Unverified recorded climate metrics: source labels alone are not verified evidence. Historical estimates may be present. Preserved values must not be represented as reported actuals.",
 };
 
-export function discloseRecordedProfits<T extends { description?: string | null }>(record: T): T & { profitProvenance: RecordProvenance } {
+export function discloseRecordedProfits<T extends { description?: string | null; configId?: string | null }>(record: T): T & { profitProvenance: RecordProvenance } {
   const description = record.description ?? "";
+  if (record.configId === BUPA_GROUP_ID && description.includes(BUPA_GROUP_PROFIT_MARKER)) {
+    return { ...record, profitProvenance: { status: "verified",
+      disclosure: "Underlying profit (non-GAAP), GBP millions; FY2024 at actual exchange rates and FY2025.",
+      source: "Bupa Annual Report 2025, printed p.14; FY2024 AER/FY2025" } };
+  }
   if (
     description.includes(PRUDENTIAL_SEGMENT_INCOME_SOURCE)
     && description.includes("adjusted operating income before income taxes")

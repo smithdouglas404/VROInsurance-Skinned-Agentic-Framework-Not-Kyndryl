@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle2, Clock, DollarSign, Users, GitBranch, Shield, ChevronDown, ChevronRight, Zap, Lightbulb, Target } from 'lucide-react';
 import { actionIdsAttr } from '@/lib/aiopsActionIds';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { tenantFetch } from "@/lib/queryClient";
 
 interface Intervention {
   id: string;
@@ -56,6 +57,9 @@ export function ActionItemsPanel({
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setInterventions([]);
     const fetchInterventions = async () => {
       try {
         // Build URL with query parameters for server-side filtering
@@ -64,7 +68,9 @@ export function ActionItemsPanel({
           params.append('agent', agentFilter);
         }
         
-        const response = await fetch(`/api/interventions?${params.toString()}`);
+        const response = await tenantFetch(`/api/interventions?${params.toString()}`, {
+          headers: { "x-config-id": companyConfig.id }, signal: controller.signal,
+        });
         if (response.ok) {
           const data = await response.json();
           const interventionsList = data.interventions || data;
@@ -78,7 +84,7 @@ export function ActionItemsPanel({
           setInterventions(sorted.slice(0, maxItems));
         }
       } catch (error) {
-        console.error('Failed to fetch interventions:', error);
+        if (!controller.signal.aborted) console.error('Failed to fetch interventions:', error);
       } finally {
         setLoading(false);
       }
@@ -86,8 +92,8 @@ export function ActionItemsPanel({
 
     fetchInterventions();
     const interval = setInterval(fetchInterventions, 30000);
-    return () => clearInterval(interval);
-  }, [maxItems, agentFilter]);
+    return () => { clearInterval(interval); controller.abort(); };
+  }, [maxItems, agentFilter, companyConfig.id]);
 
   const toggleExpand = (id: string) => {
     setExpandedId(expandedId === id ? null : id);

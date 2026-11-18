@@ -1,14 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildBupaDemoOverview, needsBupaDemoOverview } from "../server/bupaDemoExecutiveOverview";
+import { buildBupaDemoOverview, buildBupaGroupOverview, needsBupaDemoOverview } from "../server/bupaDemoExecutiveOverview";
 import { cleanExecutiveText } from "../server/executiveNarrative";
 
-test("only Bupa Global's known placeholder is projected", () => {
+test("only the known Bupa placeholders are projected", () => {
   const placeholder = "Modeled planning review — leadership validation required";
   assert.equal(needsBupaDemoOverview("3fcab2c4-5700-4058-a7ab-1cb1fe6b828f", placeholder), true);
   assert.equal(needsBupaDemoOverview("allianz", placeholder), false);
-  assert.equal(needsBupaDemoOverview("25ceec90-c1a0-49ad-9a7c-8e141695a0ac", placeholder), false);
+  assert.equal(needsBupaDemoOverview("25ceec90-c1a0-49ad-9a7c-8e141695a0ac", placeholder), true);
   assert.equal(needsBupaDemoOverview("3fcab2c4-5700-4058-a7ab-1cb1fe6b828f", "Historical executive assessment"), false);
+});
+
+test("Bupa Group overview keeps reported results separate from demo delivery health", () => {
+  const result = buildBupaGroupOverview([{id:"group-project",name:"Care integration",status:"at-risk"}],"2026-11-18");
+  assert.match(result.headline,/£18.154B/);
+  assert.equal(result.portfolioHealth,"amber");
+  assert.equal(result.keyRisks[0].linkedProjectId,"group-project");
+  assert.match(result.healthSummary,/FY2025 reported/);
+  assert.equal(result.kpiHighlights[1].delta,"£1.009B");
 });
 
 test("overview uses saved delivery statuses, links real project IDs and preserves records", () => {
@@ -27,7 +36,7 @@ test("overview uses saved delivery statuses, links real project IDs and preserve
   assert.equal(result.portfolioHealth, "red");
   assert.deepEqual(result.keyRisks.map(r => r.linkedProjectId), ["b", "c"]);
   assert.equal(result.opportunities[0].linkedProjectId, "a");
-  assert.match(result.healthSummary, /Synthetic demo/);
+  assert.equal(result.healthSummary, "Project delivery: 1 green, 1 amber, 1 red and 1 unassessed or inactive.");
   assert.match(result.healthSummary, /1 green, 1 amber, 1 red and 1 unassessed/);
   assert.deepEqual(projects, before);
 });

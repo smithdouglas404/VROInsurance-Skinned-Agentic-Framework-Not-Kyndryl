@@ -1,5 +1,7 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { ALLIANZ_DEMO_ID, ALLIANZ_RESULT_SOURCE } from "@shared/allianzDemoResults";
+import { BUPA_DEMO_ID, BUPA_DEMO_SOURCE } from "@shared/bupaDemoScenario";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import { useState, useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, Link, useLocation } from "wouter";
@@ -224,6 +226,8 @@ export default function SegmentPage() {
   const { buPortfolios } = useBUPortfolios();
   const { id: activeCompanyId, companyName, strategicPlanPeriod, currencySymbol, fiscalYear } = useCompanyConfig();
   const isAllianzDemo = activeCompanyId === ALLIANZ_DEMO_ID;
+  const isBupaDemo = activeCompanyId === BUPA_DEMO_ID;
+  const isBupaGroup = activeCompanyId === BUPA_GROUP_ID;
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
   const configuredFiscalYears = (fiscalYear || '').match(/\b(?:19|20)\d{2}\b/g) || [];
   const currentFiscalYear = configuredFiscalYears.length
@@ -266,23 +270,24 @@ export default function SegmentPage() {
   const divisionPriorPeriodLabel = hasSourceBackedProfit
     ? `FY${divisionProfitPeriods?.priorYear ?? 2023}`
     : priorPeriodLabel;
-  const kpiPriorPeriodLabel = hasSourceBackedPrudentialIncome
+  const kpiPriorPeriodLabel = isBupaGroup ? "FY2024" : hasSourceBackedPrudentialIncome
     ? "FY2023"
     : hasSourceBackedAllianzProfit
       ? divisionPriorPeriodLabel
       : priorPeriodLabel;
-  const kpiCurrentPeriodLabel = hasSourceBackedPrudentialIncome
+  const kpiCurrentPeriodLabel = isBupaGroup ? "FY2025" : hasSourceBackedPrudentialIncome
     ? "FY2024"
     : hasSourceBackedAllianzProfit
       ? divisionCurrentPeriodLabel
       : currentPeriodLabel;
-  const divisionKpis = fullDivisionData?.kpis || [];
+  const divisionKpis = (fullDivisionData?.kpis || []).filter(kpi => !isBupaGroup || kpi.status !== "superseded");
   const hasExplicitProfitGap = divisionKpis.some(hasExplicitUndisclosedOperatingProfitDisclosure);
   const divisionOkrs = fullDivisionData?.okrs || [];
   const hasExplicitOkrKpiLinks = divisionOkrs.some(okr =>
     parseKeyResults(okr.keyResults).some(kr => Boolean(kr.kpiId)),
   );
-  const divisionRisks = fullDivisionData?.risks || [];
+  const divisionRisks = (fullDivisionData?.risks || []).filter((risk: any) => !isBupaGroup
+    || (risk.level !== "not-assessed" && risk.type !== "Division risk assessment disclosure"));
   const divisionRiskAssessmentGaps = divisionRisks.filter((risk: any) =>
     String(risk.level ?? "").toLowerCase() === "not-assessed"
     || String(risk.type ?? "").toLowerCase() === "division risk assessment disclosure",
@@ -307,9 +312,17 @@ export default function SegmentPage() {
         variants.add(child.id);
         if (child.id.startsWith('div-')) variants.add(child.id.replace('div-', ''));
       }
+      if (isBupaGroup) {
+        let size = 0;
+        while (size !== variants.size) {
+          size = variants.size;
+          for (const child of allDivisions as Array<{id:string;parentId?:string|null}>)
+            if (child.parentId && variants.has(child.parentId)) variants.add(child.id);
+        }
+      }
     }
     return variants;
-  }, [divisionId, allDivisions]);
+  }, [divisionId, allDivisions, isBupaGroup]);
   const segmentProjects = useMemo(() => {
     // A Bupa segment without saved links must not inherit the entire portfolio.
     if (/^bupa\b/i.test(companyName)) {
@@ -456,6 +469,7 @@ export default function SegmentPage() {
   
   // The operating series share one percentage scale. Do not mix them with
   // source-backed financial amounts, which remain visible in the KPI cards.
+  const bupaBenefitKpi = divisionKpis.find(kpi => /annual net operating benefit/i.test(kpi.name));
   const operatingChartKpis = isAllianzDemo
     ? divisionKpis.filter(kpi => kpi.source === ALLIANZ_RESULT_SOURCE)
     : [];
@@ -525,9 +539,9 @@ export default function SegmentPage() {
               </div>
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
-            <div className="text-right">
+            {(!isBupaGroup || hasSourceBackedProfit) && <div className="text-right">
               <p className="text-sm text-gray-500">
-                {hasSourceBackedPrudentialIncome
+                {isBupaGroup ? "Underlying profit (non-GAAP), FY2025" : isBupaDemo ? "Annual Net Operating Benefit FY2026" : hasSourceBackedPrudentialIncome
                   ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`
                   : hasSourceBackedAllianzProfit
                     ? `Operating profit (loss), ${divisionCurrentPeriodLabel} — reported actual`
@@ -536,14 +550,16 @@ export default function SegmentPage() {
                       : `Operating Profit ${currentPeriodLabel} — unverified record`}
               </p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
-                {formatFinancial(divisionProfitPeriods?.currentProfit)}
+                {isBupaDemo
+                  ? formatKpiValue(bupaBenefitKpi?.value2024 ?? null, bupaBenefitKpi?.unit ?? "")
+                  : formatFinancial(divisionProfitPeriods?.currentProfit)}
               </p>
               {hasSourceBackedProfit && divisionProfitPeriods?.priorProfit != null && (
                 <p className="text-xs text-gray-500">
                   {divisionPriorPeriodLabel}: {formatFinancial(divisionProfitPeriods.priorProfit)} · Source: {profitProvenanceSource}
                 </p>
               )}
-            </div>
+            </div>}
           </div>
         </div>
       </header>
@@ -646,7 +662,7 @@ export default function SegmentPage() {
                               <KpiIcon className="h-5 w-5" style={{ color: division.color || '#6b7280' }} />
                             </div>
                           </div>
-                          {kpi.source && (
+                          {kpi.source && !isBupaDemo && (
                             <p className="text-[10px] text-gray-400 mt-3 pt-2 border-t border-gray-100 truncate">
                               {isVerifiedFY2025Profit
                                 ? "Source: Prudential Financial, Inc. 2025 Annual Report, printed p. 18 (non-GAAP; USD millions)."
@@ -1110,7 +1126,8 @@ export default function SegmentPage() {
                     const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
                       && division.profit2025 != null
                       && kpi.name.toLowerCase().includes("adjusted operating income before income taxes");
-                    const isOperatingKpi = isAllianzDemo && kpi.source === ALLIANZ_RESULT_SOURCE;
+                    const isOperatingKpi = (isAllianzDemo && kpi.source === ALLIANZ_RESULT_SOURCE)
+                      || (isBupaDemo && kpi.source === BUPA_DEMO_SOURCE);
                     const displayedCurrentPeriodLabel = isOperatingKpi ? "FY2026" : isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiCurrentPeriodLabel;
                     const displayedPriorPeriodLabel = isOperatingKpi ? "FY2025" : isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPriorPeriodLabel;
                     const disclosed = isVerifiedFY2025Profit || hasKpiValue(kpi.value2024);

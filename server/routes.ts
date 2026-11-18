@@ -61,6 +61,8 @@ import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSche
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { storage, getActiveConfigId, getRequestConfigId, getExplicitRequestConfigId, getServerCurrencySymbol } from './storage';
+import { registerBupaGroupRoutes } from "./bupaGroupRoutes";
+import { BUPA_GROUP_ID } from "../shared/bupaGroupReport";
 import { classifyDependencyTarget, summarizeProjectDependencies } from "./dependencySummary";
 import { discloseTenantMetricEvidence, hasRequiredMetricEvidence } from "./metricEvidence";
 import { classifyProjectEvidence } from "@shared/dataProvenance";
@@ -419,6 +421,7 @@ export async function registerRoutes(
   await ensureVroPortfolioSchema();
   registerVroPortfolioRoutes(app);
   registerUnifiedWorkbenchRoutes(app);
+  registerBupaGroupRoutes(app);
   await ensureBusinessCaseLifecycleSchema();
   await ensureValueOperationsSchema();
   registerBusinessCaseLifecycleRoutes(app);
@@ -5730,7 +5733,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         provenance: {
           categories: "recorded-register",
           reviewTopics: "modeled",
-          disclosure: "Categories are recorded risk-register entries, not independently verified exposures. Governance examples, emerging topics and climate categories are modeled review prompts, not company disclosures. Impact, probability and time horizon have not been assessed.",
+          disclosure: cfgId === BUPA_GROUP_ID
+            ? "Bupa Annual Report 2025, pp.28–30: principal risks and mitigations."
+            : "Categories are recorded risk-register entries, not independently verified exposures. Governance examples, emerging topics and climate categories are modeled review prompts, not company disclosures. Impact, probability and time horizon have not been assessed.",
         },
         overview: {
           largestExposures: [],
@@ -7543,7 +7548,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/benchmarks", async (req, res) => {
     try {
       const category = req.query.category as string | undefined;
-      const benchmarksList = await storage.getBenchmarks(category);
+      const cfgId = await getRequestConfigId(req);
+      const benchmarksList = await storage.getBenchmarks(category, cfgId);
       res.json(benchmarksList);
     } catch (error: any) {
       console.error("Get benchmarks error:", error);

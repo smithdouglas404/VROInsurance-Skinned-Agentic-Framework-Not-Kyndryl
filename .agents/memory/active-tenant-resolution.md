@@ -1,3 +1,8 @@
+---
+name: Active tenant resolution and browser pinning
+description: Preserve explicit tenant scope from browser selection through caches, API transport and storage; do not confuse it with the mutable global default.
+---
+
 ## Browser tenant pinning
 
 A per-tab tenant override must scope the company provider and its query cache as well as API transport. Do not let a pinned project link load the globally active company configuration.
@@ -5,6 +10,12 @@ A per-tab tenant override must scope the company provider and its query cache as
 **Why:** Transport supported tenant overrides while the company provider still read global active configuration; explicit headers derived from that provider then selected the wrong tenant despite a pinned URL.
 
 **How to apply:** Resolve a pinned configuration by its explicit ID through the read-only config endpoint, key the provider query by that override, and never implement a per-tab pin by changing global applied timestamps.
+
+Explicit request scope must reach storage reads, including secondary widgets and comparison data. Custom query functions must use tenant-aware transport and tenant-specific cache keys.
+
+**Why:** A correctly labeled Bupa Group screen still fetched another company's project totals and benchmarks through paths that retained the global default. Correct branding alone does not prove data isolation.
+
+**How to apply:** Check a non-default company while the global default remains different. Verify nested project links, aggregate totals and benchmark ownership, not only the main company response.
 
 Persist an explicit `?tenant=<id>` pin in `sessionStorage`, never `localStorage`.
 Without a URL pin or same-tab session pin, resolve the company's current applied
@@ -16,10 +27,6 @@ and server API correctly resolved to Nextera.
 
 **How to apply:** use the URL query for explicit links, scope any continuation to
 the same tab, and ignore old cross-tab `tenantOverride` values in localStorage.
----
-name: Active tenant resolution is implicit and mutable
-description: "Active tenant" = most-recently-applied config, not an explicit flag; it gets mutated as a side effect, which causes per-tenant ops to hit the wrong company.
----
 
 # Active tenant is "most-recently-applied", and that timestamp is mutable
 

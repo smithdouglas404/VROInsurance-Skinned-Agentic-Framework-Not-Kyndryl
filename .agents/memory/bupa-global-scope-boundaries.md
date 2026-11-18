@@ -15,7 +15,7 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 **Why:** The available Bupa snapshots can already contain generic planning placeholders. Re-copying those rows cannot recover earlier narrative; deriving a usable overview from saved statuses is reconstruction, not historical recovery.
 
-**How to apply:** Scope reconstructed views to the identified placeholder and tenant, disclose synthetic demo context, retain original records and links, and leave other tenants and genuine historical narratives untouched.
+**How to apply:** Scope reconstructed views to the identified placeholder and tenant, retain synthetic provenance internally without repeated screen caveats, retain original records and links, and leave other tenants and genuine historical narratives untouched.
 
 **Rule:** Preserve Bupa's established AXA-style demo interface and loaded dataset independently of Allianz work.
 
@@ -49,8 +49,8 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 
 **Rule:** Do not attribute Bupa Group or composite Bupa Global, India and UK revenue, employee counts, executives, operating profit, or climate values to standalone Bupa Global. Preserve raw extraction for audit, but show Group sustainability information only as clearly labeled Group context. Leave unsupported company-profile fields blank; do not display absence or source-review disclaimers unless the user asks for them.
 
-**Rule:** Bupa Global's modeled projects, statuses, budget envelopes, KPIs and targets, staffing, service topology, incidents, change gates, and observability signals are planning scenarios—not reported, approved, funded, staffed, or actual outcomes. Modeled budget envelopes are allowed when labeled; keep ROI, NPV, IRR, payback, and realized financial returns unvalued when evidence is insufficient.
+**Rule:** Bupa is a synthetic demonstration. Populate coherent financials, budgets, KPIs, OKRs and delivery data; do not leave its demo empty for lack of public-company evidence or add repeated caveats to cards.
 
-**Why:** The reviewed source set combines Group reporting with a composite Bupa Global, India and UK unit, while standalone financial inputs are not disclosed. Mixing those scopes would create false standalone facts. The user also explicitly rejected absence/provenance notices in the company profile.
+**Why:** On 2026-11-18 the owner explicitly said “everything is synthetic and not real” and “I just need data that works and ties together,” correcting the earlier requirement to leave unsupported demo values unvalued.
 
-**How to apply:** Keep entity and period boundaries in internal evidence and prevent cross-entity substitutions. In company identity/profile cards, show only supported values and leave unsupported ticker, headquarters, or financial fields empty. Label planning scenarios and modeled budgets only where they are actually presented as planning content.
+**How to apply:** Preserve synthetic provenance internally without calling values reported annual-report facts. Derive cross-screen totals and financial returns from shared inputs, keep IDs and links intact, remove repeated absence/approval disclaimers from demo copy, and scope repairs to Bupa without changing Allianz. Keep original uploaded reports and their extracted facts unchanged.

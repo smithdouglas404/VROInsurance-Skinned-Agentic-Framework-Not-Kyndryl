@@ -10,6 +10,7 @@ import { allianzFinancialCards } from "./allianzFinancialOutcomes";
 import type { AllianzFinancialScenario } from "../shared/allianzFinancialScenario";
 import { formatCompactCurrency } from "../shared/compactCurrency";
 import type { PlanningScenario } from "../shared/planningAssumptions";
+import { BUPA_DEMO_ID } from "../shared/bupaDemoScenario";
 
 type MetricRecord = {
   id: string;
@@ -449,6 +450,10 @@ export function aggregateBusinessOutcomes(input: BusinessOutcomeInputs): Busines
     getGoalEvidenceCard(input.okrs, input.configId),
     getCustomerDriverCard(input.projects ?? [], input.configId) ?? customerCard(input.kpis, input.metrics),
   ];
+  if (input.configId === BUPA_DEMO_ID) {
+    const benefit = cards.find(card => card.id === "business-benefits");
+    if (benefit && benefit.rows.length > 0) benefit.detail = "Benefit capture across the linked project portfolio.";
+  }
   return {
     configId: input.configId,
     cards,

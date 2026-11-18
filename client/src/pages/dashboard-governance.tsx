@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { SavedTenantRecords } from "@/components/SavedTenantRecords";
+import { BupaGroupReportPanel } from "@/components/BupaGroupReportPanel";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import { tenantFetch, tenantStreamRequestOptions } from '@/lib/queryClient';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from '@/contexts/PageContext';
@@ -156,6 +158,7 @@ function GovernanceHero({ prompt, context, fallbackTitle }: {
 
   useEffect(() => {
     if (!isConfigResolved) return;
+    if (requestConfigId === BUPA_GROUP_ID) return;
     submit({ prompt, context });
     return () => stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,7 +180,7 @@ function GovernanceHero({ prompt, context, fallbackTitle }: {
               <Sparkles className="h-4 w-4" />
             </div>
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
-              Governance Guardian · streaming
+              {requestConfigId === BUPA_GROUP_ID ? "Governance · Annual Report 2025" : "Governance Guardian · streaming"}
             </span>
             {isLoading && (
               <Badge variant="outline" className="text-[10px] border-0 bg-slate-100 text-slate-700">live</Badge>
@@ -187,7 +190,9 @@ function GovernanceHero({ prompt, context, fallbackTitle }: {
             {insight?.headline ?? (isLoading ? 'Composing governance posture…' : fallbackTitle)}
           </h2>
           <p className="text-sm text-gray-700 leading-relaxed" data-testid="governance-hero-summary">
-            {insight?.summary ?? (error ? `Insight failed: ${error.message}` : 'The Governance Guardian is reviewing risk categories, climate exposure, and the policy library…')}
+            {requestConfigId === BUPA_GROUP_ID
+              ? "Board and committee oversight, the Three Lines Model, principal risks and control frameworks are recorded from the annual report."
+              : insight?.summary ?? (error ? `Insight failed: ${error.message}` : 'The Governance Guardian is reviewing risk categories, climate exposure, and the policy library…')}
           </p>
           {insight?.recommendations && insight.recommendations.length > 0 && (
             <ul className="space-y-1.5 mt-2" data-testid="governance-hero-recommendations">
@@ -531,6 +536,7 @@ export default function GovernanceDashboard() {
 
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
           <SavedTenantRecords module="governance" />
+          <BupaGroupReportPanel section="governance" />
           <DashboardShell
             title="Governance and Risk"
             subtitle={`${companyName}'s risk command surface — categories, climate, emerging risks, and the policy library, narrated by the Governance Guardian.`}
@@ -546,7 +552,7 @@ export default function GovernanceDashboard() {
             sidecar={<GovernanceInterventionStream onNavigate={(id) => navigate(projectDetailPath(id))} />}
             testId="dashboard-governance"
           >
-            {configId !== "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="governance-provenance">
+            {configId !== "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" && configId !== BUPA_GROUP_ID && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="governance-provenance">
               Recorded register entries are not independently verified exposures. Governance examples, emerging risks and climate categories are modeled review topics with unknown probability and impact. Radar values are an illustrative weighted index, not a measured risk score.
             </p>}
             <AiopsLinkedActionBanner />
@@ -615,14 +621,16 @@ export default function GovernanceDashboard() {
                   compact: true,
                 }}
               >
-                <ResponsiveContainer width="100%" height={220}>
+                {radarData.some(point => point.severity > 0) ? <ResponsiveContainer width="100%" height={220}>
                   <RadarChart data={radarData}>
                     <PolarGrid />
                     <PolarAngleAxis dataKey="subject" tick={{ fontSize: 10 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 10 }} />
                     <Radar name="Risk Severity" dataKey="severity" stroke="var(--color-brand-accent)" fill="var(--color-brand-accent)" fillOpacity={0.4} />
                   </RadarChart>
-                </ResponsiveContainer>
+                </ResponsiveContainer> : <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+                  <Link href="/dashboard/risk" className="underline">View the principal risk register and mitigations</Link>
+                </div>}
               </AgentWidgetCard>
 
               <AgentWidgetCard

@@ -9,6 +9,9 @@ import { BusinessCaseLifecycle } from "./BusinessCaseLifecycle";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { isOpportunityRecord, type BusinessCaseLifecycle as LifecycleRecord } from "@shared/businessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { BUPA_DEMO_ID } from "@shared/bupaDemoScenario";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
+import { Link } from "wouter";
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -1357,7 +1360,11 @@ export function BusinessCaseAssessment() {
                             </div>
                             <div className="flex flex-wrap gap-1.5">
                               {selectedCase.linkedProjects.map((p, i) => (
-                                <Badge key={i} variant="outline" className="text-xs">{p}</Badge>
+                                [BUPA_DEMO_ID, BUPA_GROUP_ID].includes(companyConfig.id) && p.startsWith(`${companyConfig.id}-`)
+                                  ? <Link key={p} href={`/project/${encodeURIComponent(p)}?tenant=${encodeURIComponent(companyConfig.id)}`}
+                                      className="rounded border px-2 py-1 text-xs text-blue-700 hover:underline"
+                                      data-testid="business-case-linked-project">{selectedCase.name}</Link>
+                                  : <Badge key={i} variant="outline" className="text-xs">{p}</Badge>
                               ))}
                             </div>
                           </div>

@@ -622,7 +622,7 @@ export interface IStorage {
   updateVroMetric(id: string, configId: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined>;
   
   // Benchmarks Methods
-  getBenchmarks(category?: string): Promise<Benchmark[]>;
+  getBenchmarks(category?: string, configId?: string): Promise<Benchmark[]>;
   getBenchmark(id: string): Promise<Benchmark | undefined>;
   createBenchmark(benchmark: InsertBenchmark): Promise<Benchmark>;
   
@@ -3093,8 +3093,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Benchmarks Methods
-  async getBenchmarks(category?: string): Promise<Benchmark[]> {
-    const cfgId = await getActiveConfigId();
+  async getBenchmarks(category?: string, configId?: string): Promise<Benchmark[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (category) {
       return await db.select().from(benchmarks)
         .where(and(eq(benchmarks.category, category), eq(benchmarks.isActive, true), eq(benchmarks.configId, cfgId)));

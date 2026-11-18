@@ -8,6 +8,8 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useState, useEffect, useMemo } from "react";
 import { usePageContext } from "@/contexts/PageContext";
 import { useEnrichedProjects } from "@/hooks/useProjects";
+import { BupaGroupReportPanel } from "@/components/BupaGroupReportPanel";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -393,7 +395,7 @@ function DashboardContent() {
                 Loading company workspace…
               </section>
             ) : isAllianz ? <AllianzValueHome /> : <>
-            {isBupa ? <AIExecutiveInsights key={configId} defaultExpanded /> : <CollapsibleSection
+            <CollapsibleSection
               storageKey="overview-executive-insights"
               defaultExpanded={true}
               icon={<Brain className="h-4 w-4 text-blue-600" />}
@@ -402,7 +404,7 @@ function DashboardContent() {
               data-testid="collapsible-executive-insights"
             >
               <AIExecutiveInsights />
-            </CollapsibleSection>}
+            </CollapsibleSection>
 
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
 
@@ -559,6 +561,7 @@ function DashboardContent() {
 
           {/* Portfolios Tab - BU Programs */}
           <TabsContent value={showBupaSegments ? "segments" : "portfolios"} className="space-y-6">
+            <BupaGroupReportPanel section="segments" />
             {!showBupaSegments && <><SavedTenantRecords module="projects" />
             {/* AI Executive Intelligence - Portfolio-level insights */}
             <AIExecutiveInsights />
@@ -582,7 +585,16 @@ function DashboardContent() {
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
                 </div>
               ) : (() => {
-                const topLevel = divisions.filter((d: any) => !d.parentId && (d.level === 'segment' || d.level === 'support'));
+                const topLevel = divisions.filter((d: any) => !d.parentId && (d.level === 'segment' || d.level === 'support' || (configId === BUPA_GROUP_ID && d.level === "group")));
+                const linkedProjectCount = (id: string) => {
+                  const ids = new Set([id]);
+                  let size = 0;
+                  while (size !== ids.size) {
+                    size = ids.size;
+                    for (const d of divisions as Array<{ id: string; parentId?: string | null }>) if (d.parentId && ids.has(d.parentId)) ids.add(d.id);
+                  }
+                  return dashboardEnrichedProjects.filter(p => p.divisionId && ids.has(p.divisionId)).length;
+                };
                 const childDivisions = divisions.filter((d: any) => d.parentId && d.level === 'division');
                 const hasHierarchy = topLevel.length > 0 && childDivisions.length > 0;
 
@@ -606,7 +618,7 @@ function DashboardContent() {
                           </div>
                           <div className="mt-auto pt-2">
                             {isBupa && <p className="text-sm font-medium" data-testid={`segment-project-count-${segment.id}`}>
-                              {dashboardEnrichedProjects.filter(project => project.divisionId === segment.id).length} linked projects
+                              {linkedProjectCount(segment.id)} linked projects
                             </p>}
                             {(() => {
                               const profit = resolveDivisionProfitPeriods({
@@ -621,12 +633,12 @@ function DashboardContent() {
                                 <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(profit.currentProfit)}</p>
                                 <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                   {segment.profitProvenance?.status === "verified"
-                                    ? `FY${profit.currentYear} adjusted operating income · sourced`
+                                    ? `FY${profit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
                                     : "Unverified recorded profit"}
                                 </p>
                                 {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
                                   <p className="text-[10px] text-gray-500">
-                                    FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. 18
+                                    FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. {configId === BUPA_GROUP_ID ? "14" : "18"}
                                   </p>
                                 )}
                                 {hasFinancialData(profit.changePercent) ? (
@@ -698,6 +710,7 @@ function DashboardContent() {
                       });
                       return (
                         <div key={div.id} className="rounded-lg border bg-white overflow-hidden" data-testid={`division-group-${div.id}`}>
+                          {isBupa && <p className="px-4 pt-3 text-sm" data-testid={`segment-project-count-${div.id}`}>{linkedProjectCount(div.id)} linked projects</p>}
                           <div 
                             className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
                             style={{ borderLeftColor: div.color || '#666', borderLeftWidth: '4px' }}
@@ -720,12 +733,12 @@ function DashboardContent() {
                                     <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(divProfit.currentProfit)}</p>
                                     <p className={`text-[10px] ${div.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                       {div.profitProvenance?.status === "verified"
-                                        ? `FY${divProfit.currentYear} adjusted operating income · sourced`
+                                        ? `FY${divProfit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
                                         : "Unverified recorded profit"}
                                     </p>
                                     {div.profitProvenance?.status === "verified" && divProfit.priorProfit != null && (
                                       <p className="text-[10px] text-gray-500">
-                                        FY{divProfit.priorYear}: {formatFinancial(divProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                        FY{divProfit.priorYear}: {formatFinancial(divProfit.priorProfit)} · 2025 Annual Report, p. {configId === BUPA_GROUP_ID ? "14" : "18"}
                                       </p>
                                     )}
                                     {hasFinancialData(divProfit.changePercent) && (
@@ -767,12 +780,12 @@ function DashboardContent() {
                                         {formatFinancial(segProfit.currentProfit)}{" "}
                                         <span className={`text-[10px] font-normal ${seg.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                           {seg.profitProvenance?.status === "verified"
-                                            ? `FY${segProfit.currentYear} adjusted operating income · sourced`
+                                            ? `FY${segProfit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
                                             : "Unverified recorded profit"}
                                         </span>
                                         {seg.profitProvenance?.status === "verified" && segProfit.priorProfit != null && (
                                           <span className="block text-[10px] font-normal text-gray-500">
-                                            FY{segProfit.priorYear}: {formatFinancial(segProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                            FY{segProfit.priorYear}: {formatFinancial(segProfit.priorProfit)} · 2025 Annual Report, p. {configId === BUPA_GROUP_ID ? "14" : "18"}
                                           </span>
                                         )}
                                       </p>

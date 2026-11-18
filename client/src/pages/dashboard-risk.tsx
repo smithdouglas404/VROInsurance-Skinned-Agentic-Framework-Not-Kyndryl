@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { SavedTenantRecords } from "@/components/SavedTenantRecords";
+import { BupaGroupReportPanel } from "@/components/BupaGroupReportPanel";
 import { Link, useLocation } from 'wouter';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { projectDetailPath } from '@/lib/projectNavigation';
@@ -148,6 +149,7 @@ export default function RiskDashboard() {
 
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
           <SavedTenantRecords module="risk" />
+          <BupaGroupReportPanel section="risk" />
           {isLoading ? (
             <div className="space-y-8" data-testid="loading-risk">
               <div className="flex items-center gap-3 mb-2">

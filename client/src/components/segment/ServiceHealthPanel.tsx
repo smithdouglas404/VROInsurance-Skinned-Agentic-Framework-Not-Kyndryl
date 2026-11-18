@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCompanyConfig } from "@/lib/company-config-context";
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -69,6 +71,7 @@ const SEV_META: Record<string, string> = {
 };
 
 export function ServiceHealthPanel({ divisionColor, divisionName, projectIds }: ServiceHealthPanelProps) {
+  const { id: configId } = useCompanyConfig();
   const accent = divisionColor || "#183A56";
   const projectIdSet = useMemo(() => new Set(projectIds), [projectIds]);
 
@@ -89,8 +92,8 @@ export function ServiceHealthPanel({ divisionColor, divisionName, projectIds }: 
   // fall back to the enterprise ServiceNow catalog (owned by the IT org).
   const services = useMemo(() => {
     const scoped = allServices.filter((s) => s.projectId && projectIdSet.has(s.projectId));
-    return scoped.length > 0 ? scoped : allServices;
-  }, [allServices, projectIdSet]);
+    return scoped.length > 0 || configId === BUPA_GROUP_ID ? scoped : allServices;
+  }, [allServices, projectIdSet, configId]);
 
   const ranked = useMemo(() => {
     const order: Record<string, number> = { down: 0, degraded: 1, healthy: 2 };
