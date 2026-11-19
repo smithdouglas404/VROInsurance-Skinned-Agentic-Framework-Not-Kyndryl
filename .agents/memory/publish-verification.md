@@ -19,6 +19,13 @@ crash. Earlier observations can also become stale while publishing completes.
 records with development, then probe the live API. Once the intended data
 matches, repair and republish code while preserving the production database.
 
+An inactive deployment does not establish that its production database is absent.
+**Why:** deployment metadata returned no active build or public URL while the
+managed production database remained accessible with older tenant records.
+**How to apply:** use read-only production queries before claiming production
+state or data is missing. Compare schema and tenant records independently;
+normal schema publishing does not synchronize development records.
+
 Do not describe build/data parity as a complete demo-readiness check.
 **Why:** matching environments and passing string-based link tests still allowed
 a shared return arrow to point at an unregistered route.
