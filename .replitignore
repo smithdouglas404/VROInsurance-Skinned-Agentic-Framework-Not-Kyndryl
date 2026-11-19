@@ -1,1 +1,8 @@
 /generated-artifacts/
+
+# Local development state is not application runtime data.
+# Keep it out of publishing snapshots as well as Docker build contexts.
+/.local/
+/.cache/
+/.config/
+/.git/
