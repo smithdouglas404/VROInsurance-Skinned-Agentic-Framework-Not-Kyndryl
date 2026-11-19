@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
 import type { SavedRecordGroup, TenantModuleRecords, TenantRecordModule } from "@shared/tenantModuleRecords";
 
 const labels: Record<TenantRecordModule, string> = {
@@ -86,7 +85,7 @@ export function SavedTenantRecords({ module }: { module: TenantRecordModule }) {
     {query.isError && <div role="alert" className="text-sm text-red-700">{query.error.message} <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button></div>}
     {query.data?.groups.map((group, index) => <RecordGroup key={`${config.id}-${group.key}`} group={group} initiallyOpen={index === 0} />)}
   </section>;
-  // These internal record dumps are intentionally hidden from the Bupa Group screens.
-  // Other Bupa tenants retain the existing saved-records view.
-  return config.id === BUPA_GROUP_ID ? null : content;
+  // Internal record dumps are intentionally hidden from Bupa-facing screens.
+  // The underlying records remain stored and unchanged.
+  return config.companySlug.toLowerCase().includes("bupa") ? null : content;
 }
