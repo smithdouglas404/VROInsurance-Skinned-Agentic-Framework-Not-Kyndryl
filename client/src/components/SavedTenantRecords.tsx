@@ -86,10 +86,7 @@ export function SavedTenantRecords({ module }: { module: TenantRecordModule }) {
     {query.isError && <div role="alert" className="text-sm text-red-700">{query.error.message} <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button></div>}
     {query.data?.groups.map((group, index) => <RecordGroup key={`${config.id}-${group.key}`} group={group} initiallyOpen={index === 0} />)}
   </section>;
-  return config.id === BUPA_GROUP_ID
-    ? <details className="mb-4 rounded-lg border bg-white p-3" data-testid={`source-records-disclosure-${module}`}>
-        <summary className="cursor-pointer text-sm font-medium">Source records and audit details</summary>
-        <div className="mt-3">{content}</div>
-      </details>
-    : content;
+  // These internal record dumps are intentionally hidden from the Bupa Group screens.
+  // Other Bupa tenants retain the existing saved-records view.
+  return config.id === BUPA_GROUP_ID ? null : content;
 }
