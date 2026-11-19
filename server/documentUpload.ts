@@ -6,8 +6,8 @@ import {
 
 const receiveDocuments = multer({
   storage: multer.memoryStorage(),
-  // Busboy signals its limit at equality; allow a file exactly at the advertised cap.
-  limits: { fileSize: DOCUMENT_MAX_SIZE_BYTES + 1, files: DOCUMENT_MAX_FILES },
+  // Multer 2.5 applies an inclusive size limit itself; no Busboy offset is needed.
+  limits: { fileSize: DOCUMENT_MAX_SIZE_BYTES, files: DOCUMENT_MAX_FILES },
   fileFilter: (_req, file, cb) => {
     const isPdf = file.mimetype === "application/pdf";
     const isPptx = file.mimetype === "application/vnd.openxmlformats-officedocument.presentationml.presentation"

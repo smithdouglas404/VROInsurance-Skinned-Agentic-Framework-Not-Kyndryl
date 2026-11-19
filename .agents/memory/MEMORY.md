@@ -13,6 +13,7 @@
 - [Active tenant resolution](active-tenant-resolution.md) — global active is mutable; per-tab scope must reach caches, transport and storage; validate targets before costly or destructive work.
 - [Synthetic activity isolation](reactive-alert-flooding.md) — demo data has no visible provenance caveats; random simulation remains opt-in, isolated, and unable to create live actions.
 - [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; nested dumps need explicit ignore patterns; unbounded per-tick simulator logging grew workflow logs to 14 GB and broke the layer push (gate behind SIM_VERBOSE).
+- [Dependency remediation](dependency-remediation.md) — npm is canonical; verify actual runtime resolution and inclusive multipart limits when upgrading dependencies.
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; keep Allianz demo measures coherent and show values without internal missing-data warnings.
 - [Value-stream health bands](value-stream-health-bands.md) — health color must be calibrated to real predictability range (~60–80%), not textbook 80–100; over-strict bands force every stream red.
