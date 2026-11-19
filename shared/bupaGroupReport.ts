@@ -1,3 +1,4 @@
+import { withBupaReportedRevenue } from "./bupaGroupRevenue";
 export const BUPA_GROUP_ID = "25ceec90-c1a0-49ad-9a7c-8e141695a0ac";
 export const BUPA_GROUP_REPORT_SOURCE = "Bupa Annual Report 2025";
 export const BUPA_GROUP_PROFIT_MARKER = "Bupa FY2025 underlying-profit reconciliation, FY2024 AER comparatives";
@@ -5,23 +6,27 @@ export const BUPA_GROUP_REPORT_FILE = "attached_assets/bupa-group-2025-annual-re
 
 export interface BupaReportMetric {
   key: string; name: string; current: number; prior?: number; target?: number;
-  unit: string; page: number; scope?: string; lower?: boolean;
+  unit: string; page: number; scope?: string; lower?: boolean; targetYear?:number; period?:string;
 }
 export interface BupaReportSegment {
   key: string; name: string; parent: string | null; description: string;
   leader?: string; revenue?: number; priorRevenue?: number; profit?: number; priorProfit?: number;
+  insuranceRevenue?:number; priorInsuranceRevenue?:number;
+  nonInsuranceRevenue?:number; priorNonInsuranceRevenue?:number; nonInsuranceRevenuePage?:number;
   metrics: BupaReportMetric[];
 }
 const metric = (key: string, name: string, current: number, unit: string, page: number,
   extra: Partial<BupaReportMetric> = {}): BupaReportMetric => ({ key, name, current, unit, page, ...extra });
 
 // Financial comparatives below are actual exchange rates (AER), never CER mixed with AER.
-export const bupaGroupSegments: BupaReportSegment[] = [
+const baseSegments: BupaReportSegment[] = [
   { key: "bupa-group", name: "Bupa Group", parent: null, leader: "Iñaki Ereño",
     description: "International health insurance, healthcare provision and aged care. The 3x100 strategy connects customer experience, cloud and data, and Connected Care across the Group.",
     revenue: 18154, priorRevenue: 16924, profit: 1009, priorProfit: 914,
     metrics: [
-      metric("customers", "Customers worldwide", 68, "million customers", 1, { prior: 61, target: 100 }),
+      metric("customers", "Customers worldwide", 68, "million customers", 1, { prior: 61, target: 100, targetYear:2027 }),
+      metric("nps","Net Promoter Score",71.9,"points",8,{target:100,targetYear:2027}),
+      metric("customer-dataset","Complete customer dataset",60,"%",8,{target:100,targetYear:2027}),
       metric("insurance-customers", "Health insurance customers", 47.1, "million customers", 13),
       metric("provision-customers", "Health provision customers", 20.7, "million customers", 13),
       metric("cor", "Combined operating ratio", 94, "%", 14, { prior: 95, lower: true }),
@@ -33,12 +38,31 @@ export const bupaGroupSegments: BupaReportSegment[] = [
       metric("engagement", "Employee engagement score", 84, "points", 19),
       metric("pulse-response", "People Pulse response rate", 86, "%", 19),
       metric("pulse-respondents", "People Pulse participants", 72430, "employees", 19),
-      metric("cloud", "Main systems migrated to cloud", 40.7, "%", 9, { target: 100 }),
+      metric("cloud", "Main systems migrated to cloud", 40.7, "%", 9),
       metric("blua", "Blua digital healthcare customers", 8.7, "million customers", 9),
       metric("experience", "Customer experience improvements", 14800, "improvements", 10),
       metric("genomic-reports", "Genomic reports delivered", 28800, "reports", 12),
       metric("mindplaces", "Mindplace mental health centres", 52, "centres", 12),
       metric("aged-occupancy", "Aged care occupancy", 94, "%", 13),
+      metric("provision-sites","Physical provision sites",1462,"sites",9),
+      metric("dental-centres","Dental centres",914,"centres",9),
+      metric("clinics","Clinics",520,"clinics",9),
+      metric("hospitals","Hospitals",28,"hospitals",9),
+      metric("campus-visits","Bupa Campus visits (over)",12000,"visits",18,{scope:"Bupa Group; over 12,000 visits"}),
+      metric("mobility","Global assignments and permanent relocations",109,"opportunities",19),
+      metric("female-leadership-participants","Female Bupa Essentials participants",54,"%",19),
+      metric("community-investment","Community investment",14.2,"GBP m",22),
+      metric("foundation-investment","Investment through Bupa Foundations (over)",5.5,"GBP m",22,{scope:"Bupa Group; over £5.5M"}),
+      metric("employee-donations","Employee donations enabled",0.375,"GBP m",22),
+      metric("scope12-reduction","Scope 1 and 2 market-based emissions reduction",62,"%",23,{target:40,targetYear:2025,scope:"Bupa Group; reduction from 2019 baseline"}),
+      metric("renewable-electricity","Renewable electricity",96,"%",23,{prior:94}),
+      metric("aligned-tech-spend","Technology spend with net-zero-aligned suppliers",78,"%",23,{prior:73,target:75,targetYear:2025}),
+      metric("scope1","Scope 1 emissions",37.7,"ktCO₂e",35,{prior:39.2,lower:true}),
+      metric("scope2-market","Scope 2 market-based emissions",8.2,"ktCO₂e",35,{prior:12.4,lower:true}),
+      metric("scope2-location","Scope 2 location-based emissions",87.6,"ktCO₂e",35,{prior:95.3,lower:true}),
+      metric("scope12-market","Scope 1 and 2 market-based emissions",45.9,"ktCO₂e",35,{prior:51.6,lower:true}),
+      metric("scope3-selected","Selected Scope 3 emissions (categories 3 and 6)",45.7,"ktCO₂e",35,{prior:47.4,lower:true}),
+      metric("energy","Total energy usage",475776364,"kWh",35,{prior:468560920,lower:true}),
     ] },
   { key: "bupa-apac", name: "Bupa Asia Pacific", parent: "bupa-group",
     description: "Health insurance, health provision and aged care across Australia, New Zealand and Hong Kong. Connected Care expansion added 27 Australian medical centres in 2025.",
@@ -85,10 +109,12 @@ export const bupaGroupSegments: BupaReportSegment[] = [
   { key: "uk-care", name: "UK Care Services", parent: "bupa-bgiuk",
     description: "Higher occupancy, cost discipline and retirement village property sales supported revenue and underlying profit growth.",
     metrics: [metric("occupancy", "Care home occupancy", 92, "%", 14, { prior: 91 })] },
-  { key: "uk-insurance", name: "UK Insurance and Bupa Global Underwriting", parent: "bupa-bgiuk",
+  { key: "uk-insurance", name: "Bupa UK Insurance", parent: "bupa-bgiuk",
     description: "Bupa Insurance Limited underwrites both domestic and international insurance. The disclosed ratio covers that legal entity, not standalone Bupa Global.",
-    metrics: [metric("cor", "Bupa Insurance Limited combined operating ratio", 96, "%", 14, { prior: 96, lower: true })] },
+    metrics: [metric("cor", "Bupa Insurance Limited combined operating ratio", 96, "%", 14, { prior: 96, lower: true, scope:"Bupa Insurance Limited; domestic and international underwriting, not UK domestic alone" })] },
 ];
+
+export const bupaGroupSegments = withBupaReportedRevenue(baseSegments);
 
 export const bupaGroupReconciliation = {
   revenue: { marketUnits: [6316, 6016, 5756], otherBusinesses: 10, adjustment: 56, total: 18154 },

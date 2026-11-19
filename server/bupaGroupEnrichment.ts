@@ -1,11 +1,15 @@
 import { pool } from "./db";
 import { enrichBupaGroupDelivery } from "./bupaGroupDelivery";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { bupaSegmentMetrics, bupaGeographicRevenue } from "../shared/bupaGroupRevenue";
+import { buildBupaSustainability, bupaEnvironmentalTable } from "../shared/bupaGroupSustainability";
 import {
   BUPA_GROUP_ID, BUPA_GROUP_PROFIT_MARKER, BUPA_GROUP_REPORT_SOURCE,
   bupaGroupControls, bupaGroupGovernance, bupaGroupReconciliation, bupaGroupRisks, bupaGroupSegments,
 } from "../shared/bupaGroupReport";
 
-const version = "report-enrichment-3";
+const version = "report-enrichment-6";
 const camel = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row)
   .map(([key, value]) => [key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()), value]));
 
@@ -48,11 +52,7 @@ export async function enrichBupaGroup(configId: string) {
         parent_id: segment.parent ? `${configId}-${segment.parent}` : null,
         portfolio_id: `${configId}-annual-report`, ...profit,
       });
-      const metrics = [
-        ...(segment.revenue === undefined ? [] : [{ key: "revenue", name: "Revenue", current: segment.revenue, prior: segment.priorRevenue, unit: "GBP m", page: 14 }]),
-        ...(segment.profit === undefined ? [] : [{ key: "underlying-profit", name: "Underlying profit (non-GAAP)", current: segment.profit, prior: segment.priorProfit, unit: "GBP m", page: 14 }]),
-        ...segment.metrics,
-      ];
+      const metrics = bupaSegmentMetrics(segment);
       for (const [index, kpi] of metrics.entries()) {
         // Reuse old scaffold rows rather than leaving duplicate blank cards beside reported KPIs.
         const segmentRecords = segmentKpis.filter(k => k.division_id === id);
@@ -62,16 +62,16 @@ export async function enrichBupaGroup(configId: string) {
         const trend = prior === null || prior === kpi.current ? "stable" : kpi.current > prior ? "up" : "down";
         await upsert("division_kpis", previous?.id ?? `${id}-report-${kpi.key}`, {
           division_id: id, name: kpi.name, value_2023: prior === null ? null : String(prior),
-          value_2024: String(kpi.current), target_2025: null, unit: kpi.unit,
+          value_2024: String(kpi.current), target_2025: kpi.targetYear===2025 ? String(kpi.target) : null, unit: kpi.unit,
           trend, status: "reported", source: `${BUPA_GROUP_REPORT_SOURCE}, printed p. ${kpi.page}`,
-          source_url: null, reporting_period: "FY2025", measured_scope: segment.name, evidence_verified: true,
+          source_url: `${documentUrl}#page=${kpi.page+2}`, reporting_period: kpi.period??"FY2025", measured_scope: kpi.scope??segment.name, evidence_verified: true,
         });
         await upsert("kpis", `${id}-report-${kpi.key}`, {
           business_unit_id: id, project_id: null, name: `${segment.name}: ${kpi.name}`,
-          description: `${kpi.name}. ${BUPA_GROUP_REPORT_SOURCE}, p. ${kpi.page}; FY2025${prior === null ? "" : " with FY2024 AER comparator"}.`,
-          category: /customer|policy|occupancy/i.test(kpi.name) ? "Customer" : /revenue|profit|cash|funds|capital/i.test(kpi.name) ? "Financial" : "Operational",
+          description: `${kpi.name}. ${BUPA_GROUP_REPORT_SOURCE}, p. ${kpi.page}; FY2025${prior === null ? "" : ` with FY2024${kpi.unit==="GBP m"?" AER":""} comparator`}.${kpi.scope?` Scope: ${kpi.scope}.`:""}${kpi.targetYear?` Reported target: ${kpi.target} ${kpi.unit} by ${kpi.targetYear}.`:""}`,
+          category: /customer|policy|occupancy|net promoter/i.test(kpi.name) ? "Customer" : /revenue|profit|cash|funds|capital/i.test(kpi.name) ? "Financial" : "Operational",
           current_value: String(kpi.current), baseline_value: prior === null ? null : String(prior),
-          target_value: null, unit: kpi.unit, trend, data_source: BUPA_GROUP_REPORT_SOURCE,
+          target_value: kpi.targetYear===2025 ? String(kpi.target) : null, unit: kpi.unit, trend, data_source: `${BUPA_GROUP_REPORT_SOURCE}, p.${kpi.page}`,
           reporting_period: "FY2025", improvement_direction: "lower" in kpi && kpi.lower ? "lower" : "higher",
           entry_origin: "source_fed", last_measured_date: "2025-12-31",
         });
@@ -129,13 +129,30 @@ export async function enrichBupaGroup(configId: string) {
         });
       }
     }
-    const delivery = await enrichBupaGroupDelivery(client, upsert);
+    // Report-only enrichment must not reset existing demo delivery or human review decisions.
+    const delivery = facts.bupaGroupReport?.delivery ?? await enrichBupaGroupDelivery(client, upsert);
+    const { stdout } = await promisify(execFile)("python", ["scripts/extract-bupa-report.py"], {maxBuffer:4*1024*1024});
+    const library = JSON.parse(stdout);
+    if (!Number.isInteger(library.pageCount) || library.pages.length !== library.pageCount || !/^[a-f0-9]{64}$/.test(library.sourceHash))
+      throw new Error("Annual-report evidence index is incomplete.");
+    if(library.pages.some((page:any)=>typeof page.text!=="string"||page.text.includes(String.fromCharCode(0))))
+      throw new Error("Annual-report evidence contains an invalid control glyph.");
+    facts.bupaGroupReportLibrary = library;
+    facts.bupaGroupSustainability=buildBupaSustainability(configId);
+    for(const [key,name,unit,value] of bupaEnvironmentalTable) await upsert("climate_metrics",`${configId}-report-${key}`,{
+      category:"Own Operations — Emissions",metric_name:name,value,unit,
+      description:`Bupa Group FY2025. ${key.includes("scope3")||key.startsWith("reported")?"Scope 3 includes categories 3 and 6 only.":""}`,
+      source:`${BUPA_GROUP_REPORT_SOURCE}, p.35`,
+    });
     const profile = {
       version, source: BUPA_GROUP_REPORT_SOURCE, period: "FY2025", comparison: "FY2024 at actual exchange rates",
       documentUrl, segments: bupaGroupSegments, reconciliation: bupaGroupReconciliation,
+      geographicRevenue: bupaGeographicRevenue,
+      library: { pageCount:library.pageCount, sections:library.sections, sourceHash:library.sourceHash },
       governance: bupaGroupGovernance, risks: bupaGroupRisks, delivery,
-      targets: [{ name: "Customers supported", value: "100 million", year: 2027 },
-        { name: "Main systems in the cloud", value: "100%", year: 2027 }],
+      targets: [{ name: "Net Promoter Score", value: "100 points", year: 2027 },
+        { name: "Complete customer dataset", value: "100%", year: 2027 },
+        { name: "Customers supported", value: "100 million", year: 2027 }],
       deliverySource: "Synthetic demonstration; project budgets, schedules, returns and delivery states are modeled separately from reported financials.",
     };
     facts.bupaGroupReport = profile;

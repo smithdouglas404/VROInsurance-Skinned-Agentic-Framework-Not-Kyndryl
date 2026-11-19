@@ -1,38 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { tenantFetch } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BUPA_GROUP_ID, type BupaReportSegment, type bupaGroupGovernance, type bupaGroupRisks } from "@shared/bupaGroupReport";
-
-interface ReportProfile {
-  configId: string; period: string; source: string; documentUrl: string;
-  segments: BupaReportSegment[]; governance: typeof bupaGroupGovernance; risks: typeof bupaGroupRisks;
-  targets: Array<{ name: string; value: string; year: number }>;
-}
+import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
+import { useBupaGroupReport } from "@/hooks/useBupaGroupReport";
+import { formatBupaReportedMoney } from "@shared/bupaGroupRevenue";
+import { BupaAnnualReportLibrary } from "@/components/BupaAnnualReportLibrary";
 
 /** Report content within the existing AXA-style screens, not another dashboard design. */
 export function BupaGroupReportPanel({ section }: { section: "segments" | "governance" | "risk" }) {
   const company = useCompanyConfig();
-  const query = useQuery<ReportProfile>({
-    queryKey: ["/api/bupa-group/report", company.id],
-    enabled: company.id === BUPA_GROUP_ID,
-    queryFn: async () => {
-      const response = await tenantFetch("/api/bupa-group/report");
-      if (!response.ok) throw new Error("Bupa Group annual-report details could not be loaded.");
-      const data = await response.json();
-      if (data.configId !== company.id) throw new Error("Report belongs to another company.");
-      return data;
-    },
-  });
+  const query = useBupaGroupReport();
   if (company.id !== BUPA_GROUP_ID) return null;
   if (query.isLoading) return <p role="status" className="p-4 text-sm">Loading annual-report details…</p>;
   if (query.error) return <p role="alert" className="p-4 text-sm text-red-700">{query.error.message}</p>;
   const data = query.data;
   if (!data) return null;
   const group = data.segments.find(s => s.parent === null);
-  const millionPounds = (amount: number | undefined) => amount === undefined ? "—" : `£${amount.toLocaleString("en-GB")}M`;
+  const millionPounds = formatBupaReportedMoney;
   return <Card className="mb-6 border-sky-100" data-testid={`bupa-report-${section}`}>
     <CardHeader className="pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -69,6 +54,27 @@ export function BupaGroupReportPanel({ section }: { section: "segments" | "gover
           <p className="mt-2 text-xs text-slate-600">FY2024 comparisons use actual exchange rates. Underlying profit is a non-GAAP measure. Associates’ customers include 100% of associate customers under the report’s definition.</p>
           {data.targets.map(t => <p className="mt-2" key={t.name}>{t.name}: {t.value} by {t.year}</p>)}
         </details>
+        <details className="rounded-lg border p-3 text-sm" data-testid="bupa-business-unit-revenue">
+          <summary className="cursor-pointer font-semibold">Business-unit non-insurance revenue · FY2025 and FY2024</summary>
+          <p className="mt-3 text-xs text-slate-600">Note 2.2, p.91. These figures cover care, health, customer contracts and other non-insurance revenue; they are not total revenue for insurance businesses.</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+            <thead><tr className="border-b"><th className="py-2 pr-3">Business unit</th><th className="pr-3">FY2025</th><th>FY2024</th></tr></thead>
+            <tbody>{data.segments.filter(s=>s.nonInsuranceRevenue!==undefined&&s.parent!=="bupa-group"&&s.parent!==null).map(s=><tr key={s.key} className="border-b last:border-0">
+              <td className="py-2 pr-3"><Link className="text-sky-700 hover:underline" href={`/segment/${BUPA_GROUP_ID}-${s.key}?tenant=${BUPA_GROUP_ID}&fromTab=segments`}>{s.name}</Link></td>
+              <td className="pr-3">{millionPounds(s.nonInsuranceRevenue)}</td><td>{millionPounds(s.priorNonInsuranceRevenue)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>
+        <details className="rounded-lg border p-3 text-sm" data-testid="bupa-geographic-revenue">
+          <summary className="cursor-pointer font-semibold">Geographic revenue and non-current assets</summary>
+          <p className="mt-3 text-xs text-slate-600">Note 2(iv), p.88. Geography is a separate view, not an additional amount to add to market-unit revenue. Total revenue below is insurance plus non-insurance revenue.</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm">
+            <thead><tr className="border-b">{["Geography","Insurance FY2025","Non-insurance FY2025","Total FY2025","Total FY2024","Non-current assets FY2025"].map(c=><th key={c} className="whitespace-nowrap py-2 pr-4">{c}</th>)}</tr></thead>
+            <tbody>{data.geographicRevenue?.map(g=><tr key={g.name} className="border-b last:border-0">
+              {[g.name,millionPounds(g.insurance),millionPounds(g.nonInsurance),millionPounds(g.insurance+g.nonInsurance),millionPounds(g.priorInsurance+g.priorNonInsurance),millionPounds(g.assets)].map((v,i)=><td key={i} className="whitespace-nowrap py-2 pr-4">{v}</td>)}
+            </tr>)}</tbody>
+          </table></div>
+        </details>
       </>}
       {section === "governance" && <>
         <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -87,6 +93,7 @@ export function BupaGroupReportPanel({ section }: { section: "segments" | "gover
         <p className="mt-3 text-sm text-slate-600">{r.description}</p><p className="mt-2 text-sm"><strong>Mitigation:</strong> {r.mitigation}</p>
         <p className="mt-2 text-xs text-slate-500">Annual report p. {r.page}</p>
       </details>)}</div>}
+      <BupaAnnualReportLibrary report={data}/>
     </CardContent>
   </Card>;
 }

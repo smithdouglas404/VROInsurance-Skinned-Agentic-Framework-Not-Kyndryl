@@ -107,7 +107,9 @@ function MetricCard({ metric, highlighted = false }: {
 
 export function ReportedSustainabilityView({ report }: ReportedSustainabilityViewProps) {
   const byId = new Map(report.metrics.map(metric => [metric.id, metric]));
-  const highlighted = HIGHLIGHT_IDS
+  const highlighted = (report.companyName==="Bupa Group"
+    ? ["bupa-scope12-reduction","bupa-group-renewable","bupa-community"]
+    : HIGHLIGHT_IDS)
     .map(id => byId.get(id))
     .filter((metric): metric is ReportedSustainabilityMetric => Boolean(metric));
   const highlightedIds = new Set(highlighted.map(metric => metric.id));

@@ -57,6 +57,7 @@
 - [Development error logging](dev-server-logging.md) — browser runtime reports through Vite logging must not terminate the application/API server.
 - [VRO Framework scope](vro-framework-scope.md) — keep the pitch/presentation page separate from operational VRO workflows and calculators.
 - [Review fingerprints](json-review-fingerprints.md) — canonicalize JSON keys before hashing saved previews; JSONB round trips can reorder equivalent content.
+- [PDF evidence storage](pdf-evidence-storage.md) — validate extracted evidence for JSONB compatibility before committing; PDFs can produce NUL glyphs even when JSON is valid.
 - [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live acceptance; never bypass required authentication, data validation, or human-review gates.
 - [Opportunity-to-project value flow](opportunity-project-value-flow.md) — preserve Opportunity→Case→Project and KPI links; BMAD is project-only, explicitly launched after acceptance.
 - [Allianz value objectives](vro-value-objectives.md) — five first-page VRO objectives; synthetic inputs must reconcile to projects/cases and the Value Driver Tree.

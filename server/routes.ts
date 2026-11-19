@@ -5843,6 +5843,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const companyOverview = await storage.getCompanyOverview(cfgId);
       const companyName = companyOverview?.companyName || "Insurance Group";
       const { buildReportedSustainability, reportedClimateResponse, isPacificLifeReportTarget } = await import("./reportedSustainability");
+      if(cfgId===BUPA_GROUP_ID&&companyName==="Bupa Group") {
+        const {getGroundedFacts}=await import("./documentGrounding");
+        const facts=await getGroundedFacts(cfgId);
+        const report=(facts as any)?.bupaGroupSustainability;
+        if(report?.companyName==="Bupa Group") return res.json({...reportedClimateResponse(report),
+          currency:"GBP",currencySymbol:"£",
+          headline:{operationalFootprintReduction:{value:62,unit:"%",baseYear:2019,description:"FY2025 Scope 1 and 2 market-based emissions reduction"},
+            scope12Target:{value:40,unit:"%",by:2025,baseYear:2019},customersServed:{value:68,unit:"million"}},
+          operational:{scope1And2Reduction:{value:62,unit:"%",baseYear:2019},renewableEnergy:{value:96,unit:"%"}},
+        });
+      }
       if (isPacificLifeReportTarget(cfgId, companyName)) {
         const { getGroundedFacts } = await import("./documentGrounding");
         const facts = await getGroundedFacts(cfgId);
@@ -5979,9 +5990,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // INDUSTRY BENCHMARKS API - Full benchmark data with competitor details (DB-backed)
   // ============================================================================
 
-  app.get("/api/industry-benchmarks", async (_req, res) => {
+  app.get("/api/industry-benchmarks", async (req, res) => {
     try {
-      const allBenchmarks = await storage.getBenchmarks();
+      const cfgId=await getRequestConfigId(req);
+      const allBenchmarks = await storage.getBenchmarks(undefined,cfgId);
       const grouped: Record<string, any> = {};
       for (const b of allBenchmarks) {
         const cat = b.category || 'general';

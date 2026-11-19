@@ -10,6 +10,8 @@ import { usePageContext } from "@/contexts/PageContext";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BupaGroupReportPanel } from "@/components/BupaGroupReportPanel";
 import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
+import { useBupaGroupReport } from "@/hooks/useBupaGroupReport";
+import { BupaReportedRevenue } from "@/components/BupaReportedRevenue";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -243,6 +245,8 @@ function DashboardContent() {
   const australiaProfitSubset = getReportedAustraliaProfitSubset(apacDivisionKpis);
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: dashboardEnrichedProjects = [] } = useEnrichedProjects();
+  const { data: bupaReport } = useBupaGroupReport();
+  const reportedSegment = (id:string) => bupaReport?.segments.find(s=>`${BUPA_GROUP_ID}-${s.key}`===id);
   const { data: climateData } = useClimateData();
   const { data: riskData } = useRiskData();
 
@@ -562,6 +566,7 @@ function DashboardContent() {
           {/* Portfolios Tab - BU Programs */}
           <TabsContent value={showBupaSegments ? "segments" : "portfolios"} className="space-y-6">
             <BupaGroupReportPanel section="segments" />
+            {isBupa && configId!==BUPA_GROUP_ID && <Link className="inline-flex rounded border bg-white px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50" href={`/dashboard?tab=segments&tenant=${BUPA_GROUP_ID}`}>View Bupa Group annual-report revenue</Link>}
             {!showBupaSegments && <><SavedTenantRecords module="projects" />
             {/* AI Executive Intelligence - Portfolio-level insights */}
             <AIExecutiveInsights />
@@ -617,6 +622,7 @@ function DashboardContent() {
                             <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0 mt-0.5" />
                           </div>
                           <div className="mt-auto pt-2">
+                            <BupaReportedRevenue segment={reportedSegment(segment.id)} compact/>
                             {isBupa && <p className="text-sm font-medium" data-testid={`segment-project-count-${segment.id}`}>
                               {linkedProjectCount(segment.id)} linked projects
                             </p>}
@@ -634,7 +640,7 @@ function DashboardContent() {
                                 <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                   {segment.profitProvenance?.status === "verified"
                                     ? `FY${profit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
-                                    : "Unverified recorded profit"}
+                                    : isBupa ? "Annual net operating benefit" : "Unverified recorded profit"}
                                 </p>
                                 {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
                                   <p className="text-[10px] text-gray-500">
@@ -730,11 +736,12 @@ function DashboardContent() {
                               <div className="flex items-center gap-3">
                                 {hasFinancialData(divProfit.currentProfit) && (
                                   <div className="text-right">
+                                  <BupaReportedRevenue segment={reportedSegment(div.id)} compact/>
                                     <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(divProfit.currentProfit)}</p>
                                     <p className={`text-[10px] ${div.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                       {div.profitProvenance?.status === "verified"
                                         ? `FY${divProfit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
-                                        : "Unverified recorded profit"}
+                                        : isBupa ? "Annual net operating benefit" : "Unverified recorded profit"}
                                     </p>
                                     {div.profitProvenance?.status === "verified" && divProfit.priorProfit != null && (
                                       <p className="text-[10px] text-gray-500">
@@ -775,13 +782,14 @@ function DashboardContent() {
                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", seg.id); } }}
                                   >
                                     <p className="text-xs font-medium">{seg.name}</p>
+                                    <BupaReportedRevenue segment={reportedSegment(seg.id)} compact/>
                                     {hasFinancialData(segProfit.currentProfit) ? (
                                       <p className="text-sm font-bold mt-0.5" style={{ color: seg.color || div.color || '#333' }}>
                                         {formatFinancial(segProfit.currentProfit)}{" "}
                                         <span className={`text-[10px] font-normal ${seg.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                           {seg.profitProvenance?.status === "verified"
                                             ? `FY${segProfit.currentYear} ${configId === BUPA_GROUP_ID ? "underlying profit" : "adjusted operating income"} · sourced`
-                                            : "Unverified recorded profit"}
+                                            : isBupa ? "Annual net operating benefit" : "Unverified recorded profit"}
                                         </span>
                                         {seg.profitProvenance?.status === "verified" && segProfit.priorProfit != null && (
                                           <span className="block text-[10px] font-normal text-gray-500">

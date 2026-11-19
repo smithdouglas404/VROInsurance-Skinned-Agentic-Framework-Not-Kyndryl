@@ -3,8 +3,25 @@ import { resolve } from "node:path";
 import { pool } from "./db";
 import { getExplicitRequestConfigId } from "./storage";
 import { BUPA_GROUP_ID, BUPA_GROUP_REPORT_FILE } from "../shared/bupaGroupReport";
+import { searchBupaReport, type BupaReportLibrary } from "../shared/bupaReportLibrary";
 
 export function registerBupaGroupRoutes(app: Express) {
+  app.get("/api/bupa-group/report/pages",async(req,res)=>{
+    try {
+      const configId=await getExplicitRequestConfigId(req);
+      if(configId!==BUPA_GROUP_ID) return res.status(404).json({error:"No Bupa Group report in this company."});
+      const {q="",section="",page="0"}=req.query;
+      if(typeof q!=="string"||typeof section!=="string"||typeof page!=="string"||!/^\d+$/.test(page))
+        return res.status(400).json({error:"Invalid report search."});
+      const {rows:[row]}=await pool.query("SELECT grounded_facts::jsonb->'bupaGroupReportLibrary' library FROM white_label_configs WHERE id=$1",[configId]);
+      const library: BupaReportLibrary|undefined=row?.library;
+      if(!library) return res.status(404).json({error:"The annual-report evidence index has not been loaded."});
+      let result;
+      try {result=searchBupaReport(library,q.trim(),section,Number(page))}
+      catch {return res.status(400).json({error:"Invalid report search."})}
+      res.json({configId,...result});
+    } catch {res.status(400).json({error:"Unable to load this company’s report pages."})}
+  });
   app.get("/api/bupa-group/report", async (req, res) => {
     try {
       const configId = await getExplicitRequestConfigId(req);

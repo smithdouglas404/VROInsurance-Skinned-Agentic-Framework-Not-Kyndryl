@@ -54,3 +54,9 @@ description: Source-scope and valuation rules for modeling Bupa Global without a
 **Why:** On 2026-11-18 the owner explicitly said “everything is synthetic and not real” and “I just need data that works and ties together,” correcting the earlier requirement to leave unsupported demo values unvalued.
 
 **How to apply:** Preserve synthetic provenance internally without calling values reported annual-report facts. Derive cross-screen totals and financial returns from shared inputs, keep IDs and links intact, remove repeated absence/approval disclaimers from demo copy, and scope repairs to Bupa without changing Allianz. Keep original uploaded reports and their extracted facts unchanged.
+
+**Rule:** Prefer annual-report actuals over synthetic values when company scope, metric, unit and reporting period match. Revenue and profit must be separate, explicitly labeled measures.
+
+**Why:** The owner explicitly required reported revenue and use of the annual report's data, rather than leaving available actuals unused behind small demo benefit/profit figures.
+
+**How to apply:** Read financial notes as well as headline pages. Preserve the difference between total revenue, non-insurance revenue and geographic subsets. Retain actual target years; a 2027 ambition is not a FY2025 approved target. Keep unrelated project forecasts and human decisions unchanged during report-only enrichment.

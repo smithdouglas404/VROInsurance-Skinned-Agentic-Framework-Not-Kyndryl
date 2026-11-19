@@ -2,6 +2,8 @@ import { getActiveCurrencySymbol } from '../lib/utils';
 import { ALLIANZ_DEMO_ID, ALLIANZ_RESULT_SOURCE } from "@shared/allianzDemoResults";
 import { BUPA_DEMO_ID, BUPA_DEMO_SOURCE } from "@shared/bupaDemoScenario";
 import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
+import { useBupaGroupReport } from "@/hooks/useBupaGroupReport";
+import { BupaReportedRevenue } from "@/components/BupaReportedRevenue";
 import { useState, useMemo, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, Link, useLocation } from "wouter";
@@ -225,6 +227,7 @@ export default function SegmentPage() {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const { buPortfolios } = useBUPortfolios();
   const { id: activeCompanyId, companyName, strategicPlanPeriod, currencySymbol, fiscalYear } = useCompanyConfig();
+  const {data:bupaReport}=useBupaGroupReport();
   const isAllianzDemo = activeCompanyId === ALLIANZ_DEMO_ID;
   const isBupaDemo = activeCompanyId === BUPA_DEMO_ID;
   const isBupaGroup = activeCompanyId === BUPA_GROUP_ID;
@@ -504,7 +507,7 @@ export default function SegmentPage() {
       <RouteBreadcrumb labelOverrides={{ [rawId]: division.name }} />
       <header className="bg-white shadow-sm border-b-4" style={{ borderColor: division.color || '#666' }}>
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Button 
               variant="ghost" 
               size="icon" 
@@ -514,8 +517,8 @@ export default function SegmentPage() {
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex-1">
-              <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-division-name">
                   {division.name}
                 </h1>
@@ -533,13 +536,14 @@ export default function SegmentPage() {
                     className="text-sm"
                     data-testid="badge-change-percent"
                   >
-                    {formatPercent(divisionProfitPeriods?.changePercent)} YoY
+                    {formatPercent(divisionProfitPeriods?.changePercent)} {isBupaGroup?"profit YoY":"YoY"}
                   </Badge>
                 ) : null}
               </div>
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
-            {(!isBupaGroup || hasSourceBackedProfit) && <div className="text-right">
+            {isBupaGroup&&<BupaReportedRevenue segment={bupaReport?.segments.find(s=>`${BUPA_GROUP_ID}-${s.key}`===divisionId)}/>}
+            {(!isBupaGroup || hasSourceBackedProfit) && <div className="text-right max-w-full">
               <p className="text-sm text-gray-500">
                 {isBupaGroup ? "Underlying profit (non-GAAP), FY2025" : isBupaDemo ? "Annual Net Operating Benefit FY2026" : hasSourceBackedPrudentialIncome
                   ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`

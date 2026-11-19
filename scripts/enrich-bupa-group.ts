@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { pool } from "../server/db";
 import { enrichBupaGroup } from "../server/bupaGroupEnrichment";
 import { BUPA_GROUP_ID, bupaGroupSegments } from "../shared/bupaGroupReport";
+import { bupaSegmentMetrics } from "../shared/bupaGroupRevenue";
 
 const tables = ["white_label_configs", "divisions", "division_kpis", "kpis", "company_overview",
   "enterprise_risks", "enterprise_risk_categories", "policies", "sops", "division_risks",
-  "projects", "business_cases", "project_financials", "value_streams", "okrs", "key_results", "services"];
+  "projects", "business_cases", "project_financials", "value_streams", "okrs", "key_results", "services", "climate_metrics"];
 async function fingerprints() {
   const result = [];
   for (const table of tables) {
@@ -34,12 +35,17 @@ try {
       assert.equal(saved.profit_2025, segment.profit); assert.equal(saved.profit_2024, segment.priorProfit);
     }
   }
+  const {rows:[source]}=await pool.query("SELECT grounded_facts::jsonb->'bupaGroupReportLibrary' library FROM white_label_configs WHERE id=$1",[BUPA_GROUP_ID]);
+  assert.equal(source.library.pageCount,162);
+  assert.equal(source.library.pages.length,162);
+  assert.equal(new Set(source.library.pages.map((p:any)=>p.pdfPage)).size,162);
+  assert.ok(source.library.pages.find((p:any)=>p.printedPage===91).text.includes("1,134"));
   const { rows: [counts] } = await pool.query(`SELECT
     (SELECT count(*) FROM division_kpis WHERE config_id=$1 AND evidence_verified=true) metrics,
     (SELECT count(*) FROM enterprise_risks WHERE config_id=$1) risks,
     (SELECT count(*) FROM policies WHERE config_id=$1) policies,
     (SELECT count(*) FROM sops WHERE config_id=$1) sops`, [BUPA_GROUP_ID]);
-  const expectedMetrics = bupaGroupSegments.reduce((sum,s) => sum+s.metrics.length+(s.revenue===undefined?0:2),0);
+  const expectedMetrics = bupaGroupSegments.reduce((sum,s) => sum+bupaSegmentMetrics(s).length,0);
   assert.equal(Number(counts.metrics), expectedMetrics);
   assert.equal(Number(counts.risks), 11);
   assert.equal(Number(counts.policies), 7);
