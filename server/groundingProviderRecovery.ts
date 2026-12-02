@@ -78,3 +78,37 @@ export function createGroundingProviderQueue(options: {
     }
   };
 }
+/**
+ * Permanent provider failures (unknown model, bad credentials, forbidden) will
+ * fail identically on every retry or smaller window. Stop immediately so the
+ * job fails fast with saved checkpoints instead of paying for repeated calls.
+ */
+export function isPermanentProviderError(error: any): boolean {
+  const status = error?.statusCode ?? error?.status ?? error?.response?.status;
+  if (status === 401 || status === 403 || status === 404) return true;
+  return /not_found_error|model[^.]{0,60}(not (found|available|supported)|does not exist|unavailable)|invalid (x-)?api.?key|authentication_error|permission_error/i
+    .test(error?.message || "");
+}
+
+/** User-facing summary of a permanent provider failure (no secrets/content). */
+export function describePermanentProviderError(error: any): string {
+  const status = error?.statusCode ?? error?.status ?? error?.response?.status;
+  if (status === 401 || /invalid (x-)?api.?key|authentication_error/i.test(error?.message || "")) {
+    return "The AI provider rejected the onboarding credentials. Saved documents and completed report sections were kept; fix the provider connection, then retry.";
+  }
+  if (status === 403 || /permission_error/i.test(error?.message || "")) {
+    return "The AI provider refused access for report analysis. Saved documents and completed report sections were kept; check provider access, then retry.";
+  }
+  return "The selected AI model is not available from the configured provider. Saved documents and completed report sections were kept; update the onboarding model, then retry.";
+}
+
+/**
+ * Only a truncated response or a timeout means the window was too large.
+ * A complete response that merely deviates from the schema is a formatting
+ * problem: recover it locally instead of paying for smaller windows.
+ */
+export function isOversizedWindowFailure(error: any): boolean {
+  if (error?.finishReason === "length") return true;
+  return error?.name === "AbortError"
+    || /operation was aborted|aborterror|timed? ?out|timeout|schema.{0,30}too complex/i.test(error?.message || "");
+}

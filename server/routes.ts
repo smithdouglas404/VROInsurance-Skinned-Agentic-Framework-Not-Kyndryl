@@ -9541,7 +9541,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/white-label/configs", async (_req, res) => {
     try {
-      const configs = await db.select().from(whiteLabelConfigs).where(excludeTestTenants);
+      // Archived drafts stay in the database for audit but are not offered as tenants.
+      const configs = await db.select().from(whiteLabelConfigs)
+        .where(and(excludeTestTenants, sql`COALESCE(${whiteLabelConfigs.status}, '') <> 'archived'`));
       res.json(configs);
     } catch (error: any) {
       console.error("Failed to fetch configs:", error);

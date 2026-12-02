@@ -437,7 +437,9 @@ DIVISION KPIs (preserve recorded period, measured scope, source evidence, and ve
 ${allDivisionKpis.map(d => 
   `  ${d.divisionName}:\n${d.kpis.map(k => {
     const evidence = discloseTenantMetricEvidence(k, configId);
-    return `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || '(unit not recorded)'} [${evidence.evidenceStatus}] (target: ${displayStoredValue(k.target2025)}; reporting period: ${evidence.reportingPeriod || "not recorded"}; measured scope: ${evidence.measuredScope || "not recorded"}; source title: ${k.source || "not recorded"}; source URL: ${evidence.sourceUrl || "not recorded"})`;
+    // Verified rows also print their comparator; both in the stored unit and its currency shorthand.
+    const prior = k.evidenceVerified && k.value2023 ? `; comparator-period value: ${k.value2023} ${k.unit || ''}${currencyShorthand(k.value2023, k.unit)}` : '';
+    return `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || '(unit not recorded)'}${currencyShorthand(k.value2024, k.unit)} [${evidence.evidenceStatus}] (target: ${displayStoredValue(k.target2025)}${prior}; reporting period: ${evidence.reportingPeriod || "not recorded"}; measured scope: ${evidence.measuredScope || "not recorded"}; source title: ${k.source || "not recorded"}; source URL: ${evidence.sourceUrl || "not recorded"})`;
   }).join('\n')}`
 ).join('\n')}
 
@@ -463,6 +465,15 @@ ${reBrief ? [
 `;
   console.log(`[ExecutiveInsights] Context built in ${Date.now() - ctxStart}ms (${context.length} chars)`);
   return context;
+}
+
+/** Value + "USD m"/"EUR bn" → currency shorthand (e.g. " (= <symbol><value>M)"); only for explicit currency-and-scale units. */
+export function currencyShorthand(value: unknown, unit: unknown): string {
+  const m = typeof unit === "string" ? unit.trim().match(/^(USD|EUR|GBP)\s*(m|bn)$/i) : null;
+  const n = typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+  if (!m || !/^-?\d+(\.\d+)?$/.test(n)) return "";
+  const symbol = { USD: "$", EUR: "€", GBP: "£" }[m[1].toUpperCase() as "USD" | "EUR" | "GBP"];
+  return ` (= ${symbol}${n}${m[2].toLowerCase() === "bn" ? "B" : "M"})`;
 }
 
 async function attachGroundedEvidence(insight: ExecutiveInsight, configId: string): Promise<ExecutiveInsight> {

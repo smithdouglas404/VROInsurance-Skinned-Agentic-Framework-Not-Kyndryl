@@ -1585,6 +1585,29 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
             </div>
           )}
 
+          {(() => {
+            const coverage = result?.groundedFacts?.coverage;
+            const gaps: any[] = coverage?.gaps || [];
+            const unscanned: any[] = coverage?.unscannedWindows || [];
+            if (!gaps.length && !unscanned.length) return null;
+            return (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900" data-testid="text-grounding-coverage-gaps">
+                <b>Partial coverage.</b>{" "}
+                {gaps.length > 0 && (
+                  <>
+                    {gaps.length} report section(s) could not be read
+                    ({gaps.slice(0, 3).map(gap => `${gap.document} ${gap.window} – ${gap.group}`).join("; ")}
+                    {gaps.length > 3 ? "; …" : ""}).{" "}
+                  </>
+                )}
+                {unscanned.length > 0 && (
+                  <>{unscanned.length} later part(s) of the documents were not scanned because of the analysis size limit.{" "}</>
+                )}
+                Facts from those parts are missing, not estimated.
+              </div>
+            );
+          })()}
+
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-slate-700 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-green-600" />

@@ -19,9 +19,24 @@ import {
   projects as projectsTable,
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
-import { createGroundingProviderQueue, groundingRetryDelayMs, isGroundingRateLimit, shouldSplitGroundingWindow } from "./groundingProviderRecovery";
+import { NoObjectGeneratedError } from "ai";
+import { createGroundingProviderQueue, describePermanentProviderError, groundingRetryDelayMs, isGroundingRateLimit, isOversizedWindowFailure, isPermanentProviderError, shouldSplitGroundingWindow } from "./groundingProviderRecovery";
+import { recoverGroundingResponse } from "./groundingResponseRecovery";
 
 export const anthropic = getAnthropic("whitelabel");
+
+/** Per provider call. Observed full-window calls on the managed gateway take 5–7 minutes. */
+const GROUNDING_CALL_TIMEOUT_MS = 480000;
+/** Each split level doubles calls; three levels already means 8 pieces per window. */
+const MAX_SPLIT_DEPTH = 3;
+
+/** Retrying or splitting cannot fix this failure; fail the job immediately. */
+export class PermanentGroundingError extends Error {
+  constructor(message: string, readonly cause?: unknown) {
+    super(message);
+    this.name = "PermanentGroundingError";
+  }
+}
 
 export interface GroundedFinancialKpi {
   name: string;
@@ -48,11 +63,28 @@ export interface GroundedBusinessSegment {
   leader?: string;
 }
 
+export interface GroundingCoverageGap {
+  group: string;
+  document: string;
+  window: string;
+  reason: string;
+}
+export interface GroundingCoverage {
+  scannedWindows: number;
+  totalWindows: number;
+  /** Documents (or trailing parts) not scanned because of the window limit. */
+  unscannedWindows: Array<{ document: string; window: string }>;
+  /** Windows that still failed after bounded recovery; retry re-attempts only these. */
+  gaps: GroundingCoverageGap[];
+}
+
 export interface GroundedFacts {
   source: string;
   extractedAt: string;
   documents: string[];
   documentSnapshotHash?: string;
+  /** Which report windows were analyzed. Omitted or failed windows are listed, never hidden. */
+  coverage?: GroundingCoverage;
   executives: Array<{
     title: string;
     name: string;
@@ -346,6 +378,14 @@ export function groundedKpiDivisionKey(divisionId: string, name: string): string
  * Refreshing the deck content itself is qbrDeckRefresh.ts's job — this only
  * prevents accidental loss. Mutates and returns `next`.
  */
+/** Fields produced by a document extraction; a new extraction replaces them wholesale. */
+const REPORT_EXTRACTION_KEYS = new Set([
+  "source", "extractedAt", "documents", "documentSnapshotHash", "coverage",
+  "executives", "companyFacts", "sustainabilityReporting", "financialKpis",
+  "climateMetrics", "policies", "capabilities", "challenges", "externalInfluences",
+  "enterpriseRisks", "executiveQuotes", "businessSegments", "strategicObjectives", "initiatives",
+]);
+
 export function carryOverDeckFacts(
   prev: GroundedFacts | null | undefined,
   next: GroundedFacts,
@@ -353,6 +393,16 @@ export function carryOverDeckFacts(
   if (!prev) return next;
   const p = prev as any;
   const n = next as any;
+  // Everything that is not a product of this report extraction (paid
+  // run-once AI caches such as realism, observability and value-stream names,
+  // and curated company context such as M&A) belongs to the tenant, not to
+  // the document set. Dropping it would silently force paid regeneration or
+  // erase reviewed content on the next apply. Review decisions bound to the
+  // previous extraction are intentionally not carried.
+  for (const [key, value] of Object.entries(p)) {
+    if (REPORT_EXTRACTION_KEYS.has(key) || key.startsWith("reviewed")) continue;
+    if (n[key] === undefined && value !== undefined) n[key] = value;
+  }
   if (p.qbrDeck && !n.qbrDeck) n.qbrDeck = p.qbrDeck;
   if (p.qbrAppliedAt && !n.qbrAppliedAt) n.qbrAppliedAt = p.qbrAppliedAt;
   if (p.qbrDeckStale && !n.qbrDeckStale) {
@@ -779,7 +829,11 @@ export async function extractGroundedFacts(
   companyName: string,
   documentTexts: Array<{ filename: string; text: string }>,
   checkpoints?: import("./groundingCheckpoints").GroundingCheckpoints,
-  options: { maxWindows?: number } = {},
+  options: {
+    maxWindows?: number;
+    /** Test seam: inject a model instead of the configured onboarding provider. */
+    model?: import("@ai-sdk/provider").LanguageModelV3;
+  } = {},
 ): Promise<GroundedFacts> {
   if (!documentTexts.length) {
     throw new Error("No documents provided for grounding extraction");
@@ -872,9 +926,20 @@ export async function extractGroundedFacts(
   // Run one group against one window. SDK retries are disabled because the
   // explicit retry below has a different prompt/schema-recovery strategy and a
   // bounded deadline.
-  // The managed gateway stays strictly sequential. Direct Anthropic has its
-  // own customer API limits, so keep parallelism deliberately small and bounded.
-  const maxConcurrentCalls = resolveWhiteLabelProvider() === "anthropic" ? 2 : 1;
+  // Full-window calls take minutes, so a strictly sequential managed-gateway
+  // queue turned a single report into a multi-hour job. Keep parallelism small
+  // and bounded; 429s still pause every category through the shared queue.
+  // The local CLI stays sequential. GROUNDING_MAX_CONCURRENCY overrides (1–6).
+  const provider = resolveWhiteLabelProvider();
+  const configuredConcurrency = Number(process.env.GROUNDING_MAX_CONCURRENCY);
+  const maxConcurrentCalls = Number.isInteger(configuredConcurrency) && configuredConcurrency >= 1 && configuredConcurrency <= 6
+    ? configuredConcurrency
+    : provider === "cli" ? 1 : provider === "anthropic" ? 2 : 3;
+  const presplitLargeWindows = provider === "anthropic";
+  const coverageGaps: GroundingCoverageGap[] = [];
+  // Results that contain a recorded gap must never be checkpointed, or an
+  // explicit retry would replay the gap instead of re-attempting that section.
+  const resultsWithGaps = new WeakSet<object>();
   const withSerializedProviderCall = createGroundingProviderQueue({ maxConcurrentRequests: maxConcurrentCalls });
   async function runGroupOnChunk<T extends z.ZodTypeAny>(
     label: string,
@@ -894,15 +959,17 @@ ${guidance}
 Only extract facts EXPLICITLY stated in THIS text. For any required string field with no disclosed value, return an empty string. Omit a row if its identifying fact is absent. If a category has no supported facts, return an empty array. Never guess or estimate.`;
     let lastErr: any = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const requestStartedAt = Date.now();
+      let requestStartedAt = Date.now();
       try {
-        console.log(`[grounding] group "${label}" ${windowLabel} attempt ${attempt} started`);
         const res = await withSerializedProviderCall(async () => {
+          // Time the provider call itself, not the wait for a queue slot.
+          requestStartedAt = Date.now();
+          console.log(`[grounding] group "${label}" ${windowLabel} attempt ${attempt} started`);
           const abort = new AbortController();
-          const timer = setTimeout(() => abort.abort(), 120000);
+          const timer = setTimeout(() => abort.abort(), GROUNDING_CALL_TIMEOUT_MS);
           try {
             return await generateObject({
-              model: anthropic("claude-sonnet-4-5"),
+              model: options.model ?? anthropic("claude-sonnet-4-5"),
               schema,
               system: EXTRACTION_SYSTEM_PROMPT,
               prompt,
@@ -919,16 +986,31 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
         return res.object;
       } catch (err: any) {
         lastErr = err;
+        if (NoObjectGeneratedError.isInstance(err)) {
+          // A complete response with minor shape deviations is recovered
+          // locally without another paid call. Truncated output is not.
+          const finishReason = (err as any).finishReason;
+          if (finishReason !== "length") {
+            const recovered = recoverGroundingResponse(schema, (err as any).text);
+            if (recovered !== undefined) {
+              console.warn(`[grounding] group "${label}" ${windowLabel} recovered a complete response that did not strictly match the schema`);
+              return recovered;
+            }
+          }
+          console.warn(`[grounding] group "${label}" ${windowLabel} unrecoverable response (finish: ${finishReason ?? "unknown"})`);
+        }
         console.warn(`[grounding] group "${label}" ${windowLabel} attempt ${attempt} failed after ${Date.now() - requestStartedAt}ms: ${err.message}`);
+        if (isPermanentProviderError(err)) {
+          throw new PermanentGroundingError(describePermanentProviderError(err), err);
+        }
         const rateLimited = isGroundingRateLimit(err);
         if (rateLimited && attempt < 3) {
           const waitMs = groundingRetryDelayMs(err, attempt);
           console.warn(`[grounding] rate limited; shared provider cooldown before retrying ${label} ${windowLabel} (at least ${waitMs}ms)`);
-          // The shared queue also delays OTHER categories, not just this retry.
           continue;
         } else if (shouldSplitGroundingWindow(err)) {
-          // Repeating an oversized structured prompt wastes another paid call.
-          // Delegate immediately to the overlapping, checkpointed subwindows.
+          // Repeating the same structured prompt wastes another paid call.
+          // Delegate to smaller, checkpointed subwindows (or record a gap).
           break;
         } else if (!rateLimited && attempt < 2) {
           continue;
@@ -938,7 +1020,10 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
       }
     }
     console.error(`[grounding] group "${label}" ${windowLabel} gave up: ${lastErr?.message || "unknown error"}`);
-    throw new Error(`Report grounding failed for ${label}, ${chunk.filename} ${windowLabel}: ${lastErr?.message || "unknown error"}`);
+    const failure = new Error(`Report grounding failed for ${label}, ${chunk.filename} ${windowLabel}: ${lastErr?.message || "unknown error"}`);
+    (failure as any).cause = lastErr;
+    (failure as any).finishReason = lastErr?.finishReason;
+    throw failure;
   }
 
   // Scan a group across ALL windows SEQUENTIALLY (one window at a time so we never
@@ -955,14 +1040,29 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
       checkpointKey: string,
       depth = 0,
     ): Promise<z.infer<T>> {
+      // A window that still fails after bounded recovery becomes a visible
+      // coverage gap instead of discarding every other completed window.
+      // It is not checkpointed, so an explicit retry re-attempts only it.
+      function recordGap(cause: any): z.infer<T> {
+        if (cause instanceof PermanentGroundingError) throw cause;
+        const window = `window ${chunk.idx} of ${chunk.total}${chunk.partLabel ? `, subwindow ${chunk.partLabel}` : ""}`;
+        const reason = isOversizedWindowFailure(cause) || isOversizedWindowFailure(cause?.cause)
+          ? "response too large or timed out"
+          : "response did not match the extraction format";
+        console.warn(`[grounding] recording coverage gap for ${label} ${chunk.filename} ${window}: ${reason}`);
+        coverageGaps.push({ group: label, document: chunk.filename, window, reason });
+        const placeholder = structuredClone(empty);
+        resultsWithGaps.add(placeholder);
+        return placeholder;
+      }
       async function splitChunk(cause?: unknown): Promise<z.infer<T>> {
-        if (depth >= 5 || chunk.text.length < 6000) {
-          if (cause) throw cause;
+        if (depth >= MAX_SPLIT_DEPTH || chunk.text.length < 6000) {
+          if (cause) return recordGap(cause);
           throw new Error(`Cannot split ${label} ${chunk.filename} below the configured grounding limits.`);
         }
         const parts = splitGroundingText(chunk.text);
         if (!parts) {
-          if (cause) throw cause;
+          if (cause) return recordGap(cause);
           throw new Error(`Cannot split ${label} ${chunk.filename} at this text boundary.`);
         }
         if (cause) {
@@ -989,11 +1089,15 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
         if (rightOutcome.status === "rejected") throw rightOutcome.reason;
         const combined = mergeGroup(structuredClone(empty), leftOutcome.value);
         mergeGroup(combined, rightOutcome.value);
-        await checkpoints?.saveCheckpoint(checkpointKey, combined);
+        if (resultsWithGaps.has(leftOutcome.value) || resultsWithGaps.has(rightOutcome.value)) {
+          resultsWithGaps.add(combined);
+        } else {
+          await checkpoints?.saveCheckpoint(checkpointKey, combined);
+        }
         return combined;
       }
 
-      if (maxConcurrentCalls > 1 && chunk.text.length > 25000) {
+      if (presplitLargeWindows && chunk.text.length > 25000) {
         // Reuse a completed root before splitting. If it is missing, divide
         // oversized direct-provider inputs up front instead of spending two
         // minutes on a request that the server will abort.
@@ -1007,6 +1111,15 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
         }
         return splitChunk();
       }
+      // On retry, a window that was already split resumes from its saved
+      // pieces instead of paying again for the request that failed before.
+      if (depth < MAX_SPLIT_DEPTH && await checkpoints?.loadCheckpoint(checkpointKey) === undefined) {
+        const [leftSaved, rightSaved] = await Promise.all([
+          checkpoints?.loadCheckpoint(`${checkpointKey}:split${depth + 1}:0`),
+          checkpoints?.loadCheckpoint(`${checkpointKey}:split${depth + 1}:1`),
+        ]);
+        if (leftSaved !== undefined || rightSaved !== undefined) return splitChunk();
+      }
       try {
         return await checkpointGroundingWindow(
           checkpoints,
@@ -1015,8 +1128,13 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
           value => schema.parse(value),
         );
       } catch (error: any) {
+        if (error instanceof PermanentGroundingError) throw error;
         const recoverableWindowFailure = error instanceof z.ZodError || shouldSplitGroundingWindow(error);
         if (!recoverableWindowFailure) throw error;
+        // Only oversized/timed-out windows benefit from smaller pieces. A
+        // complete-but-unrecoverable response is recorded without paying for
+        // up to dozens of smaller calls.
+        if (!(isOversizedWindowFailure(error) || isOversizedWindowFailure(error?.cause))) return recordGap(error);
         return splitChunk(error);
       }
     }
@@ -1058,6 +1176,13 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
       `- businessSegments: the company's reportable operating segments / business divisions (name, description, revenue with units, leader if named). Use the segment names EXACTLY as reported.\n- strategicObjectives: stated strategic goals / OKRs (objective, keyResult, owner, metric).\n- initiatives: named strategic programs, transformation projects or investments (name, description, status, owner). Use empty strings for unreported attributes.`,
       { businessSegments: [], strategicObjectives: [], initiatives: [] }),
   ]);
+
+  // Isolated gaps are reported; widespread failure means the analysis is not
+  // usable and must not be saved as if it were complete.
+  const maxGaps = Math.max(2, Math.floor(scanChunks.length * 5 * 0.2));
+  if (coverageGaps.length > maxGaps) {
+    throw new Error(`Report analysis could not read ${coverageGaps.length} report sections (limit ${maxGaps}). Completed sections were saved; retry to re-attempt only the failed sections.`);
+  }
 
   const profileExecutives = profile.executives.flatMap(row => {
     const title = cleanGroundedString(row.title);
@@ -1173,6 +1298,15 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
     extractedAt: new Date().toISOString(),
     documents: documentTexts.map((d) => d.filename),
     documentSnapshotHash: documentSnapshotHash(documentTexts),
+    coverage: {
+      scannedWindows: scanChunks.length,
+      totalWindows: chunks.length,
+      unscannedWindows: chunks.slice(scanChunks.length).map(chunk => ({
+        document: chunk.filename,
+        window: `window ${chunk.idx} of ${chunk.total}`,
+      })),
+      gaps: coverageGaps,
+    },
     executives: profileExecutives,
     companyFacts,
     financialKpis,

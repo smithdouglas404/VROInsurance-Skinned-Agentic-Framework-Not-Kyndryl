@@ -171,3 +171,9 @@ Source-backed observations must never be inputs to random demo drift. Simulation
 - Wizard once wrote division parent_id with an 8-char configId prefix while ids use the full configId — every parent link dangled, so ALL divisions looked like leaves (segments got floor projects, KPI root pick was arbitrary). Fixed in wizard; older tenants may still carry dangling parent_ids — repair with `UPDATE ... parent_id = config_id || substring(parent_id from 9)`.
 - Grounded (10-K/AR) financial KPIs are delete/reinserted on every apply and attached to a "root" division: root now prefers a corporate-named parentless division, and KPIs whose name contains a division name attach there. Multi-root tenants without a Corporate division pile ~150 consolidated KPIs onto an arbitrary segment — give doc-grounded tenants a real "Corporate & Other"-style root segment (with 3 projects + vs/ART/teams in safeHierarchy so its epics associate correctly).
 - **Why:** density bar says every leaf ≥3 projects/≥3 KPIs and ~1 epic/project; wizard epic fallback only covers the first 10 projects — put full epicsData in research so replay regenerates all of them.
+
+## Report analysis vs. curated enrichment (Dec 2026)
+- Document analysis writes `grounded_facts` when it finishes; anything written to grounded_facts while it runs is lost. Run curated enrichment after the job completes, and keep enrichments idempotent so they can simply be re-run.
+- Re-extraction carries forward all non-report keys (deals, news, profile markers, caches); only report-extraction and `reviewed*` keys are replaced.
+- **Why:** MetLife's curated deals/news disappeared once because the re-queued analysis finished after enrichment.
+- Executive overview text is passed through a narrative guard that blanks any figure not printed in the executive context; a "$550M" claim needs the context to carry the value in that form (verified division KPIs now print a `(= $550M)` shorthand and their comparator).

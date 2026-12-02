@@ -278,6 +278,9 @@ If any check fails, the onboarding is **not** done. Investigate and re-run the f
 | Phase 7 dashboard still shows old tenant | Browser cache or React Query cache | Hard refresh; `getActiveConfigId` is cached for 30 s |
 | Acceptance check #8 finds orphaned rows | Pre-existing contamination from a prior run | Run `purgeConfigData` for the orphaned `config_id` (or `DELETE /api/white-label/configs/:id` if the config still exists) |
 | Numbers look invented (e.g. round figures, no source) | Document grounding was skipped or failed | Re-run Phase 2 and Phase 4; verify `grounded_facts` is populated; re-apply |
+| Report analysis fails on a large annual report | Provider rejected an oversized grounding window, or a permanent provider error | Oversized windows are split and resumed from saved checkpoints; permanent errors fail fast. Sections that still cannot be read are recorded in `grounded_facts.coverage` and shown as an amber "Partial coverage" notice — retry with `retryDocumentAnalysis`, never re-upload as a new company |
+| A failed upload left a second draft company (e.g. "METLIFE INC" beside "MetLife, Inc.") | Report was uploaded through "new company" instead of the existing tenant's Documents manager | Do not merge or delete it. Archive it reversibly: set `status='archived'` and record `ai_research_data.archive.previousStatus`; archived configs are hidden from the company list |
+| Curated facts (deals, news, profile markers) vanish after a report re-analysis | Analysis saves `grounded_facts` when it finishes, so edits made while it runs are overwritten | Re-extraction carries forward every non-report key, but run curated enrichment only after the analysis job completes (or re-run it afterwards; enrichments are idempotent) |
 
 ---
 
@@ -387,6 +390,14 @@ The deterministic `densityTopUp(current, min, target)` helper and the per-entity
 above remains the spec; this step is the machine that holds tenants to it. Run the
 density audit below to confirm — but in practice a freshly applied tenant should
 already pass without manual work.
+
+### Curated company profiles (MetLife pattern)
+
+When generated projects are generic, enrich the tenant in place with a curated, tenant-locked profile rather than wiping and reseeding (see `shared/metlifeProfile.ts` + `server/metlifeEnrichment.ts`):
+- Keep project ids; rename projects and carry the rename through every generated child text (features, stories, milestones, interventions, dependencies, resources, business cases, epics) and cached `grounded_facts` keys.
+- Each project is labeled **reported** (company-disclosed initiative; delivery plan modeled) or **modeled** (proposal), with document + printed page or a dated URL.
+- Segment KPIs reuse scaffold rows, store current and comparator values, and are `evidence_verified`; unverified leftovers are marked `superseded`.
+- News/M&A items need a specific dated URL. Executive overview text may cite only figures printed in the executive context (stored verified KPIs), or the narrative guard replaces it.
 
 ### Reference tenants (the bar)
 

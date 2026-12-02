@@ -140,3 +140,18 @@ test("carryOverDeckFacts is a no-op without previous facts and never overwrites 
   carryOverDeckFacts({ qbrDeck: { source: "old deck" } } as any, fresh);
   assert.equal(fresh.qbrDeck.source, "new deck");
 });
+
+test("carryOverDeckFacts keeps tenant caches and curated context but not stale extraction or reviews", () => {
+  const prev: any = {
+    financialKpis: [{ name: "old" }], reviewedFinancialKpis: [{ name: "old reviewed" }],
+    observability: { services: [] }, observabilityGeneratedAt: "2026-01-01",
+    valueStreamNames: { a: "b" }, acquisitions: [{ name: "PineBridge" }],
+  };
+  const next: any = { financialKpis: [{ name: "new" }] };
+  carryOverDeckFacts(prev, next);
+  assert.deepEqual(next.financialKpis, [{ name: "new" }]);
+  assert.equal(next.reviewedFinancialKpis, undefined);
+  assert.equal(next.observabilityGeneratedAt, "2026-01-01");
+  assert.deepEqual(next.valueStreamNames, { a: "b" });
+  assert.deepEqual(next.acquisitions, [{ name: "PineBridge" }]);
+});
