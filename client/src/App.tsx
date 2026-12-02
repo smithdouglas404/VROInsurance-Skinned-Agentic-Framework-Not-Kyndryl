@@ -28,7 +28,7 @@ import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
-import { isUnifiedWorkbenchV2Screen, rootEntryPath } from "@/lib/dashboardLanding";
+import { isUnifiedWorkbenchV2Screen, nonAllianzValueOfficeRedirect, rootEntryPath } from "@/lib/dashboardLanding";
 import UnifiedWorkbenchV2Page from "@/pages/UnifiedWorkbenchV2Page";
 import ValueProposition from "@/pages/value-proposition";
 import SegmentPage from "@/pages/SegmentPage";
@@ -70,7 +70,7 @@ function Router() {
       <Route path="/" component={RootLanding} />
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={DashboardLanding} />
-      <Route path="/value-office" component={UnifiedWorkbenchV2Page} />
+      <Route path="/value-office" component={ValueOfficeLanding} />
       {/* Previous workspace, kept reachable so none of its live workflows are lost while V2 is wired to data. */}
       <Route path="/value-office/classic" component={ValueOfficeWorkspace} />
       <Route path="/mna" component={MnaWorkspacePage} />
@@ -135,6 +135,21 @@ function DashboardLanding() {
   }
   if (company.id === ALLIANZ_VRO_CONFIG_ID) return <UnifiedWorkbenchV2Page />;
   return <Dashboard />;
+}
+
+function ValueOfficeLanding() {
+  const company = useCompanyConfig();
+  const companyResolved = useCompanyConfigResolved();
+  if (!companyResolved) {
+    return <div className="min-h-screen bg-slate-50 p-8 text-sm text-slate-600" role="status" aria-busy="true">Loading workspace…</div>;
+  }
+  const redirectTo = nonAllianzValueOfficeRedirect(
+    company.id,
+    window.location.search,
+    window.location.hash,
+  );
+  if (redirectTo) return <Redirect to={redirectTo} />;
+  return <UnifiedWorkbenchV2Page />;
 }
 
 function RootLanding() {
