@@ -27,4 +27,13 @@ The approved V2 Unified Workbench is available at `/value-office` and as Allianz
 ## Screen-by-screen design review (owner-confirmed 2026-10-29)
 After each screen design, present and focus that exact preview, then pause until the owner confirms they can see it before asking which screen comes next. Approval of one screen's direction does not mean the next screen has been reviewed.
 **Why:** The owner said the Business Case preview had not been seen when asked to choose the next screen.
+
+## MetLife follows Bupa/AXA (owner-confirmed 2026-12-02)
+MetLife must use the established Bupa/AXA dashboard and segment presentation,
+with MetLife's own logo, saved colors, and records—not the Allianz-specific workbench.
+**Why:** The owner explicitly selected “MetLife identity, Bupa/AXA layout” after
+objecting to the Allianz-only interface appearing available to MetLife.
+**How to apply:** Preserve the shared legacy layout for MetLife and compare actual
+reference renders before redesigning it. Do not copy another company's identity
+or change business records to achieve visual consistency.
 **How to apply:** In Designer, show the current frame and wait for the owner's feedback before moving to another screen or requesting a next-screen choice.

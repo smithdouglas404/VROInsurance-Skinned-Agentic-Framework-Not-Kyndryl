@@ -28,6 +28,7 @@ export function getBundledCompanyLogoUrl(companyName: string): string | undefine
   const normalizedName = companyName.trim().toLowerCase();
   if (normalizedName === "allianz") return "/logos/allianz-logo.svg";
   if (normalizedName === "bupa global") return "/logos/bupa-global-logo.png";
+  if (/^metlife(?:,?\s+inc\.?)?$/.test(normalizedName)) return "/logos/metlife-logo.svg";
   return undefined;
 }
 

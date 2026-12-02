@@ -231,6 +231,7 @@ export default function SegmentPage() {
   const isAllianzDemo = activeCompanyId === ALLIANZ_DEMO_ID;
   const isBupaDemo = activeCompanyId === BUPA_DEMO_ID;
   const isBupaGroup = activeCompanyId === BUPA_GROUP_ID;
+  const isMetLife = /^\s*metlife(?:,?\s+inc\.?)?\s*$/i.test(companyName);
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
   const configuredFiscalYears = (fiscalYear || '').match(/\b(?:19|20)\d{2}\b/g) || [];
   const currentFiscalYear = configuredFiscalYears.length
@@ -514,6 +515,7 @@ export default function SegmentPage() {
               onClick={() => setLocation(backToDashboard)}
               data-testid="button-back"
               aria-label="Go back to dashboard"
+              className={isMetLife ? "shrink-0" : undefined}
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -543,7 +545,7 @@ export default function SegmentPage() {
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
             {isBupaGroup&&<BupaReportedRevenue segment={bupaReport?.segments.find(s=>`${BUPA_GROUP_ID}-${s.key}`===divisionId)}/>}
-            {(!isBupaGroup || hasSourceBackedProfit) && <div className="text-right max-w-full">
+            {(!isBupaGroup || hasSourceBackedProfit) && <div className={isMetLife ? "w-full text-left sm:w-auto sm:max-w-[45%] sm:text-right" : "text-right max-w-full"}>
               <p className="text-sm text-gray-500">
                 {isBupaGroup ? "Underlying profit (non-GAAP), FY2025" : isBupaDemo ? "Annual Net Operating Benefit FY2026" : hasSourceBackedPrudentialIncome
                   ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`
@@ -570,7 +572,7 @@ export default function SegmentPage() {
 
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="bg-white shadow-sm">
+          <TabsList className={isMetLife ? "flex h-auto w-full flex-wrap justify-start gap-1 bg-white shadow-sm sm:inline-flex sm:w-auto" : "bg-white shadow-sm"}>
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
             <TabsTrigger value="outcomes" data-testid="tab-outcomes">Outcomes & Alignment</TabsTrigger>
             <TabsTrigger value="projects" data-testid="tab-projects">Projects ({segmentProjects.length})</TabsTrigger>

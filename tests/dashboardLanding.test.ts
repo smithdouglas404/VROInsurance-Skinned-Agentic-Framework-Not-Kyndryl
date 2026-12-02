@@ -18,6 +18,11 @@ test("the direct V2 route redirects non-Allianz tenants without dropping tenant 
   assert.equal(nonAllianzValueOfficeRedirect("metlife-config", "?tenant=metlife-config", "#projects"), "/dashboard?tenant=metlife-config#projects");
   assert.equal(isUnifiedWorkbenchV2Screen("/value-office", ALLIANZ_VRO_CONFIG_ID), true);
   assert.equal(isUnifiedWorkbenchV2Screen("/value-office", "metlife-config"), false);
+  for (const configId of ["metlife-config", "bupa-config", "axa-config"]) {
+    assert.equal(nonAllianzValueOfficeRedirect(configId, "", ""), "/dashboard");
+    assert.equal(isUnifiedWorkbenchV2Screen("/value-office", configId), false);
+    assert.equal(dashboardEntryPath(configId), "/dashboard");
+  }
 });
 
 test("Allianz dashboard alias and V2 route suppress legacy overlays only for Allianz", () => {
