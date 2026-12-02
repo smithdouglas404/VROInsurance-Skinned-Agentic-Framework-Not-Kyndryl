@@ -1317,6 +1317,7 @@ export default function SegmentPage() {
                   </Button>
                   {getSafeStages().map(stage => {
                     const count = segmentProjects.filter(p => p.safeStage === stage).length;
+                    if (count === 0) return null;
                     return (
                       <Button
                         key={stage}
@@ -1337,11 +1338,11 @@ export default function SegmentPage() {
             {/* Projects Summary */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <SegmentProjectStatusTiles projects={filteredProjects} />
-              <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
+              {expectedRoiSummary.count > 0 && <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
                 <div className="text-2xl font-bold text-blue-700">{formatRoiPercent(expectedRoiSummary.value)}</div>
                 <div className="text-sm text-blue-600">Avg. Expected ROI</div>
                 <div className="mt-1 text-xs text-blue-500">Planning estimate · {expectedRoiSummary.count}/{segmentProjects.length} projects</div>
-              </Card>
+              </Card>}
             </div>
 
             <SegmentProjectIndex projects={filteredProjects} total={segmentProjects.length} />

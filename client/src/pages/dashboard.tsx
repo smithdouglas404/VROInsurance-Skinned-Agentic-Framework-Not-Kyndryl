@@ -40,7 +40,7 @@ import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@
 import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { getReportedAustraliaProfitSubset } from "@shared/divisionFinancialDisclosure";
 import { colors } from "@/lib/designTokens";
-import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
+import { Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
 import { SimulationProvider } from "@/components/SimulationProvider";
@@ -250,12 +250,6 @@ function DashboardContent() {
   const { data: climateData } = useClimateData();
   const { data: riskData } = useRiskData();
 
-  const emissionsReduction = climateData?.headline?.operationalFootprintReduction?.value
-    ?? climateData?.operational?.scope1And2Reduction?.value
-    ?? null;
-  const emissionsLabel = emissionsReduction !== null
-    ? `${emissionsReduction > 0 ? '-' : ''}${Math.abs(emissionsReduction)}%`
-    : '—';
   const reportedSustainabilityMetrics = climateData?.reportedSustainability?.metrics
     ? (["giving", "ocean", "responsible-assets"] as const)
         .map(id => climateData.reportedSustainability.metrics.find((metric: any) => metric.id === id))
@@ -813,42 +807,7 @@ function DashboardContent() {
               })()}
               {showBupaSegments && <SavedTenantRecords module="segments" />}
               
-              {!showBupaSegments && <>{!climateData?.reportedSustainability && <div
-                className="p-3 rounded-lg border border-green-200 bg-green-50 hover:shadow-md transition-all cursor-pointer group" 
-                data-testid="card-sustainability"
-                onClick={() => handleDrillDown("sustainability", "sustainability-overview")}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("sustainability", "sustainability-overview"); } }}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <Leaf className="h-4 w-4 text-green-600" />
-                      <p className="text-xs text-green-700 font-medium">Sustainability</p>
-                    </div>
-                    {reportedSustainabilityMetrics.length > 0 ? (
-                      <div className="mt-2 grid gap-2 sm:grid-cols-3" data-testid="reported-sustainability-summary">
-                        {reportedSustainabilityMetrics.map((metric: any) => (
-                          <div key={metric.id} className="min-w-0 rounded-md border border-green-200 bg-white/70 px-2 py-1.5">
-                            <p className="break-words text-sm font-bold leading-tight text-green-700">{metric.displayValue}</p>
-                            <p className="mt-0.5 text-[11px] font-medium leading-tight text-green-800">{metric.name}</p>
-                            <p className="mt-1 text-[10px] leading-tight text-green-600">{metric.period}</p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-lg font-bold text-green-600">{emissionsLabel}</p>
-                        <p className="text-[10px] text-amber-700">Unverified recorded climate metric</p>
-                        <p className="text-xs text-green-600">emissions</p>
-                      </>
-                    )}
-                  </div>
-                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-green-400 transition-colors group-hover:text-green-600" />
-                </div>
-              </div>}
-              
+              {!showBupaSegments && <>
               <div 
                 className="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:shadow-md transition-all cursor-pointer group" 
                 data-testid="card-risk"

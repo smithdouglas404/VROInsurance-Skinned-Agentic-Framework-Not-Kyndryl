@@ -218,16 +218,16 @@ function GovernanceHero({ prompt, context, fallbackTitle }: {
           )}
         </div>
         {insight?.highlights && insight.highlights.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 content-start" data-testid="governance-hero-highlights">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 content-start" data-testid="governance-hero-highlights">
             {insight.highlights
               .filter((h): h is { label: string; value: string; delta?: string; tone?: 'positive' | 'negative' | 'neutral' } =>
                 !!h && typeof h.label === 'string' && typeof h.value === 'string')
               .slice(0, 4)
               .map((h, i) => (
-                <div key={i} className="rounded-lg border border-gray-200 bg-white/70 p-3">
+                <div key={i} className="min-w-0 rounded-lg border border-gray-200 bg-white/70 p-3">
                   <div className="text-[11px] uppercase tracking-wide text-gray-500 truncate">{h.label}</div>
-                  <div className="text-lg font-semibold text-gray-900 tracking-tight">{h.value}</div>
-                  {h.delta && <div className={cn('text-[11px] mt-0.5', HIGHLIGHT_TONE[h.tone ?? 'neutral'])}>{h.delta}</div>}
+                  <div className="break-words text-sm font-semibold leading-snug text-gray-900">{h.value}</div>
+                  {h.delta && <div className={cn('break-words text-[11px] leading-snug mt-1', HIGHLIGHT_TONE[h.tone ?? 'neutral'])}>{h.delta}</div>}
                 </div>
               ))}
           </div>
