@@ -70,3 +70,4 @@
 - [Monday Agent job updates](monday-agent-mcp-updates.md) — after an instruction-only update, read the job back; the update reply may show zero triggers while the saved triggers remain.
 - [Monday column provenance](monday-column-provenance.md) — join cell values to board-column metadata for source labels; never treat cell text as the column title.
 - [Allianz Linear isolation](allianz-linear-isolation.md) — work only assigned issues, fix scoped defects before reporting, and finish coding/validation before documentation or Linear updates.
+- [Focused AIOps catalog](focused-aiops-catalog.md) — opt-out flag for per-project service coverage; rewrite cached observability catalog or deleted services return.

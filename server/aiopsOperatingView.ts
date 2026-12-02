@@ -1,5 +1,9 @@
 import { storage } from "./storage";
 import { buildPlanningProjectService } from "./allianzAiopsModel";
+import { isFocusedAiopsCatalog } from "./tenantAiopsCoverage";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
+import { whiteLabelConfigs } from "@shared/schema";
 import { evidenceAiopsSource, evidenceResourceAllocation, evidenceAutomation, serviceRisk } from "./aiopsEvidence";
 import type { IAiopsSource } from "./aiopsSource";
 import type { Project, Service, AiopsGovernance, AiopsAutomatedTask } from "@shared/schema";
@@ -16,10 +20,16 @@ const percentage = (value: unknown, fallback: number) => {
  */
 export async function operatingScope(configId: string) {
   if (!configId) throw new Error("An explicit tenant is required.");
-  const [p, s] = await Promise.all([storage.getProjects(configId), storage.getServices(configId)]);
-  const projects = p.filter(row => row.configId === configId);
-  const ids = new Set(projects.map(row => row.id));
+  const [p, s, config] = await Promise.all([storage.getProjects(configId), storage.getServices(configId), db.select({ groundedFacts: whiteLabelConfigs.groundedFacts }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId)).then(rows => rows[0])]);
+  const allProjects = p.filter(row => row.configId === configId);
+  const ids = new Set(allProjects.map(row => row.id));
   const services = s.filter(row => row.configId === configId && row.projectId && ids.has(row.projectId));
+  if (isFocusedAiopsCatalog(config?.groundedFacts)) {
+    // Focused catalog: only projects backed by a curated service are in scope; no virtual per-project coverage.
+    const covered = new Set(services.map(row => row.projectId));
+    return { projects: allProjects.filter(row => covered.has(row.id)), services };
+  }
+  const projects = allProjects;
   for (const project of projects) {
     if (services.some(row => row.projectId === project.id)) continue;
     // Virtual coverage, not a service insert or a fabricated persisted link.

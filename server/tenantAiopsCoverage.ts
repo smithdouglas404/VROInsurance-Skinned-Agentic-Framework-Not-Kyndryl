@@ -3,13 +3,22 @@ import { db } from "./db";
 import { projects, services, deployGates, whiteLabelConfigs } from "@shared/schema";
 import { buildPlanningProjectService } from "./allianzAiopsModel";
 
+/** A tenant opts into a focused catalog (a few project-linked services) instead of one modeled service per project. */
+export function isFocusedAiopsCatalog(groundedFacts: unknown): boolean {
+  try {
+    const facts = typeof groundedFacts === "string" ? JSON.parse(groundedFacts) : groundedFacts;
+    return (facts as { aiopsCatalogScope?: unknown } | null)?.aiopsCatalogScope === "focused";
+  } catch { return false; }
+}
+
 /** Complete model coverage, not measured telemetry. Never overwrite a linked
  * real service, fabricate an incident, or execute a change/deployment action.
  */
 export async function ensureTenantAiopsCoverage(configId: string) {
   return db.transaction(async tx => {
-    await tx.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs)
+    const [config] = await tx.select({ id: whiteLabelConfigs.id, groundedFacts: whiteLabelConfigs.groundedFacts }).from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId)).for("update");
+    const focused = isFocusedAiopsCatalog(config?.groundedFacts);
     const projectRows = await tx.select().from(projects).where(eq(projects.configId, configId));
     const serviceRows = await tx.select().from(services).where(eq(services.configId, configId));
     const gateRows = await tx.select().from(deployGates).where(eq(deployGates.configId, configId));
@@ -36,6 +45,7 @@ export async function ensureTenantAiopsCoverage(configId: string) {
       gateProjectLinksRepaired++;
     }
     for (const project of projectRows) {
+      if (focused) break; // owner-curated catalog: only projects with a real service are monitored
       if (serviceRows.some(service => service.projectId === project.id)) continue;
       const model = buildPlanningProjectService(configId, project);
       const inserted = await tx.insert(services).values(model).onConflictDoNothing().returning();
