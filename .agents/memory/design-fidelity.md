@@ -37,3 +37,4 @@ objecting to the Allianz-only interface appearing available to MetLife.
 reference renders before redesigning it. Do not copy another company's identity
 or change business records to achieve visual consistency.
 **How to apply:** In Designer, show the current frame and wait for the owner's feedback before moving to another screen or requesting a next-screen choice.
+MetLife also gets the Bupa-style menu (2026-12-02): Business Segments, OKRs, OCM, Risk, Governance, Business Cases all in the main menu, nothing in More. The owner reads a menu hidden under "More" as "missing data".

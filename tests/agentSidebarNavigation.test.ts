@@ -112,3 +112,12 @@ test("Bupa Business Segments has a direct, distinct destination", () => {
   assert.equal(isValueNavActive("portfolios", "/dashboard", "?tab=segments"), false);
   for (const slug of ["axa", "allianz"]) assert.ok(!visibleNavItems(slug).some(item => item.id === "bupa-segments"));
 });
+
+test("MetLife shows the Bupa-style full menu with segments, OCM, risk and governance", () => {
+  const items = visibleNavItems("metlife-inc");
+  const { primary, more } = splitNavigation(items, "metlife-inc");
+  assert.equal(more.length, 0);
+  for (const id of ["overview", "portfolios", "business-cases", "metlife-segments", "bupa-okrs", "bupa-ocm", "bupa-risk", "bupa-governance"]) {
+    assert.ok(primary.some(item => item.id === id), id);
+  }
+});

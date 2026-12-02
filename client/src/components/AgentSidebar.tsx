@@ -67,6 +67,16 @@ export function visibleNavItems(companySlug: string, configId?: string): NavItem
   if (slug.includes("intact")) {
     items.splice(1, 0, { id: "delivery-executive", label: "Delivery Executive", icon: ChartNoAxesCombined });
   }
+  // MetLife uses the Bupa layout: segments and every oversight dashboard stay in the main menu.
+  if (slug.includes("metlife")) {
+    items.splice(2, 0,
+      { id: "metlife-segments", label: "Business Segments", icon: Building2 },
+      { id: "bupa-okrs", label: "OKRs", icon: Target },
+      { id: "bupa-ocm", label: "OCM", icon: Users },
+      { id: "bupa-risk", label: "Risk", icon: Shield },
+      { id: "bupa-governance", label: "Governance", icon: BookIcon },
+    );
+  }
   if (slug.includes("bupa")) {
     items.splice(2, 0,
       { id: "bupa-segments", label: "Business Segments", icon: Building2 },
@@ -88,6 +98,7 @@ const valueRealizationChildren: NavItem[] = [
 ];
 const valueNavRoutes: Record<string, string> = {
   "bupa-segments": "/dashboard?tab=segments",
+  "metlife-segments": "/dashboard?tab=portfolios",
   "bupa-okrs": "/dashboard/okr",
   "bupa-ocm": "/dashboard/ocm",
   "bupa-risk": "/dashboard/risk",
@@ -120,7 +131,7 @@ export function isValueNavActive(id: string, pathname: string, search = typeof w
 }
 
 export function splitNavigation(items: NavItem[], companySlug = "") {
-  if (companySlug.toLowerCase().includes("bupa")) {
+  if (/bupa|metlife/.test(companySlug.toLowerCase())) {
     return { primary: items, more: [] as NavItem[] };
   }
   const byId = new Map(items.map((item) => [item.id, item]));
