@@ -81,6 +81,11 @@ Keep activation/visibility separate from full onboarding completion. Activation 
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.
 
+## Rule: failed duplicate onboarding drafts are never the tenant data source
+When a company already has an applied tenant, repair and enrich that tenant in place. Do not promote, merge, or use facts from a separate failed onboarding draft unless the owner explicitly chooses it. Keep failed drafts out of active tenant choices; archive them reversibly and retain their audit/source records unless the owner authorizes deletion.
+**Why:** a failed retry created a duplicate MetLife record and left the owner uncertain which company data was live; using that draft risks creating another tenant fork or mixing records.
+**How to apply:** inspect applied and draft configs before any repair, confirm the selected target, use preservation-safe tenant-scoped enrichment, and verify the failed draft remains inactive without deleting its records.
+
 ## Trap: integration tests LEAK test tenants into the dev DB (they show up in the real company list)
 The apply integration tests create configs named with a `wl-int-<uuid>-...` prefix and run a FULL `applyWhiteLabel` against the **dev DATABASE_URL** (tests share the dev DB). Cleanup is a best-effort `after()` teardown — when a test run is killed mid-way (the dev process recycles under memory pressure), teardown never runs and the applied test tenant is left in the DB. Because "active tenant" and the company list are just "most-recently-applied row", a leaked `wl-int-*` config can become the ACTIVE tenant and hijack the whole dashboard.
 **Why:** the user was angry to see `wl-int-*` TEST companies in their list — twice. A best-effort cleanup is not a guarantee; the real defense is a query-level filter, not teardown.
