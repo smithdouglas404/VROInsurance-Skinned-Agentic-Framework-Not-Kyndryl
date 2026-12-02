@@ -26,6 +26,22 @@ test('the onboarding override is not consulted by the live tenant surface', () =
   assert.throws(() => getModel('claude-sonnet-4-5', 'whitelabel'), /must be/);
 });
 
+test('managed onboarding uses available Sonnet without changing live tenant model selection', () => {
+  process.env.WHITELABEL_AI_PROVIDER = 'replit';
+  assert.equal(getModel('claude-sonnet-4-5', 'whitelabel').modelId, 'claude-sonnet-4-6');
+  assert.equal(getAnthropic('whitelabel')('claude-sonnet-4-5').modelId, 'claude-sonnet-4-6');
+  assert.equal(getModel('claude-sonnet-4-6', 'whitelabel').modelId, 'claude-sonnet-4-6');
+  assert.equal(getModel('claude-haiku-4-5', 'whitelabel').modelId, 'claude-haiku-4-5');
+  assert.equal(getModel('claude-sonnet-4-5', 'tenant').modelId, 'claude-sonnet-4-5');
+});
+
+test('the gateway compatibility mapping does not override explicit CLI onboarding', () => {
+  process.env.WHITELABEL_AI_PROVIDER = 'cli';
+  const model = getModel('claude-sonnet-4-5', 'whitelabel');
+  assert.equal(model.provider, 'cli-claude');
+  assert.equal(model.modelId, 'claude-sonnet-4-5');
+});
+
 test("AI_PROVIDER=cli routes the 'whitelabel' surface to the CLI-backed model", () => {
   const prev = process.env.AI_PROVIDER;
   process.env.AI_PROVIDER = 'cli';

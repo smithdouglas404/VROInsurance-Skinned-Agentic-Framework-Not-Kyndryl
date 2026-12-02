@@ -70,6 +70,13 @@ export function getModel(modelId: string, surface: AiSurface = 'tenant'): Langua
     }
     if (provider === 'cli') return createCliModel(modelId);
     if (provider === 'anthropic') return directAnthropic()(modelId);
+    // The managed gateway no longer serves Sonnet 4.5 (HTTP 404).
+    // Keep this compatibility mapping limited to onboarding on that gateway:
+    // direct-account/CLI choices and existing tenant routing stay unchanged.
+    const onboardingModelId = modelId === 'claude-sonnet-4-5'
+      ? 'claude-sonnet-4-6'
+      : modelId;
+    return gateway()(onboardingModelId);
   }
   return gateway()(modelId);
 }
