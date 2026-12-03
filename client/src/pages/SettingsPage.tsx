@@ -478,7 +478,7 @@ function PortfolioStats() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Average expected ROI (unweighted planning estimates)</CardDescription>
-            <CardTitle className="text-2xl">{metrics?.financial.expectedROI?.value == null ? "Awaiting entry" : `${Number(metrics.financial.expectedROI.value.toFixed(2))}%`}</CardTitle>
+            <CardTitle className="text-2xl">{!Number.isFinite(metrics?.financial.expectedROI?.value) ? "Awaiting entry" : `${metrics!.financial.expectedROI!.value!.toFixed(2)}%`}</CardTitle>
           </CardHeader>
         </Card>
         <Card>

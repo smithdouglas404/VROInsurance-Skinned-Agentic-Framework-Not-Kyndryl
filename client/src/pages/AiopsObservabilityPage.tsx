@@ -48,11 +48,13 @@ import { ResourceAllocationSummary, formatAllocationUsd } from "@/components/aio
 import { DataLineagePanel } from "@/components/aiops/DataLineagePanel";
 
 function fmtUsd(n: number): string {
+  if (!Number.isFinite(n)) return "—";
   if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
   if (Math.abs(n) >= 1_000) return `$${Math.round(n / 1000)}k`;
   return `$${n}`;
 }
 function fmtPct(n: number, digits = 0): string {
+  if (!Number.isFinite(n)) return "—";
   return `${n.toFixed(digits)}%`;
 }
 
@@ -165,7 +167,7 @@ function displayAIOpsMetric(
   fallback: number,
   format: (value: number) => string,
 ) {
-  if (value != null) return format(value);
+  if (value != null && Number.isFinite(value)) return format(value);
   return allianzDemo ? format(fallback) : "Not measured";
 }
 

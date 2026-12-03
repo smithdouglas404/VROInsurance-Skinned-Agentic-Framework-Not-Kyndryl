@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatFiniteFixed } from '@/lib/formatters';
 import { formatBudgetAggregate } from '@shared/projectBudget';
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
@@ -104,7 +105,7 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
             <span className="font-semibold">{category.name}</span>
           </div>
           <Badge variant={isOverBudget ? 'destructive' : 'default'}>
-            {category.variance == null ? 'Awaiting entry' : `${category.variance.toFixed(1)}%`}
+            {formatFiniteFixed(category.variance, 1, 'Awaiting entry')}{category.variance != null && Number.isFinite(category.variance) ? '%' : ''}
           </Badge>
         </div>
         <div className="grid grid-cols-3 gap-4 text-sm">
@@ -226,7 +227,7 @@ function SavingsOpportunityCard({ opportunity, mode }: { opportunity: Transforme
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <div className="bg-white p-2 rounded border text-center">
                   <p className="text-xs text-gray-500">ROI</p>
-                  <p className="font-bold text-blue-600">{opportunity.roi.toFixed(1)}x</p>
+                  <p className="font-bold text-blue-600">{formatFiniteFixed(opportunity.roi, 1)}{Number.isFinite(opportunity.roi) ? 'x' : ''}</p>
                 </div>
                 <div className="bg-white p-2 rounded border text-center">
                   <p className="text-xs text-gray-500">Implementation</p>

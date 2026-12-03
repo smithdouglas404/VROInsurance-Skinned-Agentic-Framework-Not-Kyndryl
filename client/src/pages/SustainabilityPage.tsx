@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyOverview, useClimateData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { formatMoney } from "@/lib/formatters";
+import { formatFiniteNumber } from "@/lib/formatters";
+import { isUnavailableMetricValue } from "@shared/reportedMetricValue";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 import type { ReportedSustainability } from "@shared/sustainabilityReport";
 
@@ -24,7 +26,7 @@ export default function SustainabilityPage() {
   const { companyName, strategicPlanPeriod, currencySymbol, isDefault } = useCompanyConfig();
   const { data: climateData, isLoading, isError, error, refetch } = useClimateData();
   const cs = climateData?.currencySymbol || currencySymbol;
-  const dash = (v: any) => (v === null || v === undefined || (typeof v === 'number' && isNaN(v)) ? '—' : v);
+  const dash = (v: any) => (v === null || v === undefined || isUnavailableMetricValue(v) ? '—' : v);
   const sdgTotal = climateData?.headline?.sdgInvestments?.value ?? null;
   const sdgCurrent = climateData?.headline?.sdgInvestments?.current ?? null;
   const scope12Target = climateData?.headline?.scope12Target?.value ?? null;
@@ -162,8 +164,8 @@ export default function SustainabilityPage() {
   }
 
   // Safe formatters
-  const fmtMoney = (v: any) => (v == null ? '—' : formatMoney(Number(v) || 0));
-  const fmtNum = (v: any) => (v == null ? '—' : Number(v).toLocaleString());
+  const fmtMoney = (v: any) => (v == null ? '—' : formatMoney(Number(v)));
+  const fmtNum = (v: any) => formatFiniteNumber(v);
   const netZeroYear = climateData?.headline?.netZeroTargetYear ?? null;
   const warmestYear = climateData?.context?.warmestYearOnRecord ?? null;
   const tempBreached = climateData?.context?.temperatureBreached?.value ?? null;
@@ -381,8 +383,8 @@ export default function SustainabilityPage() {
                           <Badge variant="outline" className="text-[9px]">{isAdapt ? 'Adaptation' : 'Decarbonization'}</Badge>
                         </div>
                         <div className="flex items-baseline gap-2 mt-1">
-                          <p className="text-2xl font-bold">{u.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {u.unit}</span></p>
-                          {u.target != null && <span className="text-xs text-gray-500">→ {u.target?.toLocaleString()} {u.unit} by {u.targetYear}</span>}
+                          <p className="text-2xl font-bold">{fmtNum(u.value)}<span className="text-sm font-normal text-gray-500"> {u.unit}</span></p>
+                          {u.target != null && <span className="text-xs text-gray-500">→ {fmtNum(u.target)} {u.unit} by {u.targetYear}</span>}
                         </div>
                         {u.progress != null && <Progress value={u.progress} className="h-2 mt-2" />}
                         {u.description && <p className="text-xs text-gray-700 mt-2">{u.description}</p>}
@@ -407,8 +409,8 @@ export default function SustainabilityPage() {
                       <div key={i} className={`p-4 border-l-4 ${isGreen ? 'border-l-green-600 bg-green-50/50' : 'border-l-orange-500 bg-orange-50/50'} rounded-r`} data-testid={`inv-${i}`}>
                         <p className="font-semibold text-sm">{iv.name}</p>
                         <div className="flex items-baseline gap-2 mt-1">
-                          <p className="text-2xl font-bold">{iv.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {iv.unit}</span></p>
-                          {iv.target != null && <span className="text-xs text-gray-500">→ {iv.target?.toLocaleString()} {iv.unit} by {iv.targetYear}</span>}
+                          <p className="text-2xl font-bold">{fmtNum(iv.value)}<span className="text-sm font-normal text-gray-500"> {iv.unit}</span></p>
+                          {iv.target != null && <span className="text-xs text-gray-500">→ {fmtNum(iv.target)} {iv.unit} by {iv.targetYear}</span>}
                         </div>
                         {iv.progress != null && <Progress value={iv.progress} className="h-2 mt-2" />}
                         {iv.description && <p className="text-xs text-gray-700 mt-2">{iv.description}</p>}
@@ -454,7 +456,7 @@ export default function SustainabilityPage() {
                   {(climateData?.detail?.climateRisk || []).map((r: any, i: number) => (
                     <div key={i} className="p-4 border-l-4 border-l-red-500 bg-red-50/50 rounded-r" data-testid={`crisk-${i}`}>
                       <p className="font-semibold text-sm text-red-900">{r.name}</p>
-                      <p className="text-2xl font-bold mt-1">{r.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {r.unit}</span></p>
+                      <p className="text-2xl font-bold mt-1">{fmtNum(r.value)}<span className="text-sm font-normal text-gray-500"> {r.unit}</span></p>
                       {r.description && <p className="text-xs text-gray-700 mt-2">{r.description}</p>}
                       {r.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {r.source}</p>}
                     </div>
@@ -473,7 +475,7 @@ export default function SustainabilityPage() {
                   {(climateData?.detail?.ownOpsEmissions || []).map((e: any, i: number) => (
                     <div key={i} className="p-4 border rounded-lg" data-testid={`oo-${i}`}>
                       <p className="font-semibold text-sm">{e.name}</p>
-                      <p className="text-2xl font-bold mt-1">{e.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {e.unit}</span></p>
+                      <p className="text-2xl font-bold mt-1">{fmtNum(e.value)}<span className="text-sm font-normal text-gray-500"> {e.unit}</span></p>
                       {e.target != null && <p className="text-xs text-gray-500 mt-1">Target: {e.target} {e.unit} by {e.targetYear}</p>}
                       {e.description && <p className="text-xs text-gray-700 mt-2">{e.description}</p>}
                       {e.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {e.source}</p>}
@@ -630,7 +632,7 @@ export default function SustainabilityPage() {
               <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('carbon-footprint', 'footprint-chart-001')} data-testid="card-carbon-footprint">
                 <CardHeader>
                   <CardTitle>Operational Carbon Footprint Breakdown</CardTitle>
-                  <CardDescription>{totalFootprint != null ? `Total: ${totalFootprint.toLocaleString()} tCO2e` : 'Disclosed Scope 1/2/3 lines (DB-sourced)'}</CardDescription>
+                  <CardDescription>{totalFootprint != null ? `Total: ${fmtNum(totalFootprint)} tCO2e` : 'Disclosed Scope 1/2/3 lines (DB-sourced)'}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {operationalBreakdown.length > 0 ? (
@@ -651,7 +653,7 @@ export default function SustainabilityPage() {
                               <Cell key={`cell-${index}`} fill={entry.color} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={(value: number, _n: any, p: any) => [`${value.toLocaleString()} ${p?.payload?.unit || 'tCO2e'}`, "Emissions"]} />
+                          <Tooltip formatter={(value: number, _n: any, p: any) => [`${fmtNum(value)} ${p?.payload?.unit || 'tCO2e'}`, "Emissions"]} />
                         </PieChart>
                       </ResponsiveContainer>
                       {climateData?.operational?.largestContributor && (

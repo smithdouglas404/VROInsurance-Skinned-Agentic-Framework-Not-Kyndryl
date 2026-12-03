@@ -20,6 +20,9 @@ import {
   formatRoi,
   formatRoiCompact,
   formatValueWithUnit,
+  formatFiniteFixed,
+  formatFiniteNumber,
+  formatFinitePercent,
 } from '../client/src/lib/formatters.ts';
 
 // ---------------------------------------------------------------------------
@@ -57,6 +60,29 @@ test('formatMoney: 999.95M crossover promotes to B (no "1000.0M" bug)', () => {
 test('formatMoney: handles negative values symmetrically', () => {
   assert.equal(formatMoney(-1500), '$-1.5B');
   assert.equal(formatMoney(-42.7), '$-42.7M');
+});
+
+test('financial formatters keep non-finite values out of KPI labels and data checks', () => {
+  assert.equal(formatMoney(Number.NaN), '—');
+  assert.equal(formatMoney(Number.POSITIVE_INFINITY), '—');
+  assert.equal(formatFinancial(Number.NaN), '—');
+  assert.equal(formatPercent(Number.NaN), '—');
+  assert.equal(formatPercentSimple(Number.NaN), '—');
+  assert.equal(formatLargeNumber(Number.NaN), '—');
+  assert.equal(hasFinancialData(Number.NaN), false);
+  assert.equal(formatRoi('<UNKNOWN>'), '—');
+  assert.equal(formatRoiCompact('NaN% IRR'), '—');
+});
+
+test('generic widget number formatters reject placeholder strings and non-finite numbers', () => {
+  assert.equal(formatFiniteFixed(Number.NaN), '—');
+  assert.equal(formatFiniteFixed('<UNKNOWN>'), '—');
+  assert.equal(formatFiniteFixed(12.345, 1), '12.3');
+  assert.equal(formatFiniteNumber(Number.POSITIVE_INFINITY), '—');
+  assert.equal(formatFiniteNumber('1,000'), '—');
+  assert.equal(formatFiniteNumber(1000), '1,000');
+  assert.equal(formatFinitePercent(Number.NaN), '—');
+  assert.equal(formatFinitePercent(12.345, 1), '12.3%');
 });
 
 // ---------------------------------------------------------------------------

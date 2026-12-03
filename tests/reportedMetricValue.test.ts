@@ -36,6 +36,14 @@ test("zero, negatives, and nonnumeric disclosures are preserved", () => {
   assert.equal(formatReportedMetricValue("Not disclosed", "M USD"), "Not disclosed");
 });
 
+test("unavailable placeholders and non-finite values never become metric labels or chart points", () => {
+  for (const value of ["<UNKNOWN>", "unknown", "NaN", "NaN%", "Infinity", "-Infinity", Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(formatReportedMetricValue(value, "M USD"), "—", String(value));
+    assert.equal(reportedMetricNumericValue(value, "M USD"), null, String(value));
+  }
+  assert.equal(formatReportedMetricValue(18.2, "unknown"), "—");
+});
+
 test("parser exposes consistently scaled chart values", () => {
   assert.equal(reportedMetricNumericValue(967, "B USD"), 967e9);
   assert.equal(reportedMetricNumericValue(967000, "M USD"), 967e9);

@@ -38,7 +38,7 @@ import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
 import { SegmentStrategyOverview } from '@/components/segment/SegmentStrategyOverview';
-import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
+import { formatReportedMetricValue, isUnavailableMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { SegmentProjectIndex, SegmentProjectStatusTiles, projectCardId } from '@/components/segment/SegmentProjectIndex';
 import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
@@ -56,8 +56,8 @@ function displayKpiSource(source: string): string {
 }
 
 function hasKpiValue(value: string | number | null | undefined): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value === 'number') return !isNaN(value);
+  if (value === null || value === undefined || isUnavailableMetricValue(value)) return false;
+  if (typeof value === 'number') return Number.isFinite(value);
   const t = value.trim().toLowerCase();
   return t !== '' && t !== 'not found' && t !== 'not disclosed' && t !== 'n/a' && t !== '—' && t !== '-';
 }
@@ -660,7 +660,7 @@ export default function SegmentPage() {
                                   <TrendingDown className={`h-3.5 w-3.5 ${toneColor}`} />
                                 ) : null}
                                 <span className={`text-xs font-medium ${toneColor}`}>
-                                  {!disclosed ? 'Not disclosed' : isReportedOnly ? 'Reported' : isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
+                                  {!disclosed ? 'Not available' : isReportedOnly ? 'Reported' : isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
                                 </span>
                               </div>
                             </div>
@@ -1173,7 +1173,7 @@ export default function SegmentPage() {
                                   variant={!disclosed || !hasTarget || kpi.status === "reported" ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
                                   className="text-[10px]"
                                 >
-                                  {!disclosed ? 'Not disclosed' : !hasTarget ? 'Reported' : (kpi.status || 'Status unavailable')}
+                                  {!disclosed ? 'Not available' : !hasTarget ? 'Reported' : (kpi.status || 'Status unavailable')}
                                 </Badge>
                               </div>
                               {linkedOkr && (

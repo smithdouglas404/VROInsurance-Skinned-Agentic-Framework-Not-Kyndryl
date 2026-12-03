@@ -1,7 +1,27 @@
 import { getActiveCurrencyConfig } from "./utils";
-import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { formatReportedMetricValue, isUnavailableMetricValue } from "@shared/reportedMetricValue";
 import { formatCompactCurrency } from "@shared/compactCurrency";
 import { budgetUnitDisplayLabel } from "@shared/projectBudget";
+
+export function formatFiniteFixed(value: unknown, decimals: number = 1, fallback: string = "—"): string {
+  const numeric = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isFinite(numeric) ? numeric.toFixed(decimals) : fallback;
+}
+
+export function formatFiniteNumber(
+  value: unknown,
+  options: Intl.NumberFormatOptions = {},
+  fallback: string = "—",
+  locale?: string,
+): string {
+  const numeric = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  return Number.isFinite(numeric) ? numeric.toLocaleString(locale, options) : fallback;
+}
+
+export function formatFinitePercent(value: unknown, decimals: number = 1, fallback: string = "—"): string {
+  const formatted = formatFiniteFixed(value, decimals, "");
+  return formatted ? `${formatted}%` : fallback;
+}
 
 function getSymbol(): string {
   const { currency } = getActiveCurrencyConfig();
@@ -31,6 +51,7 @@ function formatMoneyWithSymbol(valueInMillions: number | null | undefined, sym: 
   if (valueInMillions === null || valueInMillions === undefined) {
     return "N/A";
   }
+  if (!Number.isFinite(valueInMillions)) return "—";
   if (valueInMillions === 0) {
     return fmtPrefix(sym, "0");
   }
@@ -55,18 +76,19 @@ export function formatFinancial(valueInMillions: number | null | undefined, pend
   if (valueInMillions === null || valueInMillions === undefined || valueInMillions === 0) {
     return pendingLabel;
   }
+  if (!Number.isFinite(valueInMillions)) return pendingLabel;
   return formatMoney(valueInMillions);
 }
 
 export function formatPercent(value: number | null | undefined, pendingLabel: string = "—"): string {
-  if (value === null || value === undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
     return pendingLabel;
   }
   return `${value >= 0 ? "+" : ""}${value}%`;
 }
 
 export function hasFinancialData(value: number | null | undefined): boolean {
-  return value !== null && value !== undefined && value !== 0;
+  return value !== null && value !== undefined && Number.isFinite(value) && value !== 0;
 }
 
 export function formatValueInMillions(valueInMillions: number | null | undefined): string {
@@ -75,6 +97,7 @@ export function formatValueInMillions(valueInMillions: number | null | undefined
 }
 
 export function formatLargeNumber(value: number, unit: string = ''): string {
+  if (!Number.isFinite(value)) return "—";
   if (value >= 1000000000) {
     return `${(value / 1000000000).toFixed(2)}B${unit}`;
   }
@@ -88,6 +111,7 @@ export function formatLargeNumber(value: number, unit: string = ''): string {
 }
 
 export function formatPercentSimple(value: number, decimals: number = 1): string {
+  if (!Number.isFinite(value)) return "—";
   return `${value.toFixed(decimals)}%`;
 }
 
@@ -109,7 +133,7 @@ export function formatDisplayValue(value: number, isInMillions: boolean = true):
  * Falls back to the raw string when no IRR is present, or "—" when blank.
  */
 export function formatRoiCompact(roi: string | null | undefined, fallback: string = "—"): string {
-  if (!roi || !roi.trim()) return fallback;
+  if (!roi || !roi.trim() || isUnavailableMetricValue(roi)) return fallback;
   const irrMatch = roi.match(/(\d+(?:\.\d+)?)\s*%\s*IRR/i);
   if (irrMatch) return `${irrMatch[1]}% IRR`;
   const pctMatch = roi.match(/(\d+(?:\.\d+)?)\s*%/);
@@ -121,12 +145,13 @@ export function formatRoiCompact(roi: string | null | undefined, fallback: strin
  * Returns a non-empty ROI string for display, falling back to "—" when blank.
  */
 export function formatRoi(roi: string | null | undefined, fallback: string = "—"): string {
-  return roi && roi.trim() ? roi : fallback;
+  return roi && roi.trim() && !isUnavailableMetricValue(roi) ? roi : fallback;
 }
 
 export function formatValueWithUnit(value: number | null | undefined, unit: string): string {
   unit = budgetUnitDisplayLabel(unit);
   if (value == null || !Number.isFinite(value)) return "Awaiting entry";
+  if (isUnavailableMetricValue(unit)) return "Awaiting entry";
   if (!unit) return `${value} (unit unspecified)`;
   // Reported-metric units commonly put an ISO currency code after the scale
   // ("B USD", "million GBP"). Unlike legacy symbol-only project budget units,

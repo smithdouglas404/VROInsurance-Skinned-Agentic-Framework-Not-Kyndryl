@@ -23,6 +23,13 @@ const CURRENCY_CODES = Object.keys(CURRENCY_SYMBOLS);
 const MAGNITUDE_PATTERN = "trillion|trillions|tn|t|billion|billions|bn|b|million|millions|mn|mm|m|thousand|thousands|k";
 const NUMBER_PATTERN = /[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
 const QUALIFIED_PATTERN = /\b(?:more\s+than|less\s+than|at\s+least|at\s+most|nearly|approximately|about|around|over|under|top)(?=\s|\d)/i;
+const UNAVAILABLE_METRIC_TEXT = /(?:^|[^a-z])(?:unknown|nan|[+-]?infinity|undefined|null)(?:[^a-z]|$)/i;
+
+/** True for numeric values that must not be displayed or treated as a measurement. */
+export function isUnavailableMetricValue(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  return typeof value === "string" && UNAVAILABLE_METRIC_TEXT.test(value.trim());
+}
 
 function parseMagnitude(text: string): ParsedReportedMetricValue["magnitude"] {
   const match = text.match(new RegExp(`(?:^|[\\s\\d.,$€£¥₹₩/+-])(${MAGNITUDE_PATTERN})(?=$|\\s|[A-Z]{3}\\b)`, "i"));
@@ -100,6 +107,14 @@ export function parseReportedMetricValue(
     };
   }
 
+  if (isUnavailableMetricValue(value) || isUnavailableMetricValue(unitText)) {
+    return {
+      numericValue: null, absoluteValue: null, magnitude: null,
+      currencyCode: null, unit: "", isCurrency: false,
+      isPercentage: false, passthrough: "—",
+    };
+  }
+
   const valueText = String(value).trim();
   const numberMatches = [...valueText.matchAll(NUMBER_PATTERN)];
   const numberMatch = numberMatches[0] || null;
@@ -127,6 +142,13 @@ export function parseReportedMetricValue(
 
   let numericValue = Number(numberMatch[0].replace(/,/g, ""));
   if (/^\s*\(.*\)\s*$/.test(valueText)) numericValue = -Math.abs(numericValue);
+  if (!Number.isFinite(numericValue)) {
+    return {
+      numericValue: null, absoluteValue: null, magnitude: null,
+      currencyCode: null, unit: "", isCurrency: false,
+      isPercentage: false, passthrough: "—",
+    };
+  }
   const explicitMagnitude = parseMagnitude(valueText);
   const unitMagnitude = parseMagnitude(unitText);
   // A magnitude attached to the value has already described its scale and must
@@ -139,10 +161,18 @@ export function parseReportedMetricValue(
     `${valueText.slice(0, numberMatch.index)} ${valueText.slice((numberMatch.index || 0) + numberMatch[0].length)}`,
   );
   const suppliedUnit = semanticUnit(unitText);
+  const absoluteValue = numericValue * magnitudeFactor(magnitude);
+  if (!Number.isFinite(absoluteValue)) {
+    return {
+      numericValue: null, absoluteValue: null, magnitude: null,
+      currencyCode: null, unit: "", isCurrency: false,
+      isPercentage: false, passthrough: "—",
+    };
+  }
 
   return {
     numericValue,
-    absoluteValue: numericValue * magnitudeFactor(magnitude),
+    absoluteValue,
     magnitude,
     currencyCode,
     unit: suppliedUnit || valueUnit,
