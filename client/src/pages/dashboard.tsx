@@ -69,6 +69,8 @@ import { AllianzValueHome } from "@/components/value/AllianzValueHome";
 import { AllianzPmoWorkspace } from "@/components/value/AllianzPmoWorkspace";
 import { BusinessCaseLifecycle } from "@/components/BusinessCaseLifecycle";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { METLIFE_CONFIG_ID } from "@shared/metlifeProfile";
+import { getProjectStatus } from "@shared/projectStatus";
 
 import { cssVar } from "@/lib/designTokens";
 import { shouldRedirectLegacyPmo } from "@/lib/legacyRoutes";
@@ -227,6 +229,7 @@ function DashboardContent() {
   const companyConfigResolved = useCompanyConfigResolved();
   const isAllianz = configId === ALLIANZ_VRO_CONFIG_ID;
   const isBupa = /^bupa\b/i.test(companyName);
+  const isMetLife = configId === METLIFE_CONFIG_ID;
   const showBupaSegments = isBupa && new URLSearchParams(search).get("tab") === "segments";
   const scenarios = isDefault ? defaultScenarios : [];
   const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
@@ -278,11 +281,11 @@ function DashboardContent() {
         portfolio: 'portfolios',
         'business-case': 'business-cases',
       };
-      setActiveTab(TAB_ALIASES[tabParam] ?? tabParam);
+      setActiveTab(tabParam === "segments" && !isBupa ? "portfolios" : TAB_ALIASES[tabParam] ?? tabParam);
       // Keep nested views (such as KPI project mapping) available while their
       // components mount, and preserve shareable dashboard links.
     } else setActiveTab(isAllianz && window.location.pathname === "/dashboard/pmo" ? "pmo" : "overview");
-  }, [search]);
+  }, [search, isBupa]);
 
   // Legacy /dashboard/pmo URLs redirect to the project list (Ingestion).
   // Exception (Task #30): when AIOps deep-links a PMO recommendation via
@@ -585,21 +588,22 @@ function DashboardContent() {
                 </div>
               ) : (() => {
                 const topLevel = divisions.filter((d: any) => !d.parentId && (d.level === 'segment' || d.level === 'support' || (configId === BUPA_GROUP_ID && d.level === "group")));
-                const linkedProjectCount = (id: string) => {
+                const linkedProjectsForDivision = (id: string) => {
                   const ids = new Set([id]);
                   let size = 0;
                   while (size !== ids.size) {
                     size = ids.size;
                     for (const d of divisions as Array<{ id: string; parentId?: string | null }>) if (d.parentId && ids.has(d.parentId)) ids.add(d.id);
                   }
-                  return dashboardEnrichedProjects.filter(p => p.divisionId && ids.has(p.divisionId)).length;
+                  return dashboardEnrichedProjects.filter(p => p.divisionId && ids.has(p.divisionId));
                 };
+                const linkedProjectCount = (id: string) => linkedProjectsForDivision(id).length;
                 const childDivisions = divisions.filter((d: any) => d.parentId && d.level === 'division');
                 const hasHierarchy = topLevel.length > 0 && childDivisions.length > 0;
 
                 if (!hasHierarchy) {
                   return (
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                    <div className={isMetLife ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3"}>
                       {divisions.map((segment) => (
                         <div 
                           key={segment.id}
@@ -611,6 +615,33 @@ function DashboardContent() {
                           tabIndex={0}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", segment.id); } }}
                         >
+                          {isMetLife && (() => {
+                            const projects = linkedProjectsForDivision(segment.id);
+                            const statusCounts = [
+                              { key: "on-track", label: "On Track" },
+                              { key: "at-risk", label: "At Risk" },
+                              { key: "critical", label: "Critical" },
+                              { key: "delayed", label: "Delayed" },
+                              { key: "planning", label: "Planning" },
+                              { key: "completed", label: "Completed" },
+                              { key: "blocked", label: "Blocked" },
+                            ].map(status => ({
+                              ...status,
+                              count: projects.filter(project => getProjectStatus(project.status).key === status.key).length,
+                            }));
+                            return (
+                              <div className="mb-2" data-testid={`segment-health-${segment.id}`}>
+                                <p className="text-xs font-semibold text-slate-700">{projects.length} projects</p>
+                                <div className="mt-1 grid grid-cols-4 gap-x-1 gap-y-0.5">
+                                  {statusCounts.map(status => (
+                                    <span key={status.key} className="text-[10px] leading-4 text-slate-600 whitespace-nowrap" title={`${status.label}: ${status.count}`}>
+                                      {status.label} <strong className="text-slate-800">{status.count}</strong>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <div className="flex items-start justify-between gap-1">
                             <p className="text-xs text-gray-500 min-w-0 break-words">{segment.name}</p>
                             <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0 mt-0.5" />

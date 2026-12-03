@@ -23,7 +23,7 @@ export function ProjectStatusBadge({ status, showLabel = true, className = "", "
     <Badge
       variant="outline"
       className={`${styles[presentation.tone].badge} ${className}`}
-      title="Recorded delivery status. Priority is a separate measure."
+      title="Delivery health uses recorded status and available indicators. Priority is a separate measure."
       aria-label={`Delivery status: ${presentation.label}`}
       data-testid={testId}
     >

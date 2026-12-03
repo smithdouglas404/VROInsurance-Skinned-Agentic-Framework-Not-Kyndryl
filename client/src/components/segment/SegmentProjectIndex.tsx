@@ -26,7 +26,7 @@ export function countProjectStatuses(projects: ReadonlyArray<Pick<ProjectListIte
 }
 
 export function SegmentProjectStatusTiles({ projects }: { projects: ReadonlyArray<Pick<ProjectListItem, "status">> }) {
-  return <>{countProjectStatuses(projects).filter(status => status.count > 0).map(status => {
+  return <>{countProjectStatuses(projects).map(status => {
     const color = status.tone === "green" ? "bg-green-50 border-green-200 text-green-700"
       : status.tone === "amber" ? "bg-amber-50 border-amber-200 text-amber-700"
       : status.tone === "red" ? "bg-red-50 border-red-200 text-red-700"

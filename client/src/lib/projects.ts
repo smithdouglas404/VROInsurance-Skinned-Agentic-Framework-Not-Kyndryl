@@ -46,6 +46,7 @@ export interface EnrichedProject {
   
   // PMO tracking fields — actual values returned by /api/projects/enriched
   status: string;
+  recordedDeliveryStatus?: string;
   budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };

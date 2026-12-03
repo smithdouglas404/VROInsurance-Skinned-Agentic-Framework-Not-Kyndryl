@@ -1317,7 +1317,6 @@ export default function SegmentPage() {
                   </Button>
                   {getSafeStages().map(stage => {
                     const count = segmentProjects.filter(p => p.safeStage === stage).length;
-                    if (count === 0) return null;
                     return (
                       <Button
                         key={stage}
