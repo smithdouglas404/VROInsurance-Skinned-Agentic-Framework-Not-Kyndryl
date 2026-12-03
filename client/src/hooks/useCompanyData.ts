@@ -159,12 +159,13 @@ export function useDivisionKpis(id: string) {
 
 export function useFullDivision(id: string) {
   return useQuery<FullDivision>({
-    queryKey: ["/api/divisions", id, "full"],
+    queryKey: ["/api/divisions", id, "full", "kpi-refresh-v2"],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/divisions/${id}/full`);
       const data: FullDivision = await response.json();
       return { ...data, kpis: data.kpis.map(discloseLegacyKpi) };
     },
+    staleTime: 30_000,
     enabled: !!id
   });
 }

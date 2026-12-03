@@ -295,7 +295,9 @@ export default function SegmentPage() {
     : hasSourceBackedAllianzProfit
       ? divisionCurrentPeriodLabel
       : currentPeriodLabel;
-  const divisionKpis = (fullDivisionData?.kpis || []).filter(kpi => !isBupaGroup || kpi.status !== "superseded");
+  const divisionKpis = (fullDivisionData?.kpis || []).filter(kpi =>
+    kpi.status !== "superseded" && hasKpiValue(kpi.value2024),
+  );
   const hasExplicitProfitGap = divisionKpis.some(hasExplicitUndisclosedOperatingProfitDisclosure);
   const divisionOkrs = fullDivisionData?.okrs || [];
   const hasExplicitOkrKpiLinks = divisionOkrs.some(okr =>
