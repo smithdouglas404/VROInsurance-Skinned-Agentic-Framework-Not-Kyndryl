@@ -17,6 +17,49 @@ export const METLIFE_SOURCES = {
   call: "MetLife 3Q26 Earnings Call Presentation",
   investor: "MetLife 3Q26 Investor Presentation",
 } as const;
+export const METLIFE_2025_ANNUAL_REPORT_URL =
+  "https://www.sec.gov/Archives/edgar/data/1099219/000109921926000013/met-20251231.htm";
+export const METLIFE_RIS_ANNUAL_REPORT_SOURCE =
+  "MetLife, Inc. 2025 Annual Report (Form 10-K), Note 2: Segment Information";
+export const METLIFE_RIS_ANNUAL_REPORT_PERIOD = "FY2025 vs FY2024";
+export const METLIFE_RIS_ANNUAL_REPORT_SCOPE = "Retirement and Income Solutions (RIS) segment";
+/**
+ * Audited annual-report facts that replace three unsupported/stale RIS scaffold
+ * cards. The source table reports millions of USD and does not report RIS ROE
+ * or a RIS combined ratio.
+ */
+export const METLIFE_RIS_ANNUAL_REPORT_KPI_REPLACEMENTS = [
+  {
+    oldName: "Retirement and Income Solutions Revenue (Prior Year)",
+    expectedValue2023: "$17.2B",
+    expectedValue2024: "$18.7B",
+    expectedSource: "AI Research for MetLife, Inc.",
+    name: "Total RIS segment revenues",
+    value2023: "17076",
+    value2024: "21036",
+    unit: "USD m",
+  },
+  {
+    oldName: "Combined Ratio",
+    expectedValue2023: "<UNKNOWN>",
+    expectedValue2024: "<UNKNOWN>",
+    expectedSource: "SEC EDGAR insurance segment data",
+    name: "RIS premiums",
+    value2023: "8034",
+    value2024: "11569",
+    unit: "USD m",
+  },
+  {
+    oldName: "Return on Equity (ROE)",
+    expectedValue2023: "<UNKNOWN>",
+    expectedValue2024: "<UNKNOWN>",
+    expectedSource: "Financial Modeling Prep / SEC EDGAR",
+    name: "RIS adjusted earnings",
+    value2023: "1667",
+    value2024: "1671",
+    unit: "USD m",
+  },
+] as const;
 type SourceKey = keyof typeof METLIFE_SOURCES;
 export const cite = (doc: SourceKey, page: number | string) => `${METLIFE_SOURCES[doc]}, printed p. ${page}`;
 

@@ -66,6 +66,17 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   return formatReportedMetricValue(value, unit);
 }
 
+function getKpiPeriodLabels(
+  reportingPeriod: string | null | undefined,
+  fallbackCurrent: string,
+  fallbackPrior: string,
+): { current: string; prior: string } {
+  const match = reportingPeriod?.match(/\b(FY\d{4}|(?:3Q|9M)\d{2})\s+(?:\([^)]*\)\s*)?vs\.?\s*(FY\d{4}|(?:3Q|9M)\d{2})\b/i);
+  return match
+    ? { current: match[1].toUpperCase(), prior: match[2].toUpperCase() }
+    : { current: fallbackCurrent, prior: fallbackPrior };
+}
+
 const legacySlugs: Record<string, string> = {
   'motor': 'motor',
   'motor-insurance': 'motor',
@@ -1134,8 +1145,9 @@ export default function SegmentPage() {
                       && kpi.name.toLowerCase().includes("adjusted operating income before income taxes");
                     const isOperatingKpi = (isAllianzDemo && kpi.source === ALLIANZ_RESULT_SOURCE)
                       || (isBupaDemo && kpi.source === BUPA_DEMO_SOURCE);
-                    const displayedCurrentPeriodLabel = isOperatingKpi ? "FY2026" : isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiCurrentPeriodLabel;
-                    const displayedPriorPeriodLabel = isOperatingKpi ? "FY2025" : isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPriorPeriodLabel;
+                    const kpiPeriodLabels = getKpiPeriodLabels(kpi.reportingPeriod, kpiCurrentPeriodLabel, kpiPriorPeriodLabel);
+                    const displayedCurrentPeriodLabel = isOperatingKpi ? "FY2026" : isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiPeriodLabels.current;
+                    const displayedPriorPeriodLabel = isOperatingKpi ? "FY2025" : isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPeriodLabels.prior;
                     const disclosed = isVerifiedFY2025Profit || hasKpiValue(kpi.value2024);
                     const priorReportedValue = reportedMetricNumericValue(kpi.value2024, kpi.unit);
                     const value2024 = isVerifiedFY2025Profit
