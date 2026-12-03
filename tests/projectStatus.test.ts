@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { displayStatusFromDeliveryIndicators, getProjectStatus } from "../shared/projectStatus";
+import { getProjectStatus } from "../shared/projectStatus";
 
 test("delivery status is independent of priority", () => {
   const project = { status: "at-risk", priority: "medium" };
@@ -37,12 +37,4 @@ test("missing or unrecognized status does not fabricate healthy or critical stat
   for (const status of [null, undefined, "", "unknown", "medium", 1, {}, "new-status"]) {
     assert.deepEqual(getProjectStatus(status), { key: "unknown", label: "Not Assessed", tone: "neutral" });
   }
-});
-
-test("weak measured delivery indicators show active MetLife work as at risk without changing stored status", () => {
-  assert.equal(displayStatusFromDeliveryIndicators("active", "62%", "44%"), "at-risk");
-  assert.equal(displayStatusFromDeliveryIndicators("active", 54, 48), "at-risk");
-  assert.equal(displayStatusFromDeliveryIndicators("active", "74%", "52%"), "on-track");
-  assert.equal(displayStatusFromDeliveryIndicators("critical", "82%", "72%"), "critical");
-  assert.equal(displayStatusFromDeliveryIndicators("completed", "30%", "20%"), "completed");
 });

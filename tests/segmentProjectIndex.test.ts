@@ -18,10 +18,9 @@ test("all eight projects reconcile as three on track and five planning", () => {
   assert.equal(counts.reduce((sum, c) => sum + c.count, 0), 8);
   const html = renderToStaticMarkup(React.createElement(SegmentProjectStatusTiles, { projects }));
   assert.match(html, /data-testid="kpi-planning"/);
-  assert.match(html, /data-testid="kpi-at-risk"/);
-  assert.match(html, /data-testid="kpi-delayed"/);
-  assert.match(html, /data-testid="kpi-critical"/);
-  assert.match(html, />0<\/div>/);
+  assert.doesNotMatch(html, /data-testid="kpi-at-risk"/);
+  assert.doesNotMatch(html, /data-testid="kpi-delayed"/);
+  assert.doesNotMatch(html, /data-testid="kpi-critical"/);
   assert.match(html, />5<\/div>/);
 });
 

@@ -3,11 +3,10 @@ import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import type { EnrichedProject } from "@/lib/projects";
 import { parseBudgetNumber } from "@shared/projectBudget";
-import { displayStatusFromDeliveryIndicators, getProjectStatus } from "@shared/projectStatus";
+import { getProjectStatus } from "@shared/projectStatus";
 import { computeProjectDeliverables } from "@shared/projectDeliverables";
 import { parseRoiPercent } from "@shared/projectRoi";
 import type { AllianzFinancialScenario } from "@shared/allianzFinancialScenario";
-import { METLIFE_CONFIG_ID } from "@shared/metlifeProfile";
 
 const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.4375;
 
@@ -349,10 +348,6 @@ export function useEnrichedProjects() {
       }
       return data.map(p => {
         const enriched = mapAPIProjectToEnriched(p);
-        enriched.recordedDeliveryStatus = p.recordedDeliveryStatus ?? p.status;
-        if (configId === METLIFE_CONFIG_ID) {
-          enriched.status = displayStatusFromDeliveryIndicators(p.status, p.predictability, p.flowEfficiency);
-        }
         const resolvedName = (p.divisionId && divMap.get(p.divisionId))
           || (p.businessUnitId && divMap.get(p.businessUnitId))
           || null;

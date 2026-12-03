@@ -48,27 +48,6 @@ export function getProjectStatus(status: unknown): ProjectStatusPresentation {
     ?? { key: "unknown", label: "Not Assessed", tone: "neutral" };
 }
 
-/** Add a display-only risk label when an otherwise active project has weak measured delivery indicators. */
-export function displayStatusFromDeliveryIndicators(
-  status: unknown,
-  predictability: unknown,
-  flowEfficiency: unknown,
-): string {
-  const recorded = getProjectStatus(status);
-  if (recorded.key !== "on-track") return recorded.key;
-  const percentage = (value: unknown) => {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value !== "string") return null;
-    const parsed = Number.parseFloat(value.replace("%", "").trim());
-    return Number.isFinite(parsed) ? parsed : null;
-  };
-  const predictabilityPct = percentage(predictability);
-  const flowEfficiencyPct = percentage(flowEfficiency);
-  if ((predictabilityPct !== null && predictabilityPct < 70)
-    || (flowEfficiencyPct !== null && flowEfficiencyPct < 40)) return "at-risk";
-  return recorded.key;
-}
-
 /** Keep demo value-health labels aligned with lifecycle stage and modeled progress. */
 export function modeledValueStatus(
   lifecycleStatus: unknown,
