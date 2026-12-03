@@ -2,8 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   formatReportedMetricValue,
+  hasReportedMetricValue,
+  isUnavailableMetricValue,
+  normalizeUnavailableMetricValue,
   parseReportedMetricValue,
   reportedMetricNumericValue,
+  sanitizeUnavailableDisplayFields,
 } from "../shared/reportedMetricValue";
 
 test("equivalent USD representations normalize currency and scale exactly once", () => {
@@ -37,11 +41,41 @@ test("zero, negatives, and nonnumeric disclosures are preserved", () => {
 });
 
 test("unavailable placeholders and non-finite values never become metric labels or chart points", () => {
-  for (const value of ["<UNKNOWN>", "unknown", "NaN", "NaN%", "Infinity", "-Infinity", Number.NaN, Number.POSITIVE_INFINITY]) {
+  for (const value of ["<UNKNOWN>", "unknown", "NaN", "NaN%", "Infinity", "-Infinity", "N/A", "not available", "—", Number.NaN, Number.POSITIVE_INFINITY]) {
     assert.equal(formatReportedMetricValue(value, "M USD"), "—", String(value));
     assert.equal(reportedMetricNumericValue(value, "M USD"), null, String(value));
   }
   assert.equal(formatReportedMetricValue(18.2, "unknown"), "—");
+});
+
+test("unavailable placeholders are omitted while valid zero and narrative disclosures remain", () => {
+  for (const value of ["unknown", "N/A", "not available", Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(isUnavailableMetricValue(value), true);
+    assert.equal(normalizeUnavailableMetricValue(value), null);
+    assert.equal(hasReportedMetricValue(value, "%"), false);
+  }
+  assert.equal(normalizeUnavailableMetricValue(0), 0);
+  assert.equal(hasReportedMetricValue(0, "%"), true);
+  assert.equal(hasReportedMetricValue("Not disclosed", "%"), true);
+  assert.equal(hasReportedMetricValue(5, "unknown"), false);
+});
+
+test("API display normalization is recursive, field-aware, and leaves narrative text intact", () => {
+  assert.deepEqual(sanitizeUnavailableDisplayFields({
+    owner: "Unknown",
+    value: "NaN",
+    current_value: 0,
+    scopeLabel: "Unknown scope",
+    description: "The source does not disclose a target.",
+    keyResults: JSON.stringify([{ currentValue: "<UNKNOWN>", targetValue: "12%" }]),
+  }), {
+    owner: null,
+    value: null,
+    current_value: 0,
+    scopeLabel: null,
+    description: "The source does not disclose a target.",
+    keyResults: JSON.stringify([{ currentValue: null, targetValue: "12%" }]),
+  });
 });
 
 test("parser exposes consistently scaled chart values", () => {

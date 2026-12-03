@@ -13,6 +13,7 @@ import { mapDivisionKpiToDbKpi } from "./kpiMapping";
 import { authenticatedUserId } from "./accessPolicy";
 import { discloseTenantMetricEvidence } from "./metricEvidence";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
+import { normalizeUnavailableMetricValue } from "@shared/reportedMetricValue";
 
 interface KpiRouteDependencies {
   storage: Pick<IStorage, "getKpis" | "getDivisionKpisByConfig" | "getCompanyOverview" |
@@ -67,7 +68,9 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
       // Project entries alone must NOT switch off the division fallback.
       const ids = new Set(flatKpis.map((kpi) => kpi.id));
       const hasBusinessContext = flatKpis.some((kpi) => !kpi.projectId);
-      const fallback = hasBusinessContext ? [] : divisionKpis.map((kpi) => ({
+      const fallback = hasBusinessContext ? [] : divisionKpis
+        .filter((kpi) => String(kpi.status ?? "").trim().toLowerCase() !== "superseded")
+        .map((kpi) => ({
         ...mapDivisionKpiToDbKpi(kpi),
         ...discloseTenantMetricEvidence(kpi, cfgId),
       }))
@@ -76,9 +79,18 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         ? new Set(eligibleAllianzValueKpiProjects(allProjects).map((project) => project.id))
         : null;
       const allKpis = [...flatKpis, ...fallback].filter((kpi) =>
+        String((kpi as { status?: string | null }).status ?? "").trim().toLowerCase() !== "superseded" &&
         (!eligibleProjectIds || !kpi.projectId || eligibleProjectIds.has(kpi.projectId)) &&
         (!projectId || kpi.projectId === projectId) &&
-        (!businessUnitId || kpi.businessUnitId === businessUnitId));
+        (!businessUnitId || kpi.businessUnitId === businessUnitId))
+        .map((kpi) => ({
+          ...kpi,
+          currentValue: normalizeUnavailableMetricValue(kpi.currentValue),
+          baselineValue: normalizeUnavailableMetricValue(kpi.baselineValue),
+          targetValue: normalizeUnavailableMetricValue(kpi.targetValue),
+          unit: normalizeUnavailableMetricValue(kpi.unit),
+          dataSource: normalizeUnavailableMetricValue(kpi.dataSource),
+        }));
       const projectSource = eligibleProjectIds
         ? allProjects.filter((project) => eligibleProjectIds.has(project.id))
         : allProjects;

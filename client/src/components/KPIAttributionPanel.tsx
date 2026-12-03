@@ -30,7 +30,7 @@ import type {
   KpiMeasurementStatus,
 } from "@shared/kpiCoverage";
 import type { Kpi, KpiChangeHistory } from "@shared/schema";
-import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { formatReportedMetricValue, hasReportedMetricValue } from "@shared/reportedMetricValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -404,6 +404,12 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
     if (categoryFilter !== "all" && (kpi.category || "Uncategorized") !== categoryFilter) return false;
     return true;
   }), [scopedKpis, metricCoverage, categoryFilter]);
+  const displayKpis = useMemo(
+    () => filteredKpis.filter((kpi) =>
+      hasReportedMetricValue(kpi.currentValue, kpi.unit) ||
+      hasReportedMetricValue(kpi.targetValue, kpi.unit)),
+    [filteredKpis],
+  );
   const visibleMetricIds = useMemo(() => new Set(filteredKpis.map((kpi) => kpi.id)), [filteredKpis]);
   const measurementGapMetrics = useMemo(
     () => (coverage?.metrics ?? []).filter((metric) =>
@@ -572,7 +578,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
   </>;
 
   if (workbench) {
-    const selectedRecord = filteredKpis.find((kpi) => kpi.id === selectedWorkbenchKpiId) ?? filteredKpis[0] ?? null;
+    const selectedRecord = displayKpis.find((kpi) => kpi.id === selectedWorkbenchKpiId) ?? displayKpis[0] ?? null;
     const selectedAnnotation = selectedRecord ? metricCoverage.get(selectedRecord.id) : undefined;
     const scopeLabel = (scope: KpiMetricCoverage["scope"]["type"]) => ({
       company: "Organization",
@@ -637,7 +643,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
               ))}
             </select>
           </label>
-          <span className="uv2-kpi-filter-summary">Showing {filteredKpis.length} of {summary.totalMetrics} KPIs</span>
+          <span className="uv2-kpi-filter-summary">Showing {displayKpis.length} of {summary.totalMetrics} KPIs</span>
         </div>
 
         <div className="uv2-work-tabs uv2-kpi-workbench-tabs" role="tablist" aria-label="KPI views">
@@ -662,9 +668,9 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
           </div>}
           <div className="uv2-kpi-screen-grid">
             <div className="uv2-kpi-cards">
-              {filteredKpis.length === 0
-                ? <div className="uv2-empty-kpi"><strong>{kpis.length ? "No KPIs match these filters" : "No reported KPI records"}</strong><p>{kpis.length ? "Change the division, project or category filter to see more records." : `No KPI data is configured for ${config.companyName}.`}</p></div>
-                : filteredKpis.map((kpi) => {
+              {displayKpis.length === 0
+                ? <div className="uv2-empty-kpi"><strong>{filteredKpis.length ? "No current or target values are available" : kpis.length ? "No KPIs match these filters" : "No reported KPI records"}</strong><p>{filteredKpis.length ? "Records without a usable value remain available in Measurement Gaps." : kpis.length ? "Change the division, project or category filter to see more records." : `No KPI data is configured for ${config.companyName}.`}</p></div>
+                : displayKpis.map((kpi) => {
                   const annotation = metricCoverage.get(kpi.id);
                   if (!annotation) return null;
                   const presentation = statusPresentation[annotation.status];
@@ -724,9 +730,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
                 </div>
                 <div className="uv2-kpi-accessible">Project links open the linked project record. Direct ownership and related contribution remain distinct.</div>
               </section>
-            ) : (
-              <section className="uv2-kpi-mapped"><span className="uv2-eyebrow">PROJECT MAPPING</span><h3>Select a KPI</h3><p>Select a visible KPI to inspect its mapped work and evidence.</p></section>
-            )}
+            ) : null}
           </div>
           </>
         )}
@@ -873,7 +877,7 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
 
       <Tabs value={activeTab} onValueChange={changeTab}>
         <TabsList>
-          <TabsTrigger value="metrics"><BarChart3 size={15} className="mr-2" />KPI Tracking <Badge variant="secondary" className="ml-2">{filteredKpis.length}</Badge></TabsTrigger>
+          <TabsTrigger value="metrics"><BarChart3 size={15} className="mr-2" />KPI Tracking <Badge variant="secondary" className="ml-2">{displayKpis.length}</Badge></TabsTrigger>
           <TabsTrigger value="projects"><FolderKanban size={15} className="mr-2" />Project Mapping <Badge variant="secondary" className="ml-2">{visibleProjects.length}</Badge></TabsTrigger>
           <TabsTrigger value="gaps"><AlertCircle size={15} className="mr-2" />Measurement Gaps</TabsTrigger>
         </TabsList>
@@ -897,9 +901,13 @@ export function KPIAttributionPanel({ workbench = false }: { workbench?: boolean
             <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
               No metrics match the selected project, division, and category filters.
             </div>
+          ) : displayKpis.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              No current or target values are available for these records. See Measurement Gaps for details.
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredKpis.map((kpi) => {
+              {displayKpis.map((kpi) => {
                 const annotation = metricCoverage.get(kpi.id)!;
                 const basePresentation = statusPresentation[annotation.status];
                 const presentation = config.id === ALLIANZ_DEMO_ID && annotation.status === "not-measured"

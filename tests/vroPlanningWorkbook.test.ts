@@ -128,6 +128,19 @@ test("new KPI assignments and value changes resolve into both linked views by re
   assert.equal(selectProjectKpis(response, "foreign-project").length, 0);
   assert.equal(context().cases[0].intake.measures[0].current, 90);
 });
+
+test("linked project KPI cards omit rows with no usable current or target value", () => {
+  const response: any = {
+    kpis: [{ id: "unknown-kpi", name: "Unknown metric", currentValue: "NaN", targetValue: "N/A", unit: "%" }],
+    coverage: {
+      projects: [{ projectId: "p1" }],
+      metrics: [{ metricId: "unknown-kpi", projectLinks: [{ projectId: "p1", basis: "direct", reason: "Direct reference" }] }],
+    },
+  };
+  assert.equal(selectProjectKpis(response, "p1").length, 0);
+  response.kpis[0].currentValue = 0;
+  assert.equal(selectProjectKpis(response, "p1")[0].kpi.currentValue, 0);
+});
 test("linked project details use the approved KPI card layout with project mapping at its bottom", () => {
   const client = new QueryClient();
   client.setQueryData(["/api/kpis", { configId: "tenant-1" }], {

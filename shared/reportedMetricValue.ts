@@ -23,12 +23,62 @@ const CURRENCY_CODES = Object.keys(CURRENCY_SYMBOLS);
 const MAGNITUDE_PATTERN = "trillion|trillions|tn|t|billion|billions|bn|b|million|millions|mn|mm|m|thousand|thousands|k";
 const NUMBER_PATTERN = /[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g;
 const QUALIFIED_PATTERN = /\b(?:more\s+than|less\s+than|at\s+least|at\s+most|nearly|approximately|about|around|over|under|top)(?=\s|\d)/i;
-const UNAVAILABLE_METRIC_TEXT = /(?:^|[^a-z])(?:unknown|nan|[+-]?infinity|undefined|null)(?:[^a-z]|$)/i;
+const UNAVAILABLE_METRIC_TEXT = /(?:^|[^a-z])(?:unknown|nan|[+-]?infinity|undefined|null|n\/a|na|not available|not reported|not found|not recorded|awaiting entry|tbd|to be determined)(?:[^a-z]|$)|^\s*[—–]\s*$/i;
 
 /** True for numeric values that must not be displayed or treated as a measurement. */
 export function isUnavailableMetricValue(value: unknown): boolean {
   if (typeof value === "number") return !Number.isFinite(value);
   return typeof value === "string" && UNAVAILABLE_METRIC_TEXT.test(value.trim());
+}
+
+/** Keep invalid placeholders out of displayed fields without changing stored data. */
+export function normalizeUnavailableMetricValue<T extends string | number | null | undefined>(value: T): T | null {
+  return isUnavailableMetricValue(value) ? null : value;
+}
+
+const DISPLAY_VALUE_FIELDS = new Set([
+  "currentvalue", "baselinevalue", "targetvalue", "value", "value2023", "value2024", "target2025",
+  "current", "target", "progress", "actual", "actualvalue", "threshold", "amount", "employees",
+  "ceo", "cfo", "cro", "climatedirector", "owner", "mitigation", "trend", "status", "color",
+  "source", "datasource", "reportingperiod", "sourceperiod", "unit", "mscirating",
+  "sustainalyticsrating", "assetsundermanagementunit", "adjustedoperatingprofitunit",
+  "proprietaryassetsunit", "roi", "roe", "combinedratio", "score", "rating", "industry",
+  "scopelabel", "metrics", "vrometrics", "actualpi", "keyresults",
+]);
+
+/** Normalize known placeholder fields in API payloads without changing persisted records. */
+export function sanitizeUnavailableDisplayFields<T>(input: T): T {
+  if (Array.isArray(input)) return input.map((entry) => sanitizeUnavailableDisplayFields(entry)) as T;
+  if (!input || typeof input !== "object" || input instanceof Date) return input;
+  return Object.fromEntries(Object.entries(input as Record<string, unknown>).map(([key, value]) => {
+    const normalizedKey = key.replace(/[_-]/g, "").toLowerCase();
+    if (DISPLAY_VALUE_FIELDS.has(normalizedKey)) {
+      if (value && typeof value === "object") {
+        return [key, sanitizeUnavailableDisplayFields(value)];
+      }
+      if ((normalizedKey === "metrics" || normalizedKey === "vrometrics" || normalizedKey === "keyresults") &&
+          typeof value === "string") {
+        try {
+          return [key, JSON.stringify(sanitizeUnavailableDisplayFields(JSON.parse(value)))];
+        } catch {
+          // A plain text metric remains available for display.
+        }
+      }
+      return [key, normalizeUnavailableMetricValue(value as string | number | null | undefined)];
+    }
+    return [key, sanitizeUnavailableDisplayFields(value)];
+  })) as T;
+}
+
+/** Whether a value can contribute visible information to a metric card. */
+export function hasReportedMetricValue(
+  value: ReportedMetricInput,
+  unit: string | null | undefined = null,
+): boolean {
+  if (value == null || (typeof value === "string" && !value.trim()) ||
+      isUnavailableMetricValue(value) || isUnavailableMetricValue(unit)) return false;
+  const parsed = parseReportedMetricValue(value, unit);
+  return parsed.absoluteValue !== null || parsed.passthrough !== "—";
 }
 
 function parseMagnitude(text: string): ParsedReportedMetricValue["magnitude"] {
@@ -240,4 +290,12 @@ export function reportedMetricNumericValue(
   unit: string | null | undefined = null,
 ): number | null {
   return parseReportedMetricValue(value, unit).absoluteValue;
+}
+
+/** Finite displayed scalar without converting its reported magnitude to base units. */
+export function reportedMetricScalarValue(
+  value: ReportedMetricInput,
+  unit: string | null | undefined = null,
+): number | null {
+  return parseReportedMetricValue(value, unit).numericValue;
 }

@@ -5,6 +5,7 @@ import { ensureAllianzReportUpdateSchema } from "./allianzReportUpdateStore";
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
+import { normalizeUnavailableMetricValue, sanitizeUnavailableDisplayFields, reportedMetricScalarValue } from "@shared/reportedMetricValue";
 import { companyIdentityFact } from "@shared/companyIdentityFact";
 import { getProjectStatus, summarizeProjectStatuses, normalizeEditableProjectStatus } from "@shared/projectStatus";
 import { averageProjectPredictability } from "@shared/projectPredictability";
@@ -358,6 +359,13 @@ export async function registerRoutes(
 
   // Setup authentication (must be before other routes)
   await setupAuth(app);
+  // Database values such as "unknown" and "NaN" should never leak into any
+  // screen payload. This changes only serialized responses, never stored rows.
+  app.use((req, res, next) => {
+    const sendJson = res.json.bind(res);
+    res.json = ((body: unknown) => sendJson(sanitizeUnavailableDisplayFields(body))) as typeof res.json;
+    next();
+  });
   registerTenantModuleRecordRoutes(app);
 
   // Monday challenge and signed event ingress are public webhook endpoints;
@@ -2553,28 +2561,28 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       const companyOverviewFormatted = companyOverviewRow ? {
         companyName: companyOverviewRow.companyName,
-        employees: companyOverviewRow.employees ?? 0,
-        ceo: companyOverviewRow.ceo ?? '',
-        cfo: companyOverviewRow.cfo ?? '',
-        cro: companyOverviewRow.cro ?? '',
-        adjustedOperatingProfit: companyOverviewRow.adjustedOperatingProfitValue ?? 0,
-        assetsUnderManagement: companyOverviewRow.assetsUnderManagementValue ?? 0,
+        employees: companyOverviewRow.employees ?? null,
+        ceo: companyOverviewRow.ceo ?? null,
+        cfo: companyOverviewRow.cfo ?? null,
+        cro: companyOverviewRow.cro ?? null,
+        adjustedOperatingProfit: companyOverviewRow.adjustedOperatingProfitValue ?? null,
+        assetsUnderManagement: companyOverviewRow.assetsUnderManagementValue ?? null,
       } : {
         companyName: '',
-        employees: 0,
-        ceo: '',
-        cfo: '',
-        cro: '',
-        adjustedOperatingProfit: 0,
-        assetsUnderManagement: 0,
+        employees: null,
+        ceo: null,
+        cfo: null,
+        cro: null,
+        adjustedOperatingProfit: null,
+        assetsUnderManagement: null,
       };
 
       const projectMetricsFormatted = allProjectMetrics.map(m => ({
         id: m.id,
         projectId: m.projectId,
         metricName: m.metricName,
-        currentValue: parseFloat(m.currentValue ?? '0'),
-        targetValue: parseFloat(m.threshold ?? '0'),
+        currentValue: reportedMetricScalarValue(m.currentValue, m.unit),
+        targetValue: reportedMetricScalarValue(m.threshold, m.unit),
         unit: m.unit ?? '',
       }));
 
@@ -2599,9 +2607,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         keyResults: o.keyResults.map(kr => ({
           id: kr.id,
           name: kr.description,
-          currentValue: kr.currentValue == null && o.dataSource?.startsWith("Allianz Group Annual Report 2025 — report-linked OKR") ? null : parseFloat(kr.currentValue ?? '0'),
-          targetValue: kr.targetValue == null && o.dataSource?.startsWith("Allianz Group Annual Report 2025 — report-linked OKR") ? null : parseFloat(kr.targetValue ?? '0'),
-          progress: parseFloat(kr.progress ?? "0"),
+          currentValue: reportedMetricScalarValue(kr.currentValue, kr.unit),
+          targetValue: reportedMetricScalarValue(kr.targetValue, kr.unit),
+          progress: reportedMetricScalarValue(kr.progress, kr.unit),
           lastMeasuredDate: kr.lastMeasuredDate,
           unit: kr.unit ?? '',
           status: kr.trend ?? 'stable',

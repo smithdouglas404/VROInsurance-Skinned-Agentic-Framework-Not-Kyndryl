@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
-import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { formatReportedMetricValue, hasReportedMetricValue, normalizeUnavailableMetricValue } from "@shared/reportedMetricValue";
 
 interface LiveKpiRecord {
   id: string;
@@ -53,7 +53,16 @@ export function selectProjectKpis(
 
   const knownProject = response.coverage.projects?.some((project) => project.projectId === projectId);
   if (!knownProject) return [];
-  const records = new Map(response.kpis.filter((kpi) => typeof kpi.id === "string").map((kpi) => [kpi.id, kpi]));
+  const records = new Map(response.kpis
+    .filter((kpi) => typeof kpi.id === "string" && (
+      hasReportedMetricValue(kpi.currentValue, kpi.unit) ||
+      hasReportedMetricValue(kpi.targetValue, kpi.unit)
+    ))
+    .map((kpi) => [kpi.id, {
+      ...kpi,
+      currentValue: normalizeUnavailableMetricValue(kpi.currentValue),
+      targetValue: normalizeUnavailableMetricValue(kpi.targetValue),
+    }]));
 
   return response.coverage.metrics.flatMap((metric) => {
     const kpi = records.get(metric.metricId);
@@ -71,7 +80,8 @@ export function selectProjectKpis(
 }
 
 function present(value: string | null | undefined): string {
-  return value == null || value.trim() === "" ? "Not recorded" : value;
+  const normalized = normalizeUnavailableMetricValue(value);
+  return normalized == null || normalized.trim() === "" ? "Not recorded" : normalized;
 }
 
 function safeHttpUrl(value: string | null | undefined): string | null {

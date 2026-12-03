@@ -392,6 +392,24 @@ test("first project entry preserves division fallback, while curated flat busine
   assert.equal(curated.body.kpis.find((row: any) => row.id === "flat-business").currentValue, "$5bn");
 });
 
+test("KPI responses omit superseded records and normalize unavailable values without changing valid zero", async t => {
+  const { request, facts } = await fixture(t);
+  facts.push(
+    { id: "placeholder-a", configId: "a", divisionId: "division-a", name: "Current margin",
+      value2023: "N/A", value2024: "NaN", target2025: "12%", unit: "%", source: "Annual report", status: "active" },
+    { id: "superseded-a", configId: "a", divisionId: "division-a", name: "Old margin",
+      value2023: "10%", value2024: "11%", target2025: "12%", unit: "%", source: "Annual report", status: "superseded" },
+  );
+  const response = await request();
+  assert.equal(response.status, 200);
+  assert.equal(response.body.kpis.some((row: any) => row.id === "superseded-a"), false);
+  const placeholder = response.body.kpis.find((row: any) => row.id === "placeholder-a");
+  assert.equal(placeholder.currentValue, null);
+  assert.equal(placeholder.baselineValue, null);
+  assert.equal(placeholder.targetValue, "12%");
+  assert.equal(response.body.kpis.find((row: any) => row.id === "reported-a").currentValue, "More than 5 billion");
+});
+
 test("GET canEdit and POST/PATCH align exactly with tenant editor policy", async t => {
   const { request, rows } = await fixture(t);
   for (const [identity, tenant, denial] of [
