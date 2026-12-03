@@ -10,7 +10,8 @@ import {
   ChevronRight, ChevronDown, Bot, DollarSign,
   Building2, Repeat, Brain, AlertCircle, RefreshCw,
 } from 'lucide-react';
-import { formatValueInMillions, formatValueWithUnit } from '@/lib/formatters';
+import { formatValueInMillions } from '@/lib/formatters';
+import { formatReportedMetricValue } from "@shared/reportedMetricValue";
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -321,12 +322,12 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                     {kr.currentValue != null && (
                       <span>
-                        Current: {okr.usesMeasuredResults ? formatValueWithUnit(kr.currentValue, kr.unit) : `${kr.currentValue} ${kr.unit}`}
+                        Current: {formatReportedMetricValue(kr.currentValue, kr.unit)}
                       </span>
                     )}
                     {kr.targetValue != null && (
                       <span>
-                        Target: {okr.usesMeasuredResults ? formatValueWithUnit(kr.targetValue, kr.unit) : `${kr.targetValue} ${kr.unit}`}
+                        Target: {formatReportedMetricValue(kr.targetValue, kr.unit)}
                       </span>
                     )}
                     {kr.hasMeasuredProgress && kr.status && (

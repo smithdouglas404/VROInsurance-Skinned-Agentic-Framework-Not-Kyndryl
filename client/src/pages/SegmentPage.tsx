@@ -602,12 +602,12 @@ export default function SegmentPage() {
                     {divisionKpis.map((kpi, i) => {
                       const nameLower = kpi.name.toLowerCase();
                       const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
-                        && division.profit2025 != null
+                        && Number.isFinite(division.profit2025)
                         && nameLower.includes("adjusted operating income before income taxes");
                       const displayedKpiValue = isVerifiedFY2025Profit
                         ? String(division.profit2025)
                         : kpi.value2024;
-                      const displayedKpiTrend = isVerifiedFY2025Profit && division.profit2024 != null
+                      const displayedKpiTrend = isVerifiedFY2025Profit && division.profit2024 != null && Number.isFinite(division.profit2024)
                         ? division.profit2025! > division.profit2024
                           ? "up"
                           : division.profit2025! < division.profit2024
@@ -1130,7 +1130,7 @@ export default function SegmentPage() {
                     const okrColor = linkedOkrIndex >= 0 ? okrColors[linkedOkrIndex % okrColors.length] : '#94a3b8';
                     
                     const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
-                      && division.profit2025 != null
+                      && Number.isFinite(division.profit2025)
                       && kpi.name.toLowerCase().includes("adjusted operating income before income taxes");
                     const isOperatingKpi = (isAllianzDemo && kpi.source === ALLIANZ_RESULT_SOURCE)
                       || (isBupaDemo && kpi.source === BUPA_DEMO_SOURCE);
@@ -1148,14 +1148,18 @@ export default function SegmentPage() {
                     const hasTarget = hasKpiValue(kpi.target2025) && target2025 !== null;
                     const hasPrior = (isVerifiedFY2025Profit ? hasKpiValue(kpi.value2024) : hasKpiValue(kpi.value2023))
                       && value2023 !== null;
-                    const progressPercent = value2024 !== null && target2025 !== null && target2025 > 0
-                      ? Math.round((value2024 / target2025) * 100)
+                    const rawProgressPercent = value2024 !== null && target2025 !== null && target2025 > 0
+                      ? (value2024 / target2025) * 100
                       : null;
-                    const variance = isVerifiedFY2025Profit
+                    const progressPercent = rawProgressPercent !== null && Number.isFinite(rawProgressPercent)
+                      ? Math.round(rawProgressPercent)
+                      : null;
+                    const rawVariance = isVerifiedFY2025Profit
                       ? divisionProfitPeriods?.changePercent ?? null
                       : value2024 !== null && value2023 !== null && value2023 > 0
-                        ? Math.round(((value2024 - value2023) / value2023) * 100)
+                        ? ((value2024 - value2023) / value2023) * 100
                         : null;
+                    const variance = rawVariance !== null && Number.isFinite(rawVariance) ? Math.round(rawVariance) : null;
                     
                     return (
                       <Card 

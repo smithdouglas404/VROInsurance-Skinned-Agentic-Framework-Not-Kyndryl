@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatFiniteFixed, formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
 import { SavedTenantRecords } from "@/components/SavedTenantRecords";
 import { Link } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
@@ -168,8 +169,8 @@ function StakeholderCard({ group, mode }: { group: TransformedStakeholderGroup, 
           <Badge className={getSentimentColor(group.sentiment)}>{group.sentiment}</Badge>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-gray-500">{group.count.toLocaleString()} people</span>
-          <span className="font-bold text-blue-600">{group.engagement}% engaged</span>
+            <span className="text-gray-500">{formatFiniteNumber(group.count)} people</span>
+            <span className="font-bold text-blue-600">{formatFinitePercent(group.engagement, 0)} engaged</span>
         </div>
         <Progress value={group.engagement} className="h-1.5 mt-2" />
       </div>
@@ -216,11 +217,11 @@ function TrainingCard({ program, mode: _mode }: { program: TransformedTrainingPr
           </div>
           <div className="flex items-center gap-1">
             <Award className="h-4 w-4 text-amber-500" />
-            <span className="font-bold">{program.satisfaction.toFixed(1)}</span>
+            <span className="font-bold">{formatFiniteFixed(program.satisfaction, 1)}</span>
           </div>
         </div>
         <div className="flex items-center justify-between text-xs text-gray-500">
-          <span>{program.completed.toLocaleString()} / {program.enrolled.toLocaleString()} completed</span>
+          <span>{formatFiniteNumber(program.completed)} / {formatFiniteNumber(program.enrolled)} completed</span>
           <span className="font-bold text-green-600">{completionRate}%</span>
         </div>
         <Progress value={completionRate} className="h-1.5 mt-2" />
@@ -349,7 +350,7 @@ export default function OCMDashboard() {
   const totalEnrolled = trainingPrograms.reduce((sum, p) => sum + p.enrolled, 0);
   const completionRate = totalEnrolled > 0 ? Math.round((totalCompleted / totalEnrolled) * 100) : 0;
   const avgSatisfaction = trainingPrograms.length > 0
-    ? (trainingPrograms.reduce((sum, p) => sum + p.satisfaction, 0) / trainingPrograms.length).toFixed(1)
+    ? formatFiniteFixed(trainingPrograms.reduce((sum, p) => sum + p.satisfaction, 0) / trainingPrograms.length, 1)
     : '0.0';
   
   const positiveStakeholders = stakeholderGroups.filter(g => g.sentiment === 'positive').length;
@@ -464,7 +465,7 @@ export default function OCMDashboard() {
                       </div>
                       <TrendingUp className="h-8 w-8 text-pink-200 flex-shrink-0 ml-2" />
                     </div>
-                    <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
+                    <Progress value={Number.isFinite(liveData.metrics.avgConfidence || avgReadiness) ? liveData.metrics.avgConfidence || avgReadiness : 0} className="h-1.5 mt-2" />
                   </CardContent>
                 </Card>
                 <Card className="transition-shadow" data-testid="metric-training">
@@ -476,7 +477,7 @@ export default function OCMDashboard() {
                       </div>
                       <BookOpen className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
+                    <p className="text-xs text-gray-500 mt-2">{formatFiniteNumber(totalCompleted)} completed</p>
                   </CardContent>
                 </Card>
                 <Card className="relative transition-shadow" data-testid="metric-sentiment">
@@ -508,7 +509,7 @@ export default function OCMDashboard() {
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Impacted Staff</p>
-                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</FitText>
+                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{formatFiniteNumber(companyMetrics?.totalEmployees, {}, '0')}</FitText>
                       </div>
                       <Building2 className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                     </div>

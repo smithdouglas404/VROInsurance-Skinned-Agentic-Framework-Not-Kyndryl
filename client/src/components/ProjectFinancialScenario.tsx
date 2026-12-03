@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, TrendingUp } from "lucide-react";
 import type { AllianzFinancialScenario } from "@shared/allianzFinancialScenario";
 import { scenarioMoney } from "@shared/allianzFinancialScenario";
+import { formatFiniteFixed, formatFiniteNumber } from "@/lib/formatters";
 
 function percent(value: number) {
-  return `${value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
+  return Number.isFinite(value) ? `${value < 0 ? "−" : ""}${formatFiniteFixed(Math.abs(value), 1)}%` : "—";
 }
 
 export function ProjectFinancialScenario({ scenario, savedReference }: { scenario: AllianzFinancialScenario; savedReference?: string | null }) {
@@ -25,7 +26,7 @@ export function ProjectFinancialScenario({ scenario, savedReference }: { scenari
         ["Investment", scenarioMoney(scenario.investmentEuros), "text-slate-800"],
         ["Operating cost", `${scenarioMoney(scenario.annualOperatingEuros)} / year`, "text-slate-800"],
         ["Downside / upside", `${percent(scenario.downsideRoiPercent)} / ${percent(scenario.upsideRoiPercent)}`, "text-slate-800"],
-        ["Payback", scenario.paybackMonths == null ? "Not reached" : `${(scenario.paybackMonths / 12).toFixed(1)} years`, "text-slate-800"],
+        ["Payback", scenario.paybackMonths == null ? "Not reached" : Number.isFinite(scenario.paybackMonths) ? `${formatFiniteFixed(scenario.paybackMonths / 12, 1)} years` : "—", "text-slate-800"],
       ].map(([label, value, tone]) => <div key={label} className="rounded border border-blue-100 bg-white p-2">
         <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt><dd className={`mt-1 font-mono text-base font-semibold ${tone}`}>{value}</dd>
       </div>)}
@@ -35,7 +36,7 @@ export function ProjectFinancialScenario({ scenario, savedReference }: { scenari
         <caption className="mb-2 text-left text-sm font-semibold text-slate-700">Annual cashflows · EUR</caption>
         <thead><tr className="border-b border-blue-200 text-xs uppercase text-slate-500">{["Year", "Ramp", "Benefits", "Operating", "Net cashflow", "Cumulative"].map((label) => <th key={label} className="px-3 py-2 font-medium">{label}</th>)}</tr></thead>
         <tbody>{scenario.years.map((year) => <tr key={year.year} className="border-b border-blue-100 last:border-0">
-          <th scope="row" className="px-3 py-2 font-medium">Year {year.year}</th><td className="px-3 py-2">{(year.ramp * 100).toFixed(0)}%</td>
+          <th scope="row" className="px-3 py-2 font-medium">Year {year.year}</th><td className="px-3 py-2">{Number.isFinite(year.ramp) ? `${formatFiniteFixed(year.ramp * 100, 0)}%` : "—"}</td>
           <td className="px-3 py-2">{scenarioMoney(year.benefitsEuros)}</td><td className="px-3 py-2">{scenarioMoney(year.operatingEuros)}</td>
           <td className={`px-3 py-2 font-medium ${year.netEuros < 0 ? "text-red-700" : ""}`}>{scenarioMoney(year.netEuros)}</td><td className={`px-3 py-2 ${year.cumulativeEuros < 0 ? "text-red-700" : ""}`}>{scenarioMoney(year.cumulativeEuros)}</td>
         </tr>)}</tbody>
@@ -47,8 +48,8 @@ export function ProjectFinancialScenario({ scenario, savedReference }: { scenari
       {driversOpen && <div className="mt-2 overflow-x-auto rounded border border-blue-100 bg-white">
       <table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500">{["Driver", "Volume", "€/unit", "Realization", "Annual benefit", "Validation"].map((label) => <th key={label} className="px-3 py-2.5 font-medium">{label}</th>)}</tr></thead>
         <tbody>{scenario.drivers.map((driver, index) => <tr key={`${driver.label}-${index}`} className="border-b last:border-0">
-          <th scope="row" className="px-3 py-2.5 font-medium">{driver.label}</th><td className="px-3 py-2.5">{driver.volume.toLocaleString()} {driver.unit}</td>
-          <td className="px-3 py-2.5">{scenarioMoney(driver.euroPerUnit)}</td><td className="px-3 py-2.5">{(driver.realization * 100).toFixed(1)}%</td>
+          <th scope="row" className="px-3 py-2.5 font-medium">{driver.label}</th><td className="px-3 py-2.5">{formatFiniteNumber(driver.volume)} {driver.unit}</td>
+          <td className="px-3 py-2.5">{scenarioMoney(driver.euroPerUnit)}</td><td className="px-3 py-2.5">{Number.isFinite(driver.realization) ? `${formatFiniteFixed(driver.realization * 100, 1)}%` : "—"}</td>
           <td className="px-3 py-2.5 font-medium">{scenarioMoney(driver.annualEuros)}</td><td className="px-3 py-2.5 text-slate-600">{driver.validation}</td>
         </tr>)}</tbody></table>
       <p className="border-t border-slate-100 px-3 py-2.5 text-sm text-slate-500">Annual driver benefit = volume × euro per unit × realization. Benefits are ramped by the year-specific assumptions above.</p>

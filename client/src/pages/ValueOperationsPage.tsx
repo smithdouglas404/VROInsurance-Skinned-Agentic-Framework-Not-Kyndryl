@@ -10,6 +10,7 @@ import { latestValueObservations } from "@shared/valueOperations";
 import type { OpportunityGatekeeperCapture } from "@shared/opportunityGatekeeper";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
 import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { ValueMonitoringHistory } from "@/components/ValueMonitoringHistory";
@@ -307,7 +308,7 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
         </Panel>
         {selected ? <div className="space-y-4">
           <Panel className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><Label>Case / {selected.caseId}</Label><h2 className="text-xl font-semibold tracking-tight text-[#2a4238]">{selected.intake.name}</h2><p className="mt-1 text-xs text-[#79877f]">{selected.intake.intendedOutcome}</p></div><div className="flex gap-2"><Tag tone={statusTone(selected.stage)}>{selected.stage.replaceAll("-", " ")}</Tag><Tag>Revision {selected.revision}</Tag></div></div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Accountable owner</Label><div className="text-sm font-semibold text-[#354c41]">{selected.intake.businessOwner}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Investment / baseline</Label><div className="font-mono text-sm font-semibold text-[#354c41]">{selected.intake.investment == null ? "—" : `${selected.intake.currency} ${selected.intake.investment.toLocaleString()}`}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Review state</Label><div className="text-sm font-semibold text-[#354c41]">{state.closedCases[selected.caseId] ? "Value review closed" : "Open for value review"}</div></div></div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Accountable owner</Label><div className="text-sm font-semibold text-[#354c41]">{selected.intake.businessOwner}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Investment / baseline</Label><div className="font-mono text-sm font-semibold text-[#354c41]">{selected.intake.investment == null ? "—" : `${selected.intake.currency} ${formatFiniteNumber(selected.intake.investment)}`}</div></div><div className="rounded-lg bg-[#f1f5ef] p-3"><Label>Review state</Label><div className="text-sm font-semibold text-[#354c41]">{state.closedCases[selected.caseId] ? "Value review closed" : "Open for value review"}</div></div></div>
              {selectedBaseline && <div className="mt-4 rounded-lg border border-[#dce7dc] px-3 py-2.5 text-xs text-[#64766b]"><b>Preserved baseline snapshot</b> · captured {dateText(selectedBaseline.at)} by {selectedBaseline.actor}; decision {selectedBaseline.decisionId}. Amendments propose changes and do not overwrite this snapshot.</div>}
             <ValueMonitoringHistory state={state} caseId={selected.caseId} />
              {selectedAnalyses.map(analysis => <Panel key={analysis.id} className="p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[#608477]" /><h3 className="text-sm font-semibold text-[#354c41]">AI analysis</h3></div><span className="text-[10px] text-[#839087]">{dateText(analysis.at)}</span></div>{analysis.error ? <p role="alert" className="mt-2 rounded-lg border border-[#e7c9c0] bg-[#fbf0eb] px-3 py-2 text-xs text-[#814b3d]">{analysis.error}</p> : <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#445a4e]">{analysis.text}</p>}</Panel>)}
@@ -326,9 +327,9 @@ export default function ValueOperationsPage({ embedded = false }: { embedded?: b
                         {measure.baselinePeriod && <div className="mt-0.5 text-xs text-[#7e8c83]">Baseline period: {measure.baselinePeriod}</div>}
                         {measure.baselineReference && <div className="mt-0.5 text-xs text-[#7e8c83]">Baseline source: {measure.baselineReference}</div>}
                       </div>
-                      <Tag tone={progress >= 70 ? "green" : "amber"}>{progress.toFixed(0)}% progress</Tag>
+                      <Tag tone={Number.isFinite(progress) && progress >= 70 ? "green" : "amber"}>{formatFinitePercent(progress, 0)} progress</Tag>
                     </div>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e8eee7]"><div className="h-full rounded-full bg-[#578275] transition-[width]" style={{ width: `${progress}%` }} /></div>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e8eee7]"><div className="h-full rounded-full bg-[#578275] transition-[width]" style={{ width: `${Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : 0}%` }} /></div>
                     <div className="mt-2 flex justify-between font-mono text-xs text-[#748278]"><span>Baseline {measure.baseline}{measure.unit}</span><span>Actual {current}{measure.unit}</span><span>Target {measure.target}{measure.unit}</span></div>
                     {isManaged && <p className="mt-2 text-xs leading-4 text-[#8b6c31]">Actuals arrive from the connected source. Use source correction only to record a verified correction; direct owner actual entry is disabled.</p>}
                     {observation && <p className="mt-2 text-xs text-[#89958d]">Latest saved {dateText(observation.observedAt)} · {observation.actor} · {observation.source} source</p>}

@@ -7,6 +7,7 @@ import type { ProjectType } from "@shared/businessCaseLifecycle";
 import { tenantFetch } from "@/lib/queryClient";
 import { ProjectApplicationGenerator } from "./ProjectApplicationGenerator";
 import { unifiedWorkbenchRecordPath } from "@/lib/unifiedWorkbenchNavigation";
+import { formatFiniteNumber } from "@/lib/formatters";
 
 type Project = { id: string; name: string; divisionId: string | null; valueStreamId?: string | null };
 type Props = {
@@ -113,7 +114,7 @@ export function ProductManagementProjectCard({ lifecycle, project, projectApprov
     </div>
 
     <div className="mt-4 grid gap-2 sm:grid-cols-3">
-      <div className="rounded-lg bg-[#f5f7f3] p-3"><p className="text-[10px] font-bold uppercase text-[#718078]">Investment</p><p className="mt-1 text-sm font-semibold text-[#30483d]">{lifecycle.intake.investment == null ? "Not supplied" : `${lifecycle.intake.currency} ${lifecycle.intake.investment.toLocaleString()}`}</p></div>
+      <div className="rounded-lg bg-[#f5f7f3] p-3"><p className="text-[10px] font-bold uppercase text-[#718078]">Investment</p><p className="mt-1 text-sm font-semibold text-[#30483d]">{lifecycle.intake.investment == null ? "Not supplied" : `${lifecycle.intake.currency} ${formatFiniteNumber(lifecycle.intake.investment)}`}</p></div>
       <div className="rounded-lg bg-[#f5f7f3] p-3"><p className="text-[10px] font-bold uppercase text-[#718078]">Project plan</p><p className="mt-1 text-sm font-semibold text-[#30483d]">{lifecycle.intake.projectTemplateId || "No template selected"}</p></div>
       <div className="rounded-lg bg-[#f5f7f3] p-3"><p className="text-[10px] font-bold uppercase text-[#718078]">Measures</p><p className="mt-1 text-sm font-semibold text-[#30483d]">{lifecycle.intake.measures.length} KPI / Key Result link{lifecycle.intake.measures.length === 1 ? "" : "s"}</p></div>
     </div>

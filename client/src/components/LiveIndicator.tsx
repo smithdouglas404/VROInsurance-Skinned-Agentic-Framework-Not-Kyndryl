@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatFiniteFixed } from '@/lib/formatters';
 
 export function LiveToggle() {
   const { state, toggleLive } = useSimulation();
@@ -101,7 +102,7 @@ export function LiveActivityFeed() {
                 "font-mono",
                 change.trend === 'up' ? "text-green-600" : "text-red-600"
               )}>
-                {change.oldValue.toFixed(1)} → {change.newValue.toFixed(1)}
+                {formatFiniteFixed(change.oldValue, 1)} → {formatFiniteFixed(change.newValue, 1)}
               </span>
               <span className="text-gray-400">
                 {change.timestamp.toLocaleTimeString()}

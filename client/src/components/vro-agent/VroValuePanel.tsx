@@ -2,11 +2,12 @@ import { useRef, useState, type Ref } from "react";
 import { ChevronDown, ChevronUp, SlidersHorizontal, WalletCards } from "lucide-react";
 import { calculateVroValue, conversionActionLabels, type VroInputs } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { formatFiniteFixed, formatFiniteNumber } from "@/lib/formatters";
 
 type ValueResult = ReturnType<typeof calculateVroValue>;
 
 const money = (value: number) => formatCompactCurrency(value, "EUR", "en-IE");
-const number = (value: number) => new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 }).format(value);
+const number = (value: number) => formatFiniteNumber(value, { maximumFractionDigits: 0 }, "—", "en-IE");
 
 function Field({ label, value, min = 0, max, step = 1, suffix, onChange, inputRef }: {
   label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void; inputRef?: Ref<HTMLInputElement>;
@@ -137,7 +138,7 @@ export function VroValuePanel({ inputs, onChange, actions, onActionChange }: {
               <div className="text-right font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-.035em] tabular-nums">{money(result.annualCashValue)}</div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
-              <div><div className="text-[10px] uppercase tracking-[.12em] text-[#a8c6b8]">Payback</div>{inputs.implementationCost <= 0 ? <button type="button" onClick={() => investmentRef.current?.focus()} className="mt-1 text-left text-sm font-semibold underline decoration-white/35 underline-offset-2 hover:text-white">Enter investment</button> : result.paybackMonths === null ? <div className="mt-1 text-sm font-semibold">No payback</div> : <div className="mt-1 text-sm font-semibold">{result.paybackMonths.toFixed(1)} months</div>}</div>
+              <div><div className="text-[10px] uppercase tracking-[.12em] text-[#a8c6b8]">Payback</div>{inputs.implementationCost <= 0 ? <button type="button" onClick={() => investmentRef.current?.focus()} className="mt-1 text-left text-sm font-semibold underline decoration-white/35 underline-offset-2 hover:text-white">Enter investment</button> : result.paybackMonths === null ? <div className="mt-1 text-sm font-semibold">No payback</div> : <div className="mt-1 text-sm font-semibold">{formatFiniteFixed(result.paybackMonths, 1)} months</div>}</div>
               <div><div className="text-[10px] uppercase tracking-[.12em] text-[#a8c6b8]">Year-one net</div>{inputs.implementationCost <= 0 ? <button type="button" onClick={() => investmentRef.current?.focus()} className="mt-1 text-left text-sm font-semibold underline decoration-white/35 underline-offset-2 hover:text-white">Enter investment</button> : <div className="mt-1 text-sm font-semibold tabular-nums">{money(result.yearOneNetValue)}</div>}</div>
             </div>
           </div>

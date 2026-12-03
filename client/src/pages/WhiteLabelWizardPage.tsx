@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { formatFiniteFixed, formatFiniteNumber } from "@/lib/formatters";
 import {
   getWhiteLabelDocumentAnalysis,
   retryWhiteLabelDocumentAnalysis,
@@ -2356,7 +2357,7 @@ function Step3AIResearch({
               <InfoCard label="Industry" value={research.industry} icon={Globe} />
               <InfoCard label="CEO" value={research.ceo} icon={Users} />
               <InfoCard label="CFO" value={research.cfo} icon={Users} />
-              <InfoCard label="Employees" value={research.employees?.toLocaleString()} icon={Users} />
+              <InfoCard label="Employees" value={formatFiniteNumber(research.employees)} icon={Users} />
               {companyIdentityFact(research.revenue) && <InfoCard label="Revenue" value={companyIdentityFact(research.revenue)} icon={BarChart3} />}
               {companyIdentityFact(research.headquarters) && <InfoCard label="Headquarters" value={companyIdentityFact(research.headquarters)} icon={Globe} />}
               <InfoCard label="Currency / Locale" value={`${research.currency} (${getCurrencySymbol(research.currency)}) / ${research.locale}`} icon={Globe} />
@@ -2711,14 +2712,14 @@ function Step3AIResearch({
                         {research.edgarData.financials.eps && (
                           <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">EPS (Basic)</p>
-                            <p className="text-sm text-slate-900 font-medium">{getCurrencySymbol((research.edgarData.financials.eps.unit || "USD").split("/")[0])}{research.edgarData.financials.eps.value?.toFixed(2)}</p>
+                            <p className="text-sm text-slate-900 font-medium">{Number.isFinite(research.edgarData.financials.eps.value) ? `${getCurrencySymbol((research.edgarData.financials.eps.unit || "USD").split("/")[0])}${formatFiniteFixed(research.edgarData.financials.eps.value, 2)}` : "—"}</p>
                             <p className="text-xs text-slate-400">{research.edgarData.financials.eps.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.employees && (
                           <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Employees</p>
-                            <p className="text-sm text-slate-900 font-medium">{research.edgarData.financials.employees.toLocaleString()}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatFiniteNumber(research.edgarData.financials.employees)}</p>
                           </div>
                         )}
                       </div>
@@ -2774,7 +2775,7 @@ function Step3AIResearch({
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-500">
                               {exec.pay != null && exec.pay > 0 && (
-                                <span>${(exec.pay / 1e6).toFixed(2)}M</span>
+                                <span>{Number.isFinite(exec.pay) ? `$${formatFiniteFixed(exec.pay / 1e6, 2)}M` : "—"}</span>
                               )}
                               {exec.gender && <span>{exec.gender}</span>}
                             </div>
@@ -3497,6 +3498,7 @@ function CEOPrioritiesEditor({
 }
 
 function formatEdgarValue(value: number, unit?: string): string {
+  if (!Number.isFinite(value)) return "—";
   const currencyUnit = (unit || "USD").split("/")[0];
   const sym = getCurrencySymbol(currencyUnit);
   const abs = Math.abs(value);

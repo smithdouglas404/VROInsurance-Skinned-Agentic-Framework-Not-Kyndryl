@@ -11,6 +11,7 @@ import {
 } from "@shared/vroPortfolio";
 import { ALLIANZ_VRO_CONFIG_ID, calculateVroValue, getVroArea, type VroInputs } from "@shared/vroAgent";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { formatFiniteFixed } from "@/lib/formatters";
 import {
   Activity, AlertCircle, ArrowDownRight, ArrowRight, BriefcaseBusiness, ChevronRight,
   Clock3, Coins, ExternalLink, FileCheck2, Landmark, ListFilter, RefreshCw, ShieldCheck, Sparkles,
@@ -81,7 +82,7 @@ function BenefitEditor({ benefit, inputs, onChange, saving, onSave }: {
         ["After-call work capacity", value.afterCall], ["Quality / repeat-demand capacity", value.quality],
         ["AI operating cost", -value.aiRunCosts], ["Net annual capacity", value.netCapacity],
         ["Forecast annual cash", value.annualCashValue], ["Year-one net value", value.yearOneNetValue],
-      ].map(([label, amount])=><div key={String(label)} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-mono">{euro(Number(amount))}</dd></div>)}</dl><p className="mt-3 text-xs text-[var(--muted)]">Cash = net capacity × {inputs.cashConversionPct}%. Each extra lever uses the remaining human cost pool, not the original total. {value.paybackMonths === null ? "Payback requires positive annual cash and an investment amount." : `Investment payback: ${value.paybackMonths.toFixed(1)} months.`}</p></details>
+      ].map(([label, amount])=><div key={String(label)} className="flex justify-between gap-2"><dt>{label}</dt><dd className="font-mono">{euro(Number(amount))}</dd></div>)}</dl><p className="mt-3 text-xs text-[var(--muted)]">Cash = net capacity × {inputs.cashConversionPct}%. Each extra lever uses the remaining human cost pool, not the original total. {!Number.isFinite(value.paybackMonths) ? "Payback requires positive annual cash and an investment amount." : `Investment payback: ${formatFiniteFixed(value.paybackMonths, 1)} months.`}</p></details>
       <div className="mt-4 flex justify-end"><Button disabled={saving || !name.trim() || !owner.trim() || !route.trim() || !metric.trim() || !period.trim() || !baselineReference.trim() || ![baseline,target,current].every(v=>Number.isFinite(Number(v)))} onClick={()=>onSave({ name, phase, owner, route, metric, baselinePeriod:period, baselineReference, baseline:Number(baseline), target:Number(target), current:Number(current) })}>{saving ? "Saving…" : "Save benefit revision"}</Button></div>
     </div>
   </Panel>;

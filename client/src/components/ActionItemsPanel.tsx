@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, Clock, DollarSign, Users, GitBranch, Shiel
 import { actionIdsAttr } from '@/lib/aiopsActionIds';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { tenantFetch } from "@/lib/queryClient";
+import { formatFinitePercent } from "@/lib/formatters";
 
 interface Intervention {
   id: string;
@@ -230,7 +231,7 @@ export function ActionItemsPanel({
                               </div>
 
                               <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-amber-100">
-                                <span>Confidence: {(parseFloat(item.confidence) * 100).toFixed(0)}%</span>
+                                <span>Confidence: {formatFinitePercent(parseFloat(item.confidence) * 100, 0)}</span>
                                 <span>Project: {item.projectName}</span>
                               </div>
                             </div>

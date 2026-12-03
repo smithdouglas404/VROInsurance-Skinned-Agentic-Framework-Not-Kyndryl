@@ -34,7 +34,7 @@ import { computeTmoScorecard, normalizeRiskSeverity, sanitizeResearchValue } fro
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
-import { formatValueInMillions, formatMoney } from "@/lib/formatters";
+import { formatValueInMillions, formatMoney, formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { agentColors } from '@/lib/designTokens';
@@ -109,6 +109,9 @@ function buildSCurvePath(
   height: number,
   points = 24,
 ): { d: string; todayX: number; todayY: number } {
+  if (![current, target, width, height].every(Number.isFinite)) {
+    return { d: "", todayX: 0, todayY: 0 };
+  }
   const k = 0.18;                         // logistic steepness (in normalized units)
   const todayXNorm = 0.7;                 // today sits at 70% of horizontal travel
   const safeTarget = Math.max(1, target); // avoid divide-by-zero on missing target
@@ -175,7 +178,9 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
     () => buildSCurvePath(metric.adoption, metric.target, W, H),
     [metric.adoption, metric.target],
   );
-  const onTrack = metric.adoption / Math.max(1, metric.target) >= 0.85;
+  const measured = Number.isFinite(metric.adoption) && Number.isFinite(metric.target);
+  const onTrack = measured && metric.adoption / Math.max(1, metric.target) >= 0.85;
+  const statusLabel = !measured ? "Not measured" : onTrack ? "On track" : "Behind";
 
   return (
     <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all" data-testid={`adoption-card-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>
@@ -198,30 +203,30 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
             height={H}
             className="shrink-0"
             role="img"
-            aria-label={`${metric.division} adoption trajectory: ${metric.adoption}% of ${metric.target}% target — ${onTrack ? 'on track' : 'behind plan'}`}
+            aria-label={`${metric.division} adoption trajectory: ${formatFinitePercent(metric.adoption, 0)} of ${formatFinitePercent(metric.target, 0)} target — ${statusLabel}`}
           >
-            <title>{`${metric.division}: ${metric.adoption}% / ${metric.target}% target (${onTrack ? 'on track' : 'behind plan'})`}</title>
+            <title>{`${metric.division}: ${formatFinitePercent(metric.adoption, 0)} / ${formatFinitePercent(metric.target, 0)} target (${statusLabel})`}</title>
             <path d={path} fill="none" stroke={metric.color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
             {/* Target line at 100% of target */}
             <line x1={0} y1={H - (metric.target / 100) * H} x2={W} y2={H - (metric.target / 100) * H} stroke="#cbd5e1" strokeDasharray="2 3" strokeWidth={0.75} />
             {/* Today marker — color is decorative; status is conveyed via the
                 aria-label above and the textual badge below so it's not color-only. */}
-            <circle cx={todayX} cy={todayY} r={3} fill={onTrack ? '#16a34a' : '#dc2626'} />
+            {measured && <circle cx={todayX} cy={todayY} r={3} fill={onTrack ? '#16a34a' : '#dc2626'} />}
           </svg>
           <div className="flex flex-col items-end shrink-0">
-            <span className={`text-base font-bold ${onTrack ? 'text-teal-600' : 'text-amber-600'}`} data-testid={`adoption-pct-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>{metric.adoption}%</span>
-            <span className="text-[10px] text-gray-400">target {metric.target}%</span>
+            <span className={`text-base font-bold ${!measured ? 'text-gray-500' : onTrack ? 'text-teal-600' : 'text-amber-600'}`} data-testid={`adoption-pct-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>{formatFinitePercent(metric.adoption, 0)}</span>
+            <span className="text-[10px] text-gray-400">target {formatFinitePercent(metric.target, 0)}</span>
             {/* Non-color textual status indicator paired with the sparkline marker. */}
             <span
-              className={`text-[9px] font-medium uppercase tracking-wide ${onTrack ? 'text-green-600' : 'text-red-600'}`}
+              className={`text-[9px] font-medium uppercase tracking-wide ${!measured ? 'text-gray-500' : onTrack ? 'text-green-600' : 'text-red-600'}`}
               data-testid={`adoption-status-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}
             >
-              {onTrack ? 'On track' : 'Behind'}
+              {statusLabel}
             </span>
           </div>
         </div>
         <div className="flex items-center justify-between text-[11px] text-gray-500 mt-1.5 ml-7">
-          <span>{metric.users.toLocaleString()} employees</span>
+          <span>{formatFiniteNumber(metric.users)} employees</span>
           <span className={metric.trend.startsWith('+') ? 'text-green-600 font-medium' : 'text-red-600'}>{metric.trend}</span>
         </div>
       </div>
@@ -285,7 +290,7 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
         </div>
         <div className="flex items-center gap-4 text-xs text-gray-500 ml-8">
           <span>Phase: {initiative.phase}</span>
-          <span>{initiative.impactedUsers.toLocaleString()} users</span>
+          <span>{formatFiniteNumber(initiative.impactedUsers)} users</span>
           <span className="flex items-center gap-1">
             <Target className="h-3 w-3" />
             {initiative.okrMappings.length} OKRs linked
@@ -900,7 +905,7 @@ export default function TMODashboard() {
                   label="Change Adoption"
                   value={adoptionMetrics.length > 0 ? `${avgAdoption}%` : '—'}
                   caption={adoptionMetrics.length > 0
-                    ? `${totalUsers.toLocaleString()} users · ${segmentCount} segments`
+                    ? `${formatFiniteNumber(totalUsers)} users · ${segmentCount} segments`
                     : 'No adoption data'}
                   tone="neutral"
                   icon={<Gauge className="h-7 w-7" />}
@@ -919,7 +924,7 @@ export default function TMODashboard() {
               reasoning={`Value at stake aggregates the value impact across all ${initiatives.length} initiatives in "${planName}". At-risk count uses the canonical \`countInitiativesByStatus\` invariant (tested in tests/initiativeCounts.test.ts) so this number reconciles with the KPI strip and the Pillars widget.`}
               sources={[
                 { label: 'Initiative portfolio', caption: `${initiatives.length} initiatives · ${planName}` },
-                { label: 'Adoption metrics', caption: `${segmentCount} segments · ${totalUsers.toLocaleString()} users` },
+                { label: 'Adoption metrics', caption: `${segmentCount} segments · ${formatFiniteNumber(totalUsers)} users` },
               ]}
               confidence={atRiskInitiatives > 0 ? 0.81 : 0.74}
               testId="agent-commentary-tmo-headline"

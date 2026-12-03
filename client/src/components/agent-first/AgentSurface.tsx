@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { formatFiniteNumber } from "@/lib/formatters";
 import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import {
@@ -386,7 +387,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
                       className="h-full bg-[var(--color-brand-primary,#6366F1)] opacity-80 flex items-center justify-end pr-2"
                       style={{ width: `${widthPct}%` }}
                     >
-                      <span className="text-xs font-semibold text-white">{stage.value.toLocaleString()}</span>
+                      <span className="text-xs font-semibold text-white">{formatFiniteNumber(stage.value)}</span>
                     </div>
                   </div>
                 </div>

@@ -16,6 +16,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formatFiniteFixed, formatFinitePercent } from "@/lib/formatters";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/queryClient";
@@ -140,8 +141,8 @@ export function ReactiveAgentDemo() {
     
     const timestamp = new Date().toLocaleTimeString();
     const displayValue = metric.unit === '%' || metric.id.includes('progress') || metric.id.includes('adoption')
-      ? `${(metric.currentValue * 100).toFixed(1)}%`
-      : metric.currentValue.toFixed(2);
+      ? formatFinitePercent(metric.currentValue * 100, 1)
+      : formatFiniteFixed(metric.currentValue, 2);
     
     setSimulationLog(prev => [
       `[${timestamp}] Sending ${metric.name} = ${displayValue} to database...`,
@@ -261,8 +262,8 @@ export function ReactiveAgentDemo() {
                       'text-green-600'
                     }`}>
                       {metric.id === 'sprint-velocity' 
-                        ? `${metric.currentValue.toFixed(0)}%`
-                        : metric.currentValue.toFixed(2)
+                        ? formatFinitePercent(metric.currentValue, 0)
+                        : formatFiniteFixed(metric.currentValue, 2)
                       }
                     </span>
                   </div>

@@ -7,6 +7,7 @@ import {
   type FocusBillingExport,
 } from "@shared/vroFocusBilling";
 import { VroPlanningWorkbook } from "./VroPlanningWorkbook";
+import { formatFiniteNumber } from "@/lib/formatters";
 
 type ImportedRecord = {
   id: string;
@@ -152,7 +153,7 @@ export function VroFocusBillingImport({
         <strong>Preview · {preview.provider} · {preview.sourceExportName}</strong>
         <span className="ml-2">{preview.rowCount} rows</span>
         <div className="mt-1">{Object.entries(preview.totalsByCurrency).map(([currency, total]) =>
-          <span className="mr-3" key={currency}>{currency} {total.toLocaleString(undefined, { maximumFractionDigits: 6 })} total</span>)}</div>
+          <span className="mr-3" key={currency}>{currency} {formatFiniteNumber(total, { maximumFractionDigits: 6 })} total</span>)}</div>
         <ul className="mt-2 list-disc pl-5">{preview.rows.map((row, index) => <li key={`${row.resourceId ?? row.resource}-${index}`}>
           Row {index + 1}: {row.resource}{row.resourceId ? ` (${row.resourceId})` : ""} · {row.billingPeriod.start}–{row.billingPeriod.end} · {row.currency} {row.cost}
         </li>)}</ul>

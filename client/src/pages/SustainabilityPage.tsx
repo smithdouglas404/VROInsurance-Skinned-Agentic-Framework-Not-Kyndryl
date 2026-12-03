@@ -13,9 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyOverview, useClimateData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { formatMoney } from "@/lib/formatters";
-import { formatFiniteNumber } from "@/lib/formatters";
-import { isUnavailableMetricValue } from "@shared/reportedMetricValue";
+import { formatMoney, formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
+import { formatReportedMetricValue, isUnavailableMetricValue } from "@shared/reportedMetricValue";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 import type { ReportedSustainability } from "@shared/sustainabilityReport";
 
@@ -647,7 +646,7 @@ export default function SustainabilityPage() {
                             outerRadius={100}
                             paddingAngle={2}
                             dataKey="value"
-                            label={({ name, percent }) => `${String(name).split(" ")[0]} ${(percent * 100).toFixed(0)}%`}
+                            label={({ name, percent }) => `${String(name).split(" ")[0]} ${formatFinitePercent(percent * 100, 0)}`}
                           >
                             {operationalBreakdown.map((entry: any, index: number) => (
                               <Cell key={`cell-${index}`} fill={entry.color} />
@@ -700,11 +699,11 @@ export default function SustainabilityPage() {
                       <div key={kpi.id || i} className="p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown('climate-kpi', kpi.id); } }} onClick={() => handleDrillDown('climate-kpi', kpi.id)} data-testid={`card-kpi-${i}`}>
                         <p className="text-sm text-gray-500">{kpi.name}</p>
                         <div className="flex items-baseline gap-2 mt-1">
-                          <p className="text-2xl font-bold">{kpi.value2024 || '—'}</p>
+                          <p className="text-2xl font-bold">{formatReportedMetricValue(kpi.value2024, kpi.unit)}</p>
                           {kpi.unit && <span className="text-sm text-gray-400">{kpi.unit}</span>}
                         </div>
                         {kpi.target2025 && (
-                          <p className="text-xs text-gray-400 mt-1">Target 2025: {kpi.target2025}{kpi.unit ? ` ${kpi.unit}` : ''}</p>
+                          <p className="text-xs text-gray-400 mt-1">Target 2025: {formatReportedMetricValue(kpi.target2025, kpi.unit)}</p>
                         )}
                         <div className="flex items-center gap-2 mt-2">
                           {kpi.status && (

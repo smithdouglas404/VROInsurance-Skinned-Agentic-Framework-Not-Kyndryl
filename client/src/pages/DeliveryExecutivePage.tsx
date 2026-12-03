@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { formatFiniteFixed, formatFiniteNumber } from "@/lib/formatters";
 
 type Project = {
   status?: string | null;
@@ -149,10 +150,10 @@ export default function DeliveryExecutivePage() {
 
         {loading ? <div className="load-state">Loading tenant-scoped delivery evidence…</div> : failed ? <div className="load-state">Delivery data could not be loaded. Use Refresh view to try again.</div> : <>
           <section><div className="section-heading"><h2>Delivery health at a glance</h2><span className="section-meta">Modeled delivery telemetry · live project rollup</span></div><div className="headline-grid">
-            <Metric icon={<Gauge size={15} />} label="Delivery predictability" value={`${metrics.predictability.toFixed(1)}%`} caption="Average predictability across the transformation portfolio." />
-            <Metric icon={<Layers3 size={15} />} label="Transformation scope delivered" value={`${metrics.scopePct.toFixed(1)}%`} caption={`${metrics.delivered.toLocaleString()} of ${metrics.total.toLocaleString()} planned transformation items complete.`} />
-            <Metric icon={<TrendingUp size={15} />} label="Flow efficiency" value={`${metrics.flow.toFixed(1)}%`} caption="Active delivery time versus waiting across the flow." />
-            <Metric icon={<Waypoints size={15} />} label="Remaining WIP" value={metrics.wip.toLocaleString()} caption="Items still in flight across active and at-risk work." />
+            <Metric icon={<Gauge size={15} />} label="Delivery predictability" value={Number.isFinite(metrics.predictability) ? `${formatFiniteFixed(metrics.predictability, 1)}%` : "—"} caption="Average predictability across the transformation portfolio." />
+            <Metric icon={<Layers3 size={15} />} label="Transformation scope delivered" value={Number.isFinite(metrics.scopePct) ? `${formatFiniteFixed(metrics.scopePct, 1)}%` : "—"} caption={`${formatFiniteNumber(metrics.delivered)} of ${formatFiniteNumber(metrics.total)} planned transformation items complete.`} />
+            <Metric icon={<TrendingUp size={15} />} label="Flow efficiency" value={Number.isFinite(metrics.flow) ? `${formatFiniteFixed(metrics.flow, 1)}%` : "—"} caption="Active delivery time versus waiting across the flow." />
+            <Metric icon={<Waypoints size={15} />} label="Remaining WIP" value={formatFiniteNumber(metrics.wip)} caption="Items still in flight across active and at-risk work." />
           </div></section>
           <div className="body-grid"><section className="panel"><div className="panel-head"><div><h2 className="panel-title">UK operating context</h2><p className="panel-sub">Company performance anchors · Intact AR / ESG 2025</p></div><SourcePill mode="reported" /></div><div className="facts"><Fact value="$394M" label="UK&I operating income" /><Fact value="36.8%" label="UK&I expense ratio" /><Fact value="88.2%" label="Consolidated combined ratio" /><Fact value="79%" label="Employee engagement" /></div></section>
             <section className="panel"><div className="panel-head"><div><h2 className="panel-title">Delivery focus</h2><p className="panel-sub">Signals to steer in the next review</p></div><SourcePill mode="modeled" /></div><div className="focus-lanes"><Lane title="RSA/NIG integration" bars={[["Target product migration",62],["Broker panel active",71]]} foot="4 / 9 legacy systems retired" onClick={() => announce("RSA/NIG integration lane selected")} /><Lane title="Regulatory & claims resilience" bars={[["Consumer Duty assessment",56],["Ogden / claims-inflation response",43]]} foot="Modeled progress — not a reported result" onClick={() => announce("Regulatory & claims lane selected")} /></div></section>

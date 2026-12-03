@@ -6,6 +6,7 @@ import { clearValueSimulation, saveValueSimulation, valueSimulationStorageKey } 
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import { applyScenarioCommand, createValueSimulation, replayValueSimulation, scenarioMetrics, scenarioTotals, type ScenarioCommand, type ScenarioProject, type ValueSimulation } from "@shared/valueSimulation";
 import { Pause, Play, RotateCcw, Sparkles } from "lucide-react";
+import { formatFiniteFixed, formatFinitePercent } from "@/lib/formatters";
 
 interface Props { configId: string; projects: ScenarioProject[]; onClose?: () => void }
 const formatTimestamp = (value?: string) => value
@@ -119,8 +120,8 @@ export default function ValueSimulationPanel({ configId, projects }: Props) {
     {safeRun && totals && <>
       <div className="text-xs text-muted-foreground">Seed {safeRun.seed} · {safeRun.commands.length}/500 actions · {safeRun.projects.length} projects · {running ? "Running" : "Paused"}</div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[
-        ["Value index", totals.valueIndex.toFixed(1)], ["Outcome achievement", `${totals.outcomeProgress.toFixed(1)}%`],
-        ["Delivery confidence", `${totals.deliveryConfidence.toFixed(1)}%`], ["Reviews waiting", totals.pending],
+        ["Value index", formatFiniteFixed(totals.valueIndex, 1)], ["Outcome achievement", formatFinitePercent(totals.outcomeProgress, 1)],
+        ["Delivery confidence", formatFinitePercent(totals.deliveryConfidence, 1)], ["Reviews waiting", totals.pending],
       ].map(([label, value]) => <div key={String(label)} className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
       <section aria-labelledby="scenario-reviews-heading" className="space-y-3 rounded-lg border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatFiniteFixed } from "@/lib/formatters";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -520,7 +521,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
         />
         <MetricCard 
           title="Dividend per Share" 
-          value={mode === "VRO" ? dividendPerShare.value2024 : (dividendPerShare.value2024 * pmoMultiplier).toFixed(2)}
+          value={Number.isFinite(dividendPerShare.value2024) ? (mode === "VRO" ? dividendPerShare.value2024 : formatFiniteFixed(dividendPerShare.value2024 * pmoMultiplier, 2)) : "—"}
           change={mode === "VRO" ? dividendPerShare.change : Math.round(dividendPerShare.change * pmoMultiplier)}
           unit="p"
           icon={Euro}

@@ -3,9 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
 import { reportPeriod, type ReportUpdateDraft, type ReportUpdatePreview, type ReportUpdateRecord, type ReportUpdateReply } from "@shared/allianzReportUpdates";
+import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { formatFinitePercent } from "@/lib/formatters";
 
 const field = "w-full rounded border px-3 py-2 text-sm";
 const button = "rounded border px-3 py-2 text-sm disabled:opacity-40";
+const displayMetric = (value: string | number | null | undefined, unit?: string | null) =>
+  value == null ? "—" : formatReportedMetricValue(value, unit);
 export function AllianzReportUpdates() {
   const company = useCompanyConfig(), client = useQueryClient();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -74,10 +78,10 @@ export function AllianzReportUpdates() {
         })}>Preview changes</button>
         {preview && <div className="rounded border bg-blue-50 p-3 space-y-2" data-testid="report-update-preview"><b>{preview.period} · {preview.draft.kind} · {preview.source.unit}</b>
           <p className="text-sm">{preview.next.description}</p>
-          <dl className="grid grid-cols-2 gap-2 text-xs"><dt>Existing period result</dt><dd>{preview.before?.currentValue ?? "New period record"}</dd>
-            <dt>Proposed result</dt><dd>{preview.next.currentValue ?? "—"}</dd><dt>Target</dt><dd>{preview.next.targetValue ?? "—"}</dd>
-            <dt>Baseline</dt><dd>{preview.next.baselineValue ?? "—"} {preview.draft.baselinePeriod}</dd><dt>Directional attainment</dt>
-            <dd>{preview.next.currentValue !== null && preview.next.targetValue !== null && Number(preview.next.targetValue) > 0 ? `${preview.next.progress}%` : "—"}</dd></dl>
+          <dl className="grid grid-cols-2 gap-2 text-xs"><dt>Existing period result</dt><dd>{preview.before?.currentValue == null ? "New period record" : displayMetric(preview.before.currentValue, preview.next.unit)}</dd>
+            <dt>Proposed result</dt><dd>{displayMetric(preview.next.currentValue, preview.next.unit)}</dd><dt>Target</dt><dd>{displayMetric(preview.next.targetValue, preview.next.unit)}</dd>
+            <dt>Baseline</dt><dd>{displayMetric(preview.next.baselineValue, preview.next.unit)} {preview.draft.baselinePeriod}</dd><dt>Directional attainment</dt>
+            <dd>{preview.next.currentValue !== null && preview.next.targetValue !== null && Number(preview.next.targetValue) > 0 ? formatFinitePercent(preview.next.progress, 1) : "—"}</dd></dl>
           <p className="text-xs">Creates or updates this period’s result after approval; does not replace the original annual-report measure.</p>
           <button disabled={busy} className={button} onClick={() => void run(async () => {
             await request("", { id: submissionId, draft: preview.draft, expectedHash: preview.hash }); setPreview(null); await refresh();
@@ -98,7 +102,7 @@ function DisclosureReview({ record, canEdit, busy, reason, setReason, decide }: 
   return <details className="rounded border p-3 text-sm"><summary className="cursor-pointer">{preview.next.metricName} · {reportPeriod(preview.draft)} · {preview.draft.kind} · {record.status}</summary>
     <p className="mt-2 text-xs">Submitted by {record.submittedBy} · {new Date(record.submittedAt).toLocaleString()}</p>
     <p className="mt-2">{preview.draft.notes}</p>
-    <p className="mt-2 text-xs">Current {preview.before?.currentValue ?? "—"} → proposed {preview.next.currentValue ?? "—"} {preview.next.unit}; target {preview.next.targetValue ?? "—"}; baseline {preview.next.baselineValue ?? "—"} ({preview.draft.baselinePeriod || "—"}).</p>
+    <p className="mt-2 text-xs">Current {displayMetric(preview.before?.currentValue, preview.next.unit)} → proposed {displayMetric(preview.next.currentValue, preview.next.unit)} {preview.next.unit}; target {displayMetric(preview.next.targetValue, preview.next.unit)}; baseline {displayMetric(preview.next.baselineValue, preview.next.unit)} ({preview.draft.baselinePeriod || "—"}).</p>
     {preview.draft.sourceUrls.map(url => <a key={url} className="mt-1 block break-all text-xs text-blue-700 underline" href={url} target="_blank" rel="noreferrer">{url}</a>)}
     {record.decision ? <p className="mt-2 text-xs">{record.status} by {record.decision.actor} · {new Date(record.decision.at).toLocaleString()} · {record.decision.notes}</p> :
       canEdit && <div className="mt-3 space-y-2"><label className="text-xs">Decision reason<textarea className={field} value={reason} onChange={e => setReason(e.target.value)} /></label>

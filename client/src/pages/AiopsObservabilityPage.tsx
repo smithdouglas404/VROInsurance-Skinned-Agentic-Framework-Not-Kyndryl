@@ -44,6 +44,7 @@ import type {
   AiopsUtilizationCell, AiopsGovernanceTile,
 } from "@shared/schema";
 import { HandoffBadges } from "@/components/aiops/HandoffBadges";
+import { formatFinitePercent } from "@/lib/formatters";
 import { ResourceAllocationSummary, formatAllocationUsd } from "@/components/aiops/ResourceAllocationSummary";
 import { DataLineagePanel } from "@/components/aiops/DataLineagePanel";
 
@@ -433,10 +434,10 @@ function AutomationSection() {
                           · Target {displayAIOpsMetric(h.latencyTargetMs, allianzDemo, 200, value => `${value}ms`)}
                           · Errors {displayAIOpsMetric(h.errorRate, allianzDemo, 0.15, value => `${value}%`)}
                           · Target {displayAIOpsMetric(h.errorRateTarget, allianzDemo, 0.2, value => `${value}%`)}
-                          · Availability target {displayAIOpsMetric(h.availabilityTarget, allianzDemo, 0.999, value => `${(value * 100).toFixed(2)}%`)}
+                          · Availability target {displayAIOpsMetric(h.availabilityTarget, allianzDemo, 0.999, value => formatFinitePercent(value * 100, 2))}
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500">{displayAIOpsMetric(h.availability, allianzDemo, 0.9995, value => `${(value * 100).toFixed(2)}%`)}</span>
+                      <span className="font-mono text-[10px] text-slate-500">{displayAIOpsMetric(h.availability, allianzDemo, 0.9995, value => formatFinitePercent(value * 100, 2))}</span>
                       {h.anomaly && (
                         <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">
                           anomaly

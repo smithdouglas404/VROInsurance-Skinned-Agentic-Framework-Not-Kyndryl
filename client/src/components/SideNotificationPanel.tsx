@@ -7,6 +7,7 @@ import { useLocation } from 'wouter';
 import { useFloatingPanels } from '@/contexts/FloatingPanelContext';
 import { useCapabilities } from '@/hooks/use-capabilities';
 import { tenantFetch } from '@/lib/queryClient';
+import { formatFinitePercent } from '@/lib/formatters';
 
 interface Notification {
   id: string;
@@ -294,7 +295,7 @@ export function SideNotificationPanel() {
                 
                 <div className="flex items-center justify-between pt-2 border-t">
                   <span className="text-xs text-gray-500">
-                    Confidence: {(parseFloat(selectedNotification.confidence || '0') * 100).toFixed(0)}%
+                    Confidence: {formatFinitePercent(parseFloat(selectedNotification.confidence || '0') * 100, 0)}
                   </span>
                   {canEdit && <button
                     onClick={handleAcknowledge}

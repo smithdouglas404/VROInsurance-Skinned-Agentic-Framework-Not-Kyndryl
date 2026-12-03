@@ -19,6 +19,7 @@ import { AlertTriangle, Loader2, Sparkles } from 'lucide-react';
 import { AgentWidgetCard } from './AgentWidgetCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { formatReportedMetricValue, isUnavailableMetricValue } from "@shared/reportedMetricValue";
 import { FitText } from '@/components/FitText';
 import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
 import { tenantStreamRequestOptions } from '@/lib/queryClient';
@@ -212,12 +213,15 @@ export function GenerativeWidget({
     const chartType = object.chartType;
     const series = (object.series ?? []).filter(
       (s): s is { label: string; value: number; color?: string } =>
-        !!s && typeof s.label === 'string' && typeof s.value === 'number',
+        !!s && typeof s.label === 'string' && typeof s.value === 'number' && Number.isFinite(s.value),
     );
 
     if (chartType === 'kpi' && object.kpi) {
       const dir = object.kpi.direction;
-      const kpiValue = typeof object.kpi.value === 'string' ? object.kpi.value.trim() : '';
+      const rawKpiValue = typeof object.kpi.value === 'string' ? object.kpi.value.trim() : '';
+      const kpiValue = rawKpiValue && !isUnavailableMetricValue(rawKpiValue)
+        ? formatReportedMetricValue(rawKpiValue)
+        : '';
       if (!kpiValue) {
         return (
           <div className="flex flex-col gap-1 py-2" data-testid={`${testId}-empty-kpi`}>

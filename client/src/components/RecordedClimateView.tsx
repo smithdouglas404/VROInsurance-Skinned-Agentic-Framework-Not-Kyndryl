@@ -1,8 +1,9 @@
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { isUnavailableMetricValue } from "@shared/reportedMetricValue";
 
 const label = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
-const display = (value: unknown): string => value == null ? "Unreported" : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+const display = (value: unknown): string => value == null ? "Unreported" : isUnavailableMetricValue(value) ? "—" : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
 
 /** Generic tenants show recorded disclosures, never an interpolated actuals chart. */
 export function RecordedClimateView({ data, companyName }: { data: any; companyName: string }) {
@@ -36,8 +37,8 @@ export function RecordedClimateView({ data, companyName }: { data: any; companyN
             <h3 className="font-medium">{metric.name}</h3>
             <p>Reported value: {display(metric.value)} {metric.value == null ? "" : metric.unit || ""}</p>
             <p>Reported target: {display(metric.target)} {metric.target == null ? "" : metric.unit || ""}{metric.targetYear == null ? "" : ` by ${metric.targetYear}`}</p>
-            {metric.baseYear != null && <p>Baseline year: {metric.baseYear}</p>}
-            {metric.progress != null && <p>Recorded progress: {metric.progress}</p>}
+            {metric.baseYear != null && <p>Baseline year: {display(metric.baseYear)}</p>}
+            {metric.progress != null && <p>Recorded progress: {display(metric.progress)}</p>}
             {metric.description && <p className="mt-1 text-muted-foreground">{metric.description}</p>}
             <p className="mt-2 text-xs text-muted-foreground">Source: {display(metric.source)}</p>
           </div>)}

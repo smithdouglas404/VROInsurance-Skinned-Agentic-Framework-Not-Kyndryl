@@ -1,4 +1,5 @@
 import { useAllianzDemo } from "@/lib/useAllianzDemo";
+import { formatFiniteFixed } from "@/lib/formatters";
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -818,10 +819,10 @@ function DoraAndGateSection({
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2" data-testid="dora-tiles">
-              <DoraTile label="Deploy freq /wk"  value={dora ? dora.deploymentFrequencyPerWeek.toFixed(1) : '—'} />
-              <DoraTile label="Lead time (hrs)"  value={dora ? dora.leadTimeForChangesHours.toFixed(1) : '—'} />
-              <DoraTile label="Change failure %" value={dora ? dora.changeFailureRatePct.toFixed(1) + '%' : '—'} />
-              <DoraTile label="MTTR (min)"       value={dora ? String(Math.round(dora.meanTimeToRestoreMinutes)) : '—'} />
+              <DoraTile label="Deploy freq /wk"  value={dora ? formatFiniteFixed(dora.deploymentFrequencyPerWeek, 1) : '—'} />
+              <DoraTile label="Lead time (hrs)"  value={dora ? formatFiniteFixed(dora.leadTimeForChangesHours, 1) : '—'} />
+              <DoraTile label="Change failure %" value={dora ? formatFiniteFixed(dora.changeFailureRatePct, 1, '—') + (Number.isFinite(dora.changeFailureRatePct) ? '%' : '') : '—'} />
+              <DoraTile label="MTTR (min)"       value={dora ? formatFiniteFixed(dora.meanTimeToRestoreMinutes, 0) : '—'} />
               <div className="rounded-md border p-2 bg-white flex flex-col items-center justify-center">
                 <div className="text-[10px] text-slate-500">DORA band</div>
                 <Badge className={dora ? DORA_BAND[dora.band] : 'bg-slate-100 text-slate-500'}>

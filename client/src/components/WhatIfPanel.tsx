@@ -1,4 +1,5 @@
 import { formatCurrency } from '../lib/utils';
+import { formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -151,7 +152,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
     if (!includeTerminalIllness) complianceNotes.push('Removing terminal illness cover requires board approval and Regulatory notification.');
     if (ageDiff > 5) complianceNotes.push('Significant age expansion (+5 years) requires premium recalculation by actuarial team.');
     if (terminalMonths > 12) complianceNotes.push('Extended terminal illness period (>12 months) increases claims exposure.');
-    if (wouldHaveBeenEligible > 1000) complianceNotes.push(`Large customer expansion (${wouldHaveBeenEligible.toLocaleString()}) requires capacity review.`);
+    if (wouldHaveBeenEligible > 1000) complianceNotes.push(`Large customer expansion (${formatFiniteNumber(wouldHaveBeenEligible)}) requires capacity review.`);
     
     const annualPremiumDelta = Math.round(eligibilityChange * 125000);
     const revenueImpact = `${annualPremiumDelta > 0 ? "+" : ""}${formatCurrency(annualPremiumDelta)} annual premium`;
@@ -362,7 +363,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
                               scenarioResult.eligibilityChange < 0 ? 'text-red-600' : 
                               'text-gray-600'
                             }`}>
-                              {scenarioResult.eligibilityChange > 0 ? '+' : ''}{scenarioResult.eligibilityChange.toFixed(1)}%
+                              {Number.isFinite(scenarioResult.eligibilityChange) && scenarioResult.eligibilityChange > 0 ? '+' : ''}{formatFinitePercent(scenarioResult.eligibilityChange, 1)}
                             </span>
                           </div>
                         </div>
@@ -370,7 +371,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
                         <div className="grid grid-cols-2 gap-6">
                           <ResultMetric 
                             label="Projected Customers" 
-                            value={scenarioResult.projectedCustomers.toLocaleString()}
+                            value={formatFiniteNumber(scenarioResult.projectedCustomers)}
                             subtext={`vs ${HISTORICAL_DATA.approvedPolicies.toLocaleString()} current`}
                           />
                           <ResultMetric 
@@ -483,13 +484,13 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
                   <div className="grid grid-cols-3 gap-6">
                     <ImpactCard
                       title="Previously Rejected Customers Who Would Now Qualify"
-                      value={scenarioResult.historicalImpact.wouldHaveBeenEligible.toLocaleString()}
+                      value={formatFiniteNumber(scenarioResult.historicalImpact.wouldHaveBeenEligible)}
                       description={`Out of ${HISTORICAL_DATA.rejectedAge.toLocaleString()} age-related rejections, this many would now be eligible`}
                       trend={scenarioResult.historicalImpact.wouldHaveBeenEligible > 0 ? 'up' : 'neutral'}
                     />
                     <ImpactCard
                       title="Additional Claims Expected"
-                      value={scenarioResult.historicalImpact.additionalClaims.toLocaleString()}
+                      value={formatFiniteNumber(scenarioResult.historicalImpact.additionalClaims)}
                       description="Extra claims that would have been paid"
                       trend={scenarioResult.historicalImpact.additionalClaims > 0 ? 'warning' : 'neutral'}
                     />
@@ -669,7 +670,7 @@ function HistoricalStat({ label, value, color, isText }: { label: string; value:
     <div className="flex justify-between items-center py-2 border-b border-gray-100 last:border-0">
       <span className="text-gray-600">{label}</span>
       <span className={`font-semibold ${colors[color]}`}>
-        {isText ? value : (value as number).toLocaleString()}
+        {isText ? value : formatFiniteNumber(value)}
       </span>
     </div>
   );

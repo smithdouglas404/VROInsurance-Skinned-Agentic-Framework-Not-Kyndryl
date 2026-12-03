@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { type PMOProject, type SAFePortfolioStage } from '@/hooks/usePortfolioData';
 import { formatValueWithUnit } from '@/lib/formatters';
+import { formatFinitePercent } from '@/lib/formatters';
 import { toast } from 'sonner';
 
 interface PMOProjectWorkspaceProps {
@@ -419,7 +420,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                 </h3>
                 <p className="text-sm text-purple-800 mt-2 leading-relaxed">
                   <strong>{project.name}</strong> is currently in the <strong>{project.safeStage.replace('-', ' ')}</strong> stage 
-                  with {deliverableProgress.toFixed(0)}% deliverables complete. The project shows 
+                  with {formatFinitePercent(deliverableProgress, 0)} deliverables complete. The project shows
                   {project.status === 'green' ? ' healthy progress' : project.status === 'amber' ? ' some concerns requiring attention' : ' critical issues needing immediate action'}.
                   Flow efficiency is at {project.safe.flowEfficiency}% with velocity of {project.safe.velocity} points per iteration.
                   {project.aiSignals.length > 0 && ` Key signal: ${project.aiSignals[0].message}`}

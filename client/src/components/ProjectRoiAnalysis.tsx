@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatRoiPercent, type buildProjectRoi } from "@shared/projectRoi";
 import type { PacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { formatFiniteFixed } from "@/lib/formatters";
 
 type ProjectRoiAnalysisProps = {
   roi: ReturnType<typeof buildProjectRoi>;
@@ -49,7 +50,7 @@ export function ProjectRoiAnalysis({ roi, model }: ProjectRoiAnalysisProps) {
             <div className="rounded-lg bg-slate-50 p-4 text-center">
               <p className="text-xs text-slate-500">Modeled Payback</p>
               <p className="mt-1 text-xl font-bold text-slate-900" data-testid="project-payback">
-                {model.paybackMonths === null ? "Beyond horizon" : `${Number(model.paybackMonths.toFixed(1))} months`}
+                {model.paybackMonths === null ? "Beyond horizon" : Number.isFinite(model.paybackMonths) ? `${formatFiniteFixed(model.paybackMonths, 1)} months` : "—"}
               </p>
               <p className="mt-1 text-xs text-slate-500">Cumulative cash flow</p>
             </div>

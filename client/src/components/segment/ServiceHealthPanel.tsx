@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { BUPA_GROUP_ID } from "@shared/bupaGroupReport";
+import { formatFinitePercent } from "@/lib/formatters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -242,7 +243,7 @@ export function ServiceHealthPanel({ divisionColor, divisionName, projectIds }: 
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
                       <p className="text-[10px] uppercase tracking-wide text-gray-400">Availability</p>
                       <p className="mt-1 text-lg font-semibold text-gray-900" data-testid="text-slo-availability">
-                        {typeof selectedSlo?.availability === "number" ? `${(selectedSlo.availability * 100).toFixed(2)}%` : "—"}
+                        {typeof selectedSlo?.availability === "number" && Number.isFinite(selectedSlo.availability) ? formatFinitePercent(selectedSlo.availability * 100, 2) : "—"}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -254,7 +255,7 @@ export function ServiceHealthPanel({ divisionColor, divisionName, projectIds }: 
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
                       <p className="text-[10px] uppercase tracking-wide text-gray-400">Error Rate</p>
                       <p className="mt-1 text-lg font-semibold text-gray-900" data-testid="text-slo-errorrate">
-                        {typeof selectedSlo?.errorRate === "number" ? `${(selectedSlo.errorRate * 100).toFixed(2)}%` : "—"}
+                        {typeof selectedSlo?.errorRate === "number" && Number.isFinite(selectedSlo.errorRate) ? formatFinitePercent(selectedSlo.errorRate * 100, 2) : "—"}
                       </p>
                     </div>
                   </div>

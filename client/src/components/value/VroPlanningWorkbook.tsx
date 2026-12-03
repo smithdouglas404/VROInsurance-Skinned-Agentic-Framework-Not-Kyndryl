@@ -8,6 +8,7 @@ import {
   type WorkbookContext, type WorkbookCostReview,
 } from "@/lib/vroPlanningWorkbook";
 import { previewFocusBillingExport, validateFocusBillingMappings } from "@shared/vroFocusBilling";
+import { formatFiniteNumber } from "@/lib/formatters";
 
 type LifecycleResponse = {
   cases: { lifecycle: BusinessCaseLifecycle }[];
@@ -246,7 +247,7 @@ export function VroPlanningWorkbook({
         <div>
           <h4 className="font-semibold">Cloud &amp; AI cost proposals · {costPreview.rowCount} rows</h4>
           <p className="text-sm">Planning and source totals are kept separate. These records do not change project budgets, baselines or savings.</p>
-          <p className="text-sm">Planning: {Object.entries(costPreview.totalsByBasis.planning).map(([currency, total]) => `${currency} ${total.toLocaleString(undefined, { maximumFractionDigits: 6 })}`).join(" · ") || "—"} / Source: {Object.entries(costPreview.totalsByBasis.source).map(([currency, total]) => `${currency} ${total.toLocaleString(undefined, { maximumFractionDigits: 6 })}`).join(" · ") || "—"}</p>
+          <p className="text-sm">Planning: {Object.entries(costPreview.totalsByBasis.planning).map(([currency, total]) => `${currency} ${formatFiniteNumber(total, { maximumFractionDigits: 6 })}`).join(" · ") || "—"} / Source: {Object.entries(costPreview.totalsByBasis.source).map(([currency, total]) => `${currency} ${formatFiniteNumber(total, { maximumFractionDigits: 6 })}`).join(" · ") || "—"}</p>
         </div>
         <div className="max-h-72 overflow-auto rounded border">
           <table className="w-full text-left text-xs">
@@ -257,7 +258,7 @@ export function VroPlanningWorkbook({
               return <tr className="border-t" key={`${row.resource}-${index}`}>
                 <td className="p-2">{row.provider || costPreview.provider}</td><td className="p-2">{row.resource}</td>
                 <td className="p-2">{row.billingPeriod.start}–{row.billingPeriod.end}</td><td className="p-2">{row.currency}</td>
-                <td className="p-2">{row.cost.toLocaleString(undefined, { maximumFractionDigits: 6 })}</td><td className="p-2">{project?.name || projectId}</td>
+                <td className="p-2">{formatFiniteNumber(row.cost, { maximumFractionDigits: 6 })}</td><td className="p-2">{project?.name || projectId}</td>
                 <td className="p-2">{row.dataBasis || "source"}</td>
               </tr>;
             })}</tbody>

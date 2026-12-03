@@ -13,6 +13,7 @@ import { VroMappingPreviewRows } from "@/components/vro/VroMappingPreviewRows";
 import type { VroMappingPreviewSummary } from "@shared/vroMappingPreview";
 import { ALLIANZ_VRO_CONFIG_ID } from "@shared/vroAgent";
 import type { OpportunityGatekeeperCapture } from "@shared/opportunityGatekeeper";
+import { formatFiniteNumber } from "@/lib/formatters";
 
 type SetupResponse = {
   tokenConfigured: boolean;
@@ -879,7 +880,7 @@ export function MondayVroIntegrationView({ embedded = false }: { embedded?: bool
                     </div>
                   </div>
                   {!mappingPreviewIsCurrent && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">The board or mapping changed after this preview. Preview again before registering.</p>}
-                  {mappingPreview.limited && <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This preview reached the {mappingPreview.sourceLimit?.toLocaleString() ?? "configured"}-item safety limit. Remaining board items were not checked.</p>}
+                  {mappingPreview.limited && <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This preview reached the {mappingPreview.sourceLimit == null ? "configured" : formatFiniteNumber(mappingPreview.sourceLimit)}-item safety limit. Remaining board items were not checked.</p>}
                   <p className="text-sm text-slate-600">No source data, Business Case lifecycle state, attachments, or Finance approvals are changed by preview. Empty mapped values are left out; rows with unresolved relationships or missing measurement context are quarantined.</p>
                   <VroMappingPreviewRows rows={mappingPreview.preview} />
                 </section>

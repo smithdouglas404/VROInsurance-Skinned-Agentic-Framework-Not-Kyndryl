@@ -1,6 +1,7 @@
 import { displayValueText } from "@/lib/valuePresentation";
 import { getActiveCurrencySymbol, getActiveCurrencyConfig, cn } from '../lib/utils';
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { formatFiniteFixed } from "@/lib/formatters";
 import { parseBusinessCaseMoney as parseMoney } from "@shared/allianzBusinessCase";
 import { tenantFetch } from "@/lib/queryClient";
 import { useEffect, useState } from 'react';
@@ -1594,7 +1595,7 @@ export function BusinessCaseAssessment() {
                                       <div className="text-muted-foreground">Sev-2 (90d)</div>
                                     </div>
                                     <div className="bg-white/70 rounded p-2 text-center">
-                                      <div className="text-base font-bold">{Math.round(a.selection.blockedDeployRate * 100)}%</div>
+                                      <div className="text-base font-bold">{Number.isFinite(a.selection.blockedDeployRate) ? `${Math.round(a.selection.blockedDeployRate * 100)}%` : "—"}</div>
                                       <div className="text-muted-foreground">Gate block rate</div>
                                     </div>
                                     <div className="bg-white/70 rounded p-2 text-center">
@@ -1646,13 +1647,13 @@ export function BusinessCaseAssessment() {
                                   <div className="flex items-center justify-between">
                                     <div>
                                       <div className="text-xs text-muted-foreground">SLO headroom (tightest service)</div>
-                                      <div className="text-3xl font-bold" data-testid="aiops-headroom">{Math.round(a.resource.sloHeadroom * 100)}<span className="text-base font-normal text-muted-foreground">%</span></div>
+                                      <div className="text-3xl font-bold" data-testid="aiops-headroom">{Number.isFinite(a.resource.sloHeadroom) ? Math.round(a.resource.sloHeadroom * 100) : "—"}<span className="text-base font-normal text-muted-foreground">{Number.isFinite(a.resource.sloHeadroom) ? "%" : ""}</span></div>
                                     </div>
                                     <Badge className={`text-sm ${feasBg}`} data-testid="aiops-feasibility">
                                       {f === 'feasible' ? 'FEASIBLE' : f === 'tight' ? 'TIGHT' : 'INFEASIBLE'}
                                     </Badge>
                                   </div>
-                                  <Progress value={Math.round(a.resource.sloHeadroom * 100)} className="h-2" />
+                                  <Progress value={Number.isFinite(a.resource.sloHeadroom) ? Math.max(0, Math.min(100, Math.round(a.resource.sloHeadroom * 100))) : 0} className="h-2" />
                                   <p className="text-xs text-muted-foreground">{a.resource.headroomRationale}</p>
 
                                   {/* Utilization sparkline (12 weeks) + predicted capacity */}
@@ -1662,7 +1663,7 @@ export function BusinessCaseAssessment() {
                                       <svg viewBox="0 0 120 32" className="w-full h-8" data-testid="aiops-utilization-sparkline" aria-label="Utilization sparkline, 12 weeks">
                                         {(() => {
                                           const pts = a.resource.utilizationSparkline;
-                                          if (pts.length === 0) return null;
+                                          if (pts.length === 0 || !pts.every(Number.isFinite)) return null;
                                           const stepX = 120 / Math.max(1, pts.length - 1);
                                           const path = pts.map((y, i) => `${i === 0 ? 'M' : 'L'}${(i * stepX).toFixed(1)},${(32 - y * 30).toFixed(1)}`).join(' ');
                                           return (
@@ -1677,10 +1678,11 @@ export function BusinessCaseAssessment() {
                                     <div className="bg-white/70 rounded p-2 text-center flex flex-col justify-center">
                                       <div className="text-[10px] text-muted-foreground">Predicted capacity required</div>
                                       <div className="text-xl font-bold" data-testid="aiops-predicted-capacity">
-                                        {a.resource.predictedCapacityRequired.toFixed(2)}×
+                                        {formatFiniteFixed(a.resource.predictedCapacityRequired, 2)}{Number.isFinite(a.resource.predictedCapacityRequired) ? "×" : ""}
                                       </div>
                                       <div className="text-[10px] text-muted-foreground">
-                                        {a.resource.predictedCapacityRequired <= 1.05 ? 'within current capacity'
+                                        {!Number.isFinite(a.resource.predictedCapacityRequired) ? 'Capacity estimate unavailable'
+                                          : a.resource.predictedCapacityRequired <= 1.05 ? 'within current capacity'
                                           : `+${Math.round((a.resource.predictedCapacityRequired - 1) * 100)}% headcount/compute`}
                                       </div>
                                     </div>

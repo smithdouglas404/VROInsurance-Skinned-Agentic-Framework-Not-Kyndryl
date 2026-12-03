@@ -5,7 +5,7 @@ import { TrendingUp, TrendingDown, Info, ChevronDown, ChevronUp, Calculator, Tar
 import { cn } from '@/lib/utils';
 import { useSimulation } from '@/lib/liveSimulationEngine';
 import { usePortfolioData } from '@/hooks/usePortfolioData';
-import { formatMoney } from '@/lib/formatters';
+import { formatFiniteNumber, formatMoney } from '@/lib/formatters';
 
 interface TraceableMetricBreakdown {
   level: 'okr' | 'kr' | 'kpi' | 'project';
@@ -70,7 +70,7 @@ function buildTraceabilityChain(
   if (!okr) return null;
 
   const krChildren: TraceableMetricBreakdown[] = okr.keyResults.map(kr => {
-    const krProgress = kr.targetValue > 0
+    const krProgress = Number.isFinite(kr.currentValue) && Number.isFinite(kr.targetValue) && kr.targetValue > 0
       ? Math.min(100, Math.round((kr.currentValue / kr.targetValue) * 100))
       : 0;
 
@@ -162,7 +162,7 @@ function TraceabilityItem({ item, okrName, depth = 0 }: TraceabilityItemProps) {
           {depth === 0 ? okrName : item.name}
         </span>
         <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-          {item.level === 'project' ? `${item.value}% complete` : `${Math.round(item.value)}%`}
+          {Number.isFinite(item.value) ? item.level === 'project' ? `${formatFiniteNumber(item.value)}% complete` : `${Math.round(item.value)}%` : "—"}
         </Badge>
       </button>
       
@@ -197,8 +197,11 @@ export function VROMetricCard({ metric, index }: VROMetricCardProps) {
   const pmoProjects = portfolioData?.pmoProjects ?? [];
   
   const isPulsing = state.pulsingMetrics.includes(`vro-${metric.id}`);
-  const progressPercent = Math.min(100, (metric.currentValue / metric.targetValue) * 100);
-  const isOnTarget = metric.currentValue >= metric.targetValue * 0.9;
+  const hasMetricValues = Number.isFinite(metric.currentValue) && Number.isFinite(metric.targetValue) && metric.targetValue > 0;
+  const progressPercent = hasMetricValues
+    ? Math.min(100, (metric.currentValue / metric.targetValue) * 100)
+    : 0;
+  const isOnTarget = hasMetricValues && metric.currentValue >= metric.targetValue * 0.9;
   
   return (
     <motion.div
@@ -237,19 +240,19 @@ export function VROMetricCard({ metric, index }: VROMetricCardProps) {
                 >
                   <span className={cn(
                     "text-3xl font-bold",
-                    isOnTarget ? "text-green-600" : "text-amber-600"
+                    !hasMetricValues ? "text-gray-500" : isOnTarget ? "text-green-600" : "text-amber-600"
                   )}>
-                    {metric.currentValue}
+                    {formatFiniteNumber(metric.currentValue)}
                   </span>
                   <span className="text-lg text-gray-400">{metric.unit}</span>
                   <Badge 
                     variant="outline" 
                     className={cn(
                       "text-xs",
-                      isOnTarget ? "border-green-300 text-green-600" : "border-amber-300 text-amber-600"
+                      !hasMetricValues ? "border-gray-300 text-gray-500" : isOnTarget ? "border-green-300 text-green-600" : "border-amber-300 text-amber-600"
                     )}
                   >
-                    Target: {metric.targetValue}{metric.unit}
+                    Target: {formatFiniteNumber(metric.targetValue)}{metric.unit}
                   </Badge>
                 </motion.div>
               </div>
@@ -323,12 +326,12 @@ export function VROMetricCard({ metric, index }: VROMetricCardProps) {
                               <span className="text-sm text-gray-700">{item.source}</span>
                               <div className="flex items-center gap-3">
                                 <span className="text-sm font-medium text-gray-900">
-                                  {typeof item.value === 'number' && item.value > 100 
+                                  {typeof item.value === 'number' && Number.isFinite(item.value) && item.value > 100
                                     ? formatMoney(item.value)
-                                    : item.value}
+                                    : formatFiniteNumber(item.value)}
                                 </span>
                                 <Badge variant="outline" className="text-xs">
-                                  {item.contribution}%
+                                  {formatFiniteNumber(item.contribution)}%
                                 </Badge>
                               </div>
                             </motion.div>

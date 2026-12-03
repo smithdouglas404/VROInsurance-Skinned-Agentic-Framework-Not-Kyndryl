@@ -10,6 +10,7 @@ import { usePlanningAssumptions } from "@/hooks/usePlanningAssumptions";
 import type { PlanningAssumptionsResponse } from "@/hooks/usePlanningAssumptions";
 import { tenantFetch } from "@/lib/queryClient";
 import { formatCompactCurrency } from "@shared/compactCurrency";
+import { formatFinitePercent } from "@/lib/formatters";
 import {
   calculatePlanningScenario,
   planningAssumptionsSchema,
@@ -181,7 +182,7 @@ export function PlanningAssumptionsEditor() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
             {[
               ["5-year net benefit", money(preview.netBenefit)],
-              ["Projected ROI", `${preview.roiPercent.toFixed(1)}%`],
+              ["Projected ROI", formatFinitePercent(preview.roiPercent, 1)],
               ["NPV", money(preview.npv)],
               ["Year 1 benefit", money(preview.firstYearGrossBenefit)],
             ].map(([label, value]) => (

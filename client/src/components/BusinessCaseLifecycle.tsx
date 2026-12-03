@@ -15,6 +15,7 @@ import { DemoPersonaSwitcher } from "@/components/DemoPersonaSwitcher";
 import { AsanaOpportunityIntake } from "@/components/value/AsanaOpportunityIntake";
 import { useAsanaPlanningSync, AsanaCaseLink, linkAsanaOpportunity } from "@/components/value/AsanaPlanningSync";
 import { applyAsanaPlanningFields } from "@shared/asanaOpportunitySync";
+import { formatFiniteFixed, formatFiniteNumber, formatFinitePercent } from "@/lib/formatters";
 import type { AsanaOpportunityPreview } from "@shared/asanaProjectOpportunity";
 import { BusinessCaseProductDefinition } from "./BusinessCaseProductDefinition";
 import { Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CircleAlert, Download, FilePlus2, FileSpreadsheet, FileText, RefreshCw, Sparkles, Upload, Workflow } from "lucide-react";
@@ -1629,9 +1630,9 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
                   ["Net annual capacity value", compactMoney(result.netAnnualCapacity, financials.currency)],
                   ["Annual cash benefit", compactMoney(result.annualCashBenefit, financials.currency)],
                   ["First-year net cash", compactMoney(result.firstYearNetCash, financials.currency)],
-                  ["Payback", result.paybackMonths === null ? "Not established" : `${result.paybackMonths.toFixed(1)} months`],
+                  ["Payback", result.paybackMonths == null ? "Not established" : Number.isFinite(result.paybackMonths) ? `${formatFiniteFixed(result.paybackMonths, 1)} months` : "—"],
                 ] as const).map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value}</dd></div>)}
-              </dl><p className="mt-3 text-xs text-muted-foreground">Volume {financials.volume.toLocaleString()} · Cost per unit {compactMoney(financials.unitCost, financials.currency)} · Expected benefit {financials.expectedBenefitPct}% · Cash conversion {financials.cashConversionPct}% · Period {financials.period}</p>
+              </dl><p className="mt-3 text-xs text-muted-foreground">Volume {formatFiniteNumber(financials.volume)} · Cost per unit {compactMoney(financials.unitCost, financials.currency)} · Expected benefit {formatFinitePercent(financials.expectedBenefitPct, 1)} · Cash conversion {formatFinitePercent(financials.cashConversionPct, 1)} · Period {financials.period}</p>
             </section>;
           })()}
           {lifecycle.scenarios.length > 0 && <div className="rounded border p-3"><h3 className="mb-2 text-sm font-semibold">Saved what-if scenarios · approval unchanged</h3>{lifecycle.scenarios.map(s => {
@@ -1640,7 +1641,7 @@ export function BusinessCaseLifecycle({ view = "all", workbench = false }: { vie
             return <div key={s.id} className="border-t py-2 text-sm">
               <b>{s.name}</b> · annual cash {compactMoney(s.result.annualCashBenefit, s.inputs.currency)}
               {cashDelta !== null && <> · vs case {cashDelta >= 0 ? "+" : ""}{compactMoney(cashDelta, s.inputs.currency)}</>}
-              <div className="mt-1 text-xs text-muted-foreground">Capacity {compactMoney(s.result.netAnnualCapacity, s.inputs.currency)} · year-one net {compactMoney(s.result.firstYearNetCash, s.inputs.currency)} · payback {s.result.paybackMonths == null ? "—" : `${s.result.paybackMonths.toFixed(1)} months`}</div>
+              <div className="mt-1 text-xs text-muted-foreground">Capacity {compactMoney(s.result.netAnnualCapacity, s.inputs.currency)} · year-one net {compactMoney(s.result.firstYearNetCash, s.inputs.currency)} · payback {s.result.paybackMonths == null || !Number.isFinite(s.result.paybackMonths) ? "—" : `${formatFiniteFixed(s.result.paybackMonths, 1)} months`}</div>
             </div>;
           })}</div>}
           </div>
