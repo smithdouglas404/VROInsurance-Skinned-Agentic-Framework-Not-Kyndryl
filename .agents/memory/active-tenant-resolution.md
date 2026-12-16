@@ -17,6 +17,12 @@ Explicit request scope must reach storage reads, including secondary widgets and
 
 **How to apply:** Check a non-default company while the global default remains different. Verify nested project links, aggregate totals and benchmark ownership, not only the main company response.
 
+When the user identifies the tenant currently in scope, treat that tenant as authoritative; do not replace it with the global active tenant reported by an unscoped endpoint. Use the identified tenant's explicit config ID for data checks and clearly distinguish a browser-pinned tenant from the global default.
+
+**Why:** The global default can differ from the tenant shown in the user's browser, and using it caused an irrelevant MetLife check while the user was working in Pacífico.
+
+**How to apply:** Carry the user's stated tenant through all queries and debugging. If a global endpoint disagrees, report that only as a separate diagnostic, not as the current screen's tenant.
+
 Persist an explicit `?tenant=<id>` pin in `sessionStorage`, never `localStorage`.
 Without a URL pin or same-tab session pin, resolve the company's current applied
 configuration.
