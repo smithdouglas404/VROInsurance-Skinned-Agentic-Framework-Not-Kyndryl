@@ -102,3 +102,9 @@ test("Investment, Go/No-Go and Stakeholders remain present while pipeline/AI sec
       `${tab} stays an optional assessment tab`);
   }
 });
+
+test("Business Case empty state describes prospective work instead of in-flight projects", () => {
+  assert.match(assessmentUi, /No prospective Business Cases are recorded yet/);
+  assert.match(assessmentUi, /This screen is for proposed work, not in-flight delivery projects/);
+  assert.doesNotMatch(assessmentUi, /pacifico-business-case-projects|business-case-projects/);
+});

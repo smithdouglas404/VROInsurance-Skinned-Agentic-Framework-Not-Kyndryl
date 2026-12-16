@@ -813,6 +813,11 @@ export function BusinessCaseAssessment() {
 
         <TabsContent value="cases" className="space-y-4 mt-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+            {BUSINESS_CASES.length === 0 && (
+              <div className="sm:col-span-2 xl:col-span-3 2xl:col-span-4 rounded-lg border border-dashed bg-white p-5 text-sm text-muted-foreground" data-testid="empty-business-cases">
+                No prospective Business Cases are recorded yet. This screen is for proposed work, not in-flight delivery projects.
+              </div>
+            )}
             {BUSINESS_CASES.map((bc) => {
               const gng = goNoGoSummary(bc);
               const stk = stakeholderSummary(bc);

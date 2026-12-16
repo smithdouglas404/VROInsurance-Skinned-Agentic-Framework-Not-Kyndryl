@@ -5,6 +5,12 @@ description: Keep opportunity assessment, business-case approval, project creati
 
 An assessed Project Opportunity is the required source for every new strategic Business Case. Do not create a tracked Business Case directly; ordinary projects may still exist without an Opportunity or Business Case. Only an approved Business Case creates a new project or links to an existing one.
 
+Business Cases represent forward-looking initiatives that may become projects; do not populate their pipeline by copying the in-flight project portfolio. Only link a current project when the owner explicitly chooses it for value tracking.
+
+**Why:** The owner clarified that Pacífico's Business Cases should represent projects that might be coming, not the projects already underway. Treating the existing portfolio as the missing cases conflates project delivery with investment approval.
+
+**How to apply:** Keep prospective Business Case candidates in the Opportunity → Business Case flow. Do not use a current-project list as a substitute for case records or infer that active projects belong in the case pipeline.
+
 Separate record workspaces must expose the capture, skill review, unanswered questions and human-gated transitions—not just a read-only summary. A use case is a type of project, not an alternative entity outside the project lifecycle. Removing unrelated create actions must not remove governed Opportunity → Business Case or Business Case → Project actions.
 
 **Why:** The owner corrected the Business Case design because it omitted required capture and human-in-the-loop progression despite retaining the visual tabs.
