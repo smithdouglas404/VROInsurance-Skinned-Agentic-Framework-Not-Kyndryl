@@ -784,7 +784,7 @@ export function BusinessCaseAssessment() {
             AI-Powered Analysis
           </Badge>
           <Badge variant="outline" className="gap-1">
-            {BUSINESS_CASES.length} Active Cases
+            {BUSINESS_CASES.length} Business Cases
           </Badge>
         </div>
       </div>
@@ -877,10 +877,13 @@ export function BusinessCaseAssessment() {
                             const a = aiopsByCase[bc.id];
                             if (!a) return null;
                             const v = a.selection.verdict;
-                            const cls = v === 'redesign' ? 'bg-red-100 text-red-700 border-red-200'
+                            const notAssessed = a.source === 'none';
+                            const cls = notAssessed ? 'bg-slate-100 text-slate-700 border-slate-200'
+                              : v === 'redesign' ? 'bg-red-100 text-red-700 border-red-200'
                               : v === 're-evaluate' ? 'bg-amber-100 text-amber-700 border-amber-200'
                               : 'bg-green-100 text-green-700 border-green-200';
-                            const label = v === 'redesign' ? 'OpRisk: Redesign'
+                            const label = notAssessed ? 'OpRisk: Not assessed'
+                              : v === 'redesign' ? 'OpRisk: Redesign'
                               : v === 're-evaluate' ? 'OpRisk: Re-evaluate'
                               : 'OpRisk: Proceed';
                             return (
@@ -893,13 +896,16 @@ export function BusinessCaseAssessment() {
                                       data-testid={`badge-oprisk-${bc.id}`}
                                     >
                                       <Activity size={10} className="mr-1" />
-                                      {label} · {a.selection.operationalRiskScore}
+                                      {notAssessed ? label : `${label} · ${a.selection.operationalRiskScore}`}
                                     </Badge>
                                   </TooltipTrigger>
                                   <TooltipContent className="max-w-xs">
-                                    <p className="text-xs font-semibold mb-1">Operational risk score: {a.selection.operationalRiskScore}/100</p>
+                                    <p className="text-xs font-semibold mb-1">
+                                      {notAssessed ? "Operational risk has not been assessed" : `Operational risk score: ${a.selection.operationalRiskScore}/100`}
+                                    </p>
                                     <p className="text-[11px] text-muted-foreground">
-                                      {a.source === 'telemetry' ? 'From live AIOps telemetry' :
+                                      {notAssessed ? a.selection.drivers[0] :
+                                       a.source === 'telemetry' ? 'From live AIOps telemetry' :
                                        a.source === 'portfolio-modeled' ? companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? 'Linked-project delivery status' : 'Modeled from linked-project status' :
                                        'No linked services or projects'}
                                     </p>
@@ -1502,12 +1508,17 @@ export function BusinessCaseAssessment() {
                             );
                           }
                           if (a.source === 'none') {
+                            const planningOnly = a.selection.drivers.some((driver) => driver.startsWith("Prospective project is in planning"));
                             return (
                               <div className="p-6 border border-dashed rounded-lg text-center space-y-3" data-testid="aiops-empty">
                                 <Activity size={28} className="mx-auto text-muted-foreground" />
-                                <p className="text-sm font-medium">No linked services for this business case</p>
+                                <p className="text-sm font-medium">
+                                  {planningOnly ? "Operational risk is not assessed for this proposed project" : "No linked services for this business case"}
+                                </p>
                                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                                  Link this business case to projects in the portfolio (and register their services in Observability) to compute operational risk and SLO headroom.
+                                  {planningOnly
+                                    ? "This project has not started and has no delivery history or service telemetry. Assess delivery risk after the sponsor approves a baseline and operational services are established."
+                                    : "Link this business case to projects in the portfolio (and register their services in Observability) to compute operational risk and SLO headroom."}
                                 </p>
                                 <div className="flex items-center justify-center gap-2 pt-1">
                                   <a
@@ -1515,7 +1526,7 @@ export function BusinessCaseAssessment() {
                                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded border border-[var(--color-brand-primary)] text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white transition-colors"
                                     data-testid="link-aiops-link-projects"
                                   >
-                                    Link projects <ArrowRight size={12} />
+                                    {planningOnly ? "Review proposed projects" : "Link projects"} <ArrowRight size={12} />
                                   </a>
                                   <a
                                     href="/operational-health"
@@ -1536,7 +1547,9 @@ export function BusinessCaseAssessment() {
                           const feasBg = f === 'infeasible' ? 'bg-red-50 border-red-200 text-red-800'
                             : f === 'tight' ? 'bg-amber-50 border-amber-200 text-amber-800'
                             : 'bg-green-50 border-green-200 text-green-800';
-                          const sourceLabel = a.source === 'telemetry'
+                          const sourceLabel = a.source === 'none'
+                            ? 'Source: not assessed; no delivery history or service telemetry is available'
+                            : a.source === 'telemetry'
                             ? 'Source: live AIOps telemetry (incidents, deploy gates, SLO state, last 90 days)'
                             : companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? 'Source: linked-project portfolio status' : 'Source: modeled from linked-project portfolio status (no service-level telemetry available for this tenant yet)';
                           return (

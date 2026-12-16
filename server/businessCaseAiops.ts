@@ -732,6 +732,51 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
     };
   }
 
+  // A prospective planning record has no delivery health to score yet. Do not
+  // treat missing predictability/flow as healthy defaults and show "Proceed 0".
+  const planningOnlyWithoutSignals = matchedProjects.length > 0 && matchedProjects.every((project) =>
+    (project.status || "").toLowerCase() === "planning" &&
+    project.predictability == null &&
+    project.flowEfficiency == null &&
+    project.budgetSpent == null &&
+    (project.scopeDelivered == null || project.scopeDelivered === 0) &&
+    ((project as any).deliverablesDone == null || (project as any).deliverablesDone === 0),
+  );
+  if (planningOnlyWithoutSignals) {
+    const projectCitations: BusinessCaseAiopsCitation[] = matchedProjects.slice(0, 8).map((project) => ({
+      kind: "project",
+      id: project.id,
+      label: project.name,
+      href: projectHref(project.id),
+      severity: project.status ?? null,
+    }));
+    return {
+      businessCaseId,
+      hasLinkedServices: false,
+      source: "none",
+      selection: {
+        operationalRiskScore: 0,
+        verdict: "proceed",
+        sev1Count: 0,
+        sev2Count: 0,
+        sev3Count: 0,
+        blockedDeployRate: 0,
+        sloBreaches: 0,
+        drivers: ["Prospective project is in planning; delivery risk is not assessed because there is no delivery history or service telemetry."],
+        citations: projectCitations,
+      },
+      resource: {
+        sloHeadroom: 0,
+        feasibility: "tight",
+        headroomRationale: "Not assessed; the proposed project has no delivery history or linked service-level telemetry.",
+        utilizationSparkline: new Array<number>(SPARKLINE_WEEKS).fill(0),
+        predictedCapacityRequired: 1,
+        affectedServices: [],
+        citations: projectCitations,
+      },
+    };
+  }
+
   // ── Path C: matched projects but no services — portfolio-modeled fallback ─
   // Project citations let the UI link from "modeled drivers" back to the
   // actual project rows so reviewers can verify the underlying data.
