@@ -58,7 +58,7 @@ export function readStoredExecutiveSections(record: {
         ...card,
         name: text(card.name, card.label),
         delta: text(card.delta, [recordedValue, text(card.source)].filter(Boolean).join(" · ")),
-        status: (["on-track", "at-risk", "off-track"].includes(String(card.status)) ? card.status : "at-risk") as "on-track" | "at-risk" | "off-track",
+        status: (["on-track", "at-risk", "off-track", "reported"].includes(String(card.status)) ? card.status : "at-risk") as "on-track" | "at-risk" | "off-track" | "reported",
       };
     }),
   };

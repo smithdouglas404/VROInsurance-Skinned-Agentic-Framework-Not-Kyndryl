@@ -821,6 +821,9 @@ export function BusinessCaseAssessment() {
             {BUSINESS_CASES.map((bc) => {
               const gng = goNoGoSummary(bc);
               const stk = stakeholderSummary(bc);
+              const firstOpenGate = [...bc.goNoGoCriteria]
+                .filter((criterion) => criterion.status !== "met")
+                .sort((left, right) => left.score - right.score)[0];
               return (
                 <motion.div
                   key={bc.id}
@@ -924,10 +927,10 @@ export function BusinessCaseAssessment() {
                             <Tooltip>
                               <TooltipTrigger>
                                 <span className={`font-medium ${gng.weightedScore == null ? 'text-muted-foreground' : gng.weightedScore >= 75 ? 'text-green-600' : gng.weightedScore >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
-                                  {gng.weightedScore == null ? "Go/No-Go: Not assessed" : `Go/No-Go: ${gng.metCount}/${gng.totalCount}`}
+                                  {gng.weightedScore == null ? "Go/No-Go: Not assessed" : `Go/No-Go: ${gng.metCount}/${gng.totalCount} · ${gng.weightedScore}%`}
                                 </span>
                               </TooltipTrigger>
-                              <TooltipContent><p>{gng.weightedScore == null ? "No owner-reviewed criteria are recorded." : `Weighted score: ${gng.weightedScore}%`}</p></TooltipContent>
+                              <TooltipContent><p>{gng.weightedScore == null ? "No owner-reviewed criteria are recorded." : `Initial planning score: ${gng.weightedScore}%. It is not an owner decision or executive approval.`}</p></TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         </div>
@@ -938,6 +941,18 @@ export function BusinessCaseAssessment() {
                           <span className="text-gray-400">{stk.pending}</span>
                           <Users size={10} className="text-muted-foreground" />
                         </div>
+                      </div>
+                      <div className="mt-2 border-t border-dashed pt-2 text-[10px] leading-relaxed text-muted-foreground">
+                        <span className="font-semibold text-indigo-800">Executive assessment:</span>{" "}
+                        {bc.npv == null
+                          ? "Validate the value model before review."
+                          : bc.npv < 0
+                            ? "Refine the financial case before review."
+                            : gng.weightedScore != null && gng.weightedScore >= 72 && gng.metCount >= 3
+                              ? "Prepare for formal review after owner validation."
+                              : "Continue validating the case-specific open gates."}{" "}
+                        {firstOpenGate && <span>First open gate: {firstOpenGate.criterion}. </span>}
+                        <span className="font-medium text-slate-600">Decision not submitted.</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -1125,6 +1140,41 @@ export function BusinessCaseAssessment() {
                                   {assessed ? `${score}%` : "—"}
                                 </div>
                               </div>
+                            </div>
+                          );
+                        })()}
+
+                        {(() => {
+                          const summary = goNoGoSummary(selectedCase);
+                          const score = summary.weightedScore ?? 0;
+                          const gaps = [...selectedCase.goNoGoCriteria]
+                            .filter((criterion) => criterion.status !== "met")
+                            .sort((left, right) => left.score - right.score)
+                            .slice(0, 2);
+                          const hasNegativeNpv = selectedCase.npv != null && selectedCase.npv < 0;
+                          const recommendation = hasNegativeNpv
+                            ? "Revise the financial case before requesting executive review."
+                            : score >= 72 && summary.metCount >= 3
+                              ? "Prepare the case for formal executive review after sponsor and control-owner validation."
+                              : "Continue case-specific validation before formal executive review.";
+                          const gapSummary = gaps.length
+                            ? gaps.map((criterion) => `${criterion.criterion} (${criterion.score}%)`).join("; ")
+                            : "No unmet modeled gates; formal review is still required.";
+                          return (
+                            <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-4 space-y-2" data-testid="draft-executive-assessment">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold text-indigo-950">Draft executive assessment</h3>
+                                <Badge variant="outline" className="border-indigo-300 bg-white text-indigo-800">Formal decision not submitted</Badge>
+                              </div>
+                              <p className="text-sm font-medium text-indigo-950">{recommendation}</p>
+                              <p className="text-xs leading-relaxed text-indigo-900">
+                                This case scores {score}% across {summary.totalCount} weighted gates, with {summary.metCount} met.
+                                Planning estimates: ROI {selectedCase.expectedRoi || "not available"}, NPV {selectedCase.npvLabel || "not valued"}, and payback {selectedCase.paybackPeriod || "not valued"}.
+                                The main open gates are {gapSummary}
+                              </p>
+                              <p className="text-xs text-indigo-800">
+                                Advisory planning assessment only. It is not an executive approval or funding authorization.
+                              </p>
                             </div>
                           );
                         })()}

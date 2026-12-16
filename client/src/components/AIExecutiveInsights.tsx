@@ -66,7 +66,7 @@ interface ExecutiveInsight {
   }>;
   kpiHighlights: Array<{
     name: string;
-    status: 'on-track' | 'at-risk' | 'off-track';
+    status: 'on-track' | 'at-risk' | 'off-track' | 'reported';
     delta: string;
   }>;
   generatedAt: string;
@@ -145,10 +145,11 @@ const priorityColors = {
 const kpiStatusColors = {
   'on-track': 'text-emerald-600 bg-emerald-50',
   'at-risk': 'text-amber-600 bg-amber-50',
-  'off-track': 'text-red-600 bg-red-50'
+  'off-track': 'text-red-600 bg-red-50',
+  reported: 'text-slate-700 bg-slate-100'
 };
 
-const EXECUTIVE_INSIGHTS_CACHE_REVISION = "complete-executive-copy-v3";
+const EXECUTIVE_INSIGHTS_CACHE_REVISION = "pacifico-reported-executive-data-v4";
 
 export function AIExecutiveInsights({ defaultExpanded = false }: { defaultExpanded?: boolean } = {}) {
   const [, setLocation] = useLocation();

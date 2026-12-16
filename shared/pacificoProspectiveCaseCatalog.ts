@@ -319,6 +319,86 @@ export const PACIFICO_PROSPECTIVE_CASES: PacificoProspectiveCaseSpec[] = [
   },
 ];
 
+export type PacificoGoNoGoSignal =
+  | "strategicFit"
+  | "financial"
+  | "controlReadiness"
+  | "deliveryReadiness"
+  | "measurementReadiness";
+
+export type PacificoGoNoGoGate = {
+  criterion: string;
+  signal: PacificoGoNoGoSignal;
+  weight: number;
+  evidence?: string;
+};
+
+export const PACIFICO_GO_NO_GO_PROFILES: Record<string, PacificoGoNoGoGate[]> = {
+  "sme-multirisk-digital-underwriting": [
+    { criterion: "SME quote-to-bind and renewal demand", signal: "strategicFit", weight: 20 },
+    { criterion: "Incremental premium and retention economics", signal: "financial", weight: 25 },
+    { criterion: "Underwriting appetite and broker evidence", signal: "controlReadiness", weight: 25, evidence: "Confirm delegated underwriting limits, minimum property evidence, and broker-submission quality before pilot." },
+    { criterion: "Broker cohort and digital integration readiness", signal: "deliveryReadiness", weight: 15, evidence: "A broker cohort and integration owner are proposed; neither has been assigned." },
+    { criterion: "Quote time and renewal baseline", signal: "measurementReadiness", weight: 15, evidence: "Record quote-to-bind time and renewal retention by channel before setting a target." },
+  ],
+  "motor-repair-settlement": [
+    { criterion: "Motor claim hand-off experience", signal: "strategicFit", weight: 20 },
+    { criterion: "Repair-to-settlement cost and cycle-time case", signal: "financial", weight: 25 },
+    { criterion: "Coverage exceptions and payment audit", signal: "controlReadiness", weight: 25, evidence: "Preserve human review for coverage exceptions and audit a sample of automated settlements." },
+    { criterion: "Workshop network and estimate readiness", signal: "deliveryReadiness", weight: 15, evidence: "Validate participating workshops, estimate standards, and service-level reporting before pilot." },
+    { criterion: "Claim-cycle and repeat-contact baseline", signal: "measurementReadiness", weight: 15, evidence: "Separate existing fast notification/payment results from the proposed repair-stage measures." },
+  ],
+  "commercial-property-climate-prevention": [
+    { criterion: "Climate resilience in commercial property", signal: "strategicFit", weight: 20 },
+    { criterion: "Loss-prevention value versus pilot cost", signal: "financial", weight: 20 },
+    { criterion: "Actuarial model validation and underwriting use", signal: "controlReadiness", weight: 25, evidence: "Validate exposure inputs and model use before any underwriting or pricing decision." },
+    { criterion: "Location data and pilot cohort readiness", signal: "deliveryReadiness", weight: 20, evidence: "Confirm geographic coverage, construction attributes, and a policyholder cohort for the pilot." },
+    { criterion: "Exposure and loss comparison baseline", signal: "measurementReadiness", weight: 15, evidence: "Agree a comparison design with Actuarial and Finance; do not infer avoided losses from modeled exposure." },
+  ],
+  "renta-particular-retirement-service": [
+    { criterion: "Retirement-product growth and customer need", signal: "strategicFit", weight: 20 },
+    { criterion: "Renta Particular conversion and servicing economics", signal: "financial", weight: 20 },
+    { criterion: "Advice boundary, suitability, and disclosures", signal: "controlReadiness", weight: 25, evidence: "Confirm whether each journey step is information or advice and retain required suitability evidence." },
+    { criterion: "Application and beneficiary-service readiness", signal: "deliveryReadiness", weight: 15, evidence: "Map the application, beneficiary-change, and post-sale service hand-offs before build." },
+    { criterion: "Completion and persistency baseline", signal: "measurementReadiness", weight: 20, evidence: "Establish application completion and policy persistency by product before defining improvement targets." },
+  ],
+  "vida-individual-suitability-onboarding": [
+    { criterion: "Individual-life product diversification", signal: "strategicFit", weight: 20 },
+    { criterion: "Protection and savings contribution model", signal: "financial", weight: 20 },
+    { criterion: "Suitability, disclosure, and customer outcomes", signal: "controlReadiness", weight: 25, evidence: "Require product-specific suitability, disclosure, and conduct review across both agent and digital channels." },
+    { criterion: "Digital channel and agent hand-off readiness", signal: "deliveryReadiness", weight: 15, evidence: "Test channel hand-offs and exception ownership with representative life applications." },
+    { criterion: "Application quality and policy persistency baseline", signal: "measurementReadiness", weight: 20, evidence: "Set a baseline for suitable completion and early persistency; conversion alone is not a success measure." },
+  ],
+  "vida-credito-coverage-continuity": [
+    { criterion: "Vida Crédito growth and coverage continuity", signal: "strategicFit", weight: 20 },
+    { criterion: "Partner renewal and contribution economics", signal: "financial", weight: 25 },
+    { criterion: "Policy identity and reconciliation controls", signal: "controlReadiness", weight: 25, evidence: "Agree policy identifiers, reconciliation tolerances, correction ownership, and customer-notice controls." },
+    { criterion: "Partner exchange and exception readiness", signal: "deliveryReadiness", weight: 15, evidence: "Pilot one partner integration and define ownership for unmatched or late-arriving policy events." },
+    { criterion: "Coverage continuity and reconciliation baseline", signal: "measurementReadiness", weight: 15, evidence: "Measure continuity and reconciliation exceptions by partner before setting service targets." },
+  ],
+  "eps-member-onboarding-navigation": [
+    { criterion: "EPS member access and onboarding experience", signal: "strategicFit", weight: 20 },
+    { criterion: "Activation and service-efficiency economics", signal: "financial", weight: 20 },
+    { criterion: "Health-data consent and privacy controls", signal: "controlReadiness", weight: 25, evidence: "Validate plan-level content, consent, access, and handling of sensitive health information." },
+    { criterion: "Employer enrollment and support capacity", signal: "deliveryReadiness", weight: 20, evidence: "Confirm employer data owners, enrollment windows, and member-support capacity for the pilot." },
+    { criterion: "Activation and first-contact baseline", signal: "measurementReadiness", weight: 15, evidence: "Measure activation and first-contact resolution by plan before defining success." },
+  ],
+  "eps-complex-care-navigation": [
+    { criterion: "EPS care navigation and member outcomes", signal: "strategicFit", weight: 20 },
+    { criterion: "Care-coordination benefit against service cost", signal: "financial", weight: 20 },
+    { criterion: "Clinical governance, consent, and safety review", signal: "controlReadiness", weight: 30, evidence: "Obtain clinical ownership, consent rules, escalation pathways, and a supervised pilot protocol." },
+    { criterion: "Care-team and provider capacity for pilot", signal: "deliveryReadiness", weight: 15, evidence: "Confirm care-team capacity and provider participation for the selected pathway." },
+    { criterion: "Follow-up and avoidable hand-off baseline", signal: "measurementReadiness", weight: 15, evidence: "Define cohort and comparison measures with Clinical, Actuarial, and Finance before attributing outcomes." },
+  ],
+  "eps-provider-quality-coordination": [
+    { criterion: "Provider access and EPS service quality", signal: "strategicFit", weight: 20 },
+    { criterion: "Referral completion and service-cost model", signal: "financial", weight: 20 },
+    { criterion: "Provider data definitions and contract controls", signal: "controlReadiness", weight: 25, evidence: "Agree provider-level data definitions, lineage, contract terms, and review rights." },
+    { criterion: "Network coverage and capacity-data readiness", signal: "deliveryReadiness", weight: 20, evidence: "Validate provider coverage and data freshness before using capacity indicators to route care." },
+    { criterion: "Referral completion and access baseline", signal: "measurementReadiness", weight: 15, evidence: "Set a provider and referral baseline; distinguish measured appointment availability from stale capacity feeds." },
+  ],
+};
+
 export type PacificoCashflowYear = { year: number; grossBenefitM: number; operatingCostM: number; netBenefitM: number };
 
 export function calculatePacificoCaseFinancials(spec: Pick<

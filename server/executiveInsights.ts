@@ -16,6 +16,7 @@ import { getGroundedFacts } from "./documentGrounding";
 import { readStoredExecutiveSections } from "./storedExecutiveInsight";
 import { buildBupaDemoOverview, buildBupaGroupOverview, needsBupaDemoOverview } from "./bupaDemoExecutiveOverview";
 import { BUPA_GROUP_ID } from "../shared/bupaGroupReport";
+import { PACIFICO_CONFIG_ID } from "../shared/pacificoProspectiveCaseCatalog";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -59,7 +60,7 @@ const ExecutiveInsightSchema = z.object({
   })).max(4),
   kpiHighlights: z.array(z.object({
     name: z.string(),
-    status: z.enum(['on-track', 'at-risk', 'off-track']),
+    status: z.enum(['on-track', 'at-risk', 'off-track', 'reported']),
     delta: z.string()
   })).max(6)
 });
@@ -108,7 +109,7 @@ export interface ExecutiveInsight {
   }>;
   kpiHighlights: Array<{
     name: string;
-    status: 'on-track' | 'at-risk' | 'off-track';
+    status: 'on-track' | 'at-risk' | 'off-track' | 'reported';
     delta: string;
   }>;
   generatedAt: string;
@@ -486,7 +487,17 @@ async function attachGroundedEvidence(insight: ExecutiveInsight, configId: strin
   const companyName = companyOverview?.companyName || "the company";
   const reStrategyBrief = buildReStrategyBrief(configId, companyName);
   const briefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
-  const guarded = groundExecutiveInsight(insight, evidenceText, summarizeExecutivePortfolio(companyName, projects));
+  const portfolioCounts = summarizeProjectStatuses(projects);
+  const pacificoReportEvidence = configId === PACIFICO_CONFIG_ID
+    ? [
+        "Pacífico FY2025 Integrated Annual Report: net premiums S/ 5,425M; consolidated net income S/ 876.2M; market share 22.6%.",
+        "Pacífico FY2025 segment disclosures: EPS premiums grew 5.2%; EPS market share 42.3%; Life segment net income S/ 552.6M; General insurance net income more than S/ 143M.",
+        "Pacífico FY2025 operating disclosures: half of minor motor claims were declared in under five minutes; one-click journeys reduced payment time from days to hours.",
+        `Current Pacífico portfolio rollup: ${portfolioCounts.total} projects; ${portfolioCounts.byStatus["on-track"] ?? 0} on track; ${portfolioCounts.byStatus["at-risk"] ?? 0} at risk; ${portfolioCounts.byStatus.critical ?? 0} critical; ${portfolioCounts.planning} planning; health score ${portfolioCounts.healthScore ?? "not available"}% across ${portfolioCounts.assessed} assessed projects.`,
+      ].join("\n")
+    : "";
+  const narrativeEvidence = [evidenceText, pacificoReportEvidence].filter(Boolean).join("\n");
+  const guarded = groundExecutiveInsight(insight, narrativeEvidence, summarizeExecutivePortfolio(companyName, projects));
   const merged = mergeEvidenceCards(guarded, briefs, reStrategyBrief, new Set(projects.filter(p => p.configId === configId).map(p => p.id)));
   return reStrategyBrief ? { ...merged, reStrategyBrief } : merged;
 }
@@ -624,13 +635,13 @@ Generate a JSON response with this exact structure:
   "kpiHighlights": [
     {
       "name": "KPI name (must be a KPI/metric named in the context)",
-      "status": "on-track" | "at-risk" | "off-track",
-      "delta": "Value-vs-target derived ONLY from the KPI's value and target as printed in the context (e.g. current 92 vs target 95). Do NOT invent a change figure the context does not support."
+      "status": "on-track" | "at-risk" | "off-track" | "reported",
+      "delta": "Value-vs-target derived ONLY from the KPI's value and target as printed in the context. Use reported when a source-backed figure has no target comparison."
     }
   ]
 }
 
-Provide only risks, opportunities, recommendations, and KPI highlights supported by the supplied evidence, up to the schema maximums. Do not fill slots when evidence is absent.
+Provide only risks, opportunities, recommendations, and KPI highlights supported by the supplied evidence, up to the schema maximums. Use the reported KPI status when a source-backed figure has no target comparison. Do not fill slots when evidence is absent.
 Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.
 REMINDER: Every number in your entire response must be copied or directly derived from the context above. If a figure is not in the context, describe it in words instead of inventing a value.`;
 

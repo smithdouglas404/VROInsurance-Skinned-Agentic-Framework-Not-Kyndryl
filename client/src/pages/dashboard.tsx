@@ -39,6 +39,7 @@ import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
 import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { getReportedAustraliaProfitSubset } from "@shared/divisionFinancialDisclosure";
+import { PACIFICO_CONFIG_ID } from "@shared/pacificoProspectiveCaseCatalog";
 import { colors } from "@/lib/designTokens";
 import { Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
@@ -401,7 +402,7 @@ function DashboardContent() {
               summary="Portfolio health & recommendations"
               data-testid="collapsible-executive-insights"
             >
-              <AIExecutiveInsights />
+              <AIExecutiveInsights defaultExpanded={configId === PACIFICO_CONFIG_ID} />
             </CollapsibleSection>
 
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
@@ -563,7 +564,7 @@ function DashboardContent() {
             {isBupa && configId!==BUPA_GROUP_ID && <Link className="inline-flex rounded border bg-white px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50" href={`/dashboard?tab=segments&tenant=${BUPA_GROUP_ID}`}>View Bupa Group annual-report revenue</Link>}
             {!showBupaSegments && <><SavedTenantRecords module="projects" />
             {/* AI Executive Intelligence - Portfolio-level insights */}
-            <AIExecutiveInsights />
+             <AIExecutiveInsights defaultExpanded={configId === PACIFICO_CONFIG_ID} />
             </>}
 
             {/* Reportable Segments & Corporate Functions Overview */}

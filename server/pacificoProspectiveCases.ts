@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   businessCases,
   dependencies,
@@ -15,6 +15,7 @@ import {
 import {
   calculatePacificoCaseFinancials,
   PACIFICO_CONFIG_ID,
+  PACIFICO_GO_NO_GO_PROFILES,
   PACIFICO_PROSPECTIVE_CASES,
   PACIFICO_REPORTS,
   type PacificoDivisionKey,
@@ -56,41 +57,32 @@ function caseValues(spec: PacificoProspectiveCaseSpec, divisionId: string) {
     : spec.division === "life"
       ? "Grow protection and retirement products through convenient, suitable journeys"
       : "Grow and diversify general insurance through responsive distribution and claims";
-  const criteria = [
-    {
-      criterion: "Evidence-backed strategic fit",
-      weight: 25,
-      score: spec.strategicFit,
-      evidence: spec.reportBasis,
-    },
-    {
-      criterion: "Indicative five-year economics",
-      weight: 25,
-      score: Math.max(25, Math.min(88, Math.round(58 + financials.roiPct * 0.22))),
-      evidence: `Planning scenario: S/ ${spec.investmentM.toFixed(1)}M initial investment, S/ ${spec.annualGrossBenefitM.toFixed(1)}M mature annual gross benefit, and S/ ${spec.annualOperatingCostM.toFixed(1)}M annual operating cost. Not an approved forecast.`,
-    },
-    {
-      criterion: "Control and regulatory design",
-      weight: 20,
-      score: spec.controlReadiness,
-      evidence: "Initial planning assessment only; Compliance, actuarial, privacy, and control owners must validate the applicable requirements.",
-    },
-    {
-      criterion: "Delivery feasibility",
-      weight: 15,
-      score: spec.deliveryReadiness,
-      evidence: "Proposed scope and duration only; delivery capacity, architecture, and accountable owners are not yet confirmed.",
-    },
-    {
-      criterion: "Outcome measurement readiness",
-      weight: 15,
-      score: spec.measurementReadiness,
-      evidence: `${spec.measure} is a proposed measure. Baseline, target, and data owner require confirmation.`,
-    },
-  ].map((criterion) => ({
-    ...criterion,
-    status: criterion.score >= 72 ? "met" : criterion.score >= 45 ? "partial" : "not-met",
-  }));
+  const gateProfile = PACIFICO_GO_NO_GO_PROFILES[spec.slug];
+  if (!gateProfile || gateProfile.length !== 5 || gateProfile.reduce((sum, gate) => sum + gate.weight, 0) !== 100) {
+    throw new Error(`Missing or invalid Go/No-Go profile for ${spec.slug}.`);
+  }
+  const signalScores = {
+    strategicFit: spec.strategicFit,
+    financial: Math.max(20, Math.min(88, Math.round(55 + financials.npvM / spec.investmentM * 110))),
+    controlReadiness: spec.controlReadiness,
+    deliveryReadiness: spec.deliveryReadiness,
+    measurementReadiness: spec.measurementReadiness,
+  };
+  const criteria = gateProfile.map((gate) => {
+    const score = signalScores[gate.signal];
+    const evidence = gate.signal === "strategicFit"
+      ? gate.evidence || spec.reportBasis
+      : gate.signal === "financial"
+        ? `Five-year planning scenario: S/ ${spec.investmentM.toFixed(1)}M initial investment; ROI ${financials.roiPct.toFixed(1)}%; NPV S/ ${financials.npvM.toFixed(2)}M; IRR ${financials.irrPct?.toFixed(1) ?? "not calculable"}%; payback ${financials.paybackMonths == null ? "beyond five years" : `${financials.paybackMonths.toFixed(1)} months`}. Assumptions are not an approved forecast.`
+        : gate.evidence || `${spec.measure}; the baseline, target, owner, and evidence source remain to be validated.`;
+    return {
+      criterion: gate.criterion,
+      weight: gate.weight,
+      score,
+      evidence,
+      status: score >= 72 ? "met" : score >= 45 ? "partial" : "not-met",
+    };
+  });
   const score = Math.round(criteria.reduce((sum, criterion) => sum + criterion.score * criterion.weight / 100, 0));
   const meets = criteria.filter((criterion) => criterion.status === "met").length;
   const phases = [
@@ -217,48 +209,53 @@ function caseValues(spec: PacificoProspectiveCaseSpec, divisionId: string) {
         };
       }),
       goNoGoCriteria: criteria,
-      stakeholderFeedback: [
-        {
-          name: "Business sponsor — unassigned",
-          role: "Business owner",
-          vote: "pending",
-          comment: "Prospective case; assign an owner before formal review.",
-        },
-        {
-          name: "Finance reviewer — unassigned",
-          role: "Finance",
-          vote: "pending",
-          comment: "Validate the modeled assumptions and baseline before any funding decision.",
-        },
-        {
-          name: "Control reviewer — unassigned",
-          role: "Risk and compliance",
-          vote: "pending",
-          comment: "Confirm applicable controls and review scope before pilot approval.",
-        },
-      ],
+      stakeholderFeedback: ({
+        general: [
+          ["Business sponsor", "Confirm the commercial cohort and broker or claims owner."],
+          ["Underwriting / claims lead", "Validate appetite, exception handling, and operating capacity."],
+          ["Finance / actuarial reviewer", "Validate contribution assumptions and measurement baselines."],
+          ["Risk and compliance reviewer", "Confirm applicable customer, data, and insurance controls."],
+        ],
+        life: [
+          ["Life product sponsor", "Confirm customer need, product scope, and channel ownership."],
+          ["Actuarial / finance reviewer", "Validate assumptions, persistency measures, and value attribution."],
+          ["Conduct and compliance reviewer", "Review advice boundaries, suitability, and disclosures."],
+          ["Operations owner", "Confirm servicing, policy changes, and exception capacity."],
+        ],
+        health: [
+          ["EPS business sponsor", "Confirm the employer, member, and provider pilot scope."],
+          ["Clinical governance reviewer", "Validate clinical ownership, safety, and escalation rules."],
+          ["Finance reviewer", "Validate the cost model, comparison cohort, and outcome attribution."],
+          ["Privacy and compliance reviewer", "Review consent, health-data access, and provider obligations."],
+        ],
+      }[spec.division]).map(([role, comment]) => ({
+        name: `${role} — unassigned`,
+        role,
+        vote: "pending",
+        comment: `Prospective case; ${comment}`,
+      })),
       pipelineSchedule,
       aiRecommendations: [
         {
-          title: "Confirm the business owner and target population",
+          title: spec.features[0],
           category: "governance",
           priority: "high",
-          impact: "Prevents the case from being mistaken for an approved delivery commitment.",
-          recommendation: "Assign a segment sponsor and define the initial customer, policy, or provider cohort.",
+          impact: `Defines a pilot for ${spec.name}; no delivery commitment is implied.`,
+          recommendation: `Assign an accountable ${DIVISION_NAMES[spec.division]} sponsor, define the target cohort, and approve the acceptance conditions for ${spec.features[0].toLowerCase()}.`,
         },
         {
-          title: "Validate the value model against Pacífico baselines",
+          title: `Measure ${spec.measure}`,
           category: "financial",
           priority: "high",
-          impact: `${spec.measure}; modeled values are estimates and must be independently checked.`,
-          recommendation: "Have Finance and the relevant operating team validate volumes, contribution, costs, and measurement method.",
+          impact: `This measure is specific to the proposed ${spec.category.toLowerCase()} case; its baseline is not yet recorded.`,
+          recommendation: `Have Finance and the ${DIVISION_NAMES[spec.division]} operating owner validate the baseline, target, data source, and contribution assumptions for ${spec.measure.toLowerCase()}.`,
         },
         {
-          title: "Complete control and data reviews before a pilot",
+          title: `Resolve: ${spec.firstRisk}`,
           category: "risk",
           priority: "medium",
-          impact: "Reduces customer, operational, privacy, and regulatory exposure.",
-          recommendation: "Record applicable actuarial, compliance, privacy, security, and operational approvals before release.",
+          impact: `${spec.secondRisk}.`,
+          recommendation: `${spec.firstRiskMitigation} ${spec.secondRiskMitigation}`,
         },
       ],
       linkedProjects: [spec.name],
@@ -441,6 +438,75 @@ export async function seedPacificoProspectiveCases() {
       projectsAdded,
       businessCasesAdded: casesAdded,
       scope: "Pacífico tenant only; prospective planning records; no existing rows updated or deleted",
+    };
+  });
+}
+
+/**
+ * Refreshes only our original draft cases while their first-generation
+ * identical gate template is still present. This protects any owner-edited case.
+ */
+export async function refreshPacificoProspectiveAssessments() {
+  if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") {
+    throw new Error("Pacífico business-case refresh is development-only.");
+  }
+
+  const previousGateNames = [
+    "Evidence-backed strategic fit",
+    "Indicative five-year economics",
+    "Control and regulatory design",
+    "Delivery feasibility",
+    "Outcome measurement readiness",
+  ];
+  return db.transaction(async (tx) => {
+    const [config] = await tx.select().from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.id, PACIFICO_CONFIG_ID)).for("update");
+    if (!config || !/pac[ií]fico/i.test(config.companyName) || config.currency !== "PEN") {
+      throw new Error("The explicit Pacífico Seguros tenant with PEN currency was not found.");
+    }
+    const existingCases = await tx.select().from(businessCases).where(eq(businessCases.configId, PACIFICO_CONFIG_ID));
+    let updated = 0;
+    let preserved = 0;
+    for (const spec of PACIFICO_PROSPECTIVE_CASES) {
+      const divisionId = `${PACIFICO_CONFIG_ID}-${DIVISION_SUFFIXES[spec.division]}`;
+      const values = caseValues(spec, divisionId);
+      const current = existingCases.find((row) => row.id === values.caseId);
+      if (!current) {
+        throw new Error(`Expected Pacífico draft case "${spec.name}" before refreshing its assessment.`);
+      }
+      const currentCriteria = Array.isArray(current.goNoGoCriteria) ? current.goNoGoCriteria : [];
+      const names = currentCriteria.map((criterion: any) => criterion?.criterion);
+      const currentRecommendations = Array.isArray(current.aiRecommendations) ? current.aiRecommendations : [];
+      const isUntouchedFirstGeneration =
+        current.name === spec.name &&
+        current.status === "draft" &&
+        current.source?.includes("The source supports the strategic rationale only") &&
+        current.linkedProjects?.length === 1 &&
+        current.linkedProjects[0] === spec.name &&
+        JSON.stringify(names) === JSON.stringify(previousGateNames) &&
+        currentRecommendations[0]?.title === "Confirm the business owner and target population";
+      if (!isUntouchedFirstGeneration) {
+        preserved++;
+        continue;
+      }
+      await tx.update(businessCases).set({
+        goNoGoCriteria: values.businessCase.goNoGoCriteria,
+        goNoGoScore: values.businessCase.goNoGoScore,
+        score: values.businessCase.score,
+        aiScore: values.businessCase.aiScore,
+        aiRecommendations: values.businessCase.aiRecommendations,
+        stakeholderFeedback: values.businessCase.stakeholderFeedback,
+      }).where(and(
+        eq(businessCases.id, values.caseId),
+        eq(businessCases.configId, PACIFICO_CONFIG_ID),
+      ));
+      updated++;
+    }
+    return {
+      tenant: config.companyName,
+      casesUpdated: updated,
+      ownerEditedCasesPreserved: preserved,
+      scope: "Only the nine identified Pacífico draft cases were considered; unrelated records were not touched.",
     };
   });
 }

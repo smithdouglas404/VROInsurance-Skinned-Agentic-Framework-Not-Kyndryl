@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculatePacificoCaseFinancials,
+  PACIFICO_GO_NO_GO_PROFILES,
   PACIFICO_PROSPECTIVE_CASES,
   PACIFICO_REPORTS,
 } from "../shared/pacificoProspectiveCaseCatalog";
@@ -25,7 +26,16 @@ test("every prospect has annual-report grounding and a complete proposed deliver
     assert.equal(item.dependencies.length, 2);
     assert.ok(PACIFICO_PROSPECTIVE_CASES.some((other) => other.slug === item.dependencies[0]));
     assert.ok(PACIFICO_PROSPECTIVE_CASES.some((other) => other.slug === item.dependencies[1]));
+    const gates = PACIFICO_GO_NO_GO_PROFILES[item.slug];
+    assert.equal(gates?.length, 5);
+    assert.equal(gates?.reduce((sum, gate) => sum + gate.weight, 0), 100);
+    assert.equal(new Set(gates?.map((gate) => gate.criterion)).size, 5);
   }
+  assert.equal(
+    new Set(Object.values(PACIFICO_GO_NO_GO_PROFILES).flat().map((gate) => gate.criterion)).size,
+    45,
+    "each prospect should have its own case-specific decision gates",
+  );
 });
 
 test("five-year scenario metrics reconcile with the modeled annual cashflows", () => {
