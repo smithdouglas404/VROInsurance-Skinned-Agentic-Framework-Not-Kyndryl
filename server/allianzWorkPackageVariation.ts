@@ -10,9 +10,13 @@ import { buildAllianzWorkPackageScenario, WORK_PACKAGE_SCENARIO_NOTICE } from ".
 import { ALLIANZ_AIOPS_NOTICE, aiopsHash, buildSyntheticIncidentResolution } from "./allianzAiopsModel";
 
 /** Apply varied synthetic delivery snapshots once per package, not on every replay. */
-export async function reconcileAllianzWorkPackageVariation(configId: string, now = new Date()) {
+export async function reconcileAllianzWorkPackageVariation(
+  configId: string,
+  now = new Date(),
+  database: typeof db = db,
+) {
   if (configId !== ALLIANZ_DEMO_CONFIG_ID) throw new Error("Allianz work-package variation requires the Allianz tenant");
-  return db.transaction(async tx => {
+  return database.transaction(async tx => {
     const [config] = await tx.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId)).for("update");
     if (config?.companyName.trim().toLowerCase() !== "allianz") throw new Error("Allianz tenant identity did not match");
     const tenantProjects = await tx.select().from(projects).where(eq(projects.configId, configId));

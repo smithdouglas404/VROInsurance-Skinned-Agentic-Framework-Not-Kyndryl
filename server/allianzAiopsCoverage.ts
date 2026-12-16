@@ -8,9 +8,12 @@ const simulated = (text: string | null) =>
   /\bsimulated\b|\bsynthetic\b/i.test(text ?? "") ? text! : `[Simulated] ${text ?? "Demo operational scenario"}`;
 
 /** Complete the synthetic Allianz operating model without changing other tenants. */
-export async function reconcileAllianzAiopsCoverage(configId: string) {
+export async function reconcileAllianzAiopsCoverage(
+  configId: string,
+  database: typeof db = db,
+) {
   if (configId !== ALLIANZ_DEMO_CONFIG_ID) throw new Error("Allianz AIOps reconciliation requires the Allianz tenant");
-  const result = await db.transaction(async tx => {
+  const result = await database.transaction(async tx => {
     const [config] = await tx.select({ companyName: whiteLabelConfigs.companyName })
       .from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId)).limit(1);
     if (config?.companyName?.trim().toLowerCase() !== "allianz") throw new Error("Allianz tenant identity did not match");
@@ -135,5 +138,5 @@ export async function reconcileAllianzAiopsCoverage(configId: string) {
     return counts;
   });
   const { ensureServiceConnectivity } = await import("./observabilityGenerator");
-  return { ...result, aiopsDependencyEdgesInserted: await ensureServiceConnectivity(configId) };
+  return { ...result, aiopsDependencyEdgesInserted: await ensureServiceConnectivity(configId, database) };
 }

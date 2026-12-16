@@ -16,7 +16,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import { db } from "./db";
-import { whiteLabelConfigs, divisions as divisionsTable, projects as projectsTable } from "@shared/schema";
+import { whiteLabelConfigs, divisions as divisionsTable, projects as projectsTable, services as servicesTable, serviceDependencies as serviceDependenciesTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { storage } from "./storage";
 import {
@@ -484,23 +484,43 @@ export function planConnectivityEdges(
  * dependency graph. Deterministic + idempotent (a re-run adds nothing once every
  * node is connected); per-config; writes through the scoped storage view.
  */
-export async function ensureServiceConnectivity(configId: string): Promise<number> {
-  const services = await storage.getServices(configId);
+export async function ensureServiceConnectivity(
+  configId: string,
+  database: typeof db = db,
+): Promise<number> {
+  const useCustomDb = database !== db;
+  const services = useCustomDb
+    ? await database.select().from(servicesTable).where(eq(servicesTable.configId, configId)).orderBy(servicesTable.tier, servicesTable.name)
+    : await storage.getServices(configId);
   if (services.length < 2) return 0;
-  const deps = await storage.getServiceDependencies(configId);
+  const deps = useCustomDb
+    ? await database.select().from(serviceDependenciesTable).where(eq(serviceDependenciesTable.configId, configId))
+    : await storage.getServiceDependencies(configId);
   const planned = planConnectivityEdges(
     services.map((s) => ({ id: s.id, slug: s.slug, tier: s.tier ?? "tier-2" })),
     deps.map((d) => ({ upstreamId: d.upstreamId, downstreamId: d.downstreamId })),
   );
   if (!planned.length) return 0;
-  const tenant = storage.scoped(configId);
-  for (const e of planned) {
-    await tenant.createServiceDependency({
-      upstreamId: e.upstreamId,
-      downstreamId: e.downstreamId,
-      callType: "sync",
-      criticality: e.criticality,
-    });
+  if (useCustomDb) {
+    for (const e of planned) {
+      await database.insert(serviceDependenciesTable).values({
+        configId,
+        upstreamId: e.upstreamId,
+        downstreamId: e.downstreamId,
+        callType: "sync",
+        criticality: e.criticality,
+      });
+    }
+  } else {
+    const tenant = storage.scoped(configId);
+    for (const e of planned) {
+      await tenant.createServiceDependency({
+        upstreamId: e.upstreamId,
+        downstreamId: e.downstreamId,
+        callType: "sync",
+        criticality: e.criticality,
+      });
+    }
   }
   console.log(`[Observability] connectivity floor: +${planned.length} dependency edges for ${configId}`);
   return planned.length;

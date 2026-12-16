@@ -9,9 +9,12 @@ import { ALLIANZ_DEMO_CONFIG_ID } from "./allianzDemoReconciliation";
  * Non-destructive final-project reconciliation. No reapply, AI call, random
  * drift, action execution, or modification of reported company disclosures.
  */
-export async function ensureProjectTelemetryCompleteness(configId: string) {
+export async function ensureProjectTelemetryCompleteness(
+  configId: string,
+  database: typeof db = db,
+) {
   if (!configId.trim() || configId === "default") throw new Error("A concrete tenant is required");
-  return db.transaction(async tx => {
+  return database.transaction(async tx => {
     const [config] = await tx.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName }).from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId));
     if (!config) throw new Error("Unknown project telemetry tenant");

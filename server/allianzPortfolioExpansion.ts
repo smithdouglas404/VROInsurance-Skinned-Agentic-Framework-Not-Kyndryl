@@ -27,11 +27,15 @@ function addDays(date: Date, days: number) {
  * Explicit development-only, additive enrichment. No startup hook, no reapply,
  * no AI request, no deletion and no reassignment of owner-created projects.
  */
-export async function expandAllianzPortfolio(configId: string, now = new Date()) {
+export async function expandAllianzPortfolio(
+  configId: string,
+  now = new Date(),
+  database: typeof db = db,
+) {
   if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") {
     throw new Error("This portfolio expansion is development-only; production promotion is a separate operation.");
   }
-  const result = await db.transaction(async tx => {
+  const result = await database.transaction(async tx => {
     const [config] = await tx.select().from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId)).for("update");
     if (!config || config.companyName.trim().toLowerCase() !== "allianz") {
@@ -256,5 +260,5 @@ export async function expandAllianzPortfolio(configId: string, now = new Date())
     };
   });
   const { reconcileAllianzWorkPackageVariation } = await import("./allianzWorkPackageVariation");
-  return { ...result, ...await reconcileAllianzWorkPackageVariation(configId, now) };
+  return { ...result, ...await reconcileAllianzWorkPackageVariation(configId, now, database) };
 }

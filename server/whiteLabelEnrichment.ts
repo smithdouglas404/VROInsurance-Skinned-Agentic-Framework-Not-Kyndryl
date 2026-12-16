@@ -1135,13 +1135,8 @@ export async function enrichWhiteLabelData(
 
   // Reconcile against the FINAL project set, including curated additions.
   // These share the wizard's telemetry contract.
-  let workPackageVariation: Record<string, number> = {};
-  if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
-    const { reconcileAllianzWorkPackageVariation } = await import("./allianzWorkPackageVariation");
-    workPackageVariation = await reconcileAllianzWorkPackageVariation(configId);
-  }
-  const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
-  const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId);
+  const { workPackageVariation, telemetryCompletion } =
+    await reconcileProjectVariationAndTelemetry(configId);
   let allianzDemoCompletion: Record<string, number> = {};
   if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
     const { reconcileAllianzDemoData } = await import("./allianzDemoReconciliation");
@@ -1165,4 +1160,42 @@ export async function enrichWhiteLabelData(
   return {
     inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion, ...allianzDemoCompletion, ...maintenance },
   };
+}
+
+/**
+ * Reconcile Allianz work-package variation (when applicable) and shared
+ * project-telemetry completeness against the final project set.
+ */
+export async function reconcileProjectVariationAndTelemetry(
+  configId: string,
+  opts?: { now?: Date; database?: typeof db },
+) {
+  const database = opts?.database ?? db;
+  let workPackageVariation: Record<string, number> = {};
+  if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
+    const { reconcileAllianzWorkPackageVariation } = await import("./allianzWorkPackageVariation");
+    workPackageVariation = await reconcileAllianzWorkPackageVariation(configId, opts?.now, database);
+  }
+  const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
+  const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId, database);
+  return { workPackageVariation, telemetryCompletion };
+}
+
+/**
+ * Run the enrichment refresh sequence that maintains Allianz work-package
+ * variation, per-project telemetry completeness, and AIOps service coverage.
+ */
+export async function reconcileAllianzWorkPackageRefresh(
+  configId: string,
+  opts?: { now?: Date; database?: typeof db },
+) {
+  const database = opts?.database ?? db;
+  const { workPackageVariation, telemetryCompletion } =
+    await reconcileProjectVariationAndTelemetry(configId, opts);
+  let aiopsCoverage: Record<string, number> = {};
+  if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
+    const { reconcileAllianzAiopsCoverage } = await import("./allianzAiopsCoverage");
+    aiopsCoverage = await reconcileAllianzAiopsCoverage(configId, database);
+  }
+  return { workPackageVariation, telemetryCompletion, aiopsCoverage };
 }
