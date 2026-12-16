@@ -1547,9 +1547,7 @@ export function BusinessCaseAssessment() {
                           const feasBg = f === 'infeasible' ? 'bg-red-50 border-red-200 text-red-800'
                             : f === 'tight' ? 'bg-amber-50 border-amber-200 text-amber-800'
                             : 'bg-green-50 border-green-200 text-green-800';
-                          const sourceLabel = a.source === 'none'
-                            ? 'Source: not assessed; no delivery history or service telemetry is available'
-                            : a.source === 'telemetry'
+                          const sourceLabel = a.source === 'telemetry'
                             ? 'Source: live AIOps telemetry (incidents, deploy gates, SLO state, last 90 days)'
                             : companyConfig.id === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de" ? 'Source: linked-project portfolio status' : 'Source: modeled from linked-project portfolio status (no service-level telemetry available for this tenant yet)';
                           return (

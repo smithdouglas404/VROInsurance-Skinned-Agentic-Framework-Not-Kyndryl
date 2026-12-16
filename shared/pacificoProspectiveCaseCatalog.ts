@@ -86,7 +86,7 @@ export const PACIFICO_PROSPECTIVE_CASES: PacificoProspectiveCaseSpec[] = [
     ],
     measure: "Claim cycle time and repeat-contact rate",
     investmentM: 5.8,
-    annualGrossBenefitM: 3.1,
+    annualGrossBenefitM: 2.9,
     annualOperatingCostM: 0.7,
     strategicFit: 88,
     controlReadiness: 68,

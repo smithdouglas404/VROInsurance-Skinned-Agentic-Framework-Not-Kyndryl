@@ -61,6 +61,7 @@
 - [PDF evidence storage](pdf-evidence-storage.md) — validate extracted evidence for JSONB compatibility before committing; PDFs can produce NUL glyphs even when JSON is valid.
 - [Task status vs. acceptance](task-status-vs-acceptance.md) — reconcile live acceptance; never bypass required authentication, data validation, or human-review gates.
 - [Opportunity-to-project value flow](opportunity-project-value-flow.md) — preserve Opportunity→Case→Project and KPI links; BMAD is project-only, explicitly launched after acceptance.
+- [Pacífico prospective cases](pacifico-prospective-cases.md) — Pacífico is a synthetic demo tenant; keep report-grounded proposals distinct from reported or approved initiatives.
 - [Allianz value objectives](vro-value-objectives.md) — five first-page VRO objectives; synthetic inputs must reconcile to projects/cases and the Value Driver Tree.
 - [ECC open-source skills](ecc-open-source-skills.md) — use ECC OSS only, not hosted ECC or GitHub; keep Allianz-owned skill revisions in the app database.
 - [Single VRO Agent](single-vro-agent.md) — one lifecycle agent owns opportunity, case, project, KPI and mapping skills; do not split into domain agents.
